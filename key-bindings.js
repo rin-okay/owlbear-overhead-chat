@@ -62,6 +62,31 @@ const printed = {
   MetaLeft: "Meta", MetaRight: "Meta", AltLeft: "Alt", AltRight: "AltGr", ContextMenu: "Menu",
   NumpadEnter: "Enter", NumLock: "Num Lock", PrintScreen: "PrtSc", ScrollLock: "Scroll",
 };
+// Presets contain unshifted legends for physical positions that differ from US QWERTY.
+const azerty = {
+  Backquote: "²", KeyQ: "a", KeyW: "z", KeyA: "q", KeyZ: "w", Semicolon: "m", KeyM: ",",
+  Digit1: "&", Digit2: "é", Digit3: '"', Digit4: "'", Digit5: "(", Digit7: "è", Digit9: "ç", Digit0: "à",
+  Minus: ")", BracketLeft: "^", BracketRight: "$", Quote: "ù", Comma: ";", Period: ":", IntlBackslash: "<",
+};
+export const KEYBOARD_LAYOUTS = {
+  auto: "Auto",
+  us: "US QWERTY",
+  fr: "French AZERTY (legacy)",
+  be: "Belgian AZERTY",
+  dk: "Danish",
+};
+const presetLabels = {
+  us: {},
+  fr: { ...azerty, Digit6: "-", Digit8: "_", Equal: "=", Backslash: "*", Slash: "!" },
+  be: { ...azerty, Digit6: "§", Digit8: "!", Equal: "-", Backslash: "µ", Slash: "=" },
+  dk: {
+    Backquote: "½", Minus: "+", Equal: "´", BracketLeft: "å", BracketRight: "¨", Semicolon: "æ",
+    Quote: "ø", Backslash: "'", Slash: "-", IntlBackslash: "<", NumpadDecimal: ",",
+  },
+};
+const printableCore = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((letter) => "Key" + letter)
+  .concat([..."0123456789"].map((digit) => "Digit" + digit));
+const completeLayout = (map) => printableCore.every((code) => typeof map?.[code] === "string" && map[code].length > 0);
 const codeSet = new Set([...KEYBOARD_KEYS.filter((key) => !key.fixed).map((key) => key.code), ...INTERNATIONAL_KEYS]);
 const keyCodes = new Map([
   ...[...codeSet].filter((code) => !code.startsWith("Numpad") && !code.startsWith("Intl"))
@@ -259,24 +284,52 @@ export function bindingStorageKey(obr) {
 
 export function readKeyboard(obr) {
   refreshCustomActions(obr);
-  try {
-    const saved = JSON.parse(localStorage.getItem(bindingStorageKey(obr)));
-    if (saved?.overrides && saved.layout) return { overrides: baseOverrides(saved.overrides), layout: saved.layout };
-  } catch {}
-  return { overrides: legacyOverrides(readSkills(obr, "player").bindings), layout: {} };
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(bindingStorageKey(obr))); } catch {}
+  const layoutMode = Object.hasOwn(KEYBOARD_LAYOUTS, saved?.layoutMode) ? saved.layoutMode : "auto";
+  const detectedLayout = completeLayout(saved?.detectedLayout) ? saved.detectedLayout : null;
+  return {
+    overrides: saved?.overrides ? baseOverrides(saved.overrides) : legacyOverrides(readSkills(obr, "player").bindings),
+    layoutMode, detectedLayout,
+    layout: layoutMode === "auto" ? detectedLayout ?? presetLabels.us : presetLabels[layoutMode],
+  };
 }
 
-export function writeKeyboard(obr, settings) {
-  localStorage.setItem(bindingStorageKey(obr), JSON.stringify({ ...settings, overrides: baseOverrides(settings.overrides) }));
+function storeKeyboard(obr, { overrides, layoutMode, detectedLayout }) {
+  localStorage.setItem(bindingStorageKey(obr), JSON.stringify({ overrides, layoutMode, detectedLayout }));
+}
+
+export function writeKeyboard(obr, { overrides }) {
+  storeKeyboard(obr, { ...readKeyboard(obr), overrides: baseOverrides(overrides) });
+}
+
+export function setKeyboardLayout(obr, layoutMode) {
+  if (!Object.hasOwn(KEYBOARD_LAYOUTS, layoutMode)) return;
+  storeKeyboard(obr, { ...readKeyboard(obr), layoutMode });
 }
 
 export async function browserLayout(keyboard = globalThis.navigator?.keyboard) {
   try {
     const map = await keyboard?.getLayoutMap();
-    return Object.fromEntries([...map ?? []].filter(([code, key]) => codeSet.has(code) && key.length > 0 && key.length < 8));
+    return Object.fromEntries([...map ?? []].filter(([code, key]) => codeSet.has(code) && typeof key === "string" && key.length > 0 && key.length < 8));
   } catch {
     return {};
   }
+}
+
+export async function syncKeyboardLayout(obr, keyboard) {
+  if (readKeyboard(obr).layoutMode !== "auto") return false;
+  const map = await browserLayout(keyboard);
+  if (!completeLayout(map)) return false;
+  const settings = readKeyboard(obr);
+  if (settings.layoutMode !== "auto") return false;
+  const keys = Object.keys(map);
+  if (keys.length === Object.keys(settings.detectedLayout ?? {}).length &&
+      keys.every((code) => settings.detectedLayout[code] === map[code])) return true;
+  try {
+    storeKeyboard(obr, { ...settings, detectedLayout: map });
+    return true;
+  } catch { return false; }
 }
 
 const profiles = new Map();

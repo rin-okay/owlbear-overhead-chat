@@ -15,12 +15,13 @@ import { queueDiscord } from "./discord.js?v=2.3.9";
 import { parseTray } from "./dice-replay.js";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js";
 import { setupSkillHost } from "./skill-host.js?v=3.2.9";
-import { setupHotbar } from "./hotbar.js?v=3.2.10";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.2.10";
+import { setupHotbar } from "./hotbar.js?v=3.2.11";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.2.11";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=3.1.0";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=2.7.22";
 import { setupHeartProjectiles } from "./heart-spells.js?v=2.11.12";
 import { setupHitMarkers } from "./hit-markers.js?v=3.2.9";
+import { syncKeyboardLayout } from "./key-bindings.js?v=3.2.11";
 import { requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { setupChatRecovery } from "./chat-recovery.js?v=2.6.6";
 import { setupCameraFollow } from "./avatar-viewport.js?v=2.11.16";
@@ -382,6 +383,7 @@ function queueSpeech(event) {
 }
 
 OBR.onReady(() => {
+  void syncKeyboardLayout(OBR);
   resetCombatLogPopover(OBR);
   setupHitMarkers(OBR, buildLabel, buildPath, Command);
   setupHeartProjectiles(OBR);

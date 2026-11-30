@@ -43,7 +43,7 @@ Open **avatar → bindings → keyboard settings** or press **F10** while chat o
 
 Drag an action from **Unassigned** onto the keyboard, or double-click its name and press a key without modifiers. The old action on that key moves to Unassigned. Drag an assigned action to the sidebar or use **Unassign** to clear it. Select Shift, Ctrl, Alt, or Ctrl+Shift above the keyboard to preview its shortcuts. Movement, targeting, chat, hotbar, spells, quickbar slots and their prompt choices all use the same bindings. A quickbar binding also supplies that numbered choice in spell-level and projectile prompts. Modifier shortcuts always follow their base key.
 
-Within extension panels, the shortcuts use physical key positions. For example, the hotbar toggle is the second key to the right of 0 on a standard number row, even if the keycap isn't marked `=`. The graphic uses local labels when the browser exposes them or you capture a key. F1 and F2 also work from the map. Use the hotbar buttons in **avatar → bindings** to show, hide, or switch the hotbar with the mouse.
+Within extension panels, the shortcuts use physical key positions. For example, the hotbar toggle is the second key to the right of 0 on a standard number row, even if the keycap isn't marked `=`. Auto uses the browser’s reported keyboard labels when available. If the labels do not match, choose your layout under **Keyboard labels**. Changing these labels keeps your existing shortcuts. On traditional AZERTY, use the unshifted number row for default quickbar slots. F1 and F2 also work from the map. Use the hotbar buttons in **avatar → bindings** to show, hide, or switch the hotbar with the mouse.
 
 ## Combat log
 

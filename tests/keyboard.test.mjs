@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   actionForEvent, assignBinding, bindingLabel, bindingStorageKey, browserLayout, keyboardProfile,
-  eventChord, legacyOverrides, resolveBindings, writeKeyboard,
+  eventChord, keyLabel, legacyOverrides, resolveBindings, setKeyboardLayout, syncKeyboardLayout, writeKeyboard,
 } from "../key-bindings.js";
 import { handleRoomKey } from "../keyboard-shortcuts.js";
 
@@ -114,6 +114,56 @@ function client(t, id = "player") {
   return { obr: { room: { id: "room" }, player: { id } } };
 }
 
+function frenchBrowserMap() {
+  const keys = new Map([
+    ...[..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((letter) => ["Key" + letter, letter.toLowerCase()]),
+    ...[..."0123456789"].map((digit) => ["Digit" + digit, digit]),
+  ]);
+  for (const [code, label] of Object.entries({
+    KeyQ: "a", KeyW: "z", KeyA: "q", KeyZ: "w", KeyM: ",", Semicolon: "m", Digit1: "&", Digit2: "é",
+  })) keys.set(code, label);
+  return keys;
+}
+
+test("Auto replaces mixed legacy labels and preserves physical overrides", async (t) => {
+  const { obr } = client(t, "legacy-layout");
+  const overrides = { "move-up": { code: "KeyP", modifiers: 0 } };
+  localStorage.setItem(bindingStorageKey(obr), JSON.stringify({ overrides, layout: { KeyQ: "a", KeyA: "a", KeyM: "m" } }));
+  assert.equal(keyboardProfile(obr).layoutMode, "auto");
+  assert.equal(keyLabel("KeyQ", keyboardProfile(obr).layout), "Q");
+  assert.equal(await syncKeyboardLayout(obr, { getLayoutMap: async () => frenchBrowserMap() }), true);
+  const profile = keyboardProfile(obr);
+  assert.deepEqual(profile.overrides, overrides);
+  assert.deepEqual(["KeyQ", "KeyA", "Semicolon", "KeyM", "Digit2"]
+    .map((code) => keyLabel(code, profile.layout)), ["A", "Q", "M", ",", "É"]);
+  writeKeyboard(obr, { overrides: assignBinding(overrides, "target", { code: "KeyI", modifiers: 0 }), layout: { KeyA: "a" } });
+  assert.deepEqual(keyboardProfile(obr).layout, profile.layout);
+  assert.equal(keyboardProfile(obr).bindings.target.code, "KeyI");
+});
+
+test("a partial browser map cannot replace a complete one or a manual choice", async (t) => {
+  const { obr } = client(t, "manual-layout");
+  const partial = { getLayoutMap: async () => new Map([["KeyQ", "a"]]) };
+  assert.equal(await syncKeyboardLayout(obr, partial), false);
+  assert.equal(keyLabel("KeyQ", keyboardProfile(obr).layout), "Q");
+  assert.equal(await syncKeyboardLayout(obr, { getLayoutMap: async () => frenchBrowserMap() }), true);
+  assert.equal(await syncKeyboardLayout(obr, partial), false);
+  assert.equal(keyLabel("KeyA", keyboardProfile(obr).layout), "Q");
+
+  let finishDetection;
+  const detection = syncKeyboardLayout(obr, { getLayoutMap: () => new Promise((resolve) => { finishDetection = resolve; }) });
+  setKeyboardLayout(obr, "be");
+  finishDetection(frenchBrowserMap());
+  assert.equal(await detection, false);
+  writeKeyboard(obr, { overrides: {} });
+  const profile = keyboardProfile(obr);
+  assert.equal(profile.layoutMode, "be");
+  assert.equal(keyLabel("Equal", profile.layout), "-");
+  assert.equal(actionForEvent(profile.bindings, event("KeyW", "z")).id, "move-up");
+  setKeyboardLayout(obr, "auto");
+  assert.equal(keyLabel("Digit2", keyboardProfile(obr).layout), "É");
+});
+
 test("room dispatch protects typing, retains F10 and reads a change without reloading", (t) => {
   const { obr } = client(t);
   const calls = [];
@@ -125,9 +175,9 @@ test("room dispatch protects typing, retains F10 and reads a change without relo
   assert.equal(handleRoomKey(obr, key("Slash", "/", true), handlers), false);
   assert.equal(handleRoomKey(obr, key("F10", "F10", true), handlers), true);
   assert.equal(handleRoomKey(obr, key("Equal", "Dead"), handlers), true);
-  const { overrides, layout } = keyboardProfile(obr);
+  const { overrides } = keyboardProfile(obr);
   assert.deepEqual(overrides, {});
-  writeKeyboard(obr, { overrides: assignBinding(overrides, "hotbar-toggle", { code: "KeyT", modifiers: 0 }), layout });
+  writeKeyboard(obr, { overrides: assignBinding(overrides, "hotbar-toggle", { code: "KeyT", modifiers: 0 }) });
   assert.equal(handleRoomKey(obr, key("Equal", "Dead"), handlers), false);
   assert.equal(handleRoomKey(obr, key("KeyT", "t"), handlers), true);
   assert.deepEqual(calls, ["keyboard", "toggle", "toggle"]);

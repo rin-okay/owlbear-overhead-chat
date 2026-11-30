@@ -1,10 +1,10 @@
 import { skillCacheKey } from "./skills.js?v=3.1.0";
 import OBR from "./obr.js";
 import {
-  KEY_ACTIONS, KEYBOARD_KEYS, INTERNATIONAL_KEYS, FIXED_KEYS, MODIFIERS, actionForEvent, assignBinding, bindingLabel, browserLayout, editableTarget, eventChord,
-  keyLabel, readKeyboard, resolveBindings, writeKeyboard,
-} from "./key-bindings.js?v=3.2.9";
-import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=3.2.9";
+  KEY_ACTIONS, KEYBOARD_KEYS, INTERNATIONAL_KEYS, FIXED_KEYS, KEYBOARD_LAYOUTS, MODIFIERS, actionForEvent, assignBinding, bindingLabel, bindingStorageKey, editableTarget, eventChord,
+  keyLabel, readKeyboard, resolveBindings, setKeyboardLayout, syncKeyboardLayout, writeKeyboard,
+} from "./key-bindings.js?v=3.2.11";
+import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=3.2.11";
 
 OBR.onReady(() => {
   const board = document.querySelector("#board");
@@ -16,7 +16,11 @@ OBR.onReady(() => {
   const showAll = document.querySelector("#show-all");
   const feedback = document.querySelector("#feedback");
   const transferType = "application/x-overhead-chat-action";
-  let { overrides, layout } = readKeyboard(OBR);
+  const layoutSelect = document.querySelector("#keyboard-layout");
+  const layoutStatus = document.querySelector("#layout-status");
+  layoutSelect.replaceChildren(...Object.entries(KEYBOARD_LAYOUTS).map(([value, label]) => new Option(label, value)));
+  let { overrides, layout, layoutMode, detectedLayout } = readKeyboard(OBR);
+  let detecting = false;
   let bindings = resolveBindings(overrides);
   let layer = 0;
   const previewLayers = [...new Set(Object.values(KEY_ACTIONS).filter((action) => action.base).map((action) => action.modifiers))]
@@ -40,12 +44,38 @@ OBR.onReady(() => {
 
   function save(next, message) {
     try {
-      writeKeyboard(OBR, { overrides: next, layout });
+      writeKeyboard(OBR, { overrides: next });
       overrides = next;
       refresh(message);
     } catch {
       feedback.textContent = "Your browser couldn’t save the bindings.";
     }
+  }
+
+  function loadSettings() {
+    ({ overrides, layout, layoutMode, detectedLayout } = readKeyboard(OBR));
+    if (selected && !Object.hasOwn(KEY_ACTIONS, selected)) {
+      selected = undefined;
+      capturing = false;
+    }
+    refresh();
+  }
+
+  async function detectLayout() {
+    if (detecting || layoutMode !== "auto") return;
+    detecting = true;
+    renderLayoutStatus();
+    await syncKeyboardLayout(OBR);
+    detecting = false;
+    loadSettings();
+  }
+
+  function renderLayoutStatus() {
+    layoutSelect.value = layoutMode;
+    layoutStatus.textContent = layoutMode !== "auto" ? ""
+      : detecting ? "Detecting keyboard layout…"
+      : detectedLayout ? "Using the last detected browser labels. Choose a layout if they differ from your keys."
+      : "Auto couldn’t read your keyboard. US labels are shown. Choose your layout if they differ from your keys.";
   }
 
   function choose(id, capture = false) {
@@ -206,6 +236,7 @@ OBR.onReady(() => {
   }
 
   function render() {
+    renderLayoutStatus();
     renderLayout();
     renderSidebar();
     paintSelection();
@@ -241,6 +272,17 @@ OBR.onReady(() => {
     layer = 0;
     save({}, "Default bindings restored.");
   });
+  layoutSelect.addEventListener("change", () => {
+    try {
+      setKeyboardLayout(OBR, layoutSelect.value);
+      capturing = false;
+      loadSettings();
+      void detectLayout();
+    } catch {
+      layoutSelect.value = layoutMode;
+      feedback.textContent = "Your browser couldn’t save the keyboard layout.";
+    }
+  });
   showAll.addEventListener("change", renderSidebar);
   filter.addEventListener("input", renderSidebar);
   dropTarget(document.querySelector("#sidebar"), (id) => assign(id, null));
@@ -268,26 +310,12 @@ OBR.onReady(() => {
       feedback.textContent = "Modifier shortcuts follow their base key. Press a key without modifiers.";
       return;
     }
-    if (event.key?.length > 0 && event.key.length < 8 && !["Dead", "Unidentified"].includes(event.key)) {
-      layout = { ...layout, [next.code]: event.key === " " ? "Space" : event.key };
-    }
     assign(selected, next);
   }, true);
   render();
   window.addEventListener("storage", (event) => {
-    if (event.key !== skillCacheKey(OBR)) return;
-    ({ overrides, layout } = readKeyboard(OBR));
-    bindings = resolveBindings(overrides);
-    if (selected && !Object.hasOwn(KEY_ACTIONS, selected)) {
-      selected = undefined;
-      capturing = false;
-    }
-    render();
+    if (event.key !== null && event.key !== skillCacheKey(OBR) && event.key !== bindingStorageKey(OBR)) return;
+    loadSettings();
   });
-  void browserLayout().then((map) => {
-    const detected = { ...map, ...layout };
-    if (Object.keys(map).every((code) => layout[code] === detected[code])) return;
-    layout = detected;
-    save(overrides);
-  });
+  void detectLayout();
 });

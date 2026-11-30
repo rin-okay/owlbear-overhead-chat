@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Overhead Chat keyboard settings</title>
-  <link rel="stylesheet" href="./keyboard.css?v=2.11.4">
-  <script type="module" src="./keyboard-editor.js?v=3.2.9"></script>
+  <link rel="stylesheet" href="./keyboard.css?v=3.2.11">
+  <script type="module" src="./keyboard-editor.js?v=3.2.11"></script>
 </head>
 <body>
   <main>
@@ -18,6 +18,10 @@
         <div class="toolbar">
           <div id="modifiers" aria-label="View keyboard layers"></div>
           <button id="reset" type="button">Reset bindings</button>
+        </div>
+        <div class="layout-settings">
+          <label>Keyboard labels <select id="keyboard-layout" aria-describedby="layout-status"></select></label>
+          <p id="layout-status" role="status"></p>
         </div>
         <div id="board" aria-label="ANSI keyboard"></div>
         <div class="international"><span>International keys</span><div id="international-keys"></div></div>

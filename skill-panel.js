@@ -1,7 +1,7 @@
 import {
   KEY_ACTIONS, actionForChord, assignBinding, bindingLabel, bindingStorageKey,
   eventChord, keyboardProfile, keyIdentity, writeKeyboard,
-} from "./key-bindings.js?v=3.1.0";
+} from "./key-bindings.js?v=3.2.11";
 import { isProjectileToken } from "./projectile-collision.js?v=2.9.10";
 import { spellDamageFormula } from "./spell-damage.js?v=2.9.13";
 import { readTokenStats } from "./stats.js?v=3.1.0";
@@ -165,19 +165,16 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
       const { action } = capture;
       const { bindings, overrides, layout } = keyboardProfile(obr);
       const replaced = actionForChord(bindings, next);
-      const nextLayout = event.key?.length > 0 && event.key.length < 8 &&
-        !["Dead", "Unidentified"].includes(event.key)
-        ? { ...layout, [next.code]: event.key === " " ? "Space" : event.key } : layout;
       capturedKey = physicalKey;
       try {
-        writeKeyboard(obr, { overrides: assignBinding(overrides, action, next), layout: nextLayout });
+        writeKeyboard(obr, { overrides: assignBinding(overrides, action, next) });
       } catch {
         stopCapture("Your browser couldn’t save the binding.");
         return;
       }
       renderBindings();
       const displacement = replaced && replaced.id !== action ? " " + replaced.label + " is now unassigned." : "";
-      showBindingStatus(KEY_ACTIONS[action].label + " → " + bindingLabel(next, nextLayout) + "." + displacement);
+      showBindingStatus(KEY_ACTIONS[action].label + " → " + bindingLabel(next, layout) + "." + displacement);
       onBindingsChanged?.();
     }, true);
     window.addEventListener("keyup", (event) => {
