@@ -7,6 +7,7 @@ import {
 } from "../token-profile.js";
 import { catalogSnapshot, importCatalog, importToken, readBackup, tokenSnapshot } from "../assignment-backup.js";
 import { availableSpells, availableWeapons, tokenTeams } from "../skills.js?v=3.1.0";
+import { reachableTargets } from "../target-cycle.js";
 import { TOKEN_STATS } from "../stats.js?v=3.1.0";
 
 const storage = new Map();
@@ -161,4 +162,20 @@ test("version-one catalog and token backups still round-trip through the importe
   assert.deepEqual(tokenSnapshot(withTokenGrants(catalog, [b]), b), { ...snapshot, name: "b" });
   assert.equal(catalog.enabled, true);
   assert.equal(catalog.friendlyFire, "disabled");
+});
+
+
+test("targeting recognizes migrated teams with no browser grants", () => {
+  const at = (id, x, y, teams) => token(id, {
+    position: { x, y }, scale: { x: 1, y: 1 }, rotation: 0,
+    grid: { dpi: 100, offset: { x: 0, y: 0 } },
+    image: { width: 40, height: 40 },
+    metadata: { [TOKEN_PROFILE]: { grants: { teams } } },
+  });
+  const caster = at("caster", 0, 0, ["red"]);
+  const ally = at("ally", 100, 0, ["red"]);
+  const enemy = at("enemy", 100, 100, ["blue"]);
+  const geometry = { source: { x: 0, y: 0 }, dpi: 100, items: [caster, ally, enemy] };
+  assert.deepEqual(reachableTargets(geometry, caster.id, "fire-bolt", { friendlyFire: "disabled" })
+    .map(({ id }) => id), ["enemy"]);
 });

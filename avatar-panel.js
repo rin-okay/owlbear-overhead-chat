@@ -7,7 +7,7 @@ import { isPublicToken } from "./rules.js";
 import {
   savedAvatarSlots, saveAvatarSlot, savedAvatarMode, saveAvatarMode,
   importLegacyQuickbar, legacyQuickbarSlots, savedQuickbarSlots, saveQuickbarSlot,
-} from "./session.js?v=3.2.12";
+} from "./session.js?v=3.2.13";
 
 export function setupAvatarPanel(panel, openDialog = (open) => open()) {
   const list = panel.querySelector("#avatar-slots");

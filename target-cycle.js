@@ -1,3 +1,4 @@
+import { withTokenGrants } from "./token-profile.js";
 import {
   clearSpellPath, coneHits, isProjectileToken, isProjectileWall, projectileImpact, projectileTokenContainsPoint, tokenCircle,
 } from "./projectile-collision.js?v=2.11.15";
@@ -16,11 +17,12 @@ export async function targetGeometry(obr, tokenId) {
 export function reachableTargets({ source, dpi, items }, tokenId, skillId, config = {}, skill = SKILLS[skillId]) {
   if (![source?.x, source?.y, dpi].every(Number.isFinite) || dpi <= 0 || skill?.location === "teleport") return [];
 
+  const grants = withTokenGrants(config, items);
   const mode = friendlyFireMode(config);
-  const teams = tokenTeams(config, tokenId);
+  const teams = tokenTeams(grants, tokenId);
   const affectedByArea = skill?.impact || skill?.cone || skill?.location === "area";
   const targets = items.filter((item) => !skill || mode === "enabled" || mode === "aoe" && affectedByArea ||
-    !isProjectileToken(item) || !tokenTeams(config, item.id).some((team) => teams.includes(team)));
+    !isProjectileToken(item) || !tokenTeams(grants, item.id).some((team) => teams.includes(team)));
   const range = skill?.range ?? skill?.meleeReach ?? (skill?.cone ? spellParameter(config, tokenId, skillId) : Infinity);
 
   return targets.flatMap((item) => {

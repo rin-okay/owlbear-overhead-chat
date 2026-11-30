@@ -1,3 +1,4 @@
+import { withTokenGrants } from "./token-profile.js";
 import { isProjectileToken } from "./projectile-collision.js?v=2.7.3";
 import { skillConnections, spellParameter, tokenTeams } from "./skills.js?v=3.1.0";
 
@@ -162,9 +163,10 @@ export function setupBless(obr, buildImage) {
       const radius = spellParameter(config, caster.id, "bless");
       const range = radius * dpi;
       const limit = spellParameter(config, caster.id, "bless", "targetLimit") + extraTargets;
-      const teams = tokenTeams(config, caster.id);
+      const grants = withTokenGrants(config, sceneItems);
+      const teams = tokenTeams(grants, caster.id);
       const allies = sceneItems.filter((item) => item.id !== caster.id && isProjectileToken(item) &&
-        tokenTeams(config, item.id).some((team) => teams.includes(team)) &&
+        tokenTeams(grants, item.id).some((team) => teams.includes(team)) &&
         Math.hypot(item.position.x - caster.position.x, item.position.y - caster.position.y) <= range);
       const targets = selectedIds.length ? [] : [caster];
 

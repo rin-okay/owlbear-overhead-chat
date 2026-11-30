@@ -1,7 +1,7 @@
 import { isCharacter, migrateTokenGrants, tokenGrants, tokenProfile, withTokenGrants } from "./token-profile.js";
-import { reachableTargets, targetGeometry } from "./target-cycle.js?v=3.1.0";
+import { reachableTargets, targetGeometry } from "./target-cycle.js?v=3.2.13";
 import { addHeartEffects } from "./heart-spells.js?v=3.2.8";
-import { setupBless } from "./bless.js?v=3.2.3";
+import { setupBless } from "./bless.js?v=3.2.13";
 import { combatDamage } from "./combat-log.js?v=3.2.2";
 import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=3.2.3";
 import { setupSleep } from "./sleep.js?v=3.2.3";
