@@ -70,9 +70,38 @@ export function updateGrant(config, token, entry, grant, parameters) {
   return added ? { kind: entry.kind, variant: entry.id, name: entry.name, tokenId: token, id: crypto.randomUUID() } : {};
 }
 
+function formValues(form) {
+  return Object.fromEntries([...form.elements]
+    .filter(({ name, type }) => name && ["text", "number", "select-one", "checkbox"].includes(type))
+    .map((field) => [field.name, field.type === "checkbox" ? field.checked : field.value]));
+}
+
+function formDraft(form, baseline) {
+  return Object.fromEntries(Object.entries(formValues(form)).filter(([name, value]) => value !== baseline?.[name]));
+}
+
+function restoreForm(form, values, onSelect, updateInputs = false) {
+  for (const [name, value] of Object.entries(values ?? {})) {
+    const field = form.elements.namedItem(name);
+    if (field?.type === "checkbox" && typeof value === "boolean") field.checked = value;
+    else if (typeof value === "string") {
+      if (field?.type === "select-one") {
+        if (name.endsWith("Sound")) onSelect?.(field, value);
+        if ([...field.options].some((option) => option.value === value)) field.value = value;
+      } else if (field?.type === "text" || field?.type === "number") field.value = value;
+    }
+    if (updateInputs && field instanceof HTMLInputElement) field.dispatchEvent(new Event("input"));
+  }
+}
+
 function initialize(obr) {
   const token = byId("token");
-  const tokenInput = new URLSearchParams(location.search).get("token");
+  const params = new URLSearchParams(location.search);
+  const tokenInput = params.get("token");
+  const explicitToken = params.has("resume") ? null : tokenInput;
+  const stateKey = JSON.stringify([ASSIGNMENT_MODAL, "workspace", 1, obr.room.id, obr.player.id]);
+  const search = byId("search");
+  const filters = [...document.querySelectorAll('input[name="filter"]')];
   const results = byId("results");
   const customize = byId("customize");
   const editor = byId("definition");
@@ -92,6 +121,11 @@ function initialize(obr) {
   let saving = false;
   let editing;
   let editingSpell;
+  let templateEntry;
+  let editorBaseline;
+  let activeView = "skills";
+  let activePane = "definition-stats";
+  let resultsScroll = 0;
   let customEntry;
   let menuEntry;
   let revision = 0;
@@ -99,12 +133,19 @@ function initialize(obr) {
   let firstLoad = true;
   let roster;
 
-  const showStats = setupStatsEditor(obr, byId("stats").querySelector("form"), { gm: true });
-  const close = () => void obr.modal.close(ASSIGNMENT_MODAL).catch(console.error);
+  const statsForm = byId("stats").querySelector("form");
+  const showStats = setupStatsEditor(obr, statsForm, { gm: true });
+  const close = () => {
+    remember();
+    void obr.modal.close(ASSIGNMENT_MODAL).catch(console.error);
+  };
   byId("close").addEventListener("click", close);
   const closeMenu = () => { menu.hidden = true; menuEntry = undefined; };
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat) return;
     if (!menu.hidden) {
       const origin = menuEntry?.trigger;
       closeMenu();
@@ -114,11 +155,14 @@ function initialize(obr) {
   document.addEventListener("pointerdown", (event) => { if (!menu.contains(event.target)) closeMenu(); });
 
   const showView = (name) => {
+    if (activeView === "skills") resultsScroll = results.scrollTop;
+    activeView = name;
     for (const tab of views) {
       const active = tab.getAttribute("aria-controls") === name;
       tab.setAttribute("aria-pressed", String(active));
       byId(tab.getAttribute("aria-controls")).hidden = !active;
     }
+    if (name === "skills") results.scrollTop = resultsScroll;
     closeMenu();
   };
   for (const tab of views) tab.addEventListener("click", () => {
@@ -165,11 +209,12 @@ function initialize(obr) {
   }
 
   function renderResults() {
-    const filter = document.querySelector('input[name="filter"]:checked').value;
-    const search = byId("search").value.trim().toLowerCase().split(/\s+/);
+    const scroll = results.scrollTop;
+    const filter = filters.find((input) => input.checked).value;
+    const words = search.value.trim().toLowerCase().split(/\s+/);
     const entries = catalogEntries(config)
       .filter(({ id, kind, category = kind, name }) => (!filter || filter === category || filter === "skill" && kind === "ability") &&
-        search.every((word) => [name, labels[category], id].join(" ").toLowerCase().includes(word)))
+        words.every((word) => [name, labels[category], id].join(" ").toLowerCase().includes(word)))
       .sort((left, right) => left.name.localeCompare(right.name) || left.kind.localeCompare(right.kind));
     byId("empty").hidden = entries.length > 0;
     const focused = document.activeElement?.closest?.("li[data-entry]");
@@ -232,6 +277,7 @@ function initialize(obr) {
       return row;
     });
     results.replaceChildren(...rows);
+    results.scrollTop = scroll;
     if (target?.control) rows.find((row) => row.dataset.entry === target.id)
       ?.querySelector('[data-control="' + target.control + '"]')?.focus({ preventScroll: true });
   }
@@ -298,6 +344,7 @@ function initialize(obr) {
 
   const editorTabs = [...editor.querySelectorAll(".editor-tabs button")];
   function selectEditorPane(active) {
+    activePane = active;
     for (const tab of editorTabs) {
       const id = tab.getAttribute("aria-controls");
       tab.setAttribute("aria-pressed", String(id === active));
@@ -332,6 +379,7 @@ function initialize(obr) {
 
   function startDefinition(entry, fromTemplate = false) {
     editing = fromTemplate ? undefined : entry;
+    templateEntry = fromTemplate ? entry : undefined;
     editingSpell = undefined;
     editor.hidden = false;
     spellEditor.hidden = true;
@@ -363,10 +411,12 @@ function initialize(obr) {
     fields.saveAbility.value = definition?.saveAbility ?? "";
     fields.range.value = definition?.range ?? 6;
     editorType(definition?.animation);
+    editorBaseline = formValues(editor);
   }
-  function editDefinition(entry) {
+  function editDefinition(entry, focus = true) {
     if (entry.kind === "spell") {
       editingSpell = entry;
+      editing = templateEntry = undefined;
       editor.hidden = true;
       spellEditor.hidden = false;
       const saved = config.spellSounds?.[entry.id];
@@ -377,13 +427,14 @@ function initialize(obr) {
       byId("spell-miss-label").textContent = area ? "AoE" : "On miss";
       byId("spell-miss-delay-label").textContent = area ? "AoE delay after burst (ms)" : "On miss delay after impact (ms)";
       byId("spell-sound-title").textContent = "Edit " + entry.name + " sounds";
+      editorBaseline = formValues(spellEditor);
       showView("create");
-      spellEditor.elements.castSound.focus();
+      if (focus) spellEditor.elements.castSound.focus();
       return;
     }
     startDefinition(entry);
     showView("create");
-    fields.name.focus();
+    if (focus) fields.name.focus();
   }
   byId("back-to-skills").addEventListener("click", () => { startDefinition(); showView("skills"); });
   spellEditor.addEventListener("submit", (event) => {
@@ -393,10 +444,12 @@ function initialize(obr) {
     const { castSound, castDelay, hitSound, missSound, missDelay, loopSound } = spellEditor.elements;
     const delays = [castDelay.valueAsNumber, missDelay.valueAsNumber];
     if (!delays.every((value) => Number.isInteger(value) && value >= 0 && value <= 10000)) return;
+    const submitted = formValues(spellEditor);
     const sounds = { castSound: castSound.value, castDelay: delays[0],
       hitSound: hitSound.value, missSound: missSound.value, missDelay: delays[1], loopSound: loopSound.value };
     void save((next) => { next.spellSounds = { ...next.spellSounds, [entry.id]: sounds }; },
-      { message: entry.name + " sounds saved." });
+      { after: () => { if (editingSpell === entry) editorBaseline = submitted; },
+        message: entry.name + " sounds saved." });
   });
   menuEdit.addEventListener("click", () => { if (menuEntry) editDefinition(menuEntry.entry); });
   template.addEventListener("click", () => {
@@ -459,9 +512,17 @@ function initialize(obr) {
       return;
     }
     const id = entry?.id ?? "custom-" + crypto.randomUUID();
+    const baseline = editorBaseline;
     void save((next) => {
       next.catalog = { ...next.catalog, [id]: definition };
-    }, { after: () => { if (editing === entry) startDefinition({ id, kind, name }); }, message: name + " saved." });
+    }, { after: () => {
+      if (editorBaseline !== baseline) return;
+      const pane = activePane;
+      const scroll = document.scrollingElement.scrollTop;
+      startDefinition({ id, kind, name });
+      selectEditorPane(pane);
+      document.scrollingElement.scrollTop = scroll;
+    }, message: name + " saved." });
   });
 
   async function save(change, { tokenRequired = false, beforeWrite, after, message = "Saved." } = {}) {
@@ -560,6 +621,76 @@ function initialize(obr) {
   setupBackup("catalog", CATALOG_BACKUP);
   setupBackup("token", TOKEN_BACKUP);
 
+  function remember() {
+    if (!allowed || firstLoad) return;
+    const entryKey = (entry) => entry && entry.kind + ":" + entry.id;
+    const item = tokens.get(token.value);
+    const currentEditor = editingSpell ? spellEditor : editor;
+    const state = {
+      token: token.value,
+      view: activeView,
+      pane: activePane,
+      search: search.value,
+      filter: filters.find((input) => input.checked)?.value,
+      entry: entryKey(editingSpell ?? editing),
+      template: entryKey(templateEntry),
+      draft: templateEntry ? formValues(editor) : formDraft(currentEditor, editorBaseline),
+      grant: entryKey(customEntry),
+      grantDraft: customEntry && formValues(customize),
+      statsVersion: item && JSON.stringify(readTokenStats(item)),
+      statsDraft: item && formValues(statsForm),
+      scroll: document.scrollingElement.scrollTop,
+      resultsScroll: activeView === "skills" ? results.scrollTop : resultsScroll,
+    };
+    try { sessionStorage.setItem(stateKey, JSON.stringify(state)); } catch { /* Session storage may be disabled. */ }
+  }
+
+  function recalled() {
+    try {
+      const state = JSON.parse(sessionStorage.getItem(stateKey));
+      if (typeof state?.token === "string" && (!explicitToken || explicitToken === state.token)) return state;
+    } catch { /* Ignore unavailable or corrupt session state. */ }
+    return undefined;
+  }
+
+  function restore(state) {
+    const entries = catalogEntries(config);
+    const find = (key) => entries.find(({ kind, id }) => kind + ":" + id === key);
+    const entry = find(state.entry);
+    const template = find(state.template);
+    const grant = find(state.grant);
+    const item = tokens.get(token.value);
+    if (typeof state.search === "string") search.value = state.search;
+    const filter = filters.find((input) => input.value === state.filter);
+    if (filter) filter.checked = true;
+    renderResults();
+    if (entry) editDefinition(entry, false);
+    else if (template && isWeapon(template.kind)) startDefinition(template, true);
+    if (!state.entry || entry) {
+      if (editingSpell) restoreForm(spellEditor, state.draft, soundChoices);
+      else {
+        restoreForm(editor, state.draft, soundChoices);
+        editorType(state.draft?.animation ?? fields.animation.value);
+        if (editorTabs.some((tab) => tab.getAttribute("aria-controls") === state.pane)) selectEditorPane(state.pane);
+      }
+    }
+    if (item && state.token === item.id) {
+      if (grant?.fields?.length) {
+        openCustomization(grant);
+        restoreForm(customize, state.grantDraft);
+      }
+      if (JSON.stringify(readTokenStats(item)) === state.statsVersion) {
+        restoreForm(statsForm, state.statsDraft, undefined, true);
+      }
+    }
+    if (views.some((tab) => tab.getAttribute("aria-controls") === state.view)) showView(state.view);
+    resultsScroll = Number.isFinite(state.resultsScroll) ? state.resultsScroll : 0;
+    if (activeView === "skills") results.scrollTop = resultsScroll;
+    document.scrollingElement.scrollTop = Number.isFinite(state.scroll) ? state.scroll : 0;
+  }
+
+  window.addEventListener("pagehide", remember);
+
   async function refresh() {
     const requested = ++revision;
     try {
@@ -577,11 +708,14 @@ function initialize(obr) {
           : !ready ? "Open a scene to assign skills and equipment." : "Another connected GM is handling skills.";
         return;
       }
+      const state = firstLoad ? recalled() : undefined;
       const [items, selection] = await Promise.all([
         obr.scene.items.getItems(isCharacter), firstLoad && !tokenInput ? obr.player.getSelection() : [],
       ]);
       if (requested !== revision) return;
-      const selected = firstLoad ? tokenInput || (selection?.length === 1 ? selection[0] : "") : token.value;
+      const fallback = tokenInput || (selection?.length === 1 ? selection[0] : "");
+      const resumeToken = state && (!state.token || items.some(({ id }) => id === state.token));
+      const selected = firstLoad ? (resumeToken ? state.token : fallback) : token.value;
       firstLoad = false;
       config = readSkills(obr, "gm");
       tokens = new Map(items.sort((a, b) => (a.name || "").localeCompare(b.name || "")).map((item) => [item.id, item]));
@@ -594,6 +728,7 @@ function initialize(obr) {
       token.value = tokens.has(selected) ? selected : "";
       if (!token.value) hideCustomization();
       render();
+      if (state) restore(state);
     } catch (error) {
       if (requested !== revision) return;
       allowed = false;
@@ -613,7 +748,7 @@ function initialize(obr) {
     if (FRIENDLY_FIRE_MODES.includes(mode)) void save((next) => { next.friendlyFire = mode; });
   });
   token.addEventListener("change", () => { hideCustomization(); feedback.textContent = ""; render(); });
-  byId("search").addEventListener("input", renderResults);
+  search.addEventListener("input", renderResults);
   document.querySelector(".filters").addEventListener("change", renderResults);
   obr.player.onChange(({ role }) => { if (role !== "GM" || !allowed) reload(); });
   obr.party.onChange(reload);

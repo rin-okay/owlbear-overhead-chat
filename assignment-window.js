@@ -3,11 +3,12 @@ const MENU = ASSIGNMENT_MODAL + "/menu";
 const TOOL = ASSIGNMENT_MODAL + "/shortcut";
 const ASSIGN_SHORTCUT = "F8";
 
-export async function openAssignment(obr, tokenId) {
+export async function openAssignment(obr, tokenId, { resume = false } = {}) {
   if (await obr.player.getRole() !== "GM") return;
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
-  const url = new URL("./assignment.html?v=3.2.9", import.meta.url);
+  const url = new URL("./assignment.html?v=3.2.10", import.meta.url);
   if (tokenId) url.searchParams.set("token", tokenId);
+  if (resume) url.searchParams.set("resume", "1");
   await obr.modal.open({
     id: ASSIGNMENT_MODAL, url: url.href, hidePaper: true,
     width: Math.max(1, Math.min(width - 32, 1040)),
@@ -32,7 +33,7 @@ export async function openSelectedAssignment(obr) {
   const selection = await obr.player.getSelection();
   const [item] = selection?.length === 1 && await obr.scene.isReady()
     ? await obr.scene.items.getItems(selection) : [];
-  await openAssignment(obr, item?.type === "IMAGE" && item.layer === "CHARACTER" ? item.id : undefined);
+  await openAssignment(obr, item?.type === "IMAGE" && item.layer === "CHARACTER" ? item.id : undefined, { resume: true });
 }
 
 export function setupAssignmentMenu(obr) {
