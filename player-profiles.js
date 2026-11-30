@@ -1,0 +1,361 @@
+import { sendHotbarCommand } from "./hotbar.js?v=3.2.13";
+import { normalizeAppearance } from "./appearance.js?v=2.7.9";
+import { readSkills, skillConnections } from "./skills.js?v=3.1.0";
+import { KEYBOARD_LAYOUTS, legacyOverrides } from "./key-bindings.js?v=3.2.11";
+
+export const PROFILE_CHANNEL = "chat.overhead.player-profile.v1";
+export const PROFILE_MODAL = PROFILE_CHANNEL + "/restore";
+const roomKey = (obr, namespace, ...parts) => JSON.stringify([namespace, obr.room.id, obr.player.id, ...parts]);
+export const playerRosterKey = (obr) => roomKey(obr, PROFILE_CHANNEL, "roster");
+const record = (value) => value && typeof value === "object" && !Array.isArray(value);
+const profileId = (value) => typeof value === "string" && /^[a-z0-9-]{1,80}$/i.test(value);
+const userId = (value) => typeof value === "string" && value.length > 0 && value.length <= 128;
+const cleanName = (name) => normalizeAppearance({ name }).name;
+const positionFields = ["left-height", "bottom-height", "left-horizontal", "bottom-horizontal"];
+const flags = { camera: ["true", "false"], quickcast: ["on", "off"], mirror: ["on", "off"], labels: ["on", "off"],
+  position: ["left", "bottom"] };
+
+export function preferenceKeys(obr) {
+  const hotbar = (field) => roomKey(obr, "chat.overhead.hotbar.v1", field);
+  return {
+    appearance: JSON.stringify(["chat.overhead.appearance.v1", obr.player.id]),
+    keyboard: roomKey(obr, "chat.overhead.keyboard.v1"),
+    camera: roomKey(obr, "chat.overhead.camera-follow.v1"),
+    mirror: roomKey(obr, "chat.overhead.auto-mirror-token"),
+    quickcast: roomKey(obr, "chat.overhead.quickcast"),
+    motif: "io.github.rin-okay.motif-v2/audio-settings",
+    position: hotbar("position"),
+    labels: hotbar("labels"),
+    ...Object.fromEntries(positionFields.map((field) => [field, hotbar(field)])),
+  };
+}
+
+function cleanPreference(field, value) {
+  if (field === "appearance" && record(value)) return normalizeAppearance(value);
+  if (field === "keyboard" && record(value) && record(value.overrides)) {
+    const overrides = Object.fromEntries(Object.entries(value.overrides).slice(0, 256).flatMap(([id, chord]) => {
+      if (!/^[a-z0-9-]{1,96}$/i.test(id)) return [];
+      if (chord === null) return [[id, null]];
+      return chord?.modifiers === 0 && typeof chord.code === "string" && /^[a-z0-9]{1,32}$/i.test(chord.code)
+        ? [[id, { code: chord.code, modifiers: 0 }]] : [];
+    }));
+    const layoutMode = Object.hasOwn(KEYBOARD_LAYOUTS, value.layoutMode) ? value.layoutMode : "auto";
+    if (layoutMode !== "auto" || Object.keys(overrides).length) return { overrides, layoutMode };
+  }
+  if (field === "motif" && record(value) && [value.music, value.effect].every((n) => Number.isFinite(n) && n >= 0 && n <= 1)) {
+    return { music: value.music, effect: value.effect };
+  }
+  if (Object.hasOwn(flags, field) && flags[field].includes(value)) return value;
+  if (positionFields.includes(field) && typeof value === "string" && /^\d{1,3}$/.test(value) &&
+      Number(value) <= (field === "bottom-height" ? 30 : 100)) return value;
+}
+
+function cleanPreferences(values) {
+  const settings = {};
+  if (!record(values)) return settings;
+  for (const [field, value] of Object.entries(values)) {
+    const clean = cleanPreference(field, value);
+    if (clean !== undefined) settings[field] = clean;
+  }
+  return settings;
+}
+
+function decode(field, raw) {
+  if (["appearance", "keyboard", "motif"].includes(field)) {
+    try { return JSON.parse(raw); } catch { return undefined; }
+  }
+  return raw;
+}
+
+export function readPlayerPreferences(obr, storage = localStorage) {
+  const settings = {};
+  try {
+    for (const [field, key] of Object.entries(preferenceKeys(obr))) settings[field] = decode(field, storage.getItem(key));
+    if (!settings.keyboard && storage === localStorage) {
+      settings.keyboard = { overrides: legacyOverrides(readSkills(obr, "player").bindings) };
+    }
+  } catch { /* An unavailable device cache starts with defaults. */ }
+  return cleanPreferences(settings);
+}
+
+export function applyPlayerPreferences(obr, settings, storage = localStorage) {
+  const preferences = cleanPreferences(settings);
+  const before = new Map();
+  try {
+    for (const [field, key] of Object.entries(preferenceKeys(obr))) {
+      const raw = storage.getItem(key);
+      before.set(key, raw);
+      if (field === "keyboard") {
+        const base = preferences.keyboard ?? { overrides: {}, layoutMode: "auto" };
+        const detectedLayout = decode(field, raw)?.detectedLayout;
+        storage.setItem(key, JSON.stringify({ ...base, detectedLayout }));
+      } else if (!Object.hasOwn(preferences, field)) storage.removeItem(key);
+      else {
+        const value = preferences[field];
+        storage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
+      }
+    }
+  } catch (error) {
+    for (const [key, raw] of before) {
+      try { if (raw === null) storage.removeItem(key); else storage.setItem(key, raw); } catch { /* Report the original failure. */ }
+    }
+    throw error;
+  }
+}
+
+function cleanProfile(value) {
+  if (!record(value) || !profileId(value.id) || !Array.isArray(value.users) || !Number.isFinite(value.updatedAt)) return;
+  const name = cleanName(value.name);
+  if (!name) return;
+  const settings = cleanPreferences(value.settings);
+  settings.appearance = normalizeAppearance({ ...settings.appearance, name });
+  return { id: value.id, name, users: [...new Set(value.users.filter(userId))].slice(0, 32), settings, updatedAt: value.updatedAt };
+}
+
+export function parseProfileBackup(value) {
+  if (value?.type !== "overhead-chat-player-profiles" || value.version !== 1 || !Array.isArray(value.profiles) ||
+      value.profiles.length > 250) throw Error("Choose an Overhead Chat player profiles backup.");
+  const profiles = value.profiles.map(cleanProfile);
+  if (profiles.some((profile) => !profile) || new Set(profiles.map((profile) => profile.id)).size !== profiles.length) {
+    throw Error("The profile backup contains invalid or duplicate records.");
+  }
+  return profiles;
+}
+
+export function readPlayerRoster(obr) {
+  try { return parseProfileBackup(JSON.parse(localStorage.getItem(playerRosterKey(obr)))); }
+  catch { return []; }
+}
+
+function writeRoster(obr, profiles) {
+  if (profiles.length > 250) throw Error("The player roster is full.");
+  localStorage.setItem(playerRosterKey(obr), JSON.stringify({ type: "overhead-chat-player-profiles", version: 1, profiles }));
+}
+
+export function mergePlayerRoster(obr, profiles) {
+  const merged = new Map(readPlayerRoster(obr).map((profile) => [profile.id, profile]));
+  for (const profile of profiles) if (!merged.has(profile.id) || merged.get(profile.id).updatedAt < profile.updatedAt) merged.set(profile.id, profile);
+  writeRoster(obr, [...merged.values()].sort((a, b) => b.updatedAt - a.updatedAt));
+}
+
+export function playerRosterBackup(obr) {
+  return { type: "overhead-chat-player-profiles", version: 1, profiles: readPlayerRoster(obr) };
+}
+
+function send(obr, message, destination = "ALL") {
+  return obr.broadcast.sendMessage(PROFILE_CHANNEL, message, { destination });
+}
+
+export function assignPlayerProfile(obr, profile, connection) {
+  return send(obr, { kind: "assign", profile, connection }, "LOCAL");
+}
+
+export function answerPlayerOffer(obr, offer, accepted) {
+  return send(obr, { kind: "answer", offer, accepted }, "LOCAL");
+}
+
+export function setupPlayerProfiles(obr) {
+  const keys = Object.values(preferenceKeys(obr));
+  const pending = new Map();
+  const seenAuto = new Set();
+  let hostConnection;
+  let activeOffer;
+  let waitingRestore;
+  let previous = {};
+  const changesKey = roomKey(obr, PROFILE_CHANNEL, "pending");
+  let localChanges = {};
+  try {
+    const saved = JSON.parse(localStorage.getItem(changesKey));
+    if (record(saved)) localChanges = saved;
+  } catch { /* An unavailable cache cannot hold unsent changes. */ }
+  let timer;
+  let responding = false;
+  const safely = (task) => void task.catch(console.warn);
+
+  function cacheChanges() {
+    try {
+      if (Object.keys(localChanges).length) localStorage.setItem(changesKey, JSON.stringify(localChanges));
+      else localStorage.removeItem(changesKey);
+    } catch { /* Keep unsent changes in memory until they can be sent. */ }
+  }
+
+  async function announce(force = false) {
+    const { self, gm } = await skillConnections(obr);
+    if (!force && gm?.connectionId === hostConnection) return;
+    hostConnection = gm?.connectionId;
+    if (!gm) return;
+    if (self.connectionId === hostConnection) {
+      await send(obr, { kind: "ready" }, "REMOTE");
+      return;
+    }
+    const settings = readPlayerPreferences(obr);
+    await send(obr, { kind: "hello", to: hostConnection, settings });
+    await flush();
+  }
+
+  async function flush() {
+    const { self, gm } = await skillConnections(obr);
+    if (!gm || self.connectionId === gm.connectionId || activeOffer || waitingRestore) return;
+    const changes = { ...localChanges };
+    if (!Object.keys(changes).length) return;
+    await send(obr, { kind: "save", to: gm.connectionId, settings: readPlayerPreferences(obr), changes });
+    for (const [field, value] of Object.entries(changes)) {
+      if (localChanges[field] === value) delete localChanges[field];
+    }
+    cacheChanges();
+  }
+
+  async function offer(actor, profile, automatic) {
+    const id = crypto.randomUUID();
+    for (const [key, existing] of pending) {
+      if (existing.connection === actor.connectionId || existing.until < Date.now()) pending.delete(key);
+    }
+    pending.set(id, { profile: profile.id, user: actor.id, connection: actor.connectionId, until: Date.now() + 300000 });
+    await send(obr, { kind: "offer", to: actor.connectionId, id, name: profile.name, automatic });
+  }
+
+  function save(actor, snapshot, delta, create) {
+    const settings = cleanPreferences(snapshot);
+    const profiles = readPlayerRoster(obr);
+    const profile = profiles.find((entry) => entry.users.includes(actor.id));
+    const name = settings.appearance?.name;
+    if (!profile) {
+      if (name) writeRoster(obr, [{ id: crypto.randomUUID(), users: [actor.id], name, settings, updatedAt: Date.now() }, ...profiles]);
+      return;
+    }
+    if (create) return;
+    const changes = cleanPreferences(delta);
+    const next = { ...profile.settings, ...changes };
+    if (record(delta)) {
+      for (const field of Object.keys(profile.settings)) if (delta[field] === null && field !== "appearance") delete next[field];
+    }
+    const nextName = changes.appearance?.name || profile.name;
+    if (next.appearance) next.appearance.name = nextName;
+    if (JSON.stringify(next) !== JSON.stringify(profile.settings) || nextName !== profile.name) {
+      writeRoster(obr, profiles.map((entry) => entry === profile
+        ? { ...profile, name: nextName, settings: next, updatedAt: Date.now() } : entry));
+    }
+  }
+
+  async function receive({ connectionId, data }) {
+    if (!record(data) || typeof data.kind !== "string") return;
+    const { self, gm, players } = await skillConnections(obr);
+    if (!gm) return;
+    const host = self.connectionId === gm.connectionId;
+    const actor = players.find((player) => player.connectionId === connectionId);
+    if (host && connectionId === self.connectionId && data.kind === "assign") {
+      const target = players.find((player) => player.role === "PLAYER" && player.connectionId === data.connection);
+      const profile = readPlayerRoster(obr).find(({ id }) => id === data.profile);
+      if (!target || !profile) return obr.notification.show("The saved profile or connected player is unavailable.");
+      await offer(target, profile, false);
+      return;
+    }
+    if (host && actor?.role === "PLAYER" && data.to === self.connectionId) {
+      if (data.kind === "hello") {
+        const profile = readPlayerRoster(obr).find((entry) => entry.users.includes(actor.id));
+        if (profile && !Object.keys(cleanPreferences(data.settings)).length && !seenAuto.has(actor.connectionId)) {
+          seenAuto.add(actor.connectionId);
+          await offer(actor, profile, true);
+        } else save(actor, data.settings, null, true);
+      } else if (data.kind === "save") save(actor, data.settings, data.changes, false);
+      else if (data.kind === "decision") {
+        const request = pending.get(data.offer);
+        if (!request || request.until < Date.now() || request.user !== actor.id || request.connection !== connectionId) return;
+        pending.delete(data.offer);
+        if (data.accepted !== true) return;
+        const profiles = readPlayerRoster(obr);
+        const profile = profiles.find(({ id }) => id === request.profile);
+        if (!profile) return;
+        writeRoster(obr, profiles.map((entry) => {
+          const users = entry === profile ? [...new Set([...entry.users, actor.id])].slice(-32) : entry.users.filter((id) => id !== actor.id);
+          return users.length === entry.users.length && users.every((id, i) => id === entry.users[i])
+            ? entry : { ...entry, users, updatedAt: Date.now() };
+        }));
+        await send(obr, { kind: "restore", to: connectionId, id: data.offer, settings: profile.settings });
+      }
+      return;
+    }
+    if (host) return;
+    if (connectionId === self.connectionId && data.kind === "answer" && activeOffer?.id === data.offer && !responding) {
+      if (gm.connectionId !== activeOffer.host) return;
+      responding = true;
+      if (data.accepted === true) waitingRestore = data.offer;
+      try {
+        await send(obr, { kind: "decision", to: gm.connectionId, offer: data.offer, accepted: data.accepted === true });
+      } catch (error) {
+        waitingRestore = undefined;
+        throw error;
+      } finally {
+        activeOffer = undefined;
+        responding = false;
+      }
+      if (!waitingRestore && data.accepted !== true) await flush();
+      if (waitingRestore) {
+        const id = waitingRestore;
+        setTimeout(() => {
+          if (waitingRestore !== id) return;
+          waitingRestore = undefined;
+          safely(obr.notification.show("The saved profile did not arrive. Ask the GM to send it again."));
+          safely(flush());
+        }, 15000);
+      }
+      return;
+    }
+    if (connectionId !== gm.connectionId) return;
+    if (data.kind === "ready") return announce(true);
+    if (data.to !== self.connectionId || !profileId(data.id)) return;
+    if (data.kind === "restore" && data.id === waitingRestore) {
+      waitingRestore = undefined;
+      try {
+        applyPlayerPreferences(obr, data.settings);
+      } catch (error) {
+        await obr.notification.show("This browser couldn’t save the restored player settings.");
+        throw error;
+      }
+      previous = readPlayerPreferences(obr);
+      localChanges = {};
+      cacheChanges();
+      void sendHotbarCommand(obr, "layout").catch(console.warn);
+      await obr.broadcast.sendMessage(preferenceKeys(obr).motif, {}, { destination: "LOCAL" }).catch(console.warn);
+      await obr.notification.show("Player settings restored.");
+    } else if (data.kind === "offer" && cleanName(data.name) && (data.automatic !== true || !Object.keys(readPlayerPreferences(obr)).length)) {
+      if (activeOffer?.id === data.id) return;
+      activeOffer = { id: data.id, host: connectionId };
+      const url = new URL("./profile-restore.html?v=3.2.14", import.meta.url);
+      url.searchParams.set("id", data.id);
+      url.searchParams.set("name", cleanName(data.name));
+      if (data.automatic === true) url.searchParams.set("missing", "1");
+      try {
+        await obr.modal.open({ id: PROFILE_MODAL, url: url.href, width: 340, height: 205, hidePaper: true });
+      } catch (error) {
+        if (activeOffer?.id === data.id) activeOffer = undefined;
+        throw error;
+      }
+      setTimeout(() => {
+        if (activeOffer?.id !== data.id) return;
+        activeOffer = undefined;
+        safely(obr.modal.close(PROFILE_MODAL));
+        safely(flush());
+      }, 300000);
+    }
+  }
+
+  previous = readPlayerPreferences(obr);
+  let messages = Promise.resolve();
+  obr.broadcast.onMessage(PROFILE_CHANNEL, (message) => {
+    messages = messages.then(() => receive(message)).catch(console.warn);
+  });
+  obr.party.onChange(() => safely(announce()));
+  window.addEventListener("storage", (event) => {
+    if (event.key !== null && !keys.includes(event.key)) return;
+    const next = readPlayerPreferences(obr);
+    for (const field of new Set([...Object.keys(previous), ...Object.keys(next)])) {
+      if (JSON.stringify(previous[field]) !== JSON.stringify(next[field])) localChanges[field] = next[field] ?? null;
+    }
+    previous = next;
+    cacheChanges();
+    clearTimeout(timer);
+    timer = setTimeout(() => safely(flush()), 600);
+  });
+  safely(announce(true));
+}

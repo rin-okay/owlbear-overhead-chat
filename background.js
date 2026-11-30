@@ -1,4 +1,5 @@
-import { setupAssignmentMenu } from "./assignment-window.js?v=3.2.13";
+import { setupPlayerProfiles } from "./player-profiles.js?v=3.2.14";
+import { setupAssignmentMenu } from "./assignment-window.js?v=3.2.14";
 import OBR, { buildImage, buildLabel, buildPath, Command } from "./obr.js?v=2.5.1";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
@@ -9,14 +10,14 @@ import { BUBBLE_LINE_HEIGHT, drawBubble, drawFloatingBubble, fonts, normalizeApp
 import { canvasPaths } from "./bubble-paths.js?v=2.5.1";
 import { FLOAT_LINE, placeFloatingBubbles } from "./floating-layout.js?v=2.5.1";
 import { ABILITIES, readTokenStats } from "./stats.js?v=3.1.0";
-import { openSessionChannel, savedAvatar, saveAvatar } from "./session.js?v=3.2.13";
+import { openSessionChannel, savedAvatar, saveAvatar } from "./session.js?v=3.2.14";
 import { chatParts, isRollCommand, rollSpans } from "./dice.js";
 import { queueDiscord } from "./discord.js?v=2.3.9";
 import { parseTray } from "./dice-replay.js";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js";
 import { setupSkillHost } from "./skill-host.js?v=3.2.13";
 import { setupHotbar } from "./hotbar.js?v=3.2.13";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.2.13";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.2.14";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=3.1.0";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=2.7.22";
 import { setupHeartProjectiles } from "./heart-spells.js?v=2.11.12";
@@ -383,6 +384,7 @@ function queueSpeech(event) {
 }
 
 OBR.onReady(() => {
+  setupPlayerProfiles(OBR);
   void syncKeyboardLayout(OBR);
   resetCombatLogPopover(OBR);
   setupHitMarkers(OBR, buildLabel, buildPath, Command);

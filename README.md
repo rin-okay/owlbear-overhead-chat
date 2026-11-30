@@ -114,3 +114,10 @@ The dice use the roller’s bubble fill for the body, text color for the numbers
 The shared replay uses the [Dicesuki](https://github.com/donovan-yohan/dicesuki) solo WebAssembly physics engine by Donovan Yohan (MIT), pinned to commit `8fae459b1b31a112d918ec3897e66c5f67b5e409`. Its Rapier simulation produces the faces and motion for the 3D dice. The popup uses Dicesuki's basic white dice styling and [face numbering](./DICESUKI-LICENSE.md).
 
 The GM can enable **use rumble! for dice rolls** in the **gm** tab to use Rumble’s notation and dice animations. Open Rumble! in the room before rolling in Overhead Chat.
+
+
+## Player profiles
+
+Enter a **Name** in Overhead Chat settings on your usual device to create a saved profile while the active GM is connected. The GM’s browser saves your named settings and updates them as you edit. On a clean device, join with the same Owlbear identity and choose **Restore settings** when prompted. Players with a new guest identity can ask the GM to select their saved profile in **GM Assign → Players** and send an offer to the new connection.
+
+The **Players** tab can export and import the roster. Preferences include keyboard bindings, explicit keyboard layout choice, chat appearance, hotbar options, camera follow, mirroring, quickcast, and the personal Motif mix. Auto keyboard detection runs on each device. Character quickbars, equipment, and grants stay with their tokens.

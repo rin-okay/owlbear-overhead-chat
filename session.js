@@ -138,10 +138,14 @@ function appearanceKey() {
 }
 
 let currentAppearance;
+let lastAppearance;
 
 export function savedAppearance() {
   try {
-    return currentAppearance ?? normalizeAppearance(JSON.parse(localStorage.getItem(appearanceKey())));
+    const raw = localStorage.getItem(appearanceKey());
+    if (currentAppearance && raw === lastAppearance) return currentAppearance;
+    lastAppearance = raw;
+    return currentAppearance = normalizeAppearance(JSON.parse(raw));
   } catch {
     return currentAppearance ?? normalizeAppearance();
   }
@@ -150,7 +154,9 @@ export function savedAppearance() {
 export function saveAppearance(value) {
   currentAppearance = normalizeAppearance(value);
   try {
-    localStorage.setItem(appearanceKey(), JSON.stringify(currentAppearance));
+    const raw = JSON.stringify(currentAppearance);
+    localStorage.setItem(appearanceKey(), raw);
+    lastAppearance = raw;
   } catch {
     // The open panel can still use the settings for outgoing messages.
   }

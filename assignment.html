@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
   <link rel="stylesheet" href="./assignment.css?v=3.2.8">
-  <script type="module" src="./assignment.js?v=3.2.13"></script>
+  <script type="module" src="./assignment.js?v=3.2.14"></script>
 </head>
 <body>
 <main>
@@ -26,6 +26,7 @@
       <button type="button" aria-pressed="true" aria-controls="skills">Skills</button>
       <button type="button" aria-pressed="false" aria-controls="stats">Stats</button>
       <button type="button" aria-pressed="false" aria-controls="create">Create</button>
+      <button type="button" aria-pressed="false" aria-controls="players">Players</button>
     </nav>
     <section id="skills" class="skills" aria-label="Skills">
       <div class="library">
@@ -122,6 +123,22 @@
         </fieldset>
         <div class="form-actions"><button id="save-spell-sounds" type="submit">Save</button></div>
       </form>
+    </section>
+    <section id="players" aria-label="Player profiles" hidden>
+      <h2>Player profiles</h2>
+      <p>Profiles appear when connected players enter a Chat Name. Saved settings are kept in the GM’s browser.</p>
+      <div class="editor">
+        <label>Saved profile <select id="saved-player-profile"></select></label>
+        <label>Send to <select id="connected-player"></select></label>
+      </div>
+      <p id="player-profile-details"></p>
+      <div class="form-actions">
+        <button type="button" id="assign-player-profile" disabled>Offer restore</button>
+        <button type="button" id="export-player-profiles" disabled>Export profiles</button>
+        <button type="button" id="import-player-profiles">Import profiles</button>
+        <input type="file" id="player-profiles-file" accept=".json,application/json" hidden>
+      </div>
+      <p id="player-profile-status" role="status"></p>
     </section>
     <footer id="token-backup" class="backup-footer" hidden>
       <details class="backup-menu">

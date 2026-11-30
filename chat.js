@@ -1,4 +1,5 @@
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.2.13";
+import { preferenceKeys } from "./player-profiles.js?v=3.2.14";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.2.14";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, SPEECH,
@@ -8,11 +9,11 @@ import {
 import {
   openSessionChannel, savedAvatar, saveAvatar, savedAvatarSlots, savedAvatarMode, savedQuickbarSlots,
   savedAppearance, saveAppearance,
-} from "./session.js?v=3.2.13";
+} from "./session.js?v=3.2.14";
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=2.7.9";
 import { setupDiscordPanel } from "./discord-panel.js?v=3.2.3";
-import { damageNotation, openCombatLog, saveNotation, toggleCombatLog } from "./combat-log.js?v=3.2.13";
+import { damageNotation, openCombatLog, saveNotation, toggleCombatLog } from "./combat-log.js?v=3.2.14";
 import { aimsAtLocation, artworkFacingAngle, MAX_CAST_LEVEL, SKILLS, turnToHeading } from "./skills.js?v=3.1.0";
 import { ABILITIES, readTokenStats } from "./stats.js?v=3.1.0";
 import { setupAvatarPanel } from "./avatar-panel.js?v=3.2.13";
@@ -1341,6 +1342,17 @@ function setupSettings() {
   }
 
   showAppearance(visibleAppearance());
+  const playerKeys = preferenceKeys(OBR);
+  const hotbarKeys = new Set(["position", "labels", "left-height", "bottom-height", "left-horizontal", "bottom-horizontal"]
+    .map((field) => playerKeys[field]));
+  window.addEventListener("storage", ({ key }) => {
+    if (key === playerKeys.appearance || key === null) showAppearance(visibleAppearance());
+    if (!hotbarKeys.has(key)) return;
+    if (orientation) orientation.value = hotbarOrientation(OBR);
+    if (labels) labels.checked = hotbarShowsLabels(OBR);
+    if (horizontal && horizontalValue) updateHorizontal();
+    if (vertical && verticalValue) updateVertical();
+  });
   settingsPanel.querySelector("#reset-appearance").addEventListener("click", () => {
     showAppearance(saveAppearance());
   });

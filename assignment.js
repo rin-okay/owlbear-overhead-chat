@@ -1,7 +1,8 @@
+import { setupPlayerRoster } from "./profile-roster.js?v=3.2.14";
 import OBR from "./obr.js";
 import { CATALOG_BACKUP, TOKEN_BACKUP, catalogSnapshot, importCatalog, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.2.8";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.2.2";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.2.13";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.2.14";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.1.0";
 import { weaponDefinition } from "./melee-damage.js?v=3.1.0";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
@@ -95,6 +96,7 @@ function restoreForm(form, values, onSelect, updateInputs = false) {
 }
 
 function initialize(obr) {
+  setupPlayerRoster(obr, byId("players"));
   const token = byId("token");
   const params = new URLSearchParams(location.search);
   const tokenInput = params.get("token");
