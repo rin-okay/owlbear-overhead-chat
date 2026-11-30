@@ -8,10 +8,10 @@ import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=2.9.4";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
 } from "./projectile-collision.js?v=2.10.2";
-import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=3.2.8";
+import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=3.2.9";
 import { attackDamageFormula, weaponDefinition } from "./melee-damage.js?v=3.1.0";
 import { CUSTOM_ID, rollAttackDamage } from "./combat-catalog.js?v=3.1.0";
-import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=3.2.8";
+import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=3.2.9";
 import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=3.2.2";
 import { readTokenStats } from "./stats.js?v=3.1.0";
 import {

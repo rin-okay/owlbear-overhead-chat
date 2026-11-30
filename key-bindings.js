@@ -156,7 +156,8 @@ function refreshCustomActions(obr) {
   return generation;
 }
 export const FIXED_KEYS = [
-  ["F1", "Chat"], ["F2", "Move"], ["F3", "Center avatar"], ["F4", "Camera follow"], ["F10", "Keyboard settings"],
+  ["F1", "Chat"], ["F2", "Move"], ["F3", "Center avatar"], ["F4", "Camera follow"],
+  ["F8", "GM Assign"], ["F10", "Keyboard settings"],
 ];
 
 export function editableTarget(target) {

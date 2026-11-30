@@ -1,7 +1,10 @@
 // Motif and Overhead Chat share the published site origin, including access to the GM's library.
 const ROOT = "io.github.rin-okay.motif-v2";
 export const MOTIF_EFFECTS = ROOT + "/effects";
-const BUILTIN = [["silver-bell", "Silver Bell"], ["low-knock", "Low Knock"], ["soft-sweep", "Soft Sweep"]];
+const BUILTIN = [
+  ["silver-bell", "Silver Bell"], ["low-knock", "Low Knock"], ["soft-sweep", "Soft Sweep"],
+  ["fireball-explosion", "Fireball Explosion"],
+];
 
 export function motifSoundEffects(storage = globalThis.localStorage) {
   const cues = new Map(BUILTIN);

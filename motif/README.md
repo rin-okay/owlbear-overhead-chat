@@ -1,4 +1,4 @@
-# Motif v0.3.6
+# Motif v0.3.7
 
 [Install in Owlbear Rodeo](https://rin-okay.github.io/owlbear-overhead-chat/motif/manifest.json).
 
@@ -43,4 +43,4 @@ await OBR.broadcast.sendMessage("io.github.rin-okay.motif-v2/effects", {
 }, { destination: "ALL" });
 ```
 
-The built-in music IDs are `stillwater`, `lantern-lane`, and `iron-pulse`. The built-in sound effect IDs are `silver-bell`, `low-knock`, and `soft-sweep`. Custom IDs are shown in the GM library. A connected GM with Motif handles shared playback. Overhead Chat can send this broadcast alongside its existing Embers call.
+The built-in music IDs are `stillwater`, `lantern-lane`, `iron-pulse`, and `lantern-mist`. The built-in sound effect IDs are `silver-bell`, `low-knock`, `soft-sweep`, and `fireball-explosion`. Lantern Mist is a 12-second ambient loop. Fireball Explosion is a short combat cue. Custom IDs are shown in the GM library. A connected GM with Motif handles shared playback. Overhead Chat can send this broadcast alongside its existing Embers call.

@@ -1,4 +1,4 @@
-import { hitSoundCues, playCombatSounds } from "./motif-cues.js?v=3.2.8";
+import { hitSoundCues, playCombatSounds } from "./motif-cues.js?v=3.2.9";
 import { isProjectileToken } from "./projectile-collision.js?v=2.6.13";
 import { skillConnections } from "./skills.js?v=3.1.0";
 import { validMeleeDamage } from "./melee-damage.js?v=3.1.0";
