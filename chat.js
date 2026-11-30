@@ -1,4 +1,4 @@
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.2.10";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.2.12";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, SPEECH,
@@ -8,15 +8,15 @@ import {
 import {
   openSessionChannel, savedAvatar, saveAvatar, savedAvatarSlots, savedAvatarMode, savedQuickbarSlots,
   savedAppearance, saveAppearance,
-} from "./session.js?v=2.9.16";
+} from "./session.js?v=3.2.12";
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=2.7.9";
 import { setupDiscordPanel } from "./discord-panel.js?v=3.2.3";
-import { damageNotation, openCombatLog, saveNotation, toggleCombatLog } from "./combat-log.js?v=3.2.11";
+import { damageNotation, openCombatLog, saveNotation, toggleCombatLog } from "./combat-log.js?v=3.2.12";
 import { aimsAtLocation, artworkFacingAngle, MAX_CAST_LEVEL, SKILLS, turnToHeading } from "./skills.js?v=3.1.0";
 import { ABILITIES, readTokenStats } from "./stats.js?v=3.1.0";
-import { setupAvatarPanel } from "./avatar-panel.js?v=3.1.0";
-import { setupSkillPanel } from "./skill-panel.js?v=3.2.11";
+import { setupAvatarPanel } from "./avatar-panel.js?v=3.2.12";
+import { setupSkillPanel } from "./skill-panel.js?v=3.2.12";
 import { setupStatsEditor } from "./stats-panel.js?v=3.1.0";
 import { EMOTE } from "./emotes.js?v=2.7.21";
 import { setupTargeting } from "./targeting.js?v=2.11.15";
@@ -28,7 +28,7 @@ import { rollSpans, validateRollSpans } from "./dice.js";
 import { rollWithRumble } from "./rumble.js?v=3.1.0";
 import { rollWithNativeDice } from "./native-dice.js";
 import { hotbarHorizontalPosition, hotbarOrientation, hotbarShowsLabels, hotbarVerticalPosition, hotbarVerticalRange, sendHotbarCommand,
-  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.2.11";
+  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.2.12";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.2.11";
 import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.2.11";
 
@@ -63,6 +63,7 @@ if (combatWindow) {
 
 let avatar = null;
 let selectedAvatarId = null;
+let updateQuickbarToken;
 let observedToken = null;
 let avatarState = "";
 let playerRole;
@@ -317,6 +318,7 @@ async function refresh() {
     observedToken = observed ?? null;
     speaker.textContent = token ? `Speaking as ${token.name || "Character"}` : "Pick an avatar";
     status.textContent = hint;
+    updateQuickbarToken?.(avatar);
     skillPanel?.refresh(avatar);
     showPlayerStats?.(avatar);
     updateControls();
@@ -341,6 +343,7 @@ async function refresh() {
       return;
     }
     avatar = null;
+    updateQuickbarToken?.(null);
     skillPanel?.refresh(null);
     showPlayerStats?.();
     speaker.textContent = "Pick an avatar";
@@ -591,7 +594,7 @@ function usesTalkSlots(key) {
 function useAvatarSlot(mode, key) {
   const index = slotIndex(key);
   const talking = usesTalkSlots(key);
-  const quickbar = talking ? undefined : savedQuickbarSlots()[index];
+  const quickbar = talking ? undefined : savedQuickbarSlots(avatar)[index];
   if (quickbar?.kind === "spell" || quickbar?.kind === "emote") {
     mode.slotTap = undefined;
     if (!mode.switching && mode.actions.length < 4) {
@@ -732,7 +735,7 @@ function handleSpellLevelKey(event) {
 function boundSkill(action) {
   if (action?.skill) return action.skill;
   if (action?.digit && !usesTalkSlots(action.digit)) {
-    const slot = savedQuickbarSlots()[slotIndex(action.digit)];
+    const slot = savedQuickbarSlots(avatar)[slotIndex(action.digit)];
     if (slot?.kind === "spell") return slot.skill;
   }
 }
@@ -1272,7 +1275,8 @@ function setupSettings() {
   const tutorialPanel = document.querySelector("#tutorial-panel");
   const tutorialButton = document.querySelector("#open-tutorial");
   const doneButton = document.querySelector("#tutorial-done");
-  const { refresh: updateAvatarPanel, showSpells } = setupAvatarPanel(avatarPanel, openPanelDialog);
+  const { refresh: updateAvatarPanel, showSpells, setQuickbarToken } = setupAvatarPanel(avatarPanel, openPanelDialog);
+  updateQuickbarToken = setQuickbarToken;
   refreshAvatarPanel = (items) => updateAvatarPanel(items, playerRole);
   skillPanel = setupSkillPanel(OBR, () => avatar, showSpells, (text) => sendChatNotice?.(text), updateMoveModeLabel);
   const loadoutTab = document.querySelector("#skill-loadout-tab");
@@ -1590,7 +1594,11 @@ OBR.onReady(() => {
       observedToken = next;
       showPlayerStats?.();
       void refresh();
-    } else if (avatar?.id === next?.id) {
+    } else if (next && avatar?.id === next.id) {
+      avatar = next;
+      observedToken = next;
+      updateQuickbarToken?.(next);
+      skillPanel?.refresh(next);
       showPlayerStats?.(next);
     }
   });

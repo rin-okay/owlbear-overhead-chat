@@ -31,7 +31,9 @@ With an Owlbear scene open, use F1 or the Focus Overhead Chat toolbar icon to op
 
 In the person tab, open **avatar** to crop an Owlbear attachment into a 256×256 circular PNG. Zoom and drag the image, choose a border color, then save it to Characters through the Owlbear upload picker. Use **choose character** and **make this my avatar** to select a Characters asset. The tool reuses a matching token you own in the scene or places one at the center of your view.
 
-The **quickbar** subtab saves nine artwork slots for this room in your browser. In **change to**, choose artwork from Owlbear’s Characters assets and press **1–9** in move mode to apply it. If Owlbear can’t open the Characters picker, choose the artwork from a character token you own in the open scene. You can remove the source token after saving the slot. The GM also has nine **talk as** slots for switching to visible, unlocked character tokens. Tap the same number twice quickly to apply the slot and return to typing.
+The **quickbar** subtab saves artwork, emotes, and granted spells on the selected avatar token. Each token has its own slots. To bring over a quickbar saved in this browser, select the intended avatar, then open **Preview saved browser quickbar** and copy the layout to that token. The old browser record is retained. The GM’s **talk as** slots and keyboard bindings remain browser preferences.
+
+When a GM opens a scene, existing assignments, teams, and spell parameters in that browser are copied onto their matching character tokens. Each player’s previously equipped weapons and facing are copied when they use the matching avatar. Shared catalogs stay in browser storage. Existing token stats and Motif listener settings keep their original metadata keys.
 
 The GM can turn on **habbo hotel mode** in the **gm** tab for pixel-style bubbles. They rise from the spot where each message was spoken, stack above newer bubbles, and disappear after roughly six lines of travel. Set **bubble scale** to resize new bubbles and scale the distance they rise per step. The room default is 2×.
 

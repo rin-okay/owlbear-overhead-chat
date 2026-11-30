@@ -1,3 +1,4 @@
+import { isCharacter, migrateTokenGrants, tokenGrants, tokenProfile, withTokenGrants } from "./token-profile.js";
 import { reachableTargets, targetGeometry } from "./target-cycle.js?v=3.1.0";
 import { addHeartEffects } from "./heart-spells.js?v=3.2.8";
 import { setupBless } from "./bless.js?v=3.2.3";
@@ -70,8 +71,44 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
   const toggleSleep = setupSleep(obr, buildImage);
   const lastCast = new Map();
   let sceneVersion = 0;
-  obr.scene.onReadyChange(() => { sceneVersion++; lastCast.clear(); });
+  const migrating = new Set();
+  const failed = new Set();
+  async function migrate(items) {
+    const version = sceneVersion;
+    const legacy = readSkills(obr, "gm");
+    const candidates = (items ?? await obr.scene.items.getItems(isCharacter)).filter((item) =>
+      isCharacter(item) && !migrating.has(item.id) && !failed.has(item.id) &&
+      tokenProfile(item).grants === undefined && Object.keys(tokenGrants(legacy, item.id)).length > 0);
+    if (!candidates.length || version !== sceneVersion || !await obr.scene.isReady()) return;
+    const { self, gm } = await skillConnections(obr);
+    if (self.role !== "GM" || self.connectionId !== gm?.connectionId) return;
+    for (const item of candidates) {
+      if (version !== sceneVersion) return;
+      if (migrating.has(item.id) || failed.has(item.id)) continue;
+      const pending = migrateTokenGrants(obr, item, legacy, () => version === sceneVersion);
+      if (!pending) continue;
+      migrating.add(item.id);
+      try {
+        await pending;
+      } catch (error) {
+        if (version === sceneVersion) failed.add(item.id);
+        console.error("Couldn’t migrate Overhead Chat assignments for", item.name || item.id, error);
+      } finally {
+        migrating.delete(item.id);
+      }
+    }
+  }
+  const migrateScene = (items) => { void migrate(items).catch(console.error); };
+  obr.scene.onReadyChange((ready) => {
+    sceneVersion++;
+    lastCast.clear();
+    failed.clear();
+    if (ready) migrateScene();
+  });
+  obr.scene.items.onChange(migrateScene);
+  migrateScene();
   obr.party.onChange((players) => {
+    migrateScene();
     for (const id of lastCast.keys()) {
       if (id !== obr.player.id && !players.some((player) => player.id === id)) lastCast.delete(id);
     }
@@ -111,7 +148,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           customSkills: Object.fromEntries(skills.filter((id) => CUSTOM_ID.test(id)).map((id) => [id, config.catalog[id]])),
         };
       };
-      const config = readSkills(obr, "gm");
+      const config = withTokenGrants(readSkills(obr, "gm"), [token]);
       const result = getLoadout(config);
       if (data.type === "list") {
         await answer(result);
@@ -236,7 +273,9 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         geometry,
       ]);
       if (version !== sceneVersion || currentRole !== "GM") return;
-      const latest = readSkills(obr, "gm");
+      const [latestToken] = await obr.scene.items.getItems([token.id]);
+      if (version !== sceneVersion || !canSpeak(sender, latestToken, permissions) || latestToken.locked) return;
+      const latest = withTokenGrants(readSkills(obr, "gm"), [latestToken, ...((obstacles ?? []).flat())]);
       const latestLoadout = getLoadout(latest);
       if (!latestLoadout.skills.includes(data.skill)) {
         await answer({ ...latestLoadout, error: "This avatar no longer has that skill." });

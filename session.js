@@ -1,6 +1,7 @@
 import OBR from "./obr.js";
 import { normalizeAppearance } from "./appearance.js?v=2.7.9";
 import { parseEmote } from "./emotes.js?v=2.7.21";
+import { tokenProfile, updateTokenProfile } from "./token-profile.js";
 import { AVATAR } from "./rules.js";
 
 function avatarKey() {
@@ -26,13 +27,11 @@ export function saveAvatar(tokenId) {
 
 let avatarSlots;
 let avatarMode;
-let quickbarSlots;
 
 window.addEventListener("storage", (event) => {
   const key = avatarKey();
   if (event.key === key + ":slots") avatarSlots = undefined;
   if (event.key === key + ":mode") avatarMode = undefined;
-  if (event.key === key + ":quickbar") quickbarSlots = undefined;
 });
 
 export function savedAvatarSlots() {
@@ -90,28 +89,43 @@ function normalizeQuickbar(slot) {
   return null;
 }
 
-export function savedQuickbarSlots() {
-  if (quickbarSlots) return quickbarSlots;
-  let stored;
-  let legacy;
-  try {
-    stored = JSON.parse(localStorage.getItem(avatarKey() + ":quickbar"));
-    if (!Array.isArray(stored)) legacy = JSON.parse(localStorage.getItem(avatarKey() + ":art"));
-  } catch {}
-  quickbarSlots = Array.from({ length: 10 }, (_, index) => {
+function normalizedSlots(stored) {
+  return Array.from({ length: 10 }, (_, index) => {
     if (index === 9 && stored?.[index] === undefined) return { kind: "spell", skill: "sleep" };
-    return normalizeQuickbar(legacy ? { kind: "avatar", artwork: legacy[index] } : stored?.[index]);
+    return normalizeQuickbar(stored?.[index]);
   });
-  return quickbarSlots;
 }
 
-export function saveQuickbarSlot(index, value) {
+export function savedQuickbarSlots(token) {
+  return normalizedSlots(tokenProfile(token).quickbar);
+}
+
+export function legacyQuickbarSlots() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(avatarKey() + ":quickbar"));
+    const artwork = Array.isArray(saved) ? null : JSON.parse(localStorage.getItem(avatarKey() + ":art"));
+    const slots = Array.isArray(saved) ? saved : artwork?.map?.((value) => ({ kind: "avatar", artwork: value }));
+    if (slots?.some(normalizeQuickbar) || slots?.[9] === null) return normalizedSlots(slots);
+  } catch {
+    // An unreadable legacy record remains available in browser storage.
+  }
+}
+
+export function saveQuickbarSlot(token, index, value, current) {
   const slot = normalizeQuickbar(value);
-  if (value && !slot) return null;
-  const slots = savedQuickbarSlots();
-  slots[index] = slot;
-  try { localStorage.setItem(avatarKey() + ":quickbar", JSON.stringify(slots)); } catch {}
-  return slot;
+  if (value && !slot) throw Error("This image couldn’t be saved. Choose another asset.");
+  return updateTokenProfile(OBR, token.id, { current }, (profile, item) => {
+    const slots = savedQuickbarSlots(item);
+    slots[index] = slot;
+    return { ...profile, quickbar: slots };
+  });
+}
+
+export function importLegacyQuickbar(token, slots, current) {
+  return updateTokenProfile(OBR, token.id, { current }, (profile) => {
+    if (profile.quickbar !== undefined) throw Error("This token already has a quickbar.");
+    return { ...profile, quickbar: slots };
+  });
 }
 
 export async function openSessionChannel() {

@@ -1,7 +1,7 @@
 import OBR from "./obr.js";
 import { CATALOG_BACKUP, TOKEN_BACKUP, catalogSnapshot, importCatalog, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.2.8";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.2.2";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.2.8";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.2.12";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.1.0";
 import { weaponDefinition } from "./melee-damage.js?v=3.1.0";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
@@ -10,14 +10,14 @@ import {
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons, friendlyFireMode,
   readSkills, skillConnections, spellParameter, tokenTeams, validSpellParameter, weaponNames, writeSkills,
 } from "./skills.js?v=3.1.0";
-import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=3.1.0";
+import { ABILITIES, TOKEN_STATS, readTokenStats } from "./stats.js?v=3.1.0";
+import { isCharacter, TOKEN_PROFILE, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js";
 import { setupStatsEditor } from "./stats-panel.js?v=3.1.0";
 
 const labels = { spell: "Spell", weapon: "Weapon", "ranged-weapon": "Ranged weapon", skill: "Skill", ability: "Special ability" };
 const parameterFields = ["parameter", "targetLimit"];
 const catalogFields = { spell: "spellsByToken", weapon: "weaponsByToken", "ranged-weapon": "rangedWeaponsByToken",
   skill: "customSkillsByToken", ability: "customSkillsByToken" };
-const isCharacter = (item) => item?.type === "IMAGE" && item.layer === "CHARACTER";
 const byId = (id) => document.getElementById(id);
 const make = (tag, text, className) => {
   const element = document.createElement(tag);
@@ -204,6 +204,14 @@ function initialize(obr) {
     showStats(tokens.get(token.value), allowed);
     for (const input of customize.elements) input.disabled = saving || !allowed;
     byId("token-backup").hidden = !allowed || !token.value;
+    const storage = byId("assignment-storage");
+    if (storage) {
+      const selected = tokens.get(token.value);
+      const stored = tokenProfile(selected).grants !== undefined;
+      const legacy = selected && Object.keys(tokenGrants(config, selected.id)).length > 0;
+      storage.textContent = stored ? "Assignments are stored on this token."
+        : legacy ? "Assignments are still using the saved browser copy." : "No saved assignments for this token.";
+    }
     for (const id of ["export-catalog", "import-catalog", "export-token", "import-token"]) byId(id).disabled = !allowed || saving;
     renderResults();
   }
@@ -525,7 +533,7 @@ function initialize(obr) {
     }, message: name + " saved." });
   });
 
-  async function save(change, { tokenRequired = false, beforeWrite, after, message = "Saved." } = {}) {
+  async function save(change, { tokenRequired = false, restoredStats, after, message = "Saved." } = {}) {
     if (saving || !allowed) return;
     const id = token.value;
     const version = scene;
@@ -539,17 +547,42 @@ function initialize(obr) {
       const [item] = tokenRequired && id ? await obr.scene.items.getItems([id]) : [];
       if (tokenRequired && !isCharacter(item)) throw Error("Choose a character in the open scene.");
       if (!current()) throw Error("The scene or your GM access changed.");
-      const next = readSkills(obr, "gm");
+      const legacy = readSkills(obr, "gm");
+      const next = withTokenGrants(legacy, item ? [item] : []);
       const grant = change(next, id);
-      const undo = beforeWrite ? await beforeWrite(item, current) : undefined;
-      try {
+      if (item) {
+        const grants = tokenGrants(next, id);
+        const expected = JSON.stringify(tokenProfile(item).grants);
+        const stats = restoredStats?.();
+        const expectedStats = JSON.stringify(item.metadata[TOKEN_STATS]);
+        const catalogChanged = next.catalog !== legacy.catalog;
+        const global = catalogChanged ? { ...legacy, catalog: next.catalog } : legacy;
+        if (catalogChanged) writeSkills(obr, "gm", global);
+        try {
+          await updateTokenProfile(obr, id, { gm: true, current }, (profile, latest) => {
+            if (JSON.stringify(profile.grants) !== expected ||
+                stats && JSON.stringify(latest.metadata[TOKEN_STATS]) !== expectedStats) {
+              throw Error("The token changed. Review its current assignments and try again.");
+            }
+            if (stats) latest.metadata[TOKEN_STATS] = stats;
+            return { ...profile, grants };
+          });
+        } catch (error) {
+          if (catalogChanged && JSON.stringify(readSkills(obr, "gm")) === JSON.stringify(global)) {
+            writeSkills(obr, "gm", legacy);
+          }
+          throw error;
+        }
+        const latest = tokens.get(id) ?? item;
+        tokens.set(id, { ...latest, metadata: {
+          ...latest.metadata, [TOKEN_PROFILE]: { ...tokenProfile(latest), grants },
+          ...(stats ? { [TOKEN_STATS]: stats } : {}),
+        } });
+      } else {
         if (!current()) throw Error("The scene or your GM access changed.");
         writeSkills(obr, "gm", next);
-      } catch (error) {
-        if (undo) await undo().catch(console.error);
-        throw error;
       }
-      config = next;
+      config = withTokenGrants(item ? readSkills(obr, "gm") : next, tokens.values());
       after?.();
       await obr.broadcast.sendMessage(SKILL_CHANGED, grant?.id ? { grant } : {}, { destination: "ALL" }).catch(console.error);
       feedback.textContent = message;
@@ -567,7 +600,7 @@ function initialize(obr) {
     byId("export-" + kind).addEventListener("click", () => {
       if (!allowed || saving) return;
       try {
-        const source = readSkills(obr, "gm");
+        const source = config;
         if (isToken) {
           const item = tokens.get(token.value);
           if (!item) throw Error("Choose a token to export.");
@@ -598,19 +631,7 @@ function initialize(obr) {
           else importCatalog(next, data);
         }, {
           tokenRequired: isToken,
-          beforeWrite: isToken ? async (item, current) => {
-            const previous = item.metadata[TOKEN_STATS];
-            await writeTokenStats(obr, item.id, stats.scores, {
-              gm: true, ...stats, expected: JSON.stringify(readTokenStats(item)), current,
-            });
-            const restored = JSON.stringify(stats);
-            return () => obr.scene.items.updateItems([item.id], ([latest]) => {
-              if (current() && JSON.stringify(latest?.metadata[TOKEN_STATS]) === restored) {
-                if (previous === undefined) delete latest.metadata[TOKEN_STATS];
-                else latest.metadata[TOKEN_STATS] = previous;
-              }
-            });
-          } : undefined,
+          restoredStats: isToken ? () => stats : undefined,
           after: () => { if (isToken) hideCustomization(); else startDefinition(); },
           message: isToken ? "Token stats and assignments imported." : "Catalog imported.",
         });
@@ -717,7 +738,7 @@ function initialize(obr) {
       const resumeToken = state && (!state.token || items.some(({ id }) => id === state.token));
       const selected = firstLoad ? (resumeToken ? state.token : fallback) : token.value;
       firstLoad = false;
-      config = readSkills(obr, "gm");
+      config = withTokenGrants(readSkills(obr, "gm"), items);
       tokens = new Map(items.sort((a, b) => (a.name || "").localeCompare(b.name || "")).map((item) => [item.id, item]));
       const options = [...tokens.values()].map(({ id, name }) => [id, name || "Unnamed character"]);
       const nextRoster = JSON.stringify(options);
@@ -761,7 +782,16 @@ function initialize(obr) {
     if (rosterChanged) reload();
     else {
       tokens = new Map(characters.map((item) => [item.id, item]));
-      showStats(tokens.get(token.value), allowed);
+      const before = JSON.stringify(config);
+      config = withTokenGrants(readSkills(obr, "gm"), characters);
+      if (JSON.stringify(config) !== before) render();
+      else {
+        showStats(tokens.get(token.value), allowed);
+        const storage = byId("assignment-storage");
+        if (storage && tokenProfile(tokens.get(token.value)).grants !== undefined) {
+          storage.textContent = "Assignments are stored on this token.";
+        }
+      }
     }
   });
   startDefinition();

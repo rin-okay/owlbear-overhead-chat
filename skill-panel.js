@@ -1,3 +1,4 @@
+import { migrateTokenEquipment, tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js";
 import {
   KEY_ACTIONS, actionForChord, assignBinding, bindingLabel, bindingStorageKey,
   eventChord, keyboardProfile, keyIdentity, writeKeyboard,
@@ -7,7 +8,7 @@ import { spellDamageFormula } from "./spell-damage.js?v=2.9.13";
 import { readTokenStats } from "./stats.js?v=3.1.0";
 import {
   DEFAULT_WEAPON, FACINGS, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, WEAPONS,
-  aimsAtLocation, readSkills, rememberCustomSkills, skillConnections, syncClientSkills, writeSkills,
+  aimsAtLocation, readSkills, rememberCustomSkills, skillConnections, syncClientSkills,
 } from "./skills.js?v=3.1.0";
 
 function characterLabel(token) {
@@ -15,7 +16,7 @@ function characterLabel(token) {
 }
 
 function facingFor(settings, token) {
-  const facing = settings.facings?.[token?.image?.url];
+  const facing = tokenEquipment(settings, token).facing;
   return FACINGS.some(([angle]) => angle === facing) ? facing : 0;
 }
 
@@ -34,7 +35,8 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
   let capture;
   let capturedKey;
   const pending = new Map();
-  let preferences = readSkills(obr, "player");
+  const preferences = readSkills(obr, "player");
+  const migrations = new Set();
   let avatar;
   let available = [];
   let weapons = [];
@@ -45,13 +47,13 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
   let listRevision = 0;
 
   function selectedWeapon(tokenId) {
-    const selected = preferences.weaponsByToken?.[tokenId];
+    const selected = tokenEquipment(preferences, avatar).weapon;
     return tokenId === avatar?.id && weapons.includes(selected) ? selected : DEFAULT_WEAPON;
   }
 
   function selectedRangedWeapon(tokenId) {
     if (tokenId !== avatar?.id) return;
-    const selected = preferences.rangedWeaponsByToken?.[tokenId];
+    const selected = tokenEquipment(preferences, avatar).rangedWeapon;
     return rangedWeapons.includes(selected) ? selected : rangedWeapons[0];
   }
 
@@ -187,29 +189,30 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
 
   for (const [angle, label] of FACINGS) facing.add(new Option(label, angle));
   facing.addEventListener("change", () => {
-    const url = avatar?.image?.url;
-    if (!url) return;
-    savePreferences({ ...preferences, facings: { ...preferences.facings, [url]: Number(facing.value) } });
+    if (avatar?.image?.url) void saveEquipment({ facing: Number(facing.value) });
   });
   weapon.addEventListener("change", () => {
-    if (!avatar || !weapons.includes(weapon.value)) return;
-    savePreferences({ ...preferences, weaponsByToken: { ...preferences.weaponsByToken, [avatar.id]: weapon.value } });
+    if (avatar && weapons.includes(weapon.value)) void saveEquipment({ weapon: weapon.value });
   });
   rangedWeapon.addEventListener("change", () => {
-    if (!avatar || !rangedWeapons.includes(rangedWeapon.value)) return;
-    savePreferences({
-      ...preferences, rangedWeaponsByToken: { ...preferences.rangedWeaponsByToken, [avatar.id]: rangedWeapon.value },
-    });
+    if (avatar && rangedWeapons.includes(rangedWeapon.value)) void saveEquipment({ rangedWeapon: rangedWeapon.value });
   });
-  function savePreferences(next) {
+  async function saveEquipment(changes) {
+    const token = avatar;
+    const current = () => avatar?.id === token.id;
     try {
-      writeSkills(obr, "player", next);
-      preferences = next;
-      playerStatus.textContent = enabled ? "" : playerStatus.textContent;
-    } catch {
-      playerStatus.textContent = "Couldn’t save skills settings in this browser.";
+      await updateTokenProfile(obr, token.id, { current }, (profile, item) =>
+        ({ ...profile, equipment: { ...tokenEquipment(preferences, item), ...changes } }));
+      if (current()) {
+        const [updated] = await obr.scene.items.getItems([token.id]);
+        if (current() && updated) { avatar = updated; render(); }
+      }
+    } catch (error) {
+      if (current()) {
+        playerStatus.textContent = error.message || "Couldn’t save this token’s skills settings.";
+        render();
+      }
     }
-    render();
   }
 
   function clearPending(type) {
@@ -279,9 +282,24 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
 
   function refresh(token = getAvatar(), force = false) {
     const changed = token?.id !== avatar?.id || token?.image?.url !== avatar?.image?.url;
-    if (!changed && !force) return;
+    const equipmentChanged = JSON.stringify(tokenProfile(token).equipment) !==
+      JSON.stringify(tokenProfile(avatar).equipment);
+    if (!changed && !force) {
+      avatar = token;
+      if (equipmentChanged) render();
+      return;
+    }
     syncClientSkills(obr);
     avatar = token;
+    if (avatar && !avatar.locked && !migrations.has(avatar.id)) {
+      const id = avatar.id;
+      const migration = migrateTokenEquipment(obr, avatar, preferences, () => avatar?.id === id);
+      if (migration) {
+        migrations.add(id);
+        void migration.catch((error) => console.error("Couldn’t migrate token equipment", error))
+          .finally(() => migrations.delete(id));
+      }
+    }
     const revision = ++listRevision;
     clearPending("list");
     if (changed) {
