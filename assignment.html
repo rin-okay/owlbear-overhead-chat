@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
   <link rel="stylesheet" href="./assignment.css?v=3.4.2">
-  <script type="module" src="./assignment.js?v=3.5.0"></script>
+  <script type="module" src="./assignment.js?v=3.5.1"></script>
 </head>
 <body>
 <main>
@@ -41,6 +41,7 @@
             </fieldset>
           </div>
           <p id="empty" hidden>No matching entries.</p>
+          <p id="missing-grant-definitions" class="campaign-note" role="status" hidden></p>
           <ul id="results" aria-label="Available grants" tabindex="0"></ul>
         </div>
         <aside aria-label="Grant options">
@@ -224,6 +225,8 @@
           <button type="button" id="hosting-sync" hidden>Sync from host</button>
           <button type="button" id="hosting-claim" hidden>Claim hosting</button>
           <button type="button" id="hosting-reclaim" hidden>Reclaim hosting</button>
+          <button type="button" id="hosting-combat-offer" hidden>Send combat data to host</button>
+          <button type="button" id="hosting-combat-accept" hidden>Review combat data</button>
           <button type="button" id="hosting-recovery" hidden>Restore pre-handoff copy</button>
         </div>
         <dialog id="hosting-confirm">

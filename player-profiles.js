@@ -1,4 +1,4 @@
-import { sendHotbarCommand } from "./hotbar.js?v=3.5.0";
+import { sendHotbarCommand } from "./hotbar.js?v=3.5.1";
 import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=3.2.15";
 import { readSkills, skillConnections } from "./skills.js?v=3.5.0";
 import { KEYBOARD_LAYOUTS, legacyOverrides } from "./key-bindings.js?v=3.5.0";

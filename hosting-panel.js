@@ -1,6 +1,7 @@
-import { hostData, hostingRecovery, savedHostSync, summarizeHostData } from "./hosting-data.js?v=3.5.0";
+import { callHost } from "./hosting-rpc.js?v=3.5.0";
+import { hostData, hostingRecovery, savedCombatOffer, savedCombatSync, savedHostSync, summarizeHostData } from "./hosting-data.js?v=3.5.1";
 import { claimAvailable, HOSTING } from "./hosting-state.js?v=3.5.0";
-import { claimHosting, reclaimHosting, restoreHandoffCopy, syncHostingData } from "./hosting.js?v=3.5.0";
+import { claimHosting, reclaimHosting, restoreHandoffCopy, syncHostingData } from "./hosting.js?v=3.5.1";
 import { skillConnections } from "./skills.js?v=3.5.0";
 
 const fields = { catalog: "definitions", spellSounds: "spell sounds", profiles: "profiles", characters: "characters",
@@ -19,6 +20,8 @@ export function setupHostingPanel(obr, byId, { autoReclaim = false } = {}) {
   const claim = byId("hosting-claim");
   const reclaim = byId("hosting-reclaim");
   const recovery = byId("hosting-recovery");
+  const offerCombat = byId("hosting-combat-offer");
+  const acceptCombat = byId("hosting-combat-accept");
   const dialog = byId("hosting-confirm");
   const title = byId("hosting-confirm-title");
   const details = byId("hosting-confirm-text");
@@ -52,8 +55,12 @@ export function setupHostingPanel(obr, byId, { autoReclaim = false } = {}) {
       return row;
     }));
     const saved = savedHostSync(obr);
-    syncStatus.textContent = saved ? "Last sync on this browser " + new Date(saved.data.savedAt).toLocaleString() +
-      " · " + describe(saved.data) : "This browser has no synced campaign copy.";
+    const combat = savedCombatSync(obr);
+    const parts = [];
+    if (saved) parts.push("Campaign sync " + new Date(saved.data.savedAt).toLocaleString() + " · " + describe(saved.data));
+    if (combat) parts.push("Combat sync " + new Date(combat.savedAt).toLocaleString() +
+      " · " + Object.keys(combat.catalog.catalog).length + " definitions");
+    syncStatus.textContent = parts.join(" · ") || "This browser has no synced campaign copy.";
     const current = gm?.connectionId === self.connectionId;
     const pending = !gm && !claimAvailable(hosting);
     if (pending && !busy) status.textContent = "Waiting for the previous host’s connection to expire.";
@@ -61,8 +68,11 @@ export function setupHostingPanel(obr, byId, { autoReclaim = false } = {}) {
     sync.hidden = self.role !== "GM" || current || !hosting || !gm;
     claim.hidden = self.role !== "GM" || Boolean(gm) || pending;
     reclaim.hidden = self.role !== "GM" || !gm || gm.id === self.id || primary !== self.id;
+    const offer = savedCombatOffer(obr);
     recovery.hidden = !current || !hostingRecovery(obr);
-    for (const button of [sync, claim, reclaim, recovery]) button.disabled = busy;
+    offerCombat.hidden = reclaim.hidden;
+    acceptCombat.hidden = !current || !offer || offer.term !== hosting?.term;
+    for (const button of [sync, claim, reclaim, recovery, offerCombat, acceptCombat]) button.disabled = busy;
     if (autoReclaim && !reclaim.hidden && !busy) {
       autoReclaim = false;
       reclaim.click();
@@ -94,16 +104,22 @@ export function setupHostingPanel(obr, byId, { autoReclaim = false } = {}) {
     await syncHostingData(obr);
     status.textContent = "Campaign copy saved in this browser.";
   }));
-  claim.addEventListener("click", () => {
+  claim.addEventListener("click", () => void run(async () => {
+    const { hosting } = await skillConnections(obr);
     const snapshot = savedHostSync(obr);
+    const combat = savedCombatSync(obr);
+    const combatAvailable = Boolean(combat && combat.from === hosting?.host);
     const summary = snapshot ? "Your last sync was " + new Date(snapshot.data.savedAt).toLocaleString() + ". " + describe(snapshot.data) + "." :
+      combatAvailable ? "Combat data was synced on " + new Date(combat.savedAt).toLocaleString() +
+        ". This copy includes the catalog and combat settings. Character libraries and player profiles require a campaign sync." :
       "No campaign copy is available. Existing scene tokens stay in place. Saved character placement and custom combat settings may be unavailable.";
-    confirm("Claim hosting?", summary, snapshot ? "Claim using synced data" : "Claim with this browser’s data",
-      snapshot ? "Use this browser’s own data" : undefined, "Cancel", async first => {
-        await claimHosting(obr, { currentData: Boolean(snapshot) && first });
+    const synced = snapshot ? "Claim using synced data" : combatAvailable ? "Claim using synced combat data" : null;
+    confirm("Claim hosting?", summary, synced ?? "Claim with this browser’s data",
+      synced ? "Use this browser’s own data" : undefined, "Cancel", async first => {
+        await claimHosting(obr, { currentData: Boolean(snapshot) && first, combatData: !snapshot && combatAvailable && first });
         status.textContent = "You are hosting this room.";
       });
-  });
+  }));
   reclaim.addEventListener("click", () => void run(async () => {
     const snapshot = await syncHostingData(obr);
     const own = hostData(obr);
@@ -114,6 +130,23 @@ export function setupHostingPanel(obr, byId, { autoReclaim = false } = {}) {
       status.textContent = "You reclaimed hosting.";
     });
   }));
+  offerCombat.addEventListener("click", () => void run(async () => {
+    const { catalog } = hostData(obr);
+    await callHost(obr, "offer-combat", { catalog });
+    status.textContent = "Combat data sent for the current host to review.";
+  }));
+  acceptCombat.addEventListener("click", () => {
+    const offer = savedCombatOffer(obr);
+    if (!offer) return;
+    const count = Object.keys(offer.catalog.catalog).length;
+    confirm("Recover missing combat data?", (offer.name || "The primary GM") + " sent " + count +
+      " catalog definitions plus their spell sounds and settings. Recovering adds missing entries and keeps the current host’s existing values.",
+    "Recover missing entries", "Dismiss offer", "Cancel", async accept => {
+      const result = await callHost(obr, "apply-combat-offer", { dismiss: !accept });
+      status.textContent = result ? "Recovered " + result.definitions + " definitions, " + result.spellSounds +
+        " spell sounds, and " + result.settings + " settings." : "Combat offer dismissed.";
+    });
+  });
   recovery.addEventListener("click", () => {
     const copy = hostingRecovery(obr);
     if (!copy) return;

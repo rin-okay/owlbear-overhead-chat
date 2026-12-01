@@ -17,7 +17,7 @@ delete globalThis.window;
 const { claimHosting, reclaimHosting, restoreHandoffCopy, setupHosting, syncHostingData } = await import("../hosting.js");
 const { HOSTING } = await import("../hosting-state.js");
 const { callHost } = await import("../hosting-rpc.js?v=3.5.0");
-const { hostData, hostingRecovery, savedHostSync } = await import("../hosting-data.js?v=3.5.0");
+const { hostData, hostingRecovery, savedCombatOffer, savedCombatSync, savedHostSync } = await import("../hosting-data.js?v=3.5.1");
 const { setupGMActions } = await import("../gm-actions.js");
 const { skillConnections, writeSkills } = await import("../skills.js?v=3.5.0");
 
@@ -189,4 +189,63 @@ test("reclaim with the primary copy preserves the acting host’s copy for recov
   await assert.rejects(co.run(() => restoreHandoffCopy(co.obr)), /Only the active host/);
   await primary.run(() => restoreHandoffCopy(primary.obr));
   assert.equal(primary.run(() => hostData(primary.obr)).catalog.enabled, false);
+});
+
+
+const missingSkill = "custom-00000000-0000-4000-8000-000000000001";
+const existingSkill = "custom-00000000-0000-4000-8000-000000000002";
+const combatDefinition = (name) => ({ name, kind: "skill", uses: "weapon", damageType: "slashing", saveAbility: "dex" });
+
+test("a co-GM can claim with the automatic combat copy and the returning primary can edit the same catalog", async t => {
+  const h = room(t), primary = h.client("a"), co = h.client("b");
+  primary.start();
+  await h.until(() => h.read()?.ready);
+  primary.run(() => writeSkills(primary.obr, "gm", { enabled: true, catalog: { [missingSkill]: combatDefinition("Trip") } }));
+  co.start();
+  await h.until(() => co.run(() => Boolean(savedCombatSync(co.obr))));
+  assert.equal(co.run(() => savedHostSync(co.obr)), null);
+  primary.offline();
+  h.expire();
+  await co.run(() => claimHosting(co.obr, { combatData: true }));
+  primary.onlineAgain();
+  const editor = await primary.run(() => callHost(primary.obr, "edit-view"));
+  assert.equal(editor.config.enabled, true);
+  assert.equal(editor.config.catalog[missingSkill].name, "Trip");
+  await primary.run(() => callHost(primary.obr, "combat", { friendlyFire: "disabled" }));
+  assert.equal(co.run(() => hostData(co.obr)).catalog.friendlyFire, "disabled");
+  assert.equal(h.read().host, co.id);
+});
+
+test("the returning primary can offer missing combat data without replacing co-GM edits or reclaiming", async t => {
+  const h = room(t), primary = h.client("a"), co = h.client("b");
+  primary.start();
+  await h.until(() => h.read()?.ready);
+  primary.run(() => writeSkills(primary.obr, "gm", { enabled: true, friendlyFire: "aoe", catalog: {
+    [missingSkill]: combatDefinition("Trip"), [existingSkill]: combatDefinition("Primary edit"),
+  } }));
+  primary.offline();
+  h.expire();
+  await co.run(() => claimHosting(co.obr));
+  co.run(() => writeSkills(co.obr, "gm", { friendlyFire: "disabled", catalog: { [existingSkill]: combatDefinition("Co-GM edit") } }));
+  co.start();
+  primary.onlineAgain();
+  await primary.run(() => callHost(primary.obr, "offer-combat", { catalog: hostData(primary.obr).catalog }));
+  assert.ok(co.run(() => savedCombatOffer(co.obr)));
+  await assert.rejects(primary.run(() => callHost(primary.obr, "apply-combat-offer")), /Only the current host/);
+  assert.deepEqual(await co.run(() => callHost(co.obr, "apply-combat-offer")), { definitions: 1, spellSounds: 0, settings: 1 });
+  const editor = await primary.run(() => callHost(primary.obr, "edit-view"));
+  assert.equal(editor.config.catalog[missingSkill].name, "Trip");
+  assert.equal(editor.config.catalog[existingSkill].name, "Co-GM edit");
+  assert.equal(editor.config.friendlyFire, "disabled");
+  assert.equal(editor.config.enabled, true);
+  assert.equal(h.read().host, co.id);
+});
+
+test("editing a known grant preserves saved grants with unavailable definitions", async () => {
+  const { updateGrant } = await import("../gm-combat.js");
+  const config = { customSkillsByToken: { t: [missingSkill] }, catalog: { [existingSkill]: combatDefinition("Known") } };
+  updateGrant(config, "t", { id: existingSkill, kind: "skill", name: "Known" }, true);
+  assert.deepEqual(config.customSkillsByToken.t, [missingSkill, existingSkill]);
+  updateGrant(config, "t", { id: existingSkill, kind: "skill", name: "Known" }, false);
+  assert.deepEqual(config.customSkillsByToken.t, [missingSkill]);
 });

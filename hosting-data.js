@@ -101,3 +101,38 @@ export function saveHostingRecovery(obr, data) {
 export function hostingRecovery(obr) {
   try { return read(cacheKey(obr, "recovery")); } catch { return null; }
 }
+
+export function savedCombatSync(obr) {
+  try { return read(cacheKey(obr, "combat-sync")); } catch { return null; }
+}
+
+export function saveCombatSync(obr, snapshot) {
+  localStorage.setItem(cacheKey(obr, "combat-sync"), JSON.stringify(snapshot));
+}
+
+export function savedCombatOffer(obr) {
+  try { return read(cacheKey(obr, "combat-offer")); } catch { return null; }
+}
+
+export function saveCombatOffer(obr, offer) {
+  if (offer) localStorage.setItem(cacheKey(obr, "combat-offer"), JSON.stringify(offer));
+  else localStorage.removeItem(cacheKey(obr, "combat-offer"));
+}
+
+export function validatedCombat(catalog) {
+  const config = {};
+  importCatalog(config, catalog);
+  return config;
+}
+
+export function mergeMissingCombat(obr, catalog) {
+  const incoming = validatedCombat(catalog);
+  const current = readSkills(obr, "gm");
+  const additions = Object.fromEntries(Object.entries(incoming.catalog).filter(([id]) => !Object.hasOwn(current.catalog ?? {}, id)));
+  const sounds = Object.fromEntries(Object.entries(incoming.spellSounds).filter(([id]) => !Object.hasOwn(current.spellSounds ?? {}, id)));
+  const fallback = {};
+  for (const field of ["enabled", "friendlyFire"]) if (!Object.hasOwn(current, field)) fallback[field] = incoming[field];
+  const next = { ...current, ...fallback, catalog: { ...current.catalog, ...additions }, spellSounds: { ...current.spellSounds, ...sounds } };
+  localStorage.setItem(skillsStorageKey(obr, "gm"), JSON.stringify(next));
+  return { definitions: Object.keys(additions).length, spellSounds: Object.keys(sounds).length, settings: Object.keys(fallback).length };
+}

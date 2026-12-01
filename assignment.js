@@ -1,16 +1,16 @@
-import { gmScene } from "./gm-actions.js?v=3.5.0";
-import { setupHostingPanel } from "./hosting-panel.js?v=3.5.0";
+import { gmScene } from "./gm-actions.js?v=3.5.1";
+import { setupHostingPanel } from "./hosting-panel.js?v=3.5.1";
 import { callHost } from "./hosting-rpc.js?v=3.5.0";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
-import { setupTokenLoadout } from "./gm-token-loadout.js?v=3.5.0";
-import { catalogEntries, grantedIds, updateGrant } from "./gm-combat.js?v=3.5.0";
+import { setupTokenLoadout } from "./gm-token-loadout.js?v=3.5.1";
+import { catalogEntries, grantedIds, updateGrant } from "./gm-combat.js?v=3.5.1";
 import { setupCharacterAssignment } from "./character-assignment.js?v=3.5.0";
 import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.5.0";
 import { setupPlayerRoster } from "./profile-roster.js?v=3.5.0";
 import OBR from "./obr.js";
 import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.5.0";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.5.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.5.0";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.5.1";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.1.0";
 import { weaponDefinition } from "./melee-damage.js?v=3.5.0";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
@@ -245,7 +245,15 @@ function initialize(obr) {
     const scroll = results.scrollTop;
     const filter = filters.find((input) => input.checked).value;
     const words = search.value.trim().toLowerCase().split(/\s+/);
-    const entries = catalogEntries(config)
+    const catalog = catalogEntries(config);
+    const known = new Set(catalog.map(({ id }) => id));
+    const grants = tokenGrants(config, token.value);
+    const missing = new Set([...(grants.skills ?? []), ...(grants.weapons ?? []), ...(grants.rangedWeapons ?? [])]
+      .filter(id => !known.has(id)));
+    const notice = byId("missing-grant-definitions");
+    notice.hidden = !missing.size;
+    notice.textContent = missing.size ? missing.size + " saved grants are missing definitions in the current host’s catalog. Check Data for recovery." : "";
+    const entries = catalog
       .filter(({ id, kind, category = kind, name }) => (!filter || filter === category || filter === "skill" && kind === "ability") &&
         words.every((word) => [name, labels[category], id].join(" ").toLowerCase().includes(word)))
       .sort((left, right) => left.name.localeCompare(right.name) || left.kind.localeCompare(right.kind));
@@ -765,9 +773,13 @@ function initialize(obr) {
         return;
       }
       const state = firstLoad ? recalled() : undefined;
+      let cannotReachHost = false;
       const [items, selection, editView] = await Promise.all([
         obr.scene.items.getItems(isCharacter), firstLoad && !tokenInput ? obr.player.getSelection() : [],
-        hosting ? callHost(obr, "edit-view") : undefined,
+        hosting ? callHost(obr, "edit-view").catch(error => {
+          cannotReachHost = !isHost;
+          console.error(error);
+        }) : undefined,
       ]);
       if (requested !== revision) return;
       const fallback = tokenInput || (selection?.length === 1 ? selection[0] : "");
@@ -775,6 +787,11 @@ function initialize(obr) {
       const selected = firstLoad ? (resumeToken ? state.token : fallback) : token.value;
       firstLoad = false;
       hostEditor = editView;
+      if (cannotReachHost) {
+        allowed = false;
+        byId("access").hidden = false;
+        byId("access").textContent = "The current host’s assignment service didn’t respond. Check Data for the active host.";
+      }
       config = withTokenGrants(isHost ? readSkills(obr, "gm") : editView?.config ?? {}, items);
       tokens = new Map(items.sort((a, b) => (a.name || "").localeCompare(b.name || "")).map((item) => [item.id, item]));
       const options = [...tokens.values()].map(({ id, name }) => [id, name || "Unnamed character"]);

@@ -28,11 +28,12 @@ export function grantedIds(config, kind, token) {
 }
 
 export function updateGrant(config, token, entry, grant, parameters) {
-  const ids = new Set(grantedIds(config, entry.kind, token));
+  const field = catalogFields[entry.kind];
+  const stored = config[field]?.[token];
+  const ids = new Set(Array.isArray(stored) ? stored.filter(id => typeof id === "string") : []);
   const added = grant && !ids.has(entry.id);
   if (grant) ids.add(entry.id);
   else ids.delete(entry.id);
-  const field = catalogFields[entry.kind];
   config[field] = { ...config[field], [token]: [...ids].filter((id) => id !== DEFAULT_WEAPON) };
   if (entry.fields?.length && (parameters || !grant)) {
     const tokenParameters = { ...config.spellParametersByToken?.[token] };
