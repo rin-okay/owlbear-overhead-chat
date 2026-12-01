@@ -1,8 +1,8 @@
-import { DAMAGE_TYPES, parseDamageDice } from "./combat-catalog.js?v=3.1.0";
-import { catalogEntries, updateGrant } from "./gm-combat.js?v=3.5.2";
-import { weaponDefinition } from "./melee-damage.js?v=3.5.2";
-import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=3.5.2";
-import { ABILITIES, abilityModifier, readTokenStats, validAbilityScore } from "./stats.js?v=3.1.0";
+import { DAMAGE_TYPES, parseDamageDice } from "./combat-catalog.js?v=3.6.0";
+import { catalogEntries, updateGrant } from "./gm-combat.js?v=3.6.0";
+import { weaponDefinition } from "./melee-damage.js?v=3.6.0";
+import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=3.6.0";
+import { ABILITIES, abilityModifier, readTokenStats, validAbilityScore, validAbilitySave } from "./stats.js?v=3.6.0";
 
 const abilities = Object.keys(ABILITIES);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -19,6 +19,10 @@ export function readChronicle(text) {
   const scores = Object.fromEntries(abilities.flatMap((key, i) => {
     const value = integer(sheet[9 + i]);
     return validAbilityScore(value) ? [[key, value]] : [];
+  }));
+  const saves = Object.fromEntries(abilities.flatMap((key, i) => {
+    const value = integer(sheet[15 + i]);
+    return validAbilitySave(value) ? [[key, value]] : [];
   }));
   const level = integer(sheet[2]);
   const ac = integer(sheet[3]);
@@ -49,10 +53,10 @@ export function readChronicle(text) {
       try { parseDamageDice(formula[1]); dice = formula[1]; } catch { /* Leave unsupported dice for review. */ }
     }
     const attack = (ranged || mode.includes("melee")) && Boolean(dice) && bounded(hitBonus) && bounded(damageBonus);
-    return { id, name, kind, attack, dice, source, damageType, damageBonus, hitBonus: bounded(hitBonus) ? hitBonus : undefined,
+    return { id, name, kind, attack, dice, source, damageType, damageBonus, attribute, hitBonus: bounded(hitBonus) ? hitBonus : undefined,
       description: typeof action.O1 === "string" ? action.O1.slice(0, 2000) : "" };
   });
-  return { scores, details, actions };
+  return { scores, details, saves, actions };
 }
 
 export function suggestChronicleMapping(action, entries) {
@@ -106,6 +110,7 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
         Object.assign(definition, { dice, damageType: type, modifier: "none", damageBonus: modifier });
       }
       if (!base || row.hitBonus.trim()) definition.hitBonus = readHitBonus(row.hitBonus);
+      if (action.attribute) definition.attackAbility = action.attribute;
       config.catalog = { ...config.catalog, [id]: definition };
       updateGrant(config, token.id, { kind, name: definition.name, id }, true);
     } catch (error) {
@@ -114,7 +119,8 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
   }
   if (!stats) return;
   const previous = readTokenStats(token);
-  return { stats: { scores: { ...previous.scores, ...sheet.scores }, details: { ...previous.details, ...sheet.details },
+  const saves = { ...previous.saves, ...sheet.saves };
+  return { stats: { ...(Object.keys(saves).length ? { saves } : {}), scores: { ...previous.scores, ...sheet.scores }, details: { ...previous.details, ...sheet.details },
     editable: previous.editable } };
 }
 

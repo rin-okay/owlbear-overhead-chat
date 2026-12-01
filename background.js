@@ -1,8 +1,10 @@
-import { setupGMActions } from "./gm-actions.js?v=3.5.2";
-import { setupHosting } from "./hosting.js?v=3.5.2";
-import { setupCharacterPlacement } from "./player-characters.js?v=3.5.2";
-import { setupPlayerProfiles } from "./player-profiles.js?v=3.5.2";
-import { openAssignment, setupAssignmentMenu } from "./assignment-window.js?v=3.5.2";
+import { CONDITION_MODES, conditionAdjustment, d20Notation } from "./conditions.js?v=3.6.0";
+import { setupConditionVisuals } from "./condition-visuals.js?v=3.6.0";
+import { setupGMActions } from "./gm-actions.js?v=3.6.0";
+import { setupHosting } from "./hosting.js?v=3.6.0";
+import { setupCharacterPlacement } from "./player-characters.js?v=3.6.0";
+import { setupPlayerProfiles } from "./player-profiles.js?v=3.6.0";
+import { openAssignment, setupAssignmentMenu } from "./assignment-window.js?v=3.6.0";
 import OBR, { buildImage, buildLabel, buildPath, Command } from "./obr.js?v=2.5.1";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
@@ -12,22 +14,22 @@ import {
 import { BUBBLE_LINE_HEIGHT, drawBubble, drawFloatingBubble, fonts, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { canvasPaths } from "./bubble-paths.js?v=2.5.1";
 import { FLOAT_LINE, placeFloatingBubbles } from "./floating-layout.js?v=2.5.1";
-import { ABILITIES, readTokenStats } from "./stats.js?v=3.1.0";
+import { ABILITIES, abilitySaveModifier, readTokenStats } from "./stats.js?v=3.6.0";
 import { openSessionChannel, savedAvatar, saveAvatar } from "./session.js?v=3.2.15";
 import { chatParts, isRollCommand, rollSpans } from "./dice.js";
 import { queueDiscord } from "./discord.js?v=2.3.9";
 import { parseTray } from "./dice-replay.js";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=3.2.15";
-import { setupSkillHost } from "./skill-host.js?v=3.5.2";
-import { setupProjectilePlayback } from "./projectile-playback.js?v=3.5.2";
-import { setupHotbar } from "./hotbar.js?v=3.5.2";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.5.2";
-import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=3.5.2";
+import { setupSkillHost } from "./skill-host.js?v=3.6.0";
+import { setupProjectilePlayback } from "./projectile-playback.js?v=3.6.0";
+import { setupHotbar } from "./hotbar.js?v=3.6.0";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.0";
+import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=3.6.0";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=2.7.22";
 import { setupHeartProjectiles } from "./heart-spells.js?v=2.11.12";
-import { setupHitMarkers } from "./hit-markers.js?v=3.5.2";
-import { syncKeyboardLayout } from "./key-bindings.js?v=3.5.2";
-import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=3.5.2";
+import { setupHitMarkers } from "./hit-markers.js?v=3.6.0";
+import { syncKeyboardLayout } from "./key-bindings.js?v=3.6.0";
+import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=3.6.0";
 import { requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { setupChatRecovery } from "./chat-recovery.js?v=2.6.6";
 import { setupCameraFollow } from "./avatar-viewport.js?v=3.2.15";
@@ -262,10 +264,12 @@ async function acceptSpeech(event, speech, version, receivedAt) {
        previousRoll.tokenId !== tokenId || previousRoll.roomId !== roomId))) return;
   const parts = chatParts(speech.text, event.data.rolls);
   const combatRoll = phase === "pending" ? event.data.combatRoll : previousRoll?.combatRoll;
-  const saveAbility = phase && Object.hasOwn(ABILITIES, event.data.saveAbility) ? event.data.saveAbility : undefined;
-  const saveModifier = combatRoll && saveAbility
-    ? previousRoll?.saveModifier ?? readTokenStats(token).modifiers[saveAbility] : undefined;
+  const saveAbility = previousRoll?.saveAbility ?? (phase === "pending" && Object.hasOwn(ABILITIES, event.data.saveAbility)
+    ? event.data.saveAbility : undefined);
   const saveMode = phase === "pending" ? event.data.saveMode : previousRoll?.saveMode;
+  const saveNotation = previousRoll?.saveNotation ?? (phase === "pending" && combatRoll?.kind === "save" && saveAbility &&
+    CONDITION_MODES.includes(saveMode) ? d20Notation(abilitySaveModifier(readTokenStats(token), saveAbility),
+      conditionAdjustment(token, "save", saveAbility, saveMode)) : undefined);
   const text = parts.map((part) => typeof part === "string" ? part : `${part.notation}: ${part.total}`).join("");
   const appearance = normalizeAppearance(event.data.appearance, sender.role ?? null);
   const entry = {
@@ -281,7 +285,7 @@ async function acceptSpeech(event, speech, version, receivedAt) {
     rolling: phase === "pending",
     saveAbility,
     combatRoll,
-    saveModifier,
+    saveNotation,
     saveMode,
     rollError: phase === "failed" ? String(event.data.rollError || "Roll failed.").slice(0, 200) : undefined,
     standaloneRoll: isRollCommand(speech.text) && typeof parts[0] === "object",
@@ -306,7 +310,7 @@ async function acceptSpeech(event, speech, version, receivedAt) {
   if (combatRoll) {
     await combatLog?.acceptRoll({
       id: combatRoll.id, kind: combatRoll.kind, tokenId, notation: rollSpans(speech.text)[0]?.notation,
-      roll: parts[0], phase, chatId: id, saveAbility, modifier: saveModifier, mode: saveMode,
+      roll: parts[0], phase, chatId: id, saveAbility, expectedNotation: saveNotation,
     }).catch(report);
     if (version !== sceneVersion) return;
   }
@@ -424,6 +428,7 @@ OBR.onReady(() => {
     }).catch(report);
   }
   combatLog = setupCombatLog(OBR);
+  setupConditionVisuals(OBR, buildImage);
   setupSkillHost(OBR, buildImage, combatLog.record);
   setupAssignmentMenu(OBR);
   setupChatRecovery(OBR, function* () {
@@ -564,7 +569,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=3.5.2&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=3.6.0&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

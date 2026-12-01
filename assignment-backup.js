@@ -1,13 +1,13 @@
 import { normalizeEquipment, normalizeQuickbar, quickbarSlots, tokenEquipment, tokenProfile, withTokenGrants } from "./token-profile.js?v=3.2.15";
-import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isWeapon, validDice } from "./combat-catalog.js?v=3.1.0";
+import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isWeapon, validDice } from "./combat-catalog.js?v=3.6.0";
 import {
   DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, RANGED_WEAPONS, SPELLS, TEAMS, WEAPONS,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons,
   friendlyFireMode, tokenTeams, validSpellParameter,
-} from "./skills.js?v=3.5.2";
-import { ABILITIES, COMBAT_STATS, readTokenStats, validAbilityScore } from "./stats.js?v=3.1.0";
-import { weaponDefinition } from "./melee-damage.js?v=3.5.2";
-import { validWeaponDelay } from "./weapon-timing.js?v=3.5.2";
+} from "./skills.js?v=3.6.0";
+import { ABILITIES, COMBAT_STATS, readTokenStats, validAbilityScore, validAbilitySaves } from "./stats.js?v=3.6.0";
+import { weaponDefinition } from "./melee-damage.js?v=3.6.0";
+import { validWeaponDelay } from "./weapon-timing.js?v=3.6.0";
 
 export const CATALOG_BACKUP = "overhead-chat-catalog";
 export const TOKEN_BACKUP = "overhead-chat-token";
@@ -108,7 +108,7 @@ export function tokenSnapshot(config, token) {
     customSkillsByToken: availableCustomSkills(config, id),
     teamsByToken: tokenTeams(config, id),
   };
-  const { scores, details, editable } = readTokenStats(token);
+  const { scores, details, editable, saves } = readTokenStats(token);
   const equipment = tokenEquipment(token);
   const quickbar = quickbarSlots(tokenProfile(token).quickbar);
   const catalog = Object.fromEntries([
@@ -117,7 +117,7 @@ export function tokenSnapshot(config, token) {
     ...grants.customSkillsByToken.map(id => [id, config.catalog[id]]),
     ...setupReferences({ equipment, quickbar }).flatMap(id => Object.hasOwn(config.catalog ?? {}, id) ? [[id, config.catalog[id]]] : []),
   ]);
-  return { name: token.name || "Character", stats: { scores, details, editable }, grants, catalog,
+  return { name: token.name || "Character", stats: { scores, details, editable, ...(Object.keys(saves).length ? { saves } : {}) }, grants, catalog,
     spellParameters: spellParameters(config.spellParametersByToken?.[id] ?? {}, grants.spellsByToken), setup: { equipment, quickbar } };
 }
 
@@ -153,6 +153,7 @@ export function importToken(config, tokenId, data) {
   const setup = readTokenSetup(data.setup);
   requireValid(record(stats?.scores) && record(stats?.details) && typeof stats.editable === "boolean" &&
     Object.keys(ABILITIES).every(key => validAbilityScore(stats.scores[key])) &&
+    (stats.saves === undefined || validAbilitySaves(stats.saves)) &&
     Object.entries(COMBAT_STATS).every(([key, { minimum, maximum }]) =>
       bounded(stats.details[key], minimum, maximum ?? Number.MAX_SAFE_INTEGER)), "This token backup has invalid stats.");
   requireValid(record(grants) && grantFields.every(key => Array.isArray(grants[key]) &&
@@ -200,6 +201,7 @@ export function importToken(config, tokenId, data) {
   const restoredStats = {
     scores: Object.fromEntries(Object.keys(ABILITIES).map(key => [key, stats.scores[key]])),
     details: Object.fromEntries(Object.keys(COMBAT_STATS).map(key => [key, stats.details[key]])),
+    ...(stats.saves && Object.keys(stats.saves).length ? { saves: stats.saves } : {}),
     editable: stats.editable,
   };
   return { stats: restoredStats, setup };

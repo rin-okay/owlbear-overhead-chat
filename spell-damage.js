@@ -1,4 +1,6 @@
-import { readTokenStats } from "./stats.js?v=3.1.0";
+import { rollAttackDamage } from "./combat-catalog.js?v=3.6.0";
+import { applyConditionDamage } from "./conditions.js?v=3.6.0";
+import { readTokenStats } from "./stats.js?v=3.6.0";
 
 export const MAGIC_MISSILE_INTERVAL = 200;
 export const MAGIC_MISSILE_MAX_LEVEL = 9;
@@ -9,10 +11,18 @@ export function rollMagicMissileDart(random = Math.random) {
   return { amount, type: "force", maxRoll: amount === 5, dice: [amount - 1], sides: 4, modifier: 1 };
 }
 
+export function rollAdjustedMagicMissile(effect, random = Math.random) {
+  if (!effect.flat && !effect.dice.length) return rollMagicMissileDart(random);
+  return { ...rollAttackDamage(applyConditionDamage({ count: 1, sides: 4, type: "force", modifier: 1 }, effect), random),
+    conditionAdjusted: true };
+}
+
 export function validMagicMissileDamage(damage) {
   if (damage?.blocked === true) {
     return damage.amount === 0 && damage.type === "force" && damage.maxRoll === false;
   }
+  if (damage?.conditionAdjusted === true) return damage.type === "force" && Number.isSafeInteger(damage.amount) &&
+    damage.amount >= 0 && damage.amount <= 5000 && typeof damage.maxRoll === "boolean";
   return validSpellDamage(damage) && damage.type === "force" && damage.amount >= 2 && damage.amount <= 5;
 }
 

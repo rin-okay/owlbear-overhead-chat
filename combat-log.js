@@ -1,5 +1,6 @@
-import { CUSTOM_ID, diceGroups } from "./combat-catalog.js?v=3.1.0";
-import { SKILLS, skillConnections } from "./skills.js?v=3.5.2";
+import { parseDice } from "./dice.js";
+import { CUSTOM_ID, diceGroups } from "./combat-catalog.js?v=3.6.0";
+import { SKILLS, skillConnections } from "./skills.js?v=3.6.0";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
 const COMBAT_EVENT = "chat.overhead.combat-event.v1";
@@ -55,7 +56,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=3.5.2&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=3.6.0&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -75,7 +76,8 @@ export function combatDamage(rolls) {
     type: first.type,
     dice: rolls.flatMap((roll) => roll.dice ?? []),
     sides: first.sides,
-    groups: first.groups,
+    groups: rolls.length > 1 && rolls.some(roll => roll.groups) ? rolls.flatMap(roll =>
+      roll.groups ?? [{ count: roll.dice.length, sides: roll.sides }]) : first.groups,
     modifier: rolls.reduce((sum, roll) => sum + (roll.modifier ?? 0), 0),
   };
 }
@@ -84,7 +86,8 @@ export function formatCombatDamage(damage) {
   if (damage.blocked) return "blocked by shield · 0 " + damage.type + " damage";
   const signed = damage.modifier > 0 ? "+" + damage.modifier
     : damage.modifier < 0 ? String(damage.modifier) : "";
-  const terms = damage.dice.join(" + ") + (signed ? " " + signed[0] + " " + Math.abs(damage.modifier) : "");
+  const terms = damage.dice.map((value, index) => index ? (value < 0 ? " - " : " + ") + Math.abs(value) : value).join("") +
+    (signed ? " " + signed[0] + " " + Math.abs(damage.modifier) : "");
   const total = damage.amount + " " + damage.type + " damage";
   const rolled = damage.dice.reduce((sum, die) => sum + die, damage.modifier);
   const result = rolled < 0 ? " → " : " = ";
@@ -96,13 +99,9 @@ export function damageNotation(formula, spaced = false) {
   const plus = spaced ? " + " : "+";
   const minus = spaced ? " - " : "-";
   const { modifier } = formula;
-  return diceGroups(formula).map(({ count, sides }) => count + "d" + sides).join(plus) +
+  return diceGroups(formula).map(({ count, sides, factor = 1 }, index) =>
+    (factor < 0 ? (index ? minus : "-") : index ? plus : "") + count + "d" + sides).join("") +
     (modifier ? (modifier < 0 ? minus : plus) + Math.abs(modifier) : "");
-}
-
-export function saveNotation(modifier, mode) {
-  const dice = mode === "advantage" ? "2d20kh1" : mode === "disadvantage" ? "2d20kl1" : "1d20";
-  return dice + (modifier < 0 ? "" : "+") + modifier;
 }
 
 function damageFromRoll(formula, roll) {
@@ -112,7 +111,7 @@ function damageFromRoll(formula, roll) {
   for (const group of diceGroups(formula)) {
     for (let i = 0; i < group.count; i++) {
       const die = roll.breakdown[count++];
-      if (!Number.isInteger(die) || die < 1 || die > group.sides) return;
+      if (!Number.isInteger(die) || die * (group.factor ?? 1) < 1 || die * (group.factor ?? 1) > group.sides) return;
     }
   }
   const dice = roll.breakdown.slice(0, count);
@@ -215,7 +214,7 @@ export function setupCombatLog(obr) {
     } catch (error) { console.error("Overhead Chat combat log", error); }
   }
 
-  async function acceptRoll({ id, kind, tokenId, notation, roll, phase, chatId, saveAbility, modifier, mode }) {
+  async function acceptRoll({ id, kind, tokenId, notation, roll, phase, chatId, saveAbility, expectedNotation }) {
     if (!combatId(id) || (kind !== "damage" && kind !== "save")) return;
     const version = sceneVersion;
     const { gm, self } = await skillConnections(obr);
@@ -238,11 +237,15 @@ export function setupCombatLog(obr) {
       result.damage = damageFromRoll(entry.damageFormula, roll);
       if (!result.damage) return;
     } else {
-      if (phase !== "resolved" || !["normal", "advantage", "disadvantage"].includes(mode) ||
-          !Number.isInteger(modifier) || !entries.some((entry) => entry.saveAbility === saveAbility &&
-          entry.hits.some((hit) => hit.id === tokenId)) ||
-          notation !== saveNotation(modifier, mode) ||
-          !Number.isInteger(roll?.total) || roll.total < modifier + 1 || roll.total > modifier + 20) return;
+      if (phase !== "resolved" || !expectedNotation || notation !== expectedNotation ||
+          !entries.some((entry) => entry.saveAbility === saveAbility && entry.hits.some((hit) => hit.id === tokenId)) ||
+          !Number.isInteger(roll?.total)) return;
+      const limits = parseDice(expectedNotation).reduce(([low, high], term) => {
+        if (term.constant !== undefined) return [low + term.constant, high + term.constant];
+        const count = term.filter ? term.filterCount : term.count;
+        return term.factor < 0 ? [low - count * term.sides, high - count] : [low + count, high + count * term.sides];
+      }, [0, 0]);
+      if (roll.total < limits[0] || roll.total > limits[1]) return;
       result.save = { tokenId, total: roll.total };
     }
     receiveResult(result);

@@ -170,3 +170,18 @@ nav { flex-wrap: wrap; }
 #chronicle-actions p { margin: .35rem 0; }
 #chronicle-actions .editor { margin-top: .5rem; }
 #chronicle-actions [hidden] { display: none; }
+
+.condition-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr)); gap: 16px; }
+#condition-results, .active-effects ul { list-style: none; padding: 0; }
+#condition-results li, .active-effects li { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+#condition-options form, .condition-adjustments { display: grid; gap: .6rem; }
+.condition-adjustment { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: .5rem; }
+.condition-adjustment legend { font-weight: 650; margin-block: .6rem .3rem; }
+.condition-adjustment label, #condition-options label { display: grid; gap: .25rem; }
+#condition-menu { margin: 0; position: fixed; inset: auto; }
+#condition-menu button { display: block; width: 100%; }
+.stats-form .stats-saves { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: .5rem; }
+.stats-form .stats-saves div label { display: grid; grid-template-columns: 3ch minmax(0, 1fr); }
+.save-bonus { display: block; }
+.save-bonus [data-tone="bonus"] { color: #8fdfad; }
+.save-bonus [data-tone="penalty"] { color: #ff929d; }

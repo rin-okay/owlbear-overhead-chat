@@ -272,3 +272,12 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 #avatar-character-preview { display: flex; align-items: center; gap: 8px; }
 #avatar-character-preview img { width: 44px; height: 44px; object-fit: contain; }
 #avatar-panel #avatar-creator-status { margin-top: 8px; }
+
+#player-stats .stats-saves { grid-template-columns: repeat(auto-fit, minmax(98px, 1fr)); margin-block: .4rem .8rem; }
+#player-stats .stats-saves div label { display: grid; grid-template-columns: 3ch minmax(0, 1fr); }
+#player-stats .stats-saves input { width: 100%; min-width: 0; box-sizing: border-box; }
+.save-bonus { display: block; }
+.save-bonus [data-tone="bonus"] { color: #8fdfad; }
+.save-bonus [data-tone="penalty"] { color: #ff929d; }
+.active-effects ul { list-style: none; padding: 0; }
+.active-effects li { display: flex; justify-content: space-between; align-items: center; gap: .4rem; margin-block: .25rem; }

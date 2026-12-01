@@ -1,0 +1,146 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  activeConditions, activateCondition, applyConditionDamage, applySpellCondition, conditionAdjustment, conditionCatalog,
+  conditionGrants, consumeDamageConditions, d20Notation, decrementCondition, grantCondition, linkedSpellCondition,
+  normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition, TOKEN_CONDITIONS,
+} from "../conditions.js";
+import { rollAttackDamage } from "../combat-catalog.js";
+import { damageNotation } from "../combat-log.js";
+import { parseDice, scoreDice } from "../dice.js";
+import { rollAdjustedMagicMissile, validMagicMissileDamage } from "../spell-damage.js";
+import { abilitySaveModifier, readTokenStats, TOKEN_STATS } from "../stats.js";
+import { applyChronicle, readChronicle } from "../chronicle-import.js";
+import { importToken, tokenSnapshot } from "../assignment-backup.js";
+
+function fixture() {
+  const token = { id: "token", name: "fighter", visible: true, type: "IMAGE", layer: "CHARACTER", createdUserId: "owner", metadata: {} };
+  const metadata = {};
+  let role = "GM";
+  const obr = {
+    player: { id: "gm", getRole: async () => role },
+    room: { getMetadata: async () => metadata, setMetadata: async (patch) => Object.assign(metadata, patch),
+      getPermissions: async () => ["CHARACTER_UPDATE", "CHARACTER_OWNER_ONLY"] },
+    scene: { isReady: async () => true, items: { updateItems: async (ids, update) => update(ids.includes(token.id) ? [token] : []) } },
+  };
+  return { obr, token, metadata, player(id = "owner") { role = "PLAYER"; obr.player.id = id; } };
+}
+
+test("token owners activate grants and expire the effect at zero; other players cannot decrement", async () => {
+  const { obr, token, player, metadata } = fixture();
+  const base = conditionCatalog(metadata)["sneak-attack"];
+  assert.equal(base.marker, "generic.marker.simple.green.loop");
+  await grantCondition(obr, token.id, "sneak-attack", { duration: 2, damage: { dice: parseConditionDice("4d6") } });
+  assert.equal(conditionGrants(token, conditionCatalog(metadata))[0].definition.damage.dice[0].count, 4);
+  assert.equal(base.damage.dice[0].count, 2);
+  player();
+  await activateCondition(obr, token.id, "sneak-attack");
+  const [effect] = activeConditions(token);
+  assert.equal(effect.remaining, 2);
+  player("guest");
+  await assert.rejects(() => decrementCondition(obr, token.id, effect.instance), /only manage/);
+  player();
+  await decrementCondition(obr, token.id, effect.instance);
+  assert.equal(activeConditions(token)[0].remaining, 1);
+  await decrementCondition(obr, token.id, effect.instance);
+  assert.deepEqual(activeConditions(token), []);
+});
+
+test("Bless is a linked effect, and later edits leave active rolls and durations intact", async () => {
+  const { obr, token, metadata } = fixture();
+  await applySpellCondition(obr, "bless", "caster", [token.id], 0, () => true);
+  assert.equal(d20Notation(5, conditionAdjustment(token, "save", "dex")), "1d20+1d4+5");
+  const def = { ...conditionCatalog(metadata).bless, name: "Greater Bless", duration: 4,
+    attack: { flat: 2, dice: parseConditionDice("1d6") } };
+  await saveCondition(obr, "condition-greater-bless", def);
+  await saveSpellCondition(obr, "bless", "condition-greater-bless", "bless");
+  assert.equal(linkedSpellCondition(metadata, "bless").definition.name, "Greater Bless");
+  assert.equal(activeConditions(token)[0].remaining, 10);
+  assert.equal(d20Notation(4, conditionAdjustment(token, "attack")), "1d20+1d4+4");
+  await saveSpellCondition(obr, "shield", "condition-greater-bless", "caster");
+  await applySpellCondition(obr, "shield", token.id, [], 0, () => true);
+  assert.equal(activeConditions(token).find(entry => entry.spell === "shield").remaining, 4);
+});
+
+test("advantage cancels disadvantage and penalties work in rolled and formula damage", () => {
+  const { token } = fixture();
+  const debuff = normalizeCondition({ name: "Hexed", kind: "debuff", duration: 2, marker: "",
+    saves: { str: { mode: "disadvantage", dice: parseConditionDice("−1d4") } },
+    damage: { flat: -1, dice: parseConditionDice("-1d6") } });
+  token.metadata[TOKEN_CONDITIONS] = { active: [
+    { id: "rage", instance: "a", source: "caster", remaining: 2, definition: conditionCatalog().rage },
+    { id: "hexed", instance: "b", source: "caster", remaining: 2, definition: debuff },
+  ] };
+  const save = d20Notation(3, conditionAdjustment(token, "save", "str"));
+  assert.equal(save, "1d20-1d4+3");
+  assert.equal(scoreDice(parseDice(save), () => 2).total, 3);
+  const formula = applyConditionDamage({ count: 1, sides: 8, type: "slashing", modifier: 1 },
+    conditionAdjustment(token, "damage", { weapon: "weapon", ability: "str" }));
+  assert.equal(damageNotation(formula), "1d8-1d6+2");
+  assert.deepEqual(rollAttackDamage(formula, () => 0.5).dice, [5, -4]);
+  assert.equal(rollAttackDamage(formula, () => 0.5).amount, 3);
+  const dart = rollAdjustedMagicMissile(conditionAdjustment(token, "damage"), () => 0.5);
+  assert.equal(validMagicMissileDamage(dart), true);
+  assert.equal(dart.amount, 0);
+});
+
+test("Sneak Attack applies only to qualifying attacks and can be consumed once", async () => {
+  const { obr, token } = fixture();
+  await grantCondition(obr, token.id, "sneak-attack", {});
+  await activateCondition(obr, token.id, "sneak-attack");
+  assert.deepEqual(conditionAdjustment(token, "damage", { weapon: "weapon" }).dice, []);
+  const bonus = conditionAdjustment(token, "damage", { weapon: "ranged-weapon" });
+  assert.equal(bonus.dice[0].count, 2);
+  await consumeDamageConditions(obr, token.id, bonus.consumed, () => true);
+  assert.deepEqual(activeConditions(token), []);
+});
+
+test("Chronicle save bonuses persist through token export and old tokens use ability modifiers", () => {
+  const { token } = fixture();
+  token.metadata[TOKEN_STATS] = { scores: { str: 14 } };
+  assert.equal(abilitySaveModifier(readTokenStats(token), "str"), 2);
+  const sheet = readChronicle(JSON.stringify({ System: "DND5E", 15: "5", 16: "-2", Action: [] }));
+  const { stats } = applyChronicle({}, token, sheet, [], true);
+  token.metadata[TOKEN_STATS] = stats;
+  assert.equal(abilitySaveModifier(readTokenStats(token), "str"), 5);
+  const saved = tokenSnapshot({}, token);
+  assert.deepEqual(importToken({}, token.id, saved).stats.saves, { str: 5, dex: -2 });
+});
+
+test("the local marker is created once and removed when the effect reaches zero", async () => {
+  const { obr, token } = fixture();
+  const { setupConditionVisuals } = await import("../condition-visuals.js");
+  let onChange;
+  const markers = [];
+  obr.scene.onReadyChange = () => {};
+  obr.scene.grid = { getDpi: async () => 150 };
+  obr.scene.items.onChange = handler => { onChange = handler; };
+  obr.scene.items.getItems = async filter => [token].filter(filter);
+  obr.scene.items.getItemBounds = async () => ({ center: { x: 20, y: 30 }, min: { x: 0, y: 0 }, max: { x: 30, y: 40 } });
+  obr.scene.local = {
+    getItems: async filter => markers.filter(filter),
+    addItems: async items => markers.push(...items),
+    deleteItems: async ids => { markers.splice(0, markers.length, ...markers.filter(item => !ids.includes(item.id))); },
+  };
+  function chainImage(image) {
+    const item = { id: crypto.randomUUID(), image };
+    const chain = { build: () => item };
+    for (const key of ["position", "scale", "layer", "attachedTo", "locked", "disableHit", "visible", "metadata"]) {
+      chain[key] = value => { item[key] = value; return chain; };
+    }
+    return chain;
+  }
+  const settled = () => new Promise(resolve => setImmediate(resolve));
+  setupConditionVisuals(obr, chainImage);
+  await grantCondition(obr, token.id, "rage", { duration: 1 });
+  await activateCondition(obr, token.id, "rage");
+  onChange([token]);
+  await settled();
+  assert.equal(markers.length, 1);
+  assert.match(markers[0].image.url, /Red_600x600\.webm$/);
+  assert.equal(markers[0].attachedTo, token.id);
+  await decrementCondition(obr, token.id, activeConditions(token)[0].instance);
+  onChange([token]);
+  await settled();
+  assert.equal(markers.length, 0);
+});

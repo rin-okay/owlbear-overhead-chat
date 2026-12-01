@@ -1,6 +1,8 @@
+import { activeConditions, applySpellCondition, clearSpellConditions, TOKEN_CONDITIONS } from "./conditions.js?v=3.6.0";
+import { updateSpellLoop } from "./motif-cues.js?v=3.2.9";
 import { withTokenGrants } from "./token-profile.js?v=3.2.15";
 import { isProjectileToken } from "./projectile-collision.js?v=2.7.3";
-import { skillConnections, spellParameter, tokenTeams } from "./skills.js?v=3.5.2";
+import { skillConnections, spellParameter, tokenTeams } from "./skills.js?v=3.6.0";
 
 const BLESS_CASTER = "chat.overhead.bless.caster.v1";
 const BLESS_INTRO_END = "chat.overhead.bless.intro-end.v1";
@@ -8,6 +10,7 @@ const BLESS_LOOP_SCALE = "chat.overhead.bless.loop-scale.v1";
 const BLESS_TARGETS = "chat.overhead.bless.targets.v1";
 const BLESS_CAST = "chat.overhead.bless.cast.v1";
 const BLESS_INTRO_MS = 5000;
+const CONDITION_INTRO = "chat.overhead.bless.condition-intro.v1";
 // These are the paired 400 × 400 Bless clips from the Embers catalog.
 const BLESS_IMAGE = {
   url: "https://jb2a-free.s3.eu-west-3.amazonaws.com/1st_Level/Bless/Bless_01_Regular_Yellow_Loop_400x400.webm",
@@ -29,6 +32,7 @@ function blessGraphic(item) {
 export function setupBless(obr, buildImage) {
   const casting = new Set();
   let sceneVersion = 0;
+  let activeCasters = new Set();
 
   function finishLegacyIntro(ids, deadline, current) {
     setTimeout(async () => {
@@ -84,6 +88,10 @@ export function setupBless(obr, buildImage) {
             intro.metadata[BLESS_CASTER] !== casterId || intro.metadata[BLESS_INTRO_END] !== deadline ||
             !Array.isArray(targetIds)) return;
 
+        if (intro.metadata[CONDITION_INTRO]) {
+          await obr.scene.items.deleteItems([introId]);
+          return;
+        }
         const targets = new Set(targetIds);
         const [dpi, items] = await Promise.all([
           obr.scene.grid.getDpi(),
@@ -136,8 +144,21 @@ export function setupBless(obr, buildImage) {
     }
   }
 
+  obr.scene.items.onChange(items => {
+    const next = new Set(items.flatMap(item => activeConditions(item)
+      .filter(entry => entry.spell === "bless").map(entry => entry.source)));
+    const ended = [...activeCasters].filter(id => !next.has(id));
+    activeCasters = next;
+    if (!ended.length) return;
+    const version = sceneVersion;
+    void skillConnections(obr).then(({ self, gm }) => {
+      if (version !== sceneVersion || self.connectionId !== gm?.connectionId) return;
+      for (const id of ended) if (!activeCasters.has(id)) updateSpellLoop(obr, "bless:" + encodeURIComponent(id));
+    }).catch(console.error);
+  });
   obr.scene.onReadyChange((ready) => {
     sceneVersion++;
+    activeCasters = new Set();
     if (ready) void resumeIntros();
   });
   void resumeIntros();
@@ -149,11 +170,15 @@ export function setupBless(obr, buildImage) {
     casting.add(caster.id);
     try {
       const isActiveGraphic = (item) => blessGraphic(item) && item.metadata?.[BLESS_CASTER] === caster.id;
-      const sceneItems = await obr.scene.items.getItems((item) => isActiveGraphic(item) || isProjectileToken(item));
+      const sceneItems = await obr.scene.items.getItems((item) => isActiveGraphic(item) || isProjectileToken(item) || item.metadata[TOKEN_CONDITIONS]);
       if (!current()) return;
       const active = sceneItems.filter(isActiveGraphic);
-      if (active.length) {
-        await obr.scene.items.deleteItems(active.map(({ id }) => id));
+      const applications = sceneItems.flatMap(token => activeConditions(token)
+        .filter(entry => entry.spell === "bless" && entry.source === caster.id).map(entry => ({ token: token.id, entry })));
+      if (active.length || applications.length) {
+        await clearSpellConditions(obr, [...new Set(applications.map(({ token }) => token))], caster.id,
+          applications.map(({ entry }) => entry.instance), current);
+        if (active.length && current()) await obr.scene.items.deleteItems(active.map(({ id }) => id));
         return { active: false };
       }
 
@@ -196,9 +221,13 @@ export function setupBless(obr, buildImage) {
         .attachedTo(caster.id).disableHit(true).locked(true)
         .metadata({
           [BLESS_CASTER]: caster.id, [BLESS_INTRO_END]: deadline, [BLESS_TARGETS]: targets.map(({ id }) => id),
+          [CONDITION_INTRO]: true,
         }).build();
       intro.disableAttachmentBehavior = ["COPY", "ROTATION"];
-      await obr.scene.items.addItems([intro]);
+      await applySpellCondition(obr, "bless", caster.id, targets.map(({ id }) => id), deadline, current);
+      if (!current()) return;
+      try { await obr.scene.items.addItems([intro]); }
+      catch (error) { console.error("Couldn’t play the Bless cast animation", error); }
       if (current()) finishIntro(intro.id, caster.id, deadline, current);
       return { active: true };
     } finally {

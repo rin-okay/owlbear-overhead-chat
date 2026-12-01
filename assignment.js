@@ -1,28 +1,29 @@
-import { setupChronicleImport } from "./chronicle-panel.js?v=3.5.2";
-import { gmScene } from "./gm-actions.js?v=3.5.2";
-import { setupHostingPanel } from "./hosting-panel.js?v=3.5.2";
-import { callHost } from "./hosting-rpc.js?v=3.5.2";
+import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=3.6.0";
+import { setupChronicleImport } from "./chronicle-panel.js?v=3.6.0";
+import { gmScene } from "./gm-actions.js?v=3.6.0";
+import { setupHostingPanel } from "./hosting-panel.js?v=3.6.0";
+import { callHost } from "./hosting-rpc.js?v=3.6.0";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
-import { setupTokenLoadout } from "./gm-token-loadout.js?v=3.5.2";
-import { catalogEntries, grantedIds, updateGrant } from "./gm-combat.js?v=3.5.2";
-import { setupCharacterAssignment } from "./character-assignment.js?v=3.5.2";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.5.2";
-import { setupPlayerRoster } from "./profile-roster.js?v=3.5.2";
+import { setupTokenLoadout } from "./gm-token-loadout.js?v=3.6.0";
+import { catalogEntries, grantedIds, updateGrant } from "./gm-combat.js?v=3.6.0";
+import { setupCharacterAssignment } from "./character-assignment.js?v=3.6.0";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.6.0";
+import { setupPlayerRoster } from "./profile-roster.js?v=3.6.0";
 import OBR from "./obr.js";
-import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.5.2";
-import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.5.2";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.5.2";
-import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.1.0";
-import { weaponDefinition } from "./melee-damage.js?v=3.5.2";
+import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.6.0";
+import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.6.0";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.6.0";
+import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.6.0";
+import { weaponDefinition } from "./melee-damage.js?v=3.6.0";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
 import {
   DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SPELLS, TEAMS, WEAPONS,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons,
   readSkills, skillConnections, spellParameter, tokenTeams, validSpellParameter, weaponNames, writeSkills,
-} from "./skills.js?v=3.5.2";
-import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=3.1.0";
+} from "./skills.js?v=3.6.0";
+import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=3.6.0";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=3.2.15";
-import { setupStatsEditor } from "./stats-panel.js?v=3.5.0";
+import { setupStatsEditor } from "./stats-panel.js?v=3.6.0";
 
 const labels = { spell: "Spell", weapon: "Weapon", "ranged-weapon": "Ranged weapon", skill: "Skill", ability: "Special ability" };
 const byId = (id) => document.getElementById(id);
@@ -138,7 +139,7 @@ function initialize(obr) {
   const statsForm = byId("stats").querySelector("form");
   const showStats = setupStatsEditor(obr, statsForm, { gm: true,
     save: (id, scores, options) => isHost ? writeTokenStats(obr, id, scores, options) :
-      delegate("stats", { tokenId: id, scores, expected: options.expected, editable: options.editable, details: options.details }),
+      delegate("stats", { tokenId: id, scores, expected: options.expected, editable: options.editable, details: options.details, saves: options.saves }),
   });
   setupCampaignBackup(obr, {
     scene: () => scene,
@@ -162,7 +163,9 @@ function initialize(obr) {
     event.preventDefault();
     event.stopPropagation();
     if (event.repeat) return;
-    if (!menu.hidden) {
+    if (byId("condition-menu").matches(":popover-open")) {
+      byId("condition-menu").hidePopover();
+    } else if (!menu.hidden) {
       const origin = menuEntry?.trigger;
       closeMenu();
       origin?.focus();
@@ -222,6 +225,8 @@ function initialize(obr) {
   }));
   function render() {
     chronicle.render();
+    showGMConditions(tokens.get(token.value), allowed && !saving);
+    showConditions(tokens.get(token.value));
     token.disabled = !allowed || saving;
     characters.render(tokens.get(token.value), allowed && !saving);
     for (const [name, input] of teamControls) {
@@ -638,6 +643,15 @@ function initialize(obr) {
     }
   }
 
+  const showConditions = setupConditionControls(obr, document.querySelector("[data-condition-controls]"));
+  const showGMConditions = setupGMConditionPanel(obr, {
+    onCreate: () => showView("create-effect"),
+    current: () => {
+      const version = scene;
+      return () => allowed && version === scene;
+    },
+    report: (message) => { feedback.textContent = message; },
+  });
   const chronicle = setupChronicleImport({
     active: () => allowed && isHost && !saving && !restoringBackup,
     selected: () => tokens.get(token.value),
@@ -851,6 +865,8 @@ function initialize(obr) {
       if (JSON.stringify(config) !== before) render();
       else {
         showStats(tokens.get(token.value), allowed);
+        showGMConditions(tokens.get(token.value), allowed && !saving);
+        showConditions(tokens.get(token.value));
         characters.render(tokens.get(token.value), allowed && !saving);
         const storage = byId("assignment-storage");
         if (storage && tokenProfile(tokens.get(token.value)).grants !== undefined) {

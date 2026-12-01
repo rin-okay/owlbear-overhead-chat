@@ -1,7 +1,9 @@
-import { callHost } from "./hosting-rpc.js?v=3.5.2";
-import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.5.2";
-import { preferenceKeys } from "./player-profiles.js?v=3.5.2";
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.5.2";
+import { conditionAdjustment, d20Notation } from "./conditions.js?v=3.6.0";
+import { setupConditionControls } from "./condition-panel.js?v=3.6.0";
+import { callHost } from "./hosting-rpc.js?v=3.6.0";
+import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.6.0";
+import { preferenceKeys } from "./player-profiles.js?v=3.6.0";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.6.0";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, SPEECH,
@@ -15,14 +17,14 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupDiscordPanel } from "./discord-panel.js?v=3.3.3";
-import { damageNotation, openCombatLog, saveNotation, toggleCombatLog } from "./combat-log.js?v=3.5.2";
-import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, turnToHeading, writeSkills } from "./skills.js?v=3.5.2";
-import { ABILITIES, readTokenStats } from "./stats.js?v=3.1.0";
-import { setupAvatarPanel } from "./avatar-panel.js?v=3.5.2";
-import { setupSkillPanel } from "./skill-panel.js?v=3.5.2";
-import { setupStatsEditor } from "./stats-panel.js?v=3.5.0";
+import { damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.0";
+import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, turnToHeading, writeSkills } from "./skills.js?v=3.6.0";
+import { ABILITIES, abilitySaveModifier, readTokenStats } from "./stats.js?v=3.6.0";
+import { setupAvatarPanel } from "./avatar-panel.js?v=3.6.0";
+import { setupSkillPanel } from "./skill-panel.js?v=3.6.0";
+import { setupStatsEditor } from "./stats-panel.js?v=3.6.0";
 import { EMOTE } from "./emotes.js?v=2.7.21";
-import { setupTargeting } from "./targeting.js?v=3.5.2";
+import { setupTargeting } from "./targeting.js?v=3.6.0";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=3.2.15";
 
@@ -31,9 +33,9 @@ import { rollSpans, validateRollSpans } from "./dice.js";
 import { rollWithRumble } from "./rumble.js?v=3.1.0";
 import { rollWithNativeDice } from "./native-dice.js";
 import { hotbarHorizontalPosition, hotbarOrientation, hotbarShowsLabels, hotbarVerticalPosition, hotbarVerticalRange, sendHotbarCommand,
-  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.5.2";
-import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.5.2";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.5.2";
+  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.6.0";
+import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.6.0";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.0";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -60,7 +62,7 @@ if (combatWindow) {
   stylesheet.rel = "stylesheet";
   stylesheet.href = new URL("./combat-log.css?v=2.9.16", import.meta.url).href;
   document.head.append(stylesheet);
-  void import("./combat-log-panel.js?v=3.5.2")
+  void import("./combat-log-panel.js?v=3.6.0")
     .then(({ setCombatRollers }) => setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack)).catch(console.error);
 }
 
@@ -1029,7 +1031,7 @@ async function sendChatRoll(message, spans) {
 async function rollCombatSave(entryId, tokenId, ability, mode) {
   if (!Object.hasOwn(ABILITIES, ability)) throw Error("Unknown saving throw.");
   return rollFromCombatLog(entryId, tokenId, "save", (token) => ({
-    notation: saveNotation(readTokenStats(token).modifiers[ability], mode),
+    notation: d20Notation(abilitySaveModifier(readTokenStats(token), ability), conditionAdjustment(token, "save", ability, mode)),
     fields: { saveAbility: ability, saveMode: mode },
   }));
 }
@@ -1041,8 +1043,14 @@ async function rollCombatDamage(entry) {
 }
 
 async function rollCombatAttack(entry) {
-  return rollFromCombatLog(entry.id, entry.casterId, null, () => ({
-    notation: saveNotation(entry.hitBonus, "normal"),
+  return rollFromCombatLog(entry.id, entry.casterId, null, (token) => ({
+    notation: d20Notation(entry.hitBonus, conditionAdjustment(token, "attack")),
+  }));
+}
+
+async function rollStatSave(tokenId, ability) {
+  return rollFromCombatLog(null, tokenId, null, (token) => ({
+    notation: d20Notation(abilitySaveModifier(readTokenStats(token), ability), conditionAdjustment(token, "save", ability)),
   }));
 }
 
@@ -1069,6 +1077,7 @@ async function finishRoll(message, spans) {
   let resolution;
   try {
     const useRumble = (await OBR.room.getMetadata())[RUMBLE_DICE] === true &&
+      spans.every(({ notation }) => !/-\s*\d*d\d/i.test(notation)) &&
       (message.combatRoll?.kind !== "damage" || spans.every(({ notation }) => !/d(?!4\b|6\b|8\b|10\b|12\b|20\b)\d/i.test(notation)));
     if (useRumble) {
       const rolls = [];
@@ -1379,7 +1388,9 @@ function setupSettings() {
   const grantsTab = document.querySelector("#skill-grants-tab");
   const loadout = document.querySelector("#player-skills");
   const stats = document.querySelector("#player-stats");
-  showPlayerStats = setupStatsEditor(OBR, stats.querySelector("form"));
+  const playerStats = setupStatsEditor(OBR, stats.querySelector("form"), { rollSave: rollStatSave });
+  const showConditions = setupConditionControls(OBR, stats.querySelector("[data-condition-controls]"));
+  showPlayerStats = (token) => { playerStats(token); showConditions(token); };
   const skillViews = [
     { tab: loadoutTab, panel: loadout },
     { tab: statsTab, panel: stats },

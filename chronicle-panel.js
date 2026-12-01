@@ -1,6 +1,6 @@
-import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=3.5.2";
-import { DAMAGE_TYPES, isWeapon } from "./combat-catalog.js?v=3.1.0";
-import { TOKEN_STATS } from "./stats.js?v=3.1.0";
+import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=3.6.0";
+import { DAMAGE_TYPES, isWeapon } from "./combat-catalog.js?v=3.6.0";
+import { TOKEN_STATS } from "./stats.js?v=3.6.0";
 
 const byId = (id) => document.getElementById(id);
 function element(tag, text) {
@@ -119,6 +119,7 @@ export function setupChronicleImport({ active, selected, scene, entries, report,
       const options = entries();
       const readRows = sheet.actions.map((action, i) => actionRow(actionList, action, ids[i], options));
       const statText = [...Object.entries(sheet.scores).map(([key, value]) => key.toUpperCase() + " " + value),
+        ...Object.entries(sheet.saves).map(([key, value]) => key.toUpperCase() + " save " + (value >= 0 ? "+" : "") + value),
         ...Object.entries(sheet.details).map(([key, value]) => ({ ac: "AC", level: "Level", proficiency: "Prof." })[key] + " " + value)];
       byId("chronicle-target").textContent = "Import to " + (item.name || "the selected token") + ". Review each action and choose what to grant.";
       byId("chronicle-stat-label").textContent = statText.length ? "Overwrite token stats · " + statText.join(" · ") : "No supported stats found";

@@ -1,10 +1,10 @@
 import { ABOVE_FOG, HABBO_MODE, HABBO_SCALE, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, normalizeHabboScale } from "./rules.js?v=2.9.4";
-import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=3.5.2";
-import { catalogEntries, updateGrant } from "./gm-combat.js?v=3.5.2";
-import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=3.5.2";
+import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=3.6.0";
+import { catalogEntries, updateGrant } from "./gm-combat.js?v=3.6.0";
+import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=3.6.0";
 import { DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, readSkills, skillConnections, SKILL_CHANGED, TEAMS, validSpellParameter,
-  writeSkills } from "./skills.js?v=3.5.2";
-import { writeTokenStats } from "./stats.js?v=3.1.0";
+  writeSkills } from "./skills.js?v=3.6.0";
+import { writeTokenStats } from "./stats.js?v=3.6.0";
 import { isCharacter, normalizeQuickbar, quickbarSlots, roomCombatSettings, tokenEquipment, tokenGrants, tokenProfile,
   updateTokenProfile, withTokenGrants } from "./token-profile.js?v=3.2.15";
 
@@ -75,7 +75,7 @@ export function setupGMActions(obr, buildImage) {
     if (action === "stats") {
       checked(typeof data.expected === "string" && data.expected.length <= 4000 && typeof data.editable === "boolean", "Invalid token stats.");
       return writeTokenStats(obr, item.id, data.scores, { gm: true, editable: data.editable, expected: data.expected,
-        current, details: data.details });
+        current, details: data.details, saves: data.saves });
     }
     if (action === "room-setting") {
       const { key, value } = data;

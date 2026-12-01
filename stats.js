@@ -18,6 +18,10 @@ const validDetail = (key, value) => {
   return Number.isSafeInteger(value) && value >= minimum && value <= maximum;
 };
 export const validAbilityScore = (score) => Number.isInteger(score) && score >= 1 && score <= 30;
+export const validAbilitySave = (value) => Number.isInteger(value) && Math.abs(value) <= 99;
+export const validAbilitySaves = (saves) => saves !== null && typeof saves === "object" && !Array.isArray(saves) &&
+  Object.entries(saves).every(([key, value]) => Object.hasOwn(ABILITIES, key) && validAbilitySave(value));
+export const abilitySaveModifier = (stats, key) => stats.saves?.[key] ?? stats.modifiers[key];
 export const abilityModifier = (score) => Math.floor((score - 10) / 2);
 
 export function readTokenStats(token) {
@@ -31,14 +35,16 @@ export function readTokenStats(token) {
     modifiers: Object.fromEntries(keys.map((key) => [key, abilityModifier(scores[key])])),
     details: Object.fromEntries(Object.entries(COMBAT_STATS).map(([key, { initial }]) =>
       [key, validDetail(key, data?.details?.[key]) ? data.details[key] : initial])),
+    saves: Object.fromEntries(keys.flatMap(key => validAbilitySave(data?.saves?.[key]) ? [[key, data.saves[key]]] : [])),
     editable: data?.editable === true,
   };
 }
 
-export async function writeTokenStats(obr, tokenId, scores, { gm, editable, expected, current, details }) {
+export async function writeTokenStats(obr, tokenId, scores, { gm, editable, expected, current, details, saves }) {
   if (!keys.every((key) => validAbilityScore(scores?.[key]))) {
     throw Error("Enter whole scores from 1 to 30.");
   }
+  if (saves !== undefined && !validAbilitySaves(saves)) throw Error("Enter saving throw bonuses from −99 to 99.");
   if (details && !Object.keys(COMBAT_STATS).every((key) => validDetail(key, details[key]))) {
     throw Error("Enter valid whole numbers for the combat stats. Spell level must be 0 to 9.");
   }
@@ -53,9 +59,11 @@ export async function writeTokenStats(obr, tokenId, scores, { gm, editable, expe
     const allowed = gm ? role === "GM" : previous.editable && canSpeak({ role, id: obr.player.id }, item, permissions);
     if (!allowed) throw Error("You can’t edit stats for this token.");
     if (JSON.stringify(previous) !== expected) throw Error("The stats changed. Review the latest scores and try again.");
+    const saveValues = saves ?? previous.saves;
     item.metadata[TOKEN_STATS] = {
       scores: Object.fromEntries(keys.map((key) => [key, scores[key]])),
       details: Object.fromEntries(Object.keys(COMBAT_STATS).map((key) => [key, (details ?? previous.details)[key]])),
+      ...(Object.keys(saveValues).length ? { saves: saveValues } : {}),
       editable: gm ? editable === true : previous.editable,
     };
     applied = true;

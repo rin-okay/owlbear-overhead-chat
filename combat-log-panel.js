@@ -1,6 +1,6 @@
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.5.2";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.6.0";
 import OBR from "./obr.js";
-import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.5.2";
+import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.0";
 import { appliedCombatDamage, applyForgeDamage, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=2.9.7";
 
 const combatWindow = document.querySelector("#combat-window");
@@ -246,11 +246,12 @@ function createEntry(entry) {
     ? entry.actor + " attacks " + entry.selected.name + " with " + entry.action + level
     : entry.actor + " uses " + entry.action + level;
   item.append(paragraph(heading, "action"));
-  if (Number.isInteger(entry.hitBonus) && Math.abs(entry.hitBonus) <= 99) {
+  if (Number.isSafeInteger(entry.hitBonus) && Math.abs(entry.hitBonus) <= 10000) {
     const attackRoll = document.createElement("button");
     attackRoll.type = "button";
     attackRoll.className = "compact-button";
-    attackRoll.textContent = "Roll to hit · 1d20" + (entry.hitBonus >= 0 ? "+" : "") + entry.hitBonus;
+    attackRoll.textContent = "Roll to hit";
+    attackRoll.title = "Includes current buffs and debuffs";
     attackRoll.addEventListener("click", async () => {
       if (!rollAttack || attackRoll.disabled) return;
       restoreMovementFocus(attackRoll);

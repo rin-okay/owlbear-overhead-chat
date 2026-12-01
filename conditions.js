@@ -1,0 +1,296 @@
+import { canSpeak } from "./rules.js";
+import { ABILITIES } from "./stats.js?v=3.6.0";
+
+const CONDITION_KEY = "chat.overhead.condition-definition.v1/";
+const SPELL_CONDITION = "chat.overhead.spell-condition.v1/";
+export const TOKEN_CONDITIONS = "chat.overhead.conditions.v1";
+export const CONDITION_ANIMATION = "chat.overhead.condition-animation.v1";
+export const CONDITION_MODES = ["normal", "advantage", "disadvantage"];
+export const CONDITION_SCOPES = { any: "Any damage", weapon: "Weapon attacks", "strength-melee": "Strength melee attacks", "finesse-ranged": "Finesse or ranged weapon attacks" };
+export const CONDITION_MARKERS = Object.fromEntries(["blue", "green", "purple", "red", "yellow"].map(color =>
+  ["generic.marker.simple." + color + ".loop", color]));
+const abilityKeys = Object.keys(ABILITIES);
+const textId = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const maxActive = 8;
+const maxGranted = 64;
+const maxBonusDice = 20;
+const dieSizes = [4, 6, 8, 10, 12, 20];
+const isRecord = v => v && typeof v === "object" && !Array.isArray(v);
+const bounded = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+
+const builtinConditions = {
+  bless: { name: "Bless", kind: "buff", duration: 10, marker: "bless", attack: { dice: [{ count: 1, sides: 4, factor: 1 }] },
+    saves: { all: { dice: [{ count: 1, sides: 4, factor: 1 }] } } },
+  rage: { name: "Rage", kind: "buff", duration: 10, marker: "generic.marker.simple.red.loop",
+    damage: { flat: 2, scope: "strength-melee" }, saves: { str: { mode: "advantage" } } },
+  "sneak-attack": { name: "Sneak Attack", kind: "buff", duration: 1, marker: "generic.marker.simple.green.loop",
+    damage: { dice: [{ count: 2, sides: 6, factor: 1 }], scope: "finesse-ranged", consume: true } },
+};
+
+export function parseConditionDice(text) {
+  if (!text.trim()) return [];
+  const source = text.replace(/\s/g, "").replaceAll("−", "-").toLowerCase();
+  const terms = source.match(/[+-]?\d*d\d+/g) ?? [];
+  if (terms.join("") !== source || terms.slice(1).some(term => !/^[+-]/.test(term))) {
+    throw Error("Use dice such as 1d4, -1d6, or 2d6+1d4.");
+  }
+  return normalizeDice(terms.map(term => {
+    const [, sign, count, sides] = /^([+-]?)(\d*)d(\d+)$/.exec(term);
+    return { count: Number(count || 1), sides: Number(sides), factor: sign === "-" ? -1 : 1 };
+  }));
+}
+
+function normalizeDice(dice = []) {
+  if (!Array.isArray(dice) || dice.some(die => !bounded(die?.count, 1, maxBonusDice) ||
+      !dieSizes.includes(die.sides) || ![-1, 1].includes(die.factor)) ||
+      dice.reduce((sum, die) => sum + die.count, 0) > maxBonusDice) {
+    throw Error("Use up to 20 bonus dice per adjustment (d4, d6, d8, d10, d12 or d20).");
+  }
+  return combineDice(dice);
+}
+
+function adjustment(value = {}) {
+  const { mode = "normal", flat = 0, dice } = value ?? {};
+  if (!CONDITION_MODES.includes(mode) || !bounded(flat, -99, 99)) {
+    throw Error("Choose a roll mode and a whole modifier from −99 to 99.");
+  }
+  return { mode, flat, dice: normalizeDice(dice) };
+}
+
+export function normalizeCondition(value) {
+  const name = typeof value?.name === "string" ? value.name.trim() : "";
+  if (!name || name.length > 60 || !["buff", "debuff"].includes(value.kind) || !bounded(value.duration, 1, 999) ||
+      !(value.marker === "" || value.marker === "bless" || Object.hasOwn(CONDITION_MARKERS, value.marker))) {
+    throw Error("Enter a name, effect type, and duration from 1 to 999.");
+  }
+  const { scope = "any", consume = false, ...damage } = value.damage ?? {};
+  if (!Object.hasOwn(CONDITION_SCOPES, scope) || typeof consume !== "boolean") throw Error("Choose a valid damage trigger.");
+  const saves = Object.fromEntries(["all", ...abilityKeys].flatMap(ability =>
+    value.saves?.[ability] ? [[ability, adjustment(value.saves[ability])]] : []));
+  return { name, kind: value.kind, duration: value.duration, marker: value.marker,
+    attack: adjustment(value.attack), damage: { ...adjustment(damage), scope, consume }, saves };
+}
+
+export function conditionCatalog(metadata) {
+  const catalog = Object.fromEntries(Object.entries(builtinConditions).map(([id, value]) => [id, normalizeCondition(value)]));
+  for (const [key, value] of Object.entries(metadata ?? {})) {
+    if (!key.startsWith(CONDITION_KEY)) continue;
+    const id = key.slice(CONDITION_KEY.length);
+    if (!textId.test(id) || (!Object.hasOwn(builtinConditions, id) && !id.startsWith("condition-"))) continue;
+    try { catalog[id] = normalizeCondition(value); } catch { /* Ignore an unreadable definition. */ }
+  }
+  return catalog;
+}
+
+export function linkedSpellCondition(metadata, spell, catalog) {
+  const link = metadata?.[SPELL_CONDITION + spell];
+  if (!link && spell !== "bless") return;
+  catalog ??= conditionCatalog(metadata);
+  if (typeof link?.id === "string" && Object.hasOwn(catalog, link.id) && ["caster", "hit", "bless"].includes(link.target)) {
+    return { ...link, definition: catalog[link.id] };
+  }
+  if (spell === "bless") return { id: "bless", target: "bless", definition: catalog.bless };
+}
+
+export async function saveSpellCondition(obr, spell, id, target, current = () => true) {
+  if (await obr.player.getRole() !== "GM" || !current()) throw Error("GM access is required.");
+  if (!textId.test(spell) || !(spell === "bless" ? target === "bless" && id : ["caster", "hit"].includes(target))) {
+    throw Error("Choose a recipient for this spell.");
+  }
+  const metadata = await obr.room.getMetadata();
+  if (id && !Object.hasOwn(conditionCatalog(metadata), id)) throw Error("This effect is unavailable.");
+  if (!current()) throw Error("The room changed. Open the editor again.");
+  await obr.room.setMetadata({ [SPELL_CONDITION + spell]: id ? { id, target } : undefined });
+}
+
+export async function saveCondition(obr, id, value, { current = () => true } = {}) {
+  if (await obr.player.getRole() !== "GM" || !current()) throw Error("GM access is required.");
+  if (!textId.test(id) || (!Object.hasOwn(builtinConditions, id) && !id.startsWith("condition-"))) throw Error("Invalid effect ID.");
+  const definition = normalizeCondition(value);
+  const metadata = await obr.room.getMetadata();
+  if (!current()) throw Error("The room changed. Open the editor again.");
+  const key = CONDITION_KEY + id;
+  if (!metadata[key] && Object.keys(metadata).filter(key => key.startsWith(CONDITION_KEY)).length >= 100) {
+    throw Error("This room has 100 custom or edited effects.");
+  }
+  await obr.room.setMetadata({ [key]: definition });
+}
+
+function readGrants(token) {
+  return (token?.metadata?.[TOKEN_CONDITIONS]?.grants ?? {});
+}
+
+export function conditionGrants(token, catalog) {
+  return Object.entries(readGrants(token)).flatMap(([id, settings]) => {
+    if (!Object.hasOwn(catalog, id) || !isRecord(settings)) return [];
+    try { return [{ id, definition: normalizeCondition({ ...catalog[id], ...settings }) }]; } catch { return []; }
+  });
+}
+
+export function activeConditions(token) {
+  const { active } = token?.metadata?.[TOKEN_CONDITIONS] ?? {};
+  if (!Array.isArray(active)) return [];
+  return active.slice(0, maxActive).flatMap(entry => {
+    if (typeof entry?.instance !== "string" || typeof entry.id !== "string" || typeof entry.source !== "string" ||
+        !bounded(entry.remaining, 1, 999)) return [];
+    try { return [{ ...entry, definition: normalizeCondition(entry.definition) }]; } catch { return []; }
+  });
+}
+
+export function mayControlConditions(user, token, permissions = []) {
+  if (token?.type !== "IMAGE" || token.layer !== "CHARACTER") return false;
+  return user?.role === "GM" || user?.id === token.createdUserId && canSpeak(user, token, permissions);
+}
+
+function replaceState(token, patch) {
+  token.metadata[TOKEN_CONDITIONS] = { ...token.metadata[TOKEN_CONDITIONS], ...patch };
+}
+
+async function editToken(obr, id, change, current = () => true) {
+  const [role, permissions, ready] = await Promise.all([obr.player.getRole(), obr.room.getPermissions(), obr.scene.isReady()]);
+  let changed = false;
+  if (!ready || !current()) throw Error("Open a scene to change an effect.");
+  await obr.scene.items.updateItems([id], ([token]) => {
+    if (!current() || !mayControlConditions({ role, id: obr.player.id }, token, permissions)) return;
+    change(token);
+    changed = true;
+  });
+  if (!changed) throw Error("You can only manage effects on a token you own.");
+}
+
+export async function grantCondition(obr, tokenId, id, settings, current) {
+  if (await obr.player.getRole() !== "GM") throw Error("GM access is required.");
+  const catalog = conditionCatalog(await obr.room.getMetadata());
+  const definition = Object.hasOwn(catalog, id) ? catalog[id] : undefined;
+  if (!definition) throw Error("This effect is unavailable.");
+  const overrides = settings === null ? null : {
+    ...(settings?.duration === undefined ? {} : { duration: settings.duration }),
+    ...(settings?.damage === undefined ? {} : { damage: { ...definition.damage, ...settings.damage } }),
+  };
+  if (overrides) normalizeCondition({ ...definition, ...overrides });
+  return editToken(obr, tokenId, (token) => {
+    const grants = { ...readGrants(token) };
+    if (overrides) grants[id] = overrides;
+    else delete grants[id];
+    if (Object.keys(grants).length > maxGranted) throw Error("This token has too many effect grants.");
+    replaceState(token, { grants });
+  }, current);
+}
+
+function makeActive(token, id, definition, source, visualAt, spell) {
+  const active = activeConditions(token).filter(entry => entry.id !== id);
+  if (active.length >= maxActive) throw Error("This token already has eight active effects.");
+  const entry = { id, definition, source, remaining: definition.duration, instance: crypto.randomUUID(), visualAt, ...(spell ? { spell } : {}) };
+  const next = [...active, entry];
+  const dice = value => value?.dice.reduce((sum, die) => sum + die.count, 0) ?? 0;
+  if (["attack", "damage", ...abilityKeys].some(field => next.reduce((sum, { definition: def }) =>
+    sum + (abilityKeys.includes(field) ? dice(def.saves.all) + dice(def.saves[field]) : dice(def[field])), 0) > maxBonusDice)) {
+    throw Error("This effect would exceed 20 bonus dice on one roll.");
+  }
+  return next;
+}
+
+export async function activateCondition(obr, tokenId, id, current) {
+  const catalog = conditionCatalog(await obr.room.getMetadata());
+  return editToken(obr, tokenId, (token) => {
+    const grant = conditionGrants(token, catalog).find(entry => entry.id === id);
+    if (!grant) throw Error("The GM hasn’t granted this effect.");
+    replaceState(token, { active: makeActive(token, id, grant.definition, token.id, 0) });
+  }, current);
+}
+
+export function decrementCondition(obr, tokenId, instance, current) {
+  return editToken(obr, tokenId, (token) => {
+    const active = activeConditions(token).flatMap(entry => entry.instance !== instance ? [entry]
+      : entry.remaining > 1 ? [{ ...entry, remaining: entry.remaining - 1 }] : []);
+    replaceState(token, { active });
+  }, current);
+}
+
+export async function applySpellCondition(obr, spell, casterId, targets, visualAt, current, metadata) {
+  const link = linkedSpellCondition(metadata ?? await obr.room.getMetadata(), spell);
+  if (!link || !current()) return;
+  const ids = [...new Set(link.target === "caster" ? [casterId] : targets)];
+  if (!ids.length) return;
+  await obr.scene.items.updateItems(ids, (items) => {
+    if (!current() || items.length !== ids.length || items.some(token => token.type !== "IMAGE" || token.layer !== "CHARACTER")) {
+      throw Error("The effect’s targets changed.");
+    }
+    const staged = items.map(token => [token, makeActive(token, link.id, link.definition, casterId, visualAt, spell)]);
+    for (const [token, active] of staged) replaceState(token, { active });
+  });
+}
+
+export async function clearSpellConditions(obr, targets, casterId, instances, current) {
+  if (!targets.length || !current()) return;
+  await obr.scene.items.updateItems(targets, (items) => {
+    if (!current()) return;
+    for (const token of items) replaceState(token, { active: activeConditions(token).filter(entry =>
+      entry.source !== casterId || !instances.includes(entry.instance)) });
+  });
+}
+
+export function combineDice(dice) {
+  const groups = new Map();
+  for (const die of dice) {
+    const key = die.sides * die.factor;
+    groups.set(key, (groups.get(key) ?? 0) + die.count);
+  }
+  return [...groups].map(([key, count]) => ({ sides: Math.abs(key), factor: Math.sign(key), count }));
+}
+
+function matchesScope(scope, attack) {
+  if (scope === "weapon") return Boolean(attack?.weapon);
+  if (scope === "strength-melee") return attack?.weapon === "weapon" && attack.ability === "str";
+  if (scope === "finesse-ranged") return attack?.weapon === "ranged-weapon" || attack?.finesse === true;
+  return true;
+}
+
+export function conditionAdjustment(token, type, context, choice = "normal", excluded) {
+  const effects = activeConditions(token).flatMap(({ definition, instance }) => {
+    if (excluded?.has(instance)) return [];
+    if (type === "save") return [definition.saves.all, definition.saves[context]].filter(Boolean);
+    const effect = definition[type];
+    if (type === "damage" && !matchesScope(effect.scope, context)) return [];
+    return [{ ...effect, instance }];
+  });
+  const mode = new Set([choice, ...effects.map(effect => effect.mode)]);
+  const advantage = mode.has("advantage");
+  const disadvantage = mode.has("disadvantage");
+  return { flat: effects.reduce((sum, effect) => sum + effect.flat, 0),
+    mode: advantage === disadvantage ? "normal" : advantage ? "advantage" : "disadvantage",
+    dice: combineDice(effects.flatMap(effect => effect.dice)),
+    consumed: effects.filter(effect => effect.consume).map(effect => effect.instance) };
+}
+
+export function formatConditionDice(groups) {
+  return groups.map(({ factor, count, sides }) => (factor < 0 ? "-" : "+") + count + "d" + sides).join("");
+}
+
+export function d20Notation(base, { mode, flat, dice }) {
+  const modifier = base + flat;
+  const main = mode === "advantage" ? "2d20kh1" : mode === "disadvantage" ? "2d20kl1" : "1d20";
+  return main + formatConditionDice(dice) + (modifier >= 0 ? "+" : "") + modifier;
+}
+
+export function applyConditionDamage(formula, effect) {
+  if (!formula || (!effect.flat && !effect.dice.length)) return formula;
+  const groups = formula.groups ?? [{ count: formula.count, sides: formula.sides }];
+  return { ...formula, groups: combineDice([...groups.map(group => ({ ...group, factor: group.factor ?? 1 })), ...effect.dice]),
+    modifier: (formula.modifier ?? 0) + effect.flat };
+}
+
+export async function consumeDamageConditions(obr, tokenId, consumed, current) {
+  const removed = [];
+  if (!consumed.length || !current()) return removed;
+  await obr.scene.items.updateItems([tokenId], ([token]) => {
+    if (!token || !current()) return;
+    const active = activeConditions(token).filter(entry => {
+      if (!consumed.includes(entry.instance)) return true;
+      removed.push(entry.instance);
+      return false;
+    });
+    if (removed.length) replaceState(token, { active });
+  });
+  return removed;
+}

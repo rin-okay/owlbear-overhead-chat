@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=3.4.2">
-  <script type="module" src="./chat.js?v=3.5.2"></script>
+  <link rel="stylesheet" href="./chat.css?v=3.6.0">
+  <script type="module" src="./chat.js?v=3.6.0"></script>
 </head>
 <body>
   <main>
@@ -222,6 +222,12 @@
           <button type="submit" hidden>save stats</button>
           <p class="skill-feedback" role="status"></p>
         </form>
+        <section class="active-effects" data-condition-controls hidden>
+          <h2>Buffs &amp; debuffs</h2>
+          <ul data-active-effects></ul>
+          <div data-effect-controls class="form-actions"></div>
+          <p data-effect-status role="status"></p>
+        </section>
       </section>
     </section>
     <section id="gm-panel" aria-label="gm settings" hidden>

@@ -73,9 +73,21 @@ A weapon defines its damage dice, flat damage bonus, ability modifier, damage ty
 
 Use **Token → Other → Token backup** to export or restore a character’s stats, grants, teams, spell options, equipped weapons, facing and quickbar. Token exports include referenced combat definitions and links to artwork and custom emote assets. The image bytes stay in Owlbear’s asset storage. If a linked asset is unavailable in the destination, reselect or upload a replacement. Older token backup files can still restore their stats and grants.
 
+### Buffs, debuffs, and saving throws
+
+In **GM Assign → Create effect**, define an effect’s duration, animation, and roll adjustments. Attack and save adjustments can set advantage or disadvantage and add or subtract flat bonuses and dice. Save adjustments can apply to all six abilities or individual saves. Damage adjustments can be limited to certain attacks and can end after the first qualifying damaging hit. Damage dice use the original attack’s damage type.
+
+Use **GM Assign → Token → Buffs & debuffs** to grant an effect, or select its name to change its duration and damage bonus for that token. Right-click a definition and choose **Create from** to make a copy, or choose **Edit** to change its defaults. Rage starts with Strength-save advantage and +2 damage on Strength melee attacks. Sneak Attack starts with +2d6 on the next finesse or ranged weapon hit. Arm Sneak Attack when it qualifies at your table. A custom token grant can change that to +4d6 without changing anyone else’s grant.
+
+The **Effects applied by spells** form links a spell to an effect. Bless uses its usual friendly targets and applies the editable Bless effect by default, adding 1d4 to attack rolls and saves. Existing effects keep the definition they were activated with. Reapply to use an edited definition.
+
+Under **Skills → Stats**, ability save fields show their base bonuses. Leave a field blank to use the ability modifier. Active bonuses appear in green and penalties in red. You can roll an ability save here or use the combat log. Token owners and GMs can activate granted effects and decrement the duration of an active effect at the bottom of Stats. At zero, the effect and loop end. Overhead Chat applies effects to its combat attack, save, and damage rolls. Ordinary typed dice expressions use the notation you enter. Attack-roll results are separate from map collision.
+
+The definition and spell links are stored in the Owlbear room. Grants and active effects are saved on the token. Save bonuses are included in token exports. Chronicle imports the six saving throw bonuses alongside the other selected stats.
+
 ### Import a Chronicle! character
 
-In **GM Assign → Token → Other**, select a token, then choose **Import from Chronicle!** and open a D&D 5e character export. Review each action and choose an existing spell or attack, create a melee or ranged attack, or skip the row. Matching spells and supported attacks are suggested. Choose a damage type manually when the source lists a weapon category instead of a damage type. The optional stats checkbox applies the six ability scores, armor class, level, and the standard proficiency bonus for that level. Existing grants are kept.
+In **GM Assign → Token → Other**, select a token, then choose **Import from Chronicle!** and open a D&D 5e character export. Review each action and choose an existing spell or attack, create a melee or ranged attack, or skip the row. Matching spells and supported attacks are suggested. Choose a damage type manually when the source lists a weapon category instead of a damage type. The optional stats checkbox applies the six ability scores, saving throw bonuses, armor class, level, and the standard proficiency bonus for that level. Existing grants are kept.
 
 An imported attack can use custom dice, a flat damage bonus, a damage type, and a to-hit bonus. The preview includes the Chronicle primary ability modifier in the flat damage bonus. An attack mapped with overrides gets a custom definition for the selected token. A damaging spell with editable damage uses its token-specific formula, including per-beam damage for Eldritch Blast. Magic Missile and spells with fixed or non-damage effects can be granted with their existing behavior. Utility actions and specialized damage expressions need a manual mapping. Importing does not assign key bindings or equip weapons.
 

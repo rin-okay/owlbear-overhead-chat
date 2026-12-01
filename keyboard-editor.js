@@ -1,10 +1,10 @@
-import { skillCacheKey } from "./skills.js?v=3.5.2";
+import { skillCacheKey } from "./skills.js?v=3.6.0";
 import OBR from "./obr.js";
 import {
   KEY_ACTIONS, KEYBOARD_KEYS, INTERNATIONAL_KEYS, FIXED_KEYS, KEYBOARD_LAYOUTS, MODIFIERS, actionForEvent, assignBinding, bindingLabel, bindingStorageKey, editableTarget, eventChord,
   keyLabel, readKeyboard, resolveBindings, setKeyboardLayout, syncKeyboardLayout, writeKeyboard,
-} from "./key-bindings.js?v=3.5.2";
-import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=3.5.2";
+} from "./key-bindings.js?v=3.6.0";
+import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=3.6.0";
 
 OBR.onReady(() => {
   const board = document.querySelector("#board");

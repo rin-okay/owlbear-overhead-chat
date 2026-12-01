@@ -1,4 +1,4 @@
-import { ABILITIES } from "./stats.js?v=3.1.0";
+import { ABILITIES } from "./stats.js?v=3.6.0";
 
 export const CUSTOM_ID = /^custom-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const DAMAGE_TYPES = [
@@ -54,13 +54,13 @@ export function combineDamage(base, dice) {
 
 export function rollAttackDamage(formula, random = Math.random) {
   const groups = diceGroups(formula);
-  const dice = groups.flatMap(({ count, sides }) =>
-    Array.from({ length: count }, () => 1 + Math.floor(random() * sides)));
+  const dice = groups.flatMap(({ count, sides, factor = 1 }) =>
+    Array.from({ length: count }, () => factor * (1 + Math.floor(random() * sides))));
   const sum = dice.reduce((total, value) => total + value, 0);
   const modifier = formula.modifier ?? 0;
   return {
     amount: Math.max(0, sum + modifier), type: formula.type,
-    maxRoll: sum === groups.reduce((total, { count, sides }) => total + count * sides, 0),
+    maxRoll: sum === groups.reduce((total, { count, sides, factor = 1 }) => total + count * (factor < 0 ? -1 : sides), 0),
     dice, modifier, ...(formula.groups ? { groups } : { sides: formula.sides }),
   };
 }
