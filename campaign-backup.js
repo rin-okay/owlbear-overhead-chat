@@ -1,6 +1,6 @@
 import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=3.4.0";
 import { catalogSnapshot, importCatalog, importToken, tokenSnapshot } from "./assignment-backup.js?v=3.2.15";
-import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=3.4.0";
+import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=3.4.1";
 import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=3.3.6";
 import { TOKEN_STATS } from "./stats.js?v=3.1.0";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile } from "./token-profile.js?v=3.2.15";

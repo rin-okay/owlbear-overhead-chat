@@ -5,14 +5,26 @@ export function setupCharacterAssignment(obr, byId, currentItem, sceneVersion) {
   const registered = byId("register-character");
   const owner = byId("character-owner");
   const summary = byId("character-status");
-  const list = byId("character-library");
+  const savedCharacter = byId("character-library");
+  const savedOwnerField = byId("library-owner-field");
+  const savedOwner = byId("library-character-owner");
+  const libraryStatus = byId("character-library-status");
   const entryStatus = byId("character-entry-status");
   const setEntry = byId("set-character-entry");
   const clearEntry = byId("clear-character-entry");
   let players = [];
   let busy = false;
   let allowed = false;
-  let ownerOptions, listState;
+  const renderedOptions = new Map();
+
+  function fillChoices(select, entries, selected) {
+    const options = JSON.stringify(entries);
+    if (renderedOptions.get(select) !== options) {
+      select.replaceChildren(...entries.map(([label, id]) => new Option(label, id)));
+      renderedOptions.set(select, options);
+    }
+    if (select.value !== selected) select.value = selected;
+  }
 
   function render(item = currentItem(), enabled = allowed) {
     allowed = enabled;
@@ -20,45 +32,26 @@ export function setupCharacterAssignment(obr, byId, currentItem, sceneVersion) {
     const entry = characterForItem(library, item);
     const known = new Map(players.map((p) => [p.id, p.name || (p.id === obr.player.id ? "You (GM)" : p.id)]));
     const existing = entry?.owner ?? (known.has(item?.createdUserId) && item.createdUserId !== obr.player.id ? item.createdUserId : "");
-    if (existing && !known.has(existing)) known.set(existing, existing + " (offline)");
-    const options = JSON.stringify([...known]);
-    const fillOwners = (select) => select.replaceChildren(new Option("Unassigned", ""),
-      ...[...known].map(([id, name]) => new Option(name, id)));
-    if (ownerOptions !== options) {
-      ownerOptions = options;
-      fillOwners(owner);
-    }
-    owner.value = existing;
+    const owners = (id) => [
+      ["Unassigned", ""], ...[...known].map(([value, label]) => [label, value]),
+      ...(id && !known.has(id) ? [[id + " (offline)", id]] : []),
+    ];
+    fillChoices(owner, owners(existing), existing);
     registered.checked = Boolean(entry);
     registered.disabled = !item || !enabled || busy;
     owner.disabled = !entry || !enabled || busy;
     setEntry.disabled = clearEntry.disabled = !enabled || busy;
-    const state = JSON.stringify([options, enabled, busy,
-      library.characters.map((record) => [record.id, record.owner, record.art.token.name]).sort()]);
-    if (state === listState) return;
-    listState = state;
-    const elements = library.characters.slice().sort((a, b) => a.art.token.name.localeCompare(b.art.token.name)).map((record) => {
-      const row = document.createElement("li");
-      const label = document.createElement("label");
-      const select = document.createElement("select");
-      label.append(record.art.token.name, select);
-      row.append(label);
-      fillOwners(select);
-      if (record.owner && !known.has(record.owner)) select.add(new Option(record.owner + " (offline)", record.owner));
-      select.value = record.owner;
-      select.disabled = !enabled || busy;
-      select.addEventListener("change", () => void save(() => {
-        const version = sceneVersion();
-        return setSavedCharacterOwner(obr, record.id, select.value, () => allowed && sceneVersion() === version);
-      }, "Player owner saved."));
-      return row;
-    });
-    if (!elements.length) {
-      const empty = document.createElement("li");
-      empty.textContent = "No registered player characters.";
-      elements.push(empty);
-    }
-    list.replaceChildren(...elements);
+
+    const records = library.characters.slice().sort((a, b) => a.art.token.name.localeCompare(b.art.token.name));
+    const selected = records.find(({ id }) => savedCharacter.value === id);
+    fillChoices(savedCharacter, [
+      [records.length ? "Choose a saved character" : "No registered player characters", ""],
+      ...records.map(({ id, art }) => [art.token.name, id]),
+    ], selected?.id ?? "");
+    savedCharacter.disabled = !records.length || !enabled || busy;
+    savedOwnerField.hidden = !selected;
+    savedOwner.disabled = !selected || !enabled || busy;
+    if (selected) fillChoices(savedOwner, owners(selected.owner), selected.owner);
   }
 
   async function refresh() {
@@ -69,15 +62,15 @@ export function setupCharacterAssignment(obr, byId, currentItem, sceneVersion) {
     render(currentItem(), self.role === "GM" && gm?.connectionId === self.connectionId && allowed);
   }
 
-  async function save(action, message) {
+  async function save(action, message, feedback = summary) {
     if (!allowed || busy) return;
     busy = true;
-    summary.textContent = "";
+    feedback.textContent = "";
     try {
       await action();
-      summary.textContent = message;
+      feedback.textContent = message;
     } catch (error) {
-      summary.textContent = error.message;
+      feedback.textContent = error.message;
     } finally {
       busy = false;
       render();
@@ -122,6 +115,18 @@ export function setupCharacterAssignment(obr, byId, currentItem, sceneVersion) {
 
   registered.addEventListener("change", () => void update());
   owner.addEventListener("change", () => void update());
+  savedCharacter.addEventListener("change", () => {
+    libraryStatus.textContent = "";
+    render();
+  });
+  savedOwner.addEventListener("change", () => {
+    const id = savedCharacter.value;
+    const ownerId = savedOwner.value;
+    if (!id) return;
+    const version = sceneVersion();
+    void save(() => setSavedCharacterOwner(obr, id, ownerId, () => allowed && sceneVersion() === version),
+      "Player owner saved.", libraryStatus);
+  });
   for (const [button, useSelection] of [[setEntry, true], [clearEntry, false]]) {
     button.addEventListener("click", () => void writeEntry(useSelection).catch((error) => { entryStatus.textContent = error.message; }));
   }

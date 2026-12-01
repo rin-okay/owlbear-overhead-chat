@@ -31,7 +31,7 @@ nav button { min-width: 86px; }
 fieldset { margin: 0; min-width: 0; border: 0; padding: 0; }
 label { display: grid; gap: 5px; }
 .check { display: flex; align-items: center; gap: 8px; }
-.token-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.token-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
 .token-picker select { min-width: min(220px, 65vw); max-width: min(500px, 75vw); }
 .skills { display: grid; grid-template-columns: minmax(0, 1fr) minmax(255px, 31%); align-items: start; gap: 16px; }
 aside, .library, #stats, #create { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 15px; }
@@ -53,6 +53,8 @@ aside, .library, #stats, #create { background: var(--card); border: 1px solid va
 #results .configured { color: var(--accent); font-size: 19px; }
 #results .edit { font-size: 12px; padding: 5px 8px; }
 aside form, aside details { display: grid; gap: 11px; }
+.skills:not(:has(#customize:not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
+.skills aside:has(> form[hidden]) { display: none; }
 aside details > :not(summary) { margin-top: 12px; }
 aside summary { cursor: pointer; }
 #teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
@@ -92,21 +94,23 @@ aside summary { cursor: pointer; }
 .backup-menu p { margin: 7px 0; color: var(--muted); }
 .backup-menu button { margin: 0 5px 3px 0; }
 #token-backup { margin-top: 14px; }
-.token-controls { display: grid; gap: 11px; padding: 13px; margin-bottom: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
-.player-character-controls { margin: 0; align-items: center; }
-.character-library ul { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 1.4em; }
-.character-library li label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(125px, 45%); align-items: center; overflow-wrap: anywhere; }
-.character-library summary { cursor: pointer; }
+#players { display: grid; gap: 12px; }
+#players .assignment-card > p { color: var(--muted); }
+#player-profiles-heading + p { margin-bottom: 12px; }
+.player-character-controls { margin-bottom: 12px; align-items: end; }
+.player-character-controls .check { min-height: 38px; }
+.character-library { margin: 12px 0 0; }
 .character-entry { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 .character-entry p { flex-basis: 100%; color: var(--muted); }
-#character-status:empty { display: none; }
+#character-status:not(:empty), #character-library-status:not(:empty) { margin: 8px 0; }
+#character-status:empty, #character-library-status:empty { display: none; }
 nav { flex-wrap: wrap; }
 
 .editor-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
 #entry-menu:not([hidden]) { display: grid; gap: 4px; }
 
 #backup { display: grid; gap: 12px; }
-.campaign-card {
+.assignment-card, .campaign-card {
   min-width: 0; padding: 15px; background: var(--card); border: 1px solid var(--line); border-radius: 12px;
 }
 .campaign-card fieldset { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 10px 0; }

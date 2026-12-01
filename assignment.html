@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=3.4.0">
-  <script type="module" src="./assignment.js?v=3.4.0"></script>
+  <link rel="stylesheet" href="./assignment.css?v=3.4.1">
+  <script type="module" src="./assignment.js?v=3.4.1"></script>
 </head>
 <body>
 <main>
@@ -22,26 +22,11 @@
       <button type="button" aria-pressed="false" aria-controls="backup">Backup</button>
     </nav>
     <section id="token-panel" aria-label="Token">
-      <div class="token-controls">
-        <label class="token-picker">Selected token <select id="token"></select></label>
-        <div class="editor player-character-controls">
-          <label class="check"><input type="checkbox" id="register-character" disabled> Register as a player character</label>
-          <label>Player owner <select id="character-owner" disabled></select></label>
-        </div>
-        <p id="character-status" role="status"></p>
-        <details class="character-library">
-          <summary>Player character library</summary>
-          <ul id="character-library"></ul>
-        </details>
-        <div class="character-entry">
-          <p id="character-entry-status">No character entry point set for this scene.</p>
-          <button type="button" id="set-character-entry">Set entry at map selection</button>
-          <button type="button" id="clear-character-entry">Clear entry</button>
-        </div>
-      </div>
+      <label class="token-picker">Selected token <select id="token"></select></label>
       <div class="editor-tabs" id="token-views" role="group" aria-label="Token editor">
         <button type="button" aria-controls="skills" aria-pressed="true">Skills</button>
         <button type="button" aria-controls="stats" aria-pressed="false">Stats</button>
+        <button type="button" aria-controls="token-other" aria-pressed="false">Other</button>
       </div>
       <section id="skills" class="skills" aria-label="Skills">
         <div class="library">
@@ -60,7 +45,6 @@
         </div>
         <aside aria-label="Grant options">
           <form id="customize" hidden></form>
-          <fieldset id="teams"><legend>Token teams</legend></fieldset>
         </aside>
       </section>
       <section id="stats" aria-label="Token stats" hidden>
@@ -74,16 +58,24 @@
           <p role="status"></p>
         </form>
       </section>
-      <div id="token-backup" hidden>
-        <details class="backup-menu">
-          <summary>Token backup</summary>
-          <p id="assignment-storage"></p>
-          <p>Import replaces the selected token’s stats and assignments.</p>
-          <button type="button" id="export-token">Export selected token</button>
-          <button type="button" id="import-token">Import to selected token</button>
-          <input type="file" id="token-file" accept=".json,application/json" hidden>
-        </details>
-      </div>
+      <section id="token-other" class="assignment-card" aria-label="Other token settings" hidden>
+        <div class="editor player-character-controls">
+          <label>Player owner <select id="character-owner" disabled></select></label>
+          <label class="check"><input type="checkbox" id="register-character" disabled> Register as a player character</label>
+        </div>
+        <p id="character-status" role="status"></p>
+        <fieldset id="teams"><legend>Token teams</legend></fieldset>
+        <div id="token-backup" hidden>
+          <details class="backup-menu">
+            <summary>Token backup</summary>
+            <p id="assignment-storage"></p>
+            <p>Import replaces the selected token’s stats and assignments.</p>
+            <button type="button" id="export-token">Export selected token</button>
+            <button type="button" id="import-token">Import to selected token</button>
+            <input type="file" id="token-file" accept=".json,application/json" hidden>
+          </details>
+        </div>
+      </section>
     </section>
     <section id="create" aria-label="Create or edit attacks and abilities" hidden>
       <form id="definition">
@@ -145,40 +137,55 @@
         <div class="form-actions"><button id="save-spell-sounds" type="submit">Save</button></div>
       </form>
     </section>
-    <section id="players" aria-label="Player profiles" hidden>
-      <h2>Player profiles</h2>
-      <p>Profiles are saved for this room in the GM’s browser. Importing from another room copies portable settings and clears custom skill shortcuts.</p>
-      <div class="editor">
-        <label>Saved profile <select id="saved-player-profile"></select></label>
-        <label>Send to <select id="connected-player"></select></label>
-      </div>
-      <div id="player-profile-details" hidden>
-        <dl class="profile-identity">
-          <dt>Profile ID</dt><dd id="player-profile-id"></dd>
-          <dt>Linked Owlbear accounts</dt><dd id="player-profile-accounts"></dd>
-          <dt>Last saved</dt><dd id="player-profile-time"></dd>
-        </dl>
-        <div class="profile-colors" role="group" aria-label="Chat bubble colors">
-          <div><span id="player-profile-border" class="profile-swatch" role="img"></span><small>Border</small></div>
-          <div><span id="player-profile-fill" class="profile-swatch" role="img"></span><small>Fill</small></div>
-          <div><span id="player-profile-color" class="profile-swatch" role="img"></span><small>Text</small></div>
+    <section id="players" aria-label="Players" hidden>
+      <section class="assignment-card" aria-labelledby="player-profiles-heading">
+        <h2 id="player-profiles-heading">Player profiles</h2>
+        <p>Profiles are saved for this room in the GM’s browser. Importing from another room copies portable settings and clears custom skill shortcuts.</p>
+        <div class="editor">
+          <label>Saved profile <select id="saved-player-profile"></select></label>
+          <label>Send to <select id="connected-player"></select></label>
         </div>
-      </div>
-      <div class="form-actions">
-        <button type="button" id="assign-player-profile" disabled>Offer restore</button>
-        <button type="button" id="delete-player-profile" disabled>Delete profile</button>
-        <button type="button" id="export-player-profiles" disabled>Export profiles</button>
-        <button type="button" id="import-player-profiles">Import profiles</button>
-        <input type="file" id="player-profiles-file" accept=".json,application/json" hidden>
-      </div>
-      <div id="player-profile-delete-confirmation" hidden>
-        <p id="player-profile-delete-message"></p>
+        <div id="player-profile-details" hidden>
+          <dl class="profile-identity">
+            <dt>Profile ID</dt><dd id="player-profile-id"></dd>
+            <dt>Linked Owlbear accounts</dt><dd id="player-profile-accounts"></dd>
+            <dt>Last saved</dt><dd id="player-profile-time"></dd>
+          </dl>
+          <div class="profile-colors" role="group" aria-label="Chat bubble colors">
+            <div><span id="player-profile-border" class="profile-swatch" role="img"></span><small>Border</small></div>
+            <div><span id="player-profile-fill" class="profile-swatch" role="img"></span><small>Fill</small></div>
+            <div><span id="player-profile-color" class="profile-swatch" role="img"></span><small>Text</small></div>
+          </div>
+        </div>
         <div class="form-actions">
-          <button type="button" id="confirm-player-profile-delete">Delete saved profile</button>
-          <button type="button" id="cancel-player-profile-delete">Cancel</button>
+          <button type="button" id="assign-player-profile" disabled>Offer restore</button>
+          <button type="button" id="delete-player-profile" disabled>Delete profile</button>
+          <button type="button" id="export-player-profiles" disabled>Export profiles</button>
+          <button type="button" id="import-player-profiles">Import profiles</button>
+          <input type="file" id="player-profiles-file" accept=".json,application/json" hidden>
         </div>
-      </div>
-      <p id="player-profile-status" role="status"></p>
+        <div id="player-profile-delete-confirmation" hidden>
+          <p id="player-profile-delete-message"></p>
+          <div class="form-actions">
+            <button type="button" id="confirm-player-profile-delete">Delete saved profile</button>
+            <button type="button" id="cancel-player-profile-delete">Cancel</button>
+          </div>
+        </div>
+        <p id="player-profile-status" role="status"></p>
+      </section>
+      <section class="assignment-card" aria-labelledby="player-characters-heading">
+        <h2 id="player-characters-heading">Player characters</h2>
+        <div class="character-entry">
+          <p id="character-entry-status">No character entry point set for this scene.</p>
+          <button type="button" id="set-character-entry">Set map entry</button>
+          <button type="button" id="clear-character-entry">Clear entry</button>
+        </div>
+        <div class="editor character-library">
+          <label>Player character library <select id="character-library"></select></label>
+          <label id="library-owner-field" hidden>Player owner <select id="library-character-owner" disabled></select></label>
+        </div>
+        <p id="character-library-status" role="status"></p>
+      </section>
     </section>
     <section id="backup" aria-label="Backup and restore" hidden>
       <div class="campaign-card">

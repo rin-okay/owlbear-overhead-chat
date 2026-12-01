@@ -1,10 +1,10 @@
-import { setupCharacterAssignment } from "./character-assignment.js?v=3.4.0";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.4.0";
-import { setupPlayerRoster } from "./profile-roster.js?v=3.4.0";
+import { setupCharacterAssignment } from "./character-assignment.js?v=3.4.1";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.4.1";
+import { setupPlayerRoster } from "./profile-roster.js?v=3.4.1";
 import OBR from "./obr.js";
 import { CATALOG_BACKUP, TOKEN_BACKUP, catalogSnapshot, importCatalog, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.2.15";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.2.15";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.4.0";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.4.1";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.1.0";
 import { weaponDefinition } from "./melee-damage.js?v=3.2.15";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
@@ -732,7 +732,8 @@ function initialize(obr) {
         restoreForm(statsForm, state.statsDraft, undefined, true);
       }
     }
-    const previousPane = state.view === "stats" || state.tokenPane === "stats" ? "stats" : "skills";
+    const requestedPane = state.view === "stats" ? "stats" : state.tokenPane;
+    const previousPane = tokenTabs.some((tab) => tab.getAttribute("aria-controls") === requestedPane) ? requestedPane : "skills";
     const view = ["skills", "stats"].includes(state.view) ? "token-panel" : state.view;
     if (views.some((tab) => tab.getAttribute("aria-controls") === view)) showView(view);
     showTokenPane(previousPane);
