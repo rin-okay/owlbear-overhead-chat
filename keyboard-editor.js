@@ -3,8 +3,8 @@ import OBR from "./obr.js";
 import {
   KEY_ACTIONS, KEYBOARD_KEYS, INTERNATIONAL_KEYS, FIXED_KEYS, KEYBOARD_LAYOUTS, MODIFIERS, actionForEvent, assignBinding, bindingLabel, bindingStorageKey, editableTarget, eventChord,
   keyLabel, readKeyboard, resolveBindings, setKeyboardLayout, syncKeyboardLayout, writeKeyboard,
-} from "./key-bindings.js?v=3.2.15";
-import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=3.2.15";
+} from "./key-bindings.js?v=3.4.2";
+import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=3.4.2";
 
 OBR.onReady(() => {
   const board = document.querySelector("#board");

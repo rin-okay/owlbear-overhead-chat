@@ -1,10 +1,10 @@
 import { setupCharacterAssignment } from "./character-assignment.js?v=3.4.1";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.4.1";
-import { setupPlayerRoster } from "./profile-roster.js?v=3.4.1";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.4.2";
+import { setupPlayerRoster } from "./profile-roster.js?v=3.4.2";
 import OBR from "./obr.js";
-import { CATALOG_BACKUP, TOKEN_BACKUP, catalogSnapshot, importCatalog, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.2.15";
+import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.2.15";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.2.15";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.4.1";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.4.2";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.1.0";
 import { weaponDefinition } from "./melee-damage.js?v=3.2.15";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
@@ -99,6 +99,13 @@ function restoreForm(form, values, onSelect, updateInputs = false) {
 
 function initialize(obr) {
   const refreshPlayerRoster = setupPlayerRoster(obr, byId("players"));
+  for (const button of document.querySelectorAll(".assignment-help")) {
+    const help = byId(button.getAttribute("aria-controls"));
+    button.addEventListener("click", () => {
+      help.hidden = !help.hidden;
+      button.setAttribute("aria-expanded", String(!help.hidden));
+    });
+  }
   const token = byId("token");
   const params = new URLSearchParams(location.search);
   const tokenInput = params.get("token");
@@ -231,14 +238,14 @@ function initialize(obr) {
     byId("save-definition").disabled = byId("save-spell-sounds").disabled = saving || !allowed;
     showStats(tokens.get(token.value), allowed);
     for (const input of customize.elements) input.disabled = saving || !allowed;
-    byId("token-backup").hidden = !allowed || !token.value;
     const storage = byId("assignment-storage");
     if (storage) {
       const selected = tokens.get(token.value);
       const stored = tokenProfile(selected).grants !== undefined;
-      storage.textContent = stored ? "Assignments are stored on this token." : "No saved assignments for this token.";
+      storage.textContent = !selected ? "Select a token to export or import."
+        : stored ? "Assignments are stored on this token." : "No saved assignments for this token.";
     }
-    for (const id of ["export-catalog", "import-catalog", "export-token", "import-token"]) byId(id).disabled = !allowed || saving;
+    for (const id of ["export-token", "import-token"]) byId(id).disabled = !allowed || saving || !token.value;
     renderResults();
   }
 
@@ -621,53 +628,38 @@ function initialize(obr) {
     }
   }
 
-  function setupBackup(kind, type) {
-    const fileInput = byId(kind + "-file");
-    const isToken = type === TOKEN_BACKUP;
-    byId("export-" + kind).addEventListener("click", () => {
-      if (!allowed || saving) return;
-      try {
-        const source = config;
-        if (isToken) {
-          const item = tokens.get(token.value);
-          if (!item) throw Error("Choose a token to export.");
-          const slug = (item.name || "token").replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 50);
-          saveBackup(type, tokenSnapshot(source, item), "overhead-chat-" + slug);
-        } else saveBackup(type, catalogSnapshot(source), "overhead-chat-catalog");
-        feedback.textContent = "Backup exported.";
-      } catch (error) { feedback.textContent = error.message || "Couldn’t export the backup."; }
-    });
-    byId("import-" + kind).addEventListener("click", () => {
-      if (allowed && !saving) fileInput.click();
-    });
-    fileInput.addEventListener("change", async () => {
-      const [file] = fileInput.files;
-      fileInput.value = "";
-      if (!file) return;
-      const version = scene;
-      const selected = token.value;
-      try {
-        const data = await readBackup(file, type);
-        if (saving || !allowed || version !== scene || isToken && selected !== token.value) {
-          throw Error("The selection changed. Choose the backup again.");
-        }
-        if (isToken && !selected) throw Error("Choose a character to receive the backup.");
-        let restored;
-        await save((next, id) => {
-          if (isToken) restored = importToken(next, id, data);
-          else importCatalog(next, data);
-        }, {
-          tokenRequired: isToken,
-          restoredToken: isToken ? () => restored : undefined,
-          after: () => { if (isToken) hideCustomization(); else startDefinition(); },
-          message: isToken ? "Token backup imported." : "Catalog imported.",
-        });
-      } catch (error) { feedback.textContent = error.message || "Couldn’t import the backup."; }
-    });
-  }
-
-  setupBackup("catalog", CATALOG_BACKUP);
-  setupBackup("token", TOKEN_BACKUP);
+  const tokenFile = byId("token-file");
+  byId("export-token").addEventListener("click", () => {
+    const item = tokens.get(token.value);
+    if (!allowed || saving || !item) return;
+    try {
+      const slug = (item.name || "token").replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 50);
+      saveBackup(TOKEN_BACKUP, tokenSnapshot(config, item), "overhead-chat-" + slug);
+      feedback.textContent = "Backup exported.";
+    } catch (error) { feedback.textContent = error.message || "Couldn’t export the backup."; }
+  });
+  byId("import-token").addEventListener("click", () => {
+    if (allowed && !saving && token.value) tokenFile.click();
+  });
+  tokenFile.addEventListener("change", async () => {
+    const [file] = tokenFile.files;
+    tokenFile.value = "";
+    if (!file) return;
+    const version = scene;
+    const selected = token.value;
+    try {
+      const data = await readBackup(file, TOKEN_BACKUP);
+      if (saving || !allowed || version !== scene || selected !== token.value) {
+        throw Error("The selection changed. Choose the backup again.");
+      }
+      if (!selected) throw Error("Choose a character to receive the backup.");
+      let restored;
+      await save((next, id) => { restored = importToken(next, id, data); }, {
+        tokenRequired: true, restoredToken: () => restored, after: hideCustomization,
+        message: "Token backup imported.",
+      });
+    } catch (error) { feedback.textContent = error.message || "Couldn’t import the backup."; }
+  });
 
   function remember() {
     if (!allowed || firstLoad) return;

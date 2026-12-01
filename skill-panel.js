@@ -2,7 +2,7 @@ import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profil
 import {
   KEY_ACTIONS, actionForChord, assignBinding, bindingLabel, bindingStorageKey,
   eventChord, keyboardProfile, keyIdentity, writeKeyboard,
-} from "./key-bindings.js?v=3.2.15";
+} from "./key-bindings.js?v=3.4.2";
 import { isProjectileToken } from "./projectile-collision.js?v=2.9.10";
 import { spellDamageFormula } from "./spell-damage.js?v=2.9.13";
 import { readTokenStats } from "./stats.js?v=3.1.0";

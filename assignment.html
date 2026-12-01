@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=3.4.1">
-  <script type="module" src="./assignment.js?v=3.4.1"></script>
+  <link rel="stylesheet" href="./assignment.css?v=3.4.2">
+  <script type="module" src="./assignment.js?v=3.4.2"></script>
 </head>
 <body>
 <main>
@@ -41,7 +41,7 @@
             </fieldset>
           </div>
           <p id="empty" hidden>No matching entries.</p>
-          <ul id="results" aria-label="Available grants"></ul>
+          <ul id="results" aria-label="Available grants" tabindex="0"></ul>
         </div>
         <aside aria-label="Grant options">
           <form id="customize" hidden></form>
@@ -58,23 +58,29 @@
           <p role="status"></p>
         </form>
       </section>
-      <section id="token-other" class="assignment-card" aria-label="Other token settings" hidden>
-        <div class="editor player-character-controls">
-          <label>Player owner <select id="character-owner" disabled></select></label>
-          <label class="check"><input type="checkbox" id="register-character" disabled> Register as a player character</label>
-        </div>
-        <p id="character-status" role="status"></p>
-        <fieldset id="teams"><legend>Token teams</legend></fieldset>
-        <div id="token-backup" hidden>
-          <details class="backup-menu">
-            <summary>Token backup</summary>
-            <p id="assignment-storage"></p>
-            <p>Import replaces the selected token’s stats and assignments.</p>
-            <button type="button" id="export-token">Export selected token</button>
-            <button type="button" id="import-token">Import to selected token</button>
+      <section id="token-other" aria-label="Other token settings" hidden>
+        <section class="assignment-card" aria-labelledby="token-owner-heading">
+          <h2 id="token-owner-heading">Player owner</h2>
+          <div class="editor player-character-controls">
+            <label>Owlbear account <select id="character-owner" disabled></select></label>
+            <label class="check"><input type="checkbox" id="register-character" disabled> Register as a player character</label>
+          </div>
+          <p id="character-status" role="status"></p>
+        </section>
+        <section class="assignment-card" aria-labelledby="token-teams-heading">
+          <h2 id="token-teams-heading">Token teams</h2>
+          <fieldset id="teams" aria-labelledby="token-teams-heading"></fieldset>
+        </section>
+        <section id="token-backup" class="assignment-card" aria-labelledby="token-backup-heading">
+          <h2 id="token-backup-heading">Token backup</h2>
+          <p id="assignment-storage"></p>
+          <p>Import replaces this token’s stats, assignments, equipment, and quickbar when those fields are included.</p>
+          <div class="form-actions">
+            <button type="button" id="export-token" disabled>Export selected token</button>
+            <button type="button" id="import-token" disabled>Import to selected token</button>
             <input type="file" id="token-file" accept=".json,application/json" hidden>
-          </details>
-        </div>
+          </div>
+        </section>
       </section>
     </section>
     <section id="create" aria-label="Create or edit attacks and abilities" hidden>
@@ -139,7 +145,11 @@
     </section>
     <section id="players" aria-label="Players" hidden>
       <section class="assignment-card" aria-labelledby="player-profiles-heading">
-        <h2 id="player-profiles-heading">Player profiles</h2>
+        <div class="assignment-card-heading">
+          <h2 id="player-profiles-heading">Player profiles</h2>
+          <button type="button" class="assignment-help" aria-label="About player profiles" aria-controls="player-profiles-help" aria-expanded="false">?</button>
+        </div>
+        <p id="player-profiles-help" class="assignment-help-text" hidden>A profile saves the player’s chat name and bubble appearance, keyboard layout and shortcuts, hotbar and camera preferences, and personal audio mix. The GM’s browser stores these preferences for this room.</p>
         <p>Profiles are saved for this room in the GM’s browser. Importing from another room copies portable settings and clears custom skill shortcuts.</p>
         <div class="editor">
           <label>Saved profile <select id="saved-player-profile"></select></label>
@@ -174,7 +184,11 @@
         <p id="player-profile-status" role="status"></p>
       </section>
       <section class="assignment-card" aria-labelledby="player-characters-heading">
-        <h2 id="player-characters-heading">Player characters</h2>
+        <div class="assignment-card-heading">
+          <h2 id="player-characters-heading">Player characters</h2>
+          <button type="button" class="assignment-help" aria-label="About player characters" aria-controls="player-characters-help" aria-expanded="false">?</button>
+        </div>
+        <p id="player-characters-help" class="assignment-help-text" hidden>A character’s stats, skill grants, teams, equipment, facing defaults, and quickbar are stored on its token. Registering it also saves its art and setup to the GM’s room library so the owner can place it in another scene.</p>
         <div class="character-entry">
           <p id="character-entry-status">No character entry point set for this scene.</p>
           <button type="button" id="set-character-entry">Set map entry</button>
@@ -219,13 +233,6 @@
           </div>
         </div>
       </div>
-      <details id="catalog-backup" class="backup-menu">
-        <summary>Standalone catalog backup</summary>
-        <p>Import merges definitions and restores the backup’s combat settings.</p>
-        <button type="button" id="export-catalog">Export catalog</button>
-        <button type="button" id="import-catalog">Import catalog</button>
-        <input type="file" id="catalog-file" accept=".json,application/json" hidden>
-      </details>
       <p id="campaign-status" role="status" aria-live="polite"></p>
     </section>
     <p id="feedback" role="status"></p>

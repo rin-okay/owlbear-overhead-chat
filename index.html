@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=3.4.0">
-  <script type="module" src="./chat.js?v=3.4.1"></script>
+  <link rel="stylesheet" href="./chat.css?v=3.4.2">
+  <script type="module" src="./chat.js?v=3.4.2"></script>
 </head>
 <body>
   <main>
@@ -127,10 +127,10 @@
     </section>
     <section id="avatar-panel" aria-label="avatar slots" hidden>
       <nav class="avatar-modes" aria-label="avatar views">
-        <button id="avatar-talk" type="button" aria-pressed="false" aria-controls="avatar-talk-panel" hidden>talk as</button>
         <button id="avatar-creator" type="button" aria-pressed="false" aria-controls="avatar-creator-panel">avatar</button>
         <button id="avatar-change" type="button" aria-pressed="true" aria-controls="avatar-change-panel">quickbar</button>
         <button id="avatar-bindings" type="button" aria-pressed="false" aria-controls="avatar-bindings-panel">bindings</button>
+        <button id="avatar-talk" type="button" aria-pressed="false" aria-controls="avatar-talk-panel" hidden>talk as</button>
       </nav>
       <div id="avatar-talk-panel" hidden>
         <p>Use the assigned Quickbar shortcuts in move mode to switch between tokens 1–9.</p>
@@ -176,7 +176,7 @@
         <p id="avatar-creator-status" role="status"></p>
       </section>
       <section id="avatar-bindings-panel" aria-label="bindings" hidden>
-        <button id="open-keyboard" type="button" aria-haspopup="dialog" aria-keyshortcuts="F10">keyboard settings</button>
+        <button id="open-keyboard" type="button" aria-haspopup="dialog" aria-keyshortcuts="F10"><span>Open Keyboard Settings</span><kbd>F10</kbd></button>
         <section class="settings-group" aria-labelledby="hotbar-settings-heading">
           <h2 id="hotbar-settings-heading">hotbar</h2>
           <label>hotbar position
@@ -192,7 +192,7 @@
           <label class="discord-enabled"><input id="hotbar-labels" type="checkbox" checked> show labels on hotbar</label>
           <div class="settings-actions">
             <button id="toggle-hotbar" type="button">show / hide hotbar</button>
-            <button id="switch-hotbar-mode" type="button">switch hotbar mode</button>
+            <button id="switch-hotbar-mode" type="button">show / hide quickbar</button>
           </div>
         </section>
       </section>

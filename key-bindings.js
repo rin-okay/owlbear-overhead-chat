@@ -103,7 +103,7 @@ function add(id, label, code, props = {}) {
 }
 const room = { group: "Room" };
 add("hotbar-toggle", "Show / hide hotbar", "Equal", room);
-add("hotbar-mode", "Switch hotbar mode", "Minus", room);
+add("hotbar-mode", "Show / hide quickbar", "Minus", room);
 add("keyboard", "Open keyboard settings", "Slash", room);
 add("move-mode", "Toggle move mode", null, room);
 add("combat-log", "Open combat log", null, room);

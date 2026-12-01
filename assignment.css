@@ -43,7 +43,20 @@ aside, .library, #stats, #create { background: var(--card); border: 1px solid va
 .filters span { display: grid; place-items: center; width: 35px; min-height: 35px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
 .filters input:checked + span { background: var(--accent); color: #22162f; }
 .filters input:focus-visible + span { outline: 2px solid white; outline-offset: 2px; }
-#results { list-style: none; margin: 0; padding: 0; max-height: max(180px, calc(100dvh - 248px)); overflow: auto; }
+/* Keep the grants list inside the modal; other tabs can use page scrolling. */
+main:has(#workspace:not([hidden]) #token-panel:not([hidden]) #skills:not([hidden])) {
+  block-size: 100dvh; display: flex; flex-direction: column; min-block-size: 0;
+}
+#workspace:has(#token-panel:not([hidden]) #skills:not([hidden])),
+#token-panel:has(#skills:not([hidden])) {
+  flex: 1; display: flex; flex-direction: column; min-block-size: 0;
+}
+#workspace > nav, #token-panel > .token-picker, #token-views { flex-shrink: 0; }
+.skills { flex: 1; grid-template-rows: minmax(0, 1fr); min-block-size: 0; align-items: stretch; }
+.skills .library { display: flex; flex-direction: column; min-block-size: 0; }
+.skills .search-tools, .skills #empty { flex-shrink: 0; }
+.skills aside { overflow: auto; }
+#results { flex: 1; min-block-size: 0; list-style: none; margin: 0; padding: 0; overflow: auto; overscroll-behavior: contain; }
 #results li { display: grid; grid-template-columns: 25px minmax(0, 1fr) auto; gap: 7px; min-height: 43px; align-items: center; border-bottom: 1px solid var(--line); padding: 3px 2px; }
 #results li:last-child { border-bottom: 0; }
 #results .entry-name { border: 0; padding: 5px 3px; background: transparent; text-align: left; border-radius: 3px; overflow-wrap: anywhere; }
@@ -84,6 +97,7 @@ aside summary { cursor: pointer; }
 @media (max-width: 640px) {
   main { padding: 14px; }
   .skills { grid-template-columns: 1fr; }
+  .skills:has(#customize:not([hidden])) { grid-template-rows: minmax(0, 37%) minmax(0, 1fr); gap: 8px; }
   aside:has(#customize:not([hidden])) { order: -1; }
 }
 
@@ -93,10 +107,14 @@ aside summary { cursor: pointer; }
 .backup-menu summary { width: fit-content; cursor: pointer; border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; }
 .backup-menu p { margin: 7px 0; color: var(--muted); }
 .backup-menu button { margin: 0 5px 3px 0; }
-#token-backup { margin-top: 14px; }
-#players { display: grid; gap: 12px; }
+#token-other, #players { display: grid; gap: 12px; }
+#token-backup p + p { margin-top: 5px; }
 #players .assignment-card > p { color: var(--muted); }
-#player-profiles-heading + p { margin-bottom: 12px; }
+#players .assignment-card-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+#players .assignment-card-heading h2 { margin: 0; }
+.assignment-help { width: 23px; height: 23px; padding: 0; border-radius: 50%; color: var(--accent); font-size: 13px; }
+#players .assignment-help-text { padding: 8px 10px; margin-bottom: 12px; border-left: 2px solid var(--accent); background: #211a29; }
+#players .assignment-card > .editor { margin-top: 12px; }
 .player-character-controls { margin-bottom: 12px; align-items: end; }
 .player-character-controls .check { min-height: 38px; }
 .character-library { margin: 12px 0 0; }

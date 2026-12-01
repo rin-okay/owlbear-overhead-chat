@@ -6,6 +6,8 @@ import {
 } from "../key-bindings.js";
 import { handleRoomKey, KEYBOARD_MODAL, registerKeyboardTool } from "../keyboard-shortcuts.js";
 
+import { hotbarMode, setupHotbar } from "../hotbar.js";
+
 const event = (code, key, props = {}) => ({ code, key, ...props });
 const command = (code, key, props, overrides) => actionForEvent(resolveBindings(overrides), event(code, key, props))?.id;
 
@@ -212,4 +214,38 @@ test("the native toolbar registers F10 and opens Keyboard Controls without the c
   const url = new URL(modal.url);
   assert.ok(url.pathname.endsWith("/keyboard.html"));
   assert.ok(url.searchParams.has("keyboard-session"));
+});
+
+test("minus opens, switches to, and closes the quickbar while equals controls the skill hotbar", async (t) => {
+  const previous = globalThis.sessionStorage;
+  const data = new Map();
+  globalThis.sessionStorage = { getItem: (key) => data.get(key), setItem: (key, value) => data.set(key, value) };
+  t.after(() => {
+    if (previous === undefined) delete globalThis.sessionStorage;
+    else globalThis.sessionStorage = previous;
+  });
+  const calls = [];
+  const obr = {
+    room: { id: "room" }, player: { id: "player", getConnectionId: async () => "connection" },
+    broadcast: { onMessage() {} }, viewport: { getWidth: async () => 1000, getHeight: async () => 700 },
+    popover: {
+      async open() { calls.push("open " + hotbarMode(obr)); },
+      async close() { calls.push("close " + hotbarMode(obr)); },
+    },
+  };
+  const dispatch = setupHotbar(obr);
+  await dispatch("mode");
+  await dispatch("mode");
+  await dispatch("toggle");
+  await dispatch("mode");
+  assert.equal(hotbarMode(obr), "quickbar");
+  await dispatch("mode");
+  await dispatch("toggle");
+  await dispatch("mode");
+  await dispatch("toggle");
+  assert.equal(hotbarMode(obr), "skills");
+  await dispatch("toggle");
+  assert.deepEqual(calls, [
+    "open quickbar", "close quickbar", "open skills", "close quickbar", "open skills", "close skills",
+  ]);
 });
