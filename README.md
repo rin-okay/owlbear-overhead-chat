@@ -2,6 +2,10 @@
 
 Select a character, choose **Set as avatar** in the selection menu, and type into the Overhead Chat panel. Press Enter or click Send. Each character gets one speech bubble at a time. A new line replaces the previous one and stays up for six seconds. The extension displays bubbles for other players even while their chat panels are closed.
 
+## v3.3
+
+Discontinued legacy support for browser-saved character grants, equipment, facing, and quickbars. Recreate any browser-only setup on its character token. Older token backup JSON files still import the fields they contain.
+
 ## Install for your group
 
 1. Copy the [GitHub Pages manifest URL](https://rin-okay.github.io/owlbear-overhead-chat/manifest.json).
