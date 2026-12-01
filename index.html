@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=3.2.2">
-  <script type="module" src="./chat.js?v=3.3.7"></script>
+  <link rel="stylesheet" href="./chat.css?v=3.4.0">
+  <script type="module" src="./chat.js?v=3.4.0"></script>
 </head>
 <body>
   <main>
@@ -44,6 +44,10 @@
     </section>
     <form>
       <label for="message" id="speaker">Pick an avatar</label>
+      <div id="character-placement" hidden>
+        <button type="button" id="place-character">Place my character</button>
+        <p id="character-placement-status" role="status"></p>
+      </div>
       <div class="compose">
         <div class="message-field">
           <textarea id="message" rows="2" placeholder="message" maxlength="180" disabled aria-describedby="status"></textarea>
@@ -221,39 +225,46 @@
       </section>
     </section>
     <section id="gm-panel" aria-label="gm settings" hidden>
-      <section id="gm-fog-settings" aria-label="fog settings" hidden>
-        <label class="discord-enabled">
-          <input type="checkbox" aria-describedby="above-fog-help" disabled> Show bubbles above fog
-        </label>
-        <p id="above-fog-help">Room-wide. A bubble can reveal a speaker’s position through fog.</p>
-        <p role="status"></p>
+      <section class="gm-settings-card" aria-labelledby="gm-combat-heading">
+        <h2 id="gm-combat-heading">Combat</h2>
+        <div id="gm-skill-settings" class="gm-setting">
+          <label class="discord-enabled"><input type="checkbox" id="enable-skills" disabled> Enable skill hotkeys</label>
+          <label class="gm-select-row">Friendly fire
+            <select id="friendly-fire" disabled>
+              <option value="enabled">Enabled</option>
+              <option value="disabled">Disabled</option>
+              <option value="aoe">Area effects only</option>
+            </select>
+          </label>
+          <p role="status"></p>
+        </div>
+        <div id="gm-combat-damage-settings" class="gm-setting" hidden>
+          <label class="discord-enabled"><input type="checkbox" disabled> Roll damage from combat log</label>
+          <p role="status"></p>
+        </div>
+        <div id="gm-rumble-settings" class="gm-setting" hidden>
+          <label class="discord-enabled"><input type="checkbox" aria-describedby="rumble-help" disabled> Use Rumble! for dice rolls</label>
+          <p id="rumble-help">Use Rumble! instead of the built-in 3D dice tray.</p>
+          <p role="status"></p>
+        </div>
       </section>
-      <section id="gm-rumble-settings" aria-label="rumble settings" hidden>
-        <label class="discord-enabled">
-          <input type="checkbox" aria-describedby="rumble-help" disabled> Use Rumble! for dice rolls
-        </label>
-        <p id="rumble-help">When off, Overhead Chat shows its own 3D dice tray. When on, open Rumble! in this room before rolling.</p>
-        <p role="status"></p>
+      <section class="gm-settings-card" aria-labelledby="gm-bubbles-heading">
+        <h2 id="gm-bubbles-heading">Chat bubbles</h2>
+        <div id="gm-fog-settings" class="gm-setting" hidden>
+          <label class="discord-enabled"><input type="checkbox" aria-describedby="above-fog-help" disabled> Show bubbles above fog</label>
+          <p id="above-fog-help">Bubbles can reveal a speaker’s position through fog.</p>
+          <p role="status"></p>
+        </div>
+        <div id="gm-habbo-settings" class="gm-setting" hidden>
+          <label class="discord-enabled"><input type="checkbox" aria-describedby="habbo-help" disabled> Habbo Hotel mode</label>
+          <label class="habbo-scale">Bubble scale <input id="habbo-scale" type="number" min="0.5" max="5" step="0.1" required disabled> ×</label>
+          <p id="habbo-help">Pixel-style bubbles rise and stack above tokens.</p>
+          <p role="status"></p>
+          <p id="habbo-scale-status" role="status"></p>
+        </div>
       </section>
-      <section id="gm-combat-damage-settings" aria-label="combat damage settings" hidden>
-        <label class="discord-enabled">
-          <input type="checkbox" disabled> Roll damage from combat log
-        </label>
-        <p role="status"></p>
-      </section>
-      <section id="gm-habbo-settings" aria-label="floating bubble settings" hidden>
-        <label class="discord-enabled">
-          <input type="checkbox" aria-describedby="habbo-help" disabled> habbo hotel mode
-        </label>
-        <label class="habbo-scale">
-          bubble scale <input id="habbo-scale" type="number" min="0.5" max="5" step="0.1" required disabled> ×
-        </label>
-        <p id="habbo-help">Use pixel-style chat bubbles that rise and stack above tokens.</p>
-        <p role="status"></p>
-        <p id="habbo-scale-status" role="status"></p>
-      </section>
-      <section id="discord-settings" aria-labelledby="discord-heading">
-        <h2 id="discord-heading">discord mirroring</h2>
+      <section class="gm-settings-card" id="discord-settings" aria-labelledby="discord-heading">
+        <h2 id="discord-heading">Discord mirroring</h2>
         <p>Mirror new Overhead Chat messages to a Discord text channel while a configured GM has the Owlbear room open. Set up the relay on one GM browser per room.</p>
         <form>
           <label>Discord webhook URL

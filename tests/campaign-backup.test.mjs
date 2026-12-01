@@ -1,3 +1,4 @@
+import { characterLibraryKey, readCharacterLibrary } from "../player-characters.js";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
@@ -268,4 +269,28 @@ test("tokens-only restore applies token data without applying the room combat se
   await applyChatPlan(destination.sdk, chat, ready);
   assert.equal(destination.state.items[0].metadata[TOKEN_STATS].details.ac, 14);
   assert.deepEqual(readSkills(destination.sdk, "gm"), { enabled: false, friendlyFire: "disabled" });
+});
+
+test("the character library can be restored independently into another room for owner reassignment", async () => {
+  const source = room("character-library-source", [a]);
+  const { backup } = await snapshot(source.sdk, ["chat"]);
+  const id = crypto.randomUUID();
+  backup.sections.chat.characters.characters.push({
+    id, owner: "source-owner", revision: crypto.randomUUID(), updatedAt: 100,
+    art: { image: { url: "https://example.test/aria.png", width: 64, height: 64, mime: "image/png" },
+      grid: { dpi: 64, offset: { x: 32, y: 32 } }, scale: { x: 1, y: 1 },
+      token: backup.sections.chat.tokens[0] },
+  });
+  const destination = room("character-library-destination", []);
+  const before = await snapshot(destination.sdk, ["chat"]);
+  const { chat } = makeRestorePlan(destination.sdk, backup, before, motif, ["chat"], { chat: ["characters"] });
+  assert.equal(chat.error, undefined);
+  assert.deepEqual(row(chat, "Player character library").add, ["Aria"]);
+  await applyChatPlan(destination.sdk, chat, ready);
+  const saved = readCharacterLibrary(destination.sdk).characters[0];
+  assert.equal(saved.id, id);
+  assert.equal(saved.owner, "");
+  assert.equal(saved.art.token.setup.quickbar[0].skill, "sleep");
+  assert.deepEqual(destination.state.items, []);
+  assert.ok(localStorage.getItem(characterLibraryKey(destination.sdk)));
 });

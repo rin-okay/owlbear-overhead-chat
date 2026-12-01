@@ -1,0 +1,437 @@
+import { importToken, tokenSnapshot } from "./assignment-backup.js?v=3.2.15";
+import { canSpeak } from "./rules.js?v=2.9.4";
+import { readSkills, skillConnections, SKILL_CHANGED, writeSkills } from "./skills.js?v=3.2.15";
+import { TOKEN_STATS } from "./stats.js?v=3.1.0";
+import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=3.2.15";
+import { ARRIVAL, linkKey } from "./discord-arrivals/model.mjs";
+
+export const CHARACTER_ID = "chat.overhead.player-character.v1";
+export const CHARACTER_ENTRY = CHARACTER_ID + "/entry";
+export const CHARACTER_CHANNEL = CHARACTER_ID + "/placement";
+
+const signedIn = (id) => typeof id === "string" && id.length > 0 && id.length <= 128;
+const uuid = (id) => typeof id === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
+const point = (value) => Number.isFinite(value?.x) && Number.isFinite(value?.y);
+const positive = (n) => Number.isFinite(n) && n > 0;
+const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const emptyLibrary = () => ({ version: 1, characters: [], excludedArrivals: [] });
+export const characterLibraryKey = (obr) => JSON.stringify([CHARACTER_ID, obr.room.id, obr.player.id]);
+
+function imageSetup(item) {
+  const { image, grid, scale } = item ?? {};
+  if (typeof image?.url !== "string" || image.url.length > 4096 || !/^https:\/\//i.test(image.url) ||
+      typeof image.mime !== "string" || !/^(image|video)\//.test(image.mime) ||
+      !positive(image.width) || !positive(image.height) || !positive(grid?.dpi) || !point(grid.offset)) {
+    throw Error("Choose a character token with usable image and grid settings.");
+  }
+  return {
+    image: { url: image.url, mime: image.mime, width: image.width, height: image.height },
+    grid: { dpi: grid.dpi, offset: { x: grid.offset.x, y: grid.offset.y } },
+    scale: { x: Number.isFinite(scale?.x) && scale.x ? Math.abs(scale.x) : 1,
+      y: Number.isFinite(scale?.y) && scale.y ? Math.abs(scale.y) : 1 },
+  };
+}
+
+function capture(obr, item) {
+  return { ...imageSetup(item), token: tokenSnapshot(readSkills(obr, "gm"), item) };
+}
+
+export function readCharacterLibrary(obr) {
+  const raw = localStorage.getItem(characterLibraryKey(obr));
+  if (raw === null) return emptyLibrary();
+  const data = JSON.parse(raw);
+  if (data?.version !== 1 || !Array.isArray(data.characters) || !Array.isArray(data.excludedArrivals)) {
+    throw Error("The saved player-character library couldn’t be read.");
+  }
+  return data;
+}
+
+function writeLibrary(obr, data) {
+  localStorage.setItem(characterLibraryKey(obr), JSON.stringify(data));
+}
+
+export function planCharacterLibrary(incoming, current, sameRoom) {
+  if (incoming?.version !== 1 || !Array.isArray(incoming.characters) || incoming.characters.length > 1000 ||
+      !Array.isArray(incoming.excludedArrivals) || incoming.excludedArrivals.length > 1000 ||
+      !incoming.excludedArrivals.every(uuid)) throw Error("The player-character library is invalid.");
+  const characters = new Map(current.characters.map((entry) => [entry.id, entry]));
+  const seen = new Set();
+  const names = { add: [], replace: [], skipped: [] };
+  for (const entry of incoming.characters) {
+    if (!uuid(entry?.id) || seen.has(entry.id) || (entry.owner !== "" && !signedIn(entry.owner)) ||
+        !uuid(entry.revision) || !Number.isFinite(entry.updatedAt) ||
+        typeof entry.art?.token?.name !== "string" || !entry.art.token.setup) throw Error("A saved character is invalid.");
+    seen.add(entry.id);
+    importToken({}, entry.id, entry.art.token);
+    const old = characters.get(entry.id);
+    if (old && old.updatedAt >= entry.updatedAt) {
+      names.skipped.push(old.art.token.name);
+      continue;
+    }
+    const owner = sameRoom ? entry.owner : old?.owner ?? "";
+    const ownerTaken = owner && [...characters.values()].some((other) => other.id !== entry.id && other.owner === owner);
+    const next = {
+      id: entry.id, owner: ownerTaken ? "" : owner, revision: entry.revision, updatedAt: entry.updatedAt,
+      discord: sameRoom && entry.discord === true,
+      ...(sameRoom && signedIn(entry.arrivalProfile) ? { arrivalProfile: entry.arrivalProfile } : {}),
+      art: { ...imageSetup(entry.art), token: entry.art.token },
+    };
+    characters.set(entry.id, next);
+    names[old ? "replace" : "add"].push(next.art.token.name + (ownerTaken ? " (owner already assigned)" : ""));
+  }
+  const excluded = sameRoom ? [...new Set([...current.excludedArrivals, ...incoming.excludedArrivals])] : current.excludedArrivals;
+  return { library: { version: 1, characters: [...characters.values()], excludedArrivals: excluded }, names };
+}
+
+export function characterForItem(library, item) {
+  const id = item?.metadata?.[CHARACTER_ID]?.id;
+  return library.characters.find((entry) => entry.id === id);
+}
+
+function ownerAvailable(library, id, owner) {
+  return !owner || !library.characters.some((entry) => entry.id !== id && entry.owner === owner);
+}
+
+function replaceCharacter(obr, previous, next) {
+  const library = readCharacterLibrary(obr);
+  const id = next?.id ?? previous.id;
+  if (!equal(library.characters.find((entry) => entry.id === id), previous)) {
+    throw Error("The player character changed. Review the latest settings and try again.");
+  }
+  if (next && !ownerAvailable(library, id, next.owner)) throw Error("This player already has a registered character.");
+  if (next && !previous && library.characters.length >= 1000) throw Error("The player-character library is full.");
+  library.characters = library.characters.filter((entry) => entry.id !== id);
+  if (next) library.characters.push(next);
+  writeLibrary(obr, library);
+}
+
+function matches(item, id) {
+  return isCharacter(item) && item.metadata?.[CHARACTER_ID]?.id === id;
+}
+
+function currentToken(items, character) {
+  const matchesInScene = items.filter((item) => matches(item, character.id));
+  if (matchesInScene.length > 1) throw Error("More than one copy of this character is in the scene. Ask the GM to resolve the copies.");
+  return matchesInScene[0];
+}
+
+function tag(entry) { return { id: entry.id, revision: entry.revision }; }
+
+export async function setPlayerCharacter(obr, itemId, { registered, owner, current }) {
+  const { self, gm } = await skillConnections(obr);
+  if (self.role !== "GM" || self.connectionId !== gm?.connectionId || !current()) {
+    throw Error("Only the active GM can change the character library.");
+  }
+  const items = await obr.scene.items.getItems();
+  const item = items.find(({ id }) => id === itemId);
+  if (!current() || !isCharacter(item)) throw Error("Choose a character token in the open scene.");
+  const library = readCharacterLibrary(obr);
+  const previous = characterForItem(library, item);
+  const arrivalId = item.metadata?.[ARRIVAL] && uuid(item.id) ? item.id : undefined;
+  if (!registered) {
+    if (previous) {
+      library.characters = library.characters.filter(({ id }) => id !== previous.id);
+      if (previous.discord || arrivalId) library.excludedArrivals = [...new Set([...library.excludedArrivals, arrivalId ?? previous.id])];
+      writeLibrary(obr, library);
+    }
+    return;
+  }
+  if (owner && !signedIn(owner)) throw Error("Choose a valid player owner.");
+  const id = previous?.id ?? (uuid(item.metadata?.[CHARACTER_ID]?.id) ? item.metadata[CHARACTER_ID].id : arrivalId ?? crypto.randomUUID());
+  if (previous) currentToken(items, previous);
+  if (!ownerAvailable(library, id, owner)) throw Error("This player already has a registered character.");
+  const next = {
+    id, owner, discord: !!previous?.discord && owner === previous.owner,
+    ...(previous?.arrivalProfile ? { arrivalProfile: previous.arrivalProfile } : {}),
+    revision: previous?.revision ?? crypto.randomUUID(), updatedAt: Date.now(),
+    art: previous?.art ?? capture(obr, item),
+  };
+  await obr.scene.items.updateItems([item.id], ([latest]) => {
+    if (!current() || !isCharacter(latest) || !equal(latest.metadata?.[CHARACTER_ID], item.metadata?.[CHARACTER_ID])) {
+      throw Error("The selected token changed. Try again.");
+    }
+    latest.metadata[CHARACTER_ID] = tag(next);
+    if (owner) latest.createdUserId = owner;
+  });
+  replaceCharacter(obr, previous, next);
+  if (owner) {
+    const [saved] = await obr.scene.items.getItems([item.id]);
+    if (current() && saved?.createdUserId !== owner) throw Error("Character saved. Use Owlbear’s Owner menu to grant control, then retry.");
+  }
+}
+
+export async function setSavedCharacterOwner(obr, id, owner, current) {
+  const { self, gm } = await skillConnections(obr);
+  if (self.role !== "GM" || self.connectionId !== gm?.connectionId || !current()) {
+    throw Error("Only the active GM can change character ownership.");
+  }
+  if (owner && !signedIn(owner)) throw Error("Choose a valid player owner.");
+  const entry = readCharacterLibrary(obr).characters.find((character) => character.id === id);
+  if (!entry) throw Error("This saved character is unavailable.");
+  const item = currentToken(await obr.scene.items.getItems(), entry);
+  if (!current()) throw Error("The scene changed. Try again.");
+  if (item) return setPlayerCharacter(obr, item.id, { registered: true, owner, current });
+  replaceCharacter(obr, entry, { ...entry, owner, discord: entry.discord && entry.owner === owner, updatedAt: Date.now() });
+}
+
+async function adoptArrivals(obr, items, room, current) {
+  for (const item of items) {
+    const arrival = item.metadata?.[ARRIVAL];
+    const owner = item.createdUserId;
+    if (!isCharacter(item) || !arrival?.profile || !uuid(item.id) || !signedIn(owner)) continue;
+    const link = room[linkKey(owner)];
+    if (link?.tokenId !== item.id || link.profile !== arrival.profile) continue;
+    const library = readCharacterLibrary(obr);
+    const old = characterForItem(library, item) ?? library.characters.find(({ id }) => id === item.id);
+    if (old && (!old.discord || old.owner === owner && matches(item, old.id)) ||
+        library.excludedArrivals.includes(item.id) || !ownerAvailable(library, old?.id ?? item.id, owner)) continue;
+    if (!current()) return;
+    const entry = old
+      ? { ...old, owner, arrivalProfile: arrival.profile, updatedAt: Date.now() }
+      : { id: item.id, owner, discord: true, arrivalProfile: arrival.profile, revision: crypto.randomUUID(),
+        updatedAt: Date.now(), art: capture(obr, item) };
+    await obr.scene.items.updateItems([item.id], ([latest]) => {
+      if (!current() || latest?.createdUserId !== owner || latest.metadata?.[ARRIVAL]?.profile !== arrival.profile) {
+        throw Error("The Discord arrival changed during registration.");
+      }
+      latest.metadata[CHARACTER_ID] = tag(entry);
+    });
+    replaceCharacter(obr, old, entry);
+  }
+}
+
+function restoredState(obr, entry, itemId) {
+  const room = roomCombatSettings(readSkills(obr, "gm"));
+  const next = { ...room };
+  const { stats, setup } = importToken(next, itemId, entry.art.token);
+  return {
+    room, next: roomCombatSettings(next),
+    metadata: { [CHARACTER_ID]: tag(entry), [TOKEN_STATS]: stats, [TOKEN_PROFILE]: { grants: tokenGrants(next, itemId), ...setup } },
+  };
+}
+
+async function applySavedCharacter(obr, buildImage, character, token, spawn, current) {
+  const id = token?.id ?? character.id;
+  const restore = !token || token.metadata[CHARACTER_ID].revision !== character.revision;
+  const state = restore ? restoredState(obr, character, id) : null;
+  const catalogChanged = state && !equal(state.room.catalog ?? {}, state.next.catalog ?? {});
+  if (!current()) throw Error("The scene changed. Try again.");
+  if (catalogChanged) writeSkills(obr, "gm", state.next);
+  try {
+    if (!token) {
+      const { image, grid, scale } = character.art;
+      if (character.arrivalProfile) state.metadata[ARRIVAL] = { profile: character.arrivalProfile, needsVision: true };
+      const item = buildImage(image, grid).id(id).name(character.art.token.name).layer("CHARACTER")
+        .position(spawn).scale(scale).createdUserId(character.owner).metadata(state.metadata).build();
+      await obr.scene.items.addItems([item]);
+    } else if (restore || token.createdUserId !== character.owner) {
+      await obr.scene.items.updateItems([id], ([latest]) => {
+        if (!current() || !matches(latest, character.id) || !equal(latest.metadata[CHARACTER_ID], token.metadata[CHARACTER_ID])) {
+          throw Error("The token changed. Try again.");
+        }
+        latest.createdUserId = character.owner;
+        if (state) {
+          Object.assign(latest.metadata, state.metadata);
+          latest.name = character.art.token.name;
+          latest.image = character.art.image;
+          latest.grid = character.art.grid;
+          latest.scale = {
+            x: character.art.scale.x * (latest.scale.x < 0 ? -1 : 1),
+            y: character.art.scale.y * (latest.scale.y < 0 ? -1 : 1),
+          };
+        }
+      });
+    }
+  } catch (error) {
+    if (catalogChanged && equal(roomCombatSettings(readSkills(obr, "gm")), state.next)) writeSkills(obr, "gm", state.room);
+    throw error;
+  }
+  if (catalogChanged) await obr.broadcast.sendMessage(SKILL_CHANGED, {}, { destination: "ALL" }).catch(console.error);
+  if (!current()) throw Error("The scene changed. Try again.");
+  const [saved] = await obr.scene.items.getItems([id]);
+  if (!current() || !matches(saved, character.id) || saved.createdUserId !== character.owner) {
+    throw Error("Owlbear didn’t confirm ownership. Ask the GM to use the token’s Owner menu.");
+  }
+  return saved;
+}
+
+export function setupCharacterPlacement(obr, buildImage, selectAvatar) {
+  let epoch = 0;
+  let connected = false;
+  let pending;
+  let watched;
+  let readyHost;
+  let requestTimer;
+  let work = Promise.resolve();
+  let syncTimer;
+  const send = (data, destination = "ALL") => obr.broadcast.sendMessage(CHARACTER_CHANNEL, data, { destination });
+  const queue = (task) => { work = work.then(task).catch(console.error); };
+  const publish = (view) => send({ kind: "view", ...view }, "LOCAL");
+
+  async function probe(place = false, notify = false) {
+    const version = epoch;
+    const { self, gm } = await skillConnections(obr);
+    if (version !== epoch || !await obr.scene.isReady() || version !== epoch) return;
+    if (pending?.place && pending.host === gm?.connectionId) return;
+    readyHost = gm?.connectionId;
+    clearTimeout(requestTimer);
+    pending = undefined;
+    if (!gm) return publish({ error: notify ? "The GM needs to be connected to place your character." : "" });
+    const request = crypto.randomUUID();
+    pending = { request, version, place, host: gm.connectionId };
+    requestTimer = setTimeout(() => {
+      if (pending?.request !== request) return;
+      pending = undefined;
+      if (place) void publish({ place: true, error: "The GM didn’t respond. Try placing your character again." }).catch(console.error);
+    }, 5000);
+    try {
+      await send({ kind: "request", to: gm.connectionId, request, place }, gm.connectionId === self.connectionId ? "LOCAL" : "ALL");
+    } catch (error) {
+      clearTimeout(requestTimer);
+      pending = undefined;
+      if (place) await publish({ place: true, error: "Couldn’t request your character. Try again." });
+      else throw error;
+    }
+  }
+
+  async function synchronize(version) {
+    const current = () => version === epoch;
+    const { self, gm } = await skillConnections(obr);
+    if (!current() || self.connectionId !== gm?.connectionId || !await obr.scene.isReady()) return;
+    const [items, room] = await Promise.all([obr.scene.items.getItems(), obr.room.getMetadata()]);
+    if (!current()) return;
+    await adoptArrivals(obr, items, room, current);
+    for (const entry of readCharacterLibrary(obr).characters) {
+      if (!current()) return;
+      const copies = items.filter((item) => matches(item, entry.id));
+      if (copies.length !== 1) continue;
+      const [item] = copies;
+      if (item.metadata[CHARACTER_ID].revision !== entry.revision) continue;
+      const art = capture(obr, item);
+      if (equal(art, entry.art)) continue;
+      const next = { ...entry, art, revision: crypto.randomUUID(), updatedAt: Date.now() };
+      await obr.scene.items.updateItems([item.id], ([latest]) => {
+        if (!current() || !matches(latest, entry.id) || latest.metadata[CHARACTER_ID].revision !== entry.revision ||
+            !equal(capture(obr, latest), art)) throw Error("The player character changed while saving.");
+        latest.metadata[CHARACTER_ID] = tag(next);
+      });
+      replaceCharacter(obr, entry, next);
+    }
+  }
+
+  function scheduleSync() {
+    if (syncTimer) return;
+    const version = epoch;
+    syncTimer = setTimeout(() => {
+      syncTimer = undefined;
+      queue(() => synchronize(version));
+    }, 120);
+  }
+
+  async function handleRequest(message, version) {
+    const { connectionId, data } = message;
+    const current = () => version === epoch;
+    const { self, gm, players } = await skillConnections(obr);
+    const actor = players.find((player) => player.connectionId === connectionId);
+    if (!current() || self.connectionId !== gm?.connectionId || data.to !== self.connectionId ||
+        !actor || !uuid(data.request) || !await obr.scene.isReady()) return;
+    let name, characterId;
+    const answer = (view) => current() && send({ kind: "result", to: connectionId, request: data.request, characterId, ...view },
+      connectionId === self.connectionId ? "LOCAL" : "ALL");
+    try {
+      const [items, scene, room, permissions] = await Promise.all([
+        obr.scene.items.getItems(), obr.scene.getMetadata(), obr.room.getMetadata(), obr.room.getPermissions(),
+      ]);
+      if (!current()) return;
+      await adoptArrivals(obr, items, room, current);
+      if (!current()) return;
+      const entry = readCharacterLibrary(obr).characters.find(({ owner }) => owner === actor.id);
+      if (!entry) return answer({});
+      name = entry.art.token.name;
+      characterId = entry.id;
+      const activeItems = await obr.scene.items.getItems();
+      if (!current()) return;
+      const token = currentToken(activeItems, entry);
+      const spawn = Object.hasOwn(scene, CHARACTER_ENTRY) ? scene[CHARACTER_ENTRY] : scene["chat.overhead.discord-arrivals/config"]?.spawn;
+      if (!token && !point(spawn)) return answer({ name, error: "The GM hasn’t set a character entry point in this scene." });
+      if (!token && !data.place) return answer({ name, place: true });
+      if (!token && activeItems.some(({ id }) => id === entry.id)) throw Error("A token ID conflicts with this saved character.");
+      if (actor.role !== "GM" && (!permissions.includes("CHARACTER_UPDATE") || token && (token.locked || token.visible !== true))) {
+        throw Error("The GM needs to make your token visible, unlocked, and editable.");
+      }
+      const saved = await applySavedCharacter(obr, buildImage, entry, token, spawn, current);
+      if (!canSpeak(actor, saved, permissions)) throw Error("Owlbear hasn’t granted access to this character yet.");
+      return answer({ name, tokenId: saved.id });
+    } catch (error) {
+      return answer({ name, place: data.place === true, error: error.message || "Couldn’t connect your character." });
+    }
+  }
+
+  async function receive({ connectionId, data }) {
+    const version = epoch;
+    if (!data) return;
+    if (data.kind === "request") {
+      queue(() => handleRequest({ connectionId, data }, version));
+      return;
+    }
+    if (!["place", "probe", "result", "library"].includes(data.kind)) return;
+    const { self, gm } = await skillConnections(obr);
+    if (version !== epoch) return;
+    if (data.kind === "library" && connectionId === gm?.connectionId) return probe();
+    if (connectionId === self.connectionId && (data.kind === "place" || data.kind === "probe")) return probe(data.kind === "place", data.kind === "place");
+    if (data.kind !== "result" || connectionId !== gm?.connectionId || data.to !== self.connectionId ||
+        pending?.request !== data.request || pending.version !== version) return;
+    const { place } = pending;
+    clearTimeout(requestTimer);
+    pending = undefined;
+    watched = data.characterId ? { id: data.characterId, tokenId: data.tokenId } : undefined;
+    if (data.tokenId && (!connected || place)) {
+      const [[item], permissions] = await Promise.all([obr.scene.items.getItems([data.tokenId]), obr.room.getPermissions()]);
+      if (version !== epoch) return;
+      if (canSpeak(self, item, permissions) && item.createdUserId === self.id) {
+        await selectAvatar(item.id);
+        if (version !== epoch) return;
+        connected = true;
+      }
+    }
+    await publish({ name: data.name, place: data.place === true, error: data.error });
+  }
+
+  obr.broadcast.onMessage(CHARACTER_CHANNEL, (message) => void receive(message).catch(console.error));
+  obr.scene.onReadyChange((ready) => {
+    epoch++;
+    clearTimeout(requestTimer);
+    clearTimeout(syncTimer);
+    syncTimer = undefined;
+    connected = false;
+    pending = undefined;
+    watched = undefined;
+    if (ready) {
+      scheduleSync();
+      void probe().catch(console.error);
+    } else void publish({}).catch(console.error);
+  });
+  obr.scene.items.onChange((items) => {
+    scheduleSync();
+    if (!watched) return;
+    const copies = items.filter((item) => matches(item, watched.id));
+    const tokenId = copies.length === 1 ? copies[0].id : undefined;
+    if (watched.tokenId === tokenId) return;
+    watched.tokenId = tokenId;
+    if (!tokenId) connected = false;
+    void probe().catch(console.error);
+  });
+  obr.scene.onMetadataChange(() => void probe().catch(console.error));
+  obr.room.onMetadataChange(scheduleSync);
+  obr.party.onChange(() => void skillConnections(obr).then(({ gm }) => {
+    if (gm?.connectionId !== readyHost) return probe();
+  }).catch(console.error));
+  window.addEventListener("storage", (event) => {
+    if (event.key !== characterLibraryKey(obr)) return;
+    void skillConnections(obr).then(({ self, gm }) => {
+      if (self.connectionId === gm?.connectionId) return send({ kind: "library" });
+    }).catch(console.error);
+  });
+  scheduleSync();
+  void probe().catch(console.error);
+}

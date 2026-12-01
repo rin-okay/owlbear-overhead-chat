@@ -1,15 +1,16 @@
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.3.7";
-import { setupPlayerRoster } from "./profile-roster.js?v=3.3.7";
+import { setupCharacterAssignment } from "./character-assignment.js?v=3.4.0";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.4.0";
+import { setupPlayerRoster } from "./profile-roster.js?v=3.4.0";
 import OBR from "./obr.js";
 import { CATALOG_BACKUP, TOKEN_BACKUP, catalogSnapshot, importCatalog, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.2.15";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.2.15";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.3.7";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.4.0";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.1.0";
 import { weaponDefinition } from "./melee-damage.js?v=3.2.15";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
 import {
-  DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SPELLS, TEAMS, WEAPONS,
-  availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons, friendlyFireMode,
+  DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SPELLS, TEAMS, WEAPONS,
+  availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons,
   readSkills, skillConnections, spellParameter, tokenTeams, validSpellParameter, weaponNames, writeSkills,
 } from "./skills.js?v=3.2.15";
 import { ABILITIES, TOKEN_STATS, readTokenStats } from "./stats.js?v=3.1.0";
@@ -115,8 +116,7 @@ function initialize(obr) {
   const menuEdit = menu.querySelector("button");
   const template = byId("create-template");
   const views = [...document.querySelectorAll("nav button")];
-  const enable = byId("enable-skills");
-  const friendly = byId("friendly-fire");
+  const tokenTabs = [...byId("token-views").querySelectorAll("button")];
   const teams = byId("teams");
   let config = {};
   let tokens = new Map();
@@ -127,7 +127,8 @@ function initialize(obr) {
   let editingSpell;
   let templateEntry;
   let editorBaseline;
-  let activeView = "skills";
+  let activeView = "token-panel";
+  let activeTokenPane = "skills";
   let activePane = "definition-stats";
   let resultsScroll = 0;
   let customEntry;
@@ -137,6 +138,7 @@ function initialize(obr) {
   let firstLoad = true;
   let roster;
 
+  const characters = setupCharacterAssignment(obr, byId, () => tokens.get(token.value), () => scene);
   const statsForm = byId("stats").querySelector("form");
   const showStats = setupStatsEditor(obr, statsForm, { gm: true });
   setupCampaignBackup(obr, {
@@ -169,17 +171,28 @@ function initialize(obr) {
   });
   document.addEventListener("pointerdown", (event) => { if (!menu.contains(event.target)) closeMenu(); });
 
+  function showTokenPane(name) {
+    if (activeTokenPane === "skills" && !byId("skills").hidden) resultsScroll = results.scrollTop;
+    activeTokenPane = name;
+    for (const tab of tokenTabs) {
+      const id = tab.getAttribute("aria-controls");
+      tab.setAttribute("aria-pressed", String(id === name));
+      byId(id).hidden = id !== name;
+    }
+    if (name === "skills") results.scrollTop = resultsScroll;
+    closeMenu();
+  }
+  for (const tab of tokenTabs) tab.addEventListener("click", () => showTokenPane(tab.getAttribute("aria-controls")));
+
   const showView = (name) => {
-    if (activeView === "skills") resultsScroll = results.scrollTop;
+    if (activeView === "token-panel" && activeTokenPane === "skills") resultsScroll = results.scrollTop;
     activeView = name;
     for (const tab of views) {
       const active = tab.getAttribute("aria-controls") === name;
       tab.setAttribute("aria-pressed", String(active));
       byId(tab.getAttribute("aria-controls")).hidden = !active;
     }
-    if (name === "skills") results.scrollTop = resultsScroll;
-    byId("catalog-backup").hidden = name === "backup";
-    byId("token-backup").hidden = name === "backup" || !allowed || !token.value;
+    if (name === "token-panel" && activeTokenPane === "skills") results.scrollTop = resultsScroll;
     closeMenu();
   };
   for (const tab of views) tab.addEventListener("click", () => {
@@ -188,7 +201,6 @@ function initialize(obr) {
     showView(view);
   });
 
-  choices(friendly, FRIENDLY_FIRE_MODES.map((mode) => [mode, mode === "aoe" ? "Area effects only" : mode === "enabled" ? "Enabled" : "Disabled"]));
   choices(fields.damageType, DAMAGE_TYPES.map((type) => [type, type]));
   choices(fields.modifier, Object.entries(DAMAGE_MODIFIERS));
   choices(fields.saveAbility, [["", "None"], ...Object.entries(ABILITIES)]);
@@ -210,9 +222,8 @@ function initialize(obr) {
     return [name, input];
   }));
   function render() {
-    enable.disabled = friendly.disabled = token.disabled = !allowed || saving;
-    enable.checked = config.enabled === true;
-    friendly.value = friendlyFireMode(config);
+    token.disabled = !allowed || saving;
+    characters.render(tokens.get(token.value), allowed && !saving);
     for (const [name, input] of teamControls) {
       input.disabled = !allowed || !token.value || saving;
       input.checked = tokenTeams(config, token.value).includes(name);
@@ -220,7 +231,7 @@ function initialize(obr) {
     byId("save-definition").disabled = byId("save-spell-sounds").disabled = saving || !allowed;
     showStats(tokens.get(token.value), allowed);
     for (const input of customize.elements) input.disabled = saving || !allowed;
-    byId("token-backup").hidden = activeView === "backup" || !allowed || !token.value;
+    byId("token-backup").hidden = !allowed || !token.value;
     const storage = byId("assignment-storage");
     if (storage) {
       const selected = tokens.get(token.value);
@@ -459,7 +470,7 @@ function initialize(obr) {
     showView("create");
     if (focus) fields.name.focus();
   }
-  byId("back-to-skills").addEventListener("click", () => { startDefinition(); showView("skills"); });
+  byId("back-to-skills").addEventListener("click", () => { startDefinition(); showView("token-panel"); showTokenPane("skills"); });
   spellEditor.addEventListener("submit", (event) => {
     event.preventDefault();
     const entry = editingSpell;
@@ -666,6 +677,7 @@ function initialize(obr) {
     const state = {
       token: token.value,
       view: activeView,
+      tokenPane: activeTokenPane,
       pane: activePane,
       search: search.value,
       filter: filters.find((input) => input.checked)?.value,
@@ -677,7 +689,7 @@ function initialize(obr) {
       statsVersion: item && JSON.stringify(readTokenStats(item)),
       statsDraft: item && formValues(statsForm),
       scroll: document.scrollingElement.scrollTop,
-      resultsScroll: activeView === "skills" ? results.scrollTop : resultsScroll,
+      resultsScroll: activeView === "token-panel" && activeTokenPane === "skills" ? results.scrollTop : resultsScroll,
     };
     try { sessionStorage.setItem(stateKey, JSON.stringify(state)); } catch { /* Session storage may be disabled. */ }
   }
@@ -720,9 +732,12 @@ function initialize(obr) {
         restoreForm(statsForm, state.statsDraft, undefined, true);
       }
     }
-    if (views.some((tab) => tab.getAttribute("aria-controls") === state.view)) showView(state.view);
+    const previousPane = state.view === "stats" || state.tokenPane === "stats" ? "stats" : "skills";
+    const view = ["skills", "stats"].includes(state.view) ? "token-panel" : state.view;
+    if (views.some((tab) => tab.getAttribute("aria-controls") === view)) showView(view);
+    showTokenPane(previousPane);
     resultsScroll = Number.isFinite(state.resultsScroll) ? state.resultsScroll : 0;
-    if (activeView === "skills") results.scrollTop = resultsScroll;
+    if (activeView === "token-panel" && activeTokenPane === "skills") results.scrollTop = resultsScroll;
     document.scrollingElement.scrollTop = Number.isFinite(state.scroll) ? state.scroll : 0;
   }
 
@@ -766,6 +781,7 @@ function initialize(obr) {
       if (!token.value) hideCustomization();
       render();
       if (state) restore(state);
+      void characters.refresh().catch(console.error);
     } catch (error) {
       if (requested !== revision) return;
       allowed = false;
@@ -776,14 +792,6 @@ function initialize(obr) {
     }
   }
   const reload = () => void refresh();
-  enable.addEventListener("change", () => {
-    const checked = enable.checked;
-    void save((next) => { next.enabled = checked; });
-  });
-  friendly.addEventListener("change", () => {
-    const mode = friendly.value;
-    if (FRIENDLY_FIRE_MODES.includes(mode)) void save((next) => { next.friendlyFire = mode; });
-  });
   token.addEventListener("change", () => { hideCustomization(); feedback.textContent = ""; render(); });
   search.addEventListener("input", renderResults);
   document.querySelector(".filters").addEventListener("change", renderResults);
@@ -803,6 +811,7 @@ function initialize(obr) {
       if (JSON.stringify(config) !== before) render();
       else {
         showStats(tokens.get(token.value), allowed);
+        characters.render(tokens.get(token.value), allowed && !saving);
         const storage = byId("assignment-storage");
         if (storage && tokenProfile(tokens.get(token.value)).grants !== undefined) {
           storage.textContent = "Assignments are stored on this token.";

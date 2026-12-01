@@ -1,5 +1,6 @@
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=3.4.0";
 import { catalogSnapshot, importCatalog, importToken, tokenSnapshot } from "./assignment-backup.js?v=3.2.15";
-import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=3.3.6";
+import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=3.4.0";
 import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=3.3.6";
 import { TOKEN_STATS } from "./stats.js?v=3.1.0";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile } from "./token-profile.js?v=3.2.15";
@@ -8,7 +9,7 @@ const TYPE = "owlbear-campaign-backup";
 export const MAX_BACKUP_BYTES = 16 * 1024 * 1024;
 export const SECTIONS = { chat: "Overhead Chat", motif: "Motif" };
 export const RESTORE_PARTS = {
-  chat: { catalog: "Combat catalog and settings", tokens: "Character tokens and quickbars", roster: "Saved player profiles" },
+  chat: { catalog: "Combat catalog and settings", tokens: "Character tokens and quickbars", roster: "Saved player profiles", characters: "Player character library" },
   motif: { sounds: "Custom sound library", mix: "Personal audio mix", scene: "Scene automations and token listeners" },
 };
 const record = (value) => value && typeof value === "object" && !Array.isArray(value);
@@ -71,6 +72,7 @@ export async function captureCampaign(obr, sections, motif, current, { preview =
         data.chat = {
           catalog: catalogSnapshot(room),
           roster: playerRosterBackup(obr),
+          characters: readCharacterLibrary(obr),
           tokens: items.map((item) => ({ id: item.id, ...tokenSnapshot(room, item) })),
         };
       }
@@ -142,6 +144,8 @@ function chatPlan(obr, incoming, snapshot, sourceRoom, parts) {
   fail(byId(tokens).size === tokens.length, "The backup contains duplicate character IDs.");
   const current = snapshot.backup.sections.chat;
   let roster, rosterPlan;
+  const characters = take("characters") ? planCharacterLibrary(incoming.characters, current.characters,
+    sourceRoom === snapshot.backup.roomId) : undefined;
   if (take("roster")) {
     fail(incoming.roster?.roomId === sourceRoom, "The player roster belongs to a different source room.");
     roster = parseProfileBackup(incoming.roster);
@@ -215,7 +219,12 @@ function chatPlan(obr, incoming, snapshot, sourceRoom, parts) {
     rows.push({ label: "Saved player profiles", incoming: roster.profiles.length, live: current.roster.profiles.length,
       add: names("add"), replace, skipped: keep, keep: current.roster.profiles.length - keep.length - replace.length });
   }
+  if (characters) rows.push({
+    label: "Player character library", incoming: incoming.characters.characters.length, live: current.characters.characters.length,
+    ...characters.names, keep: current.characters.characters.length - characters.names.replace.length,
+  });
   return { next: roomCombatSettings(next), beforeRoom: snapshot.room, beforeRoster: current.roster, roster, updates,
+    characters: characters?.library, beforeCharacters: current.characters,
     writeRoom: take("catalog") || take("tokens") && !equal(next.catalog ?? {}, snapshot.room.catalog ?? {}), rows };
 }
 
@@ -278,10 +287,12 @@ export async function applyChatPlan(obr, plan, current) {
   await requireBackupGM(obr, ["chat"]);
   fail(current(), "The room or scene changed. Preview the backup again.");
   fail((!plan.writeRoom && !plan.updates.size || equal(roomCombatSettings(readSkills(obr, "gm")), plan.beforeRoom)) &&
-    (!plan.roster || equal(playerRosterBackup(obr), plan.beforeRoster)), "Overhead Chat data changed. Preview the backup again.");
+    (!plan.roster || equal(playerRosterBackup(obr), plan.beforeRoster)) &&
+    (!plan.characters || equal(readCharacterLibrary(obr), plan.beforeCharacters)), "Overhead Chat data changed. Preview the backup again.");
   const roomKey = skillsStorageKey(obr, "gm");
   const rosterKey = playerRosterKey(obr);
-  const originals = new Map([roomKey, rosterKey].map(key => [key, localStorage.getItem(key)]));
+  const libraryKey = characterLibraryKey(obr);
+  const originals = new Map([roomKey, rosterKey, libraryKey].map(key => [key, localStorage.getItem(key)]));
   const written = new Map();
   try {
     if (plan.writeRoom) {
@@ -291,6 +302,10 @@ export async function applyChatPlan(obr, plan, current) {
     if (plan.roster) {
       mergePlayerRoster(obr, plan.roster);
       written.set(rosterKey, localStorage.getItem(rosterKey));
+    }
+    if (plan.characters) {
+      localStorage.setItem(libraryKey, JSON.stringify(plan.characters));
+      written.set(libraryKey, localStorage.getItem(libraryKey));
     }
     if (plan.updates.size) {
       await obr.scene.items.updateItems([...plan.updates.keys()], (items) => {

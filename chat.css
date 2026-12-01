@@ -165,7 +165,15 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 .discord-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .discord-actions button { min-height: 32px; padding-inline: 10px; }
 
-#gm-panel > section + section { margin-top: 12px; padding-top: 10px; border-top: 1px solid #544762; }
+#gm-panel .gm-settings-card { border: 1px solid #544762; border-radius: 9px; padding: 10px 12px; }
+#gm-panel .gm-settings-card + .gm-settings-card { margin-top: 9px; }
+#gm-panel .gm-settings-card h2 { margin: 0 0 9px; font-size: 13px; color: #e3d7f4; }
+#gm-panel .gm-setting + .gm-setting { border-top: 1px solid #453952; margin-top: 8px; padding-top: 8px; }
+#gm-panel .gm-select-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px; }
+#gm-panel .gm-select-row select { min-width: 8em; }
+#character-placement { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-block: 5px; }
+#character-placement p { margin: 0; }
+#character-placement p:empty { display: none; }
 #gm-panel input[type="checkbox"] { width: auto; min-height: 0; margin: 0; accent-color: #c7b6f8; }
 .habbo-scale { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 .habbo-scale input { width: 5em; }
