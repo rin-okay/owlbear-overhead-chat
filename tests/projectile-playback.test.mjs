@@ -91,7 +91,8 @@ test("first cast after load has three independent slots with matching artwork an
   assert.ok(added.every(({ image }) => image.url.includes("MagicMissile_01_Regular_Purple_30ft_01_1600x400")));
   assert.equal(added[0].rotation, 0);
   assert.equal(added[0].scale.x, 1180 / 1200);
-  assert.deepEqual(added[0].grid, { dpi: 200, offset: { x: 0, y: 200 } });
+  assert.deepEqual(added[0].position, source);
+  assert.deepEqual(added[0].grid, { dpi: 200, offset: { x: 200, y: 200 } });
   assert.equal(added[0].locked, true);
   assert.equal(added[0].disableHit, true);
   await advance(1870);
@@ -120,13 +121,16 @@ test("overlapping casts reuse only slots whose earlier animations finished", asy
 
 test("Eldritch Blast instances play separately and use the original clip duration", async (context) => {
   const { added, send, advance, active } = harness(context);
-  const done = send(blast([target, 3]));
+  const done = send(blast([second, 3]));
   await flush();
   await advance(150);
   await advance(150);
   assert.equal(active.size, 3);
   assert.equal(new Set(added.map(({ image }) => image.url)).size, 3);
-  assert.ok(added.every(({ image }) => image.url.includes("EldritchBlast_01_Regular_Purple_30ft_1600x400")));
+  assert.ok(added.every(({ image }) => image.url.includes("EldritchBlast_01_Regular_Purple_15ft_1000x400")));
+  assert.deepEqual(added[0].position, source);
+  assert.deepEqual(added[0].grid, { dpi: 200, offset: { x: 200, y: 200 } });
+  assert.equal(added[0].rotation, Math.atan2(second.y - source.y, second.x - source.x) * 180 / Math.PI);
   await advance(4070);
   assert.equal(active.size, 2);
   await advance(300);

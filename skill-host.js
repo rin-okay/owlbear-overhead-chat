@@ -1,9 +1,9 @@
-import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=3.3.1";
+import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=3.3.3";
 import { withTokenGrants } from "./token-profile.js?v=3.2.15";
 import { reachableTargets, targetGeometry } from "./target-cycle.js?v=3.2.15";
 import { addHeartEffects } from "./heart-spells.js?v=3.2.8";
 import { setupBless } from "./bless.js?v=3.2.15";
-import { combatDamage } from "./combat-log.js?v=3.2.16";
+import { combatDamage } from "./combat-log.js?v=3.3.3";
 import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=3.2.15";
 import { setupSleep } from "./sleep.js?v=3.2.3";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=2.9.4";

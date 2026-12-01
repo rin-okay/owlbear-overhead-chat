@@ -4,6 +4,7 @@ export const PROJECTILE_PLAYBACK = "chat.overhead.projectile-playback.v1";
 
 const ASSETS = "https://jb2a-free.s3.eu-west-3.amazonaws.com";
 const ASSET_DPI = 200;
+const CLIP_PADDING = 200; // JB2A measures travel between the inset launch and impact anchors.
 const ELDRITCH_BEAM_DELAY = 150;
 const MAX_PROJECTILES = 11;
 const MAX_DELAY = 2500;
@@ -47,7 +48,7 @@ function geometry(effect, { source, destination }, dpi) {
   const variant = distances.reduce((closest, candidate, index) =>
     Math.abs(distance - candidate) < Math.abs(distance - distances[closest]) ? index : closest, 0);
   const length = distances[variant];
-  const width = length + 400;
+  const width = length + CLIP_PADDING * 2;
   const feet = String(length / 40).padStart(2, "0");
   const { path, suffix, durations } = spellVideos[effect];
   const url = `${ASSETS}/${path}_${feet}ft${suffix}_${width}x400.webm`;
@@ -80,8 +81,8 @@ export function setupProjectilePlayback(obr, buildImage) {
     try {
       const item = buildImage({
         url: url + "?overhead-projectile=" + slot,
-        mime: "video/webm", width, height: 400,
-      }, { dpi: ASSET_DPI, offset: { x: 0, y: 200 } })
+        mime: "video/webm", width, height: CLIP_PADDING * 2,
+      }, { dpi: ASSET_DPI, offset: { x: CLIP_PADDING, y: CLIP_PADDING } })
         .position(shot.source).rotation(angle).scale({ x: scale, y: scale })
         .layer("ATTACHMENT").disableHit(true).locked(true).build();
       id = item.id;

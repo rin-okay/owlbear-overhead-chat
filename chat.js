@@ -12,8 +12,8 @@ import {
 } from "./session.js?v=3.2.15";
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
-import { setupDiscordPanel } from "./discord-panel.js?v=3.2.3";
-import { damageNotation, openCombatLog, saveNotation, toggleCombatLog } from "./combat-log.js?v=3.2.16";
+import { setupDiscordPanel } from "./discord-panel.js?v=3.3.3";
+import { damageNotation, openCombatLog, saveNotation, toggleCombatLog } from "./combat-log.js?v=3.3.3";
 import { aimsAtLocation, artworkFacingAngle, MAX_CAST_LEVEL, SKILLS, turnToHeading } from "./skills.js?v=3.2.15";
 import { ABILITIES, readTokenStats } from "./stats.js?v=3.1.0";
 import { setupAvatarPanel } from "./avatar-panel.js?v=3.2.16";
@@ -58,7 +58,7 @@ if (combatWindow) {
   stylesheet.rel = "stylesheet";
   stylesheet.href = new URL("./combat-log.css?v=2.9.16", import.meta.url).href;
   document.head.append(stylesheet);
-  void import("./combat-log-panel.js?v=3.2.16")
+  void import("./combat-log-panel.js?v=3.3.3")
     .then(({ setCombatRollers }) => setCombatRollers(rollCombatSave, rollCombatDamage)).catch(console.error);
 }
 
@@ -1495,7 +1495,7 @@ function setupSettings() {
     }
   }, true);
   if (!welcome && !combatWindow) listenForChatShortcut(OBR, openFromShortcut);
-  setupDiscordPanel(() => select(0), () => select(2), new URL(import.meta.url).searchParams.get("v"));
+  setupDiscordPanel(() => select(0), () => select(2));
   fields.addEventListener("submit", (event) => event.preventDefault());
   fields.addEventListener("input", () => {
     const values = Object.fromEntries(new FormData(fields));

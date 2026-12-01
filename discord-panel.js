@@ -1,7 +1,7 @@
 import OBR from "./obr.js";
 import { discordSettings, normalizeWebhook, saveDiscordSettings, sendDiscord } from "./discord.js?v=2.3.9";
 
-export function setupDiscordPanel(openChat, openGm, version) {
+export function setupDiscordPanel(openChat, openGm) {
   const tab = document.querySelector("#gm-tab");
   const panel = document.querySelector("#gm-panel");
   const discord = panel.querySelector("#discord-settings");
@@ -13,11 +13,17 @@ export function setupDiscordPanel(openChat, openGm, version) {
   const test = discord.querySelector("#discord-test");
   const versionLabel = panel.querySelector("#extension-version");
 
-  function showVersion() {
-    if (!versionLabel.hidden) return;
-    if (!version) return;
-    versionLabel.textContent = `version ${version}`;
-    versionLabel.hidden = false;
+  async function showVersion() {
+    try {
+      const response = await fetch(new URL("./manifest.json", import.meta.url), { cache: "no-store" });
+      if (!response.ok) return;
+      const manifest = await response.json();
+      if (typeof manifest?.version !== "string" || !manifest.version) return;
+      versionLabel.textContent = `version ${manifest.version}`;
+      versionLabel.hidden = false;
+    } catch {
+      // Version lookup is optional and can be retried when the tab opens again.
+    }
   }
 
   function load() {
@@ -50,7 +56,7 @@ export function setupDiscordPanel(openChat, openGm, version) {
     load();
     status.textContent = "";
     openGm();
-    showVersion();
+    await showVersion();
   });
 
   field.addEventListener("input", () => {
