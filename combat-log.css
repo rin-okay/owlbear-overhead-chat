@@ -86,3 +86,5 @@ body.combat-view { text-transform: none; }
 #combat-window header { flex: none; }
 #combat-window #combat-close { padding: 2px 6px; }
 body.combat-view > main[hidden] { display: none; }
+
+.save-roll-result { cursor: help; text-decoration: underline dotted; text-underline-offset: .2em; }

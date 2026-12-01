@@ -1,7 +1,8 @@
+import { ABILITIES } from "./stats.js?v=3.6.0";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.6.1";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.6.4";
 import OBR from "./obr.js";
-import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.3";
+import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.4";
 import { appliedCombatDamage, applyForgeDamage, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=2.9.7";
 
 const combatWindow = document.querySelector("#combat-window");
@@ -242,6 +243,20 @@ function damageLine(entry) {
 function createEntry(entry) {
   const item = document.createElement("li");
   item.className = "entry";
+  if (entry.saveRoll) {
+    const { ability, total, notation, detail } = entry.saveRoll;
+    const label = ABILITIES[ability];
+    const line = paragraph(entry.actor + " rolled " + (/^[aeiou]/.test(label) ? "an " : "a ") + label + " save: ", "action");
+    const value = document.createElement("span");
+    value.className = "save-roll-result";
+    value.tabIndex = 0;
+    value.textContent = total;
+    value.title = [notation, detail].filter(Boolean).join("\n");
+    value.setAttribute("aria-label", total + ". " + notation + ". " + (detail || ""));
+    line.append(value);
+    item.append(line);
+    return { item, controls: [], saves: new Map(), hasDamage: false };
+  }
   const level = entry.level > 0 ? " (level " + entry.level + ")" : "";
   const multiple = entry.hits.length > 1;
   const heading = !multiple && entry.selected && entry.attack

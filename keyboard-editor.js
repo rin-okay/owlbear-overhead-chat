@@ -1,14 +1,14 @@
-import { avatarActionGrants, canBindAvatarAction } from "./keyboard-availability.js?v=3.6.2";
+import { avatarActionGrants, canBindAvatarAction } from "./keyboard-availability.js?v=3.6.4";
 import { AVATAR } from "./rules.js";
 import { savedAvatar } from "./session.js?v=3.2.15";
-import { conditionCatalog } from "./conditions.js?v=3.6.1";
+import { conditionCatalog } from "./conditions.js?v=3.6.4";
 import { skillCacheKey } from "./skills.js?v=3.6.0";
 import OBR from "./obr.js";
 import {
   KEY_ACTIONS, KEYBOARD_KEYS, INTERNATIONAL_KEYS, FIXED_KEYS, KEYBOARD_LAYOUTS, MODIFIERS, actionForEvent, assignBinding, bindingLabel, bindingStorageKey, editableTarget, eventChord,
   keyLabel, readKeyboard, resolveBindings, setKeyboardLayout, syncConditionActions, syncKeyboardLayout, writeKeyboard,
-} from "./key-bindings.js?v=3.6.1";
-import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=3.6.2";
+} from "./key-bindings.js?v=3.6.4";
+import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=3.6.4";
 
 OBR.onReady(() => {
   const board = document.querySelector("#board");

@@ -1,4 +1,4 @@
-import { activeConditions, CONDITION_ANIMATION, CONDITION_MARKERS, TOKEN_CONDITIONS } from "./conditions.js?v=3.6.1";
+import { activeConditions, CONDITION_ANIMATION, CONDITION_MARKERS, TOKEN_CONDITIONS } from "./conditions.js?v=3.6.4";
 
 const ASSETS = "https://jb2a-free.s3.eu-west-3.amazonaws.com/";
 

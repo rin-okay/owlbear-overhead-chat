@@ -1,17 +1,17 @@
-import { activeConditions, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, consumeDamageConditions } from "./conditions.js?v=3.6.1";
+import { activeConditions, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, resolveHitDamageConditions } from "./conditions.js?v=3.6.4";
 import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=3.6.0";
 import { withTokenGrants } from "./token-profile.js?v=3.2.15";
 import { reachableTargets, targetGeometry } from "./target-cycle.js?v=3.6.0";
 import { addHeartEffects } from "./heart-spells.js?v=3.2.8";
-import { setupBless } from "./bless.js?v=3.6.1";
-import { combatDamage } from "./combat-log.js?v=3.6.3";
+import { setupBless } from "./bless.js?v=3.6.4";
+import { combatDamage } from "./combat-log.js?v=3.6.4";
 import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=3.6.0";
 import { setupSleep } from "./sleep.js?v=3.2.3";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=2.9.4";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
 } from "./projectile-collision.js?v=2.10.2";
-import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=3.6.1";
+import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=3.6.4";
 import { attackDamageFormula, weaponDefinition } from "./melee-damage.js?v=3.6.0";
 import { CUSTOM_ID, rollAttackDamage } from "./combat-catalog.js?v=3.6.0";
 import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=3.2.9";
@@ -19,7 +19,7 @@ import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=3.6.0
 import { readTokenStats } from "./stats.js?v=3.6.0";
 import {
   BLOCKED_MAGIC_MISSILE, MAGIC_MISSILE_INTERVAL, rollAdjustedMagicMissile, rollMagicMissileDart, rollSpellDamage, spellDamageFormula,
-} from "./spell-damage.js?v=3.6.1";
+} from "./spell-damage.js?v=3.6.4";
 import {
   DEFAULT_WEAPON, EMBERS_EFFECTS, MAX_CAST_LEVEL, SKILLS, SKILL_REQUEST, SKILL_RESULT,
   availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, friendlyFireMode, readSkills, skillConnections, skillEffect, spellParameter, tokenTeams, turnToHeading,
@@ -284,22 +284,11 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       const hitBonus = spellParameter(latest, token.id, data.skill, "hitBonus") ??
         (equipped ? latest.catalog?.[weapon]?.hitBonus ?? stats.details.proficiency + (stats.modifiers[ability] ?? 0)
           : (skill.damage || skill.custom && skill.dice) && !skill.saveAbility ? 0 : undefined);
-      const damageEffect = conditionAdjustment(latestToken, "damage", attackContext);
-      let hasRolledDamage = false;
       const current = () => version === sceneVersion;
-      const nextDamageEffect = async () => {
-        const { consumed } = damageEffect;
-        if (!consumed.length) return damageEffect;
-        const first = !hasRolledDamage;
-        hasRolledDamage = true;
-        const applied = first ? await consumeDamageConditions(obr, token.id, consumed, current).catch(error => {
-          console.error("Couldn’t end the damage effect", error);
-          return [];
-        }) : [];
-        if (applied.length === consumed.length) return damageEffect;
-        return conditionAdjustment(latestToken, "damage", attackContext, "normal",
-          new Set(consumed.filter(id => !applied.includes(id))));
-      };
+      const nextDamageEffect = () => resolveHitDamageConditions(obr, token.id, attackContext, current).catch(error => {
+        console.error("Couldn’t resolve damage effects", error);
+        return conditionAdjustment(undefined, "damage", attackContext);
+      });
       const hasBonus = effect => Boolean(effect?.flat || effect?.dice.length);
       const missileRolls = (count, blocked, effect) => Array.from({ length: count }, (_, index) =>
         blocked ? BLOCKED_MAGIC_MISSILE : !index && effect ? rollAdjustedMagicMissile(effect) : rollMagicMissileDart());

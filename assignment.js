@@ -1,18 +1,18 @@
-import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=3.6.3";
+import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=3.6.4";
 import { setupChronicleImport } from "./chronicle-panel.js?v=3.6.0";
 import { gmScene } from "./gm-actions.js?v=3.6.0";
-import { setupHostingPanel } from "./hosting-panel.js?v=3.6.3";
+import { setupHostingPanel } from "./hosting-panel.js?v=3.6.4";
 import { callHost } from "./hosting-rpc.js?v=3.6.0";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
 import { setupTokenLoadout } from "./gm-token-loadout.js?v=3.6.0";
 import { catalogEntries, grantedIds, updateGrant } from "./gm-combat.js?v=3.6.0";
 import { setupCharacterAssignment } from "./character-assignment.js?v=3.6.0";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.6.3";
-import { setupPlayerRoster } from "./profile-roster.js?v=3.6.3";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.6.4";
+import { setupPlayerRoster } from "./profile-roster.js?v=3.6.4";
 import OBR from "./obr.js";
 import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.6.0";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.6.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.6.3";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.6.4";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.6.0";
 import { weaponDefinition } from "./melee-damage.js?v=3.6.0";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
@@ -23,7 +23,7 @@ import {
 } from "./skills.js?v=3.6.0";
 import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=3.6.0";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=3.2.15";
-import { setupStatsEditor } from "./stats-panel.js?v=3.6.1";
+import { setupStatsEditor } from "./stats-panel.js?v=3.6.4";
 
 const labels = { spell: "Spell", weapon: "Weapon", "ranged-weapon": "Ranged weapon", skill: "Skill", ability: "Special ability" };
 const byId = (id) => document.getElementById(id);
@@ -96,6 +96,7 @@ function initialize(obr) {
   const views = [...document.querySelectorAll("nav button")];
   const tokenTabs = [...byId("token-views").querySelectorAll("button")];
   const createTabs = [...byId("create-views").querySelectorAll("button")];
+  const editingNotice = byId("editing-definition-label");
   const teams = byId("teams");
   let config = {};
   let tokens = new Map();
@@ -189,6 +190,14 @@ function initialize(obr) {
   }
   for (const tab of tokenTabs) tab.addEventListener("click", () => showTokenPane(tab.getAttribute("aria-controls")));
 
+  function showEditNavigation(name) {
+    const focused = Boolean(name);
+    byId("create-views").hidden = focused;
+    editingNotice.hidden = byId("create-edit-actions").hidden = !focused;
+    editingNotice.textContent = focused ? "Currently editing: " + name : "";
+    byId("new-definition").hidden = byId("new-condition").hidden = focused;
+  }
+
   function showCreatePane(name) {
     activeCreatePane = name;
     for (const tab of createTabs) {
@@ -212,7 +221,6 @@ function initialize(obr) {
   };
   for (const tab of views) tab.addEventListener("click", () => {
     const view = tab.getAttribute("aria-controls");
-    if (view === "create" && activeCreatePane === "create-attack" && editingSpell) startDefinition();
     showView(view);
   });
 
@@ -437,8 +445,9 @@ function initialize(obr) {
     fields.animation.value = options.some(([id]) => id === animation) ? animation : options[0][0];
   }
 
-  function startDefinition(entry, fromTemplate = false) {
+  function startDefinition(entry, fromTemplate = false, focusEdit = false) {
     editing = fromTemplate ? undefined : entry;
+    showEditNavigation(focusEdit ? editing?.name : undefined);
     templateEntry = fromTemplate ? entry : undefined;
     editingSpell = undefined;
     editor.hidden = false;
@@ -477,6 +486,7 @@ function initialize(obr) {
   function editDefinition(entry, focus = true) {
     if (entry.kind === "spell") {
       editingSpell = entry;
+      showEditNavigation(entry.name);
       editing = templateEntry = undefined;
       editor.hidden = true;
       editSpellPane.hidden = false;
@@ -495,12 +505,17 @@ function initialize(obr) {
       if (focus) spellEditor.elements.castSound.focus();
       return;
     }
-    startDefinition(entry);
+    startDefinition(entry, false, true);
     showCreatePane("create-attack");
     showView("create");
     if (focus) fields.name.focus();
   }
-  byId("back-to-skills").addEventListener("click", () => { startDefinition(); showView("token-panel"); showTokenPane("skills"); });
+  function exitEdit() {
+    gmConditions.resetEffect();
+    startDefinition();
+  }
+  byId("exit-edit").addEventListener("click", exitEdit);
+  byId("back-to-skills").addEventListener("click", () => { exitEdit(); showView("token-panel"); showTokenPane("skills"); });
   spellEditor.addEventListener("submit", (event) => {
     event.preventDefault();
     const entry = editingSpell;
@@ -584,7 +599,7 @@ function initialize(obr) {
       if (editorBaseline !== baseline) return;
       const pane = activePane;
       const scroll = document.scrollingElement.scrollTop;
-      startDefinition({ id, kind, name });
+      startDefinition({ id, kind, name }, false, !editingNotice.hidden);
       selectEditorPane(pane);
       document.scrollingElement.scrollTop = scroll;
     }, message: name + " saved." });
@@ -663,7 +678,7 @@ function initialize(obr) {
 
   const showConditions = setupConditionControls(obr, document.querySelector("[data-condition-controls]"));
   const gmConditions = setupGMConditionPanel(obr, {
-    onCreate: () => { showCreatePane("create-effect"); showView("create"); },
+    onCreate: (name) => { showEditNavigation(name); showCreatePane("create-effect"); showView("create"); },
     current: () => {
       const version = scene;
       return () => allowed && version === scene;
@@ -724,6 +739,7 @@ function initialize(obr) {
       view: activeView,
       tokenPane: activeTokenPane,
       createPane: activeCreatePane,
+      focusedEdit: !editingNotice.hidden,
       pane: activePane,
       search: search.value,
       filter: filters.find((input) => input.checked)?.value,
@@ -782,7 +798,9 @@ function initialize(obr) {
     const previousPane = tokenTabs.some((tab) => tab.getAttribute("aria-controls") === requestedPane) ? requestedPane : "skills";
     const view = state.view === "create-effect" ? "create"
       : ["skills", "stats"].includes(state.view) ? "token-panel" : state.view;
-    showCreatePane(state.view === "create-effect" || state.createPane === "create-effect" ? "create-effect" : "create-attack");
+    const previousCreate = state.view === "create-effect" || state.createPane === "create-effect" ? "create-effect" : "create-attack";
+    showCreatePane(previousCreate);
+    if (previousCreate === "create-effect" || state.focusedEdit === false) showEditNavigation();
     if (views.some((tab) => tab.getAttribute("aria-controls") === view)) showView(view);
     showTokenPane(previousPane);
     resultsScroll = Number.isFinite(state.resultsScroll) ? state.resultsScroll : 0;

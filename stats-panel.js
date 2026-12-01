@@ -1,5 +1,5 @@
 import { ABILITIES, COMBAT_STATS, abilityModifier, readTokenStats, validAbilityScore, writeTokenStats } from "./stats.js?v=3.6.0";
-import { conditionAdjustment, formatConditionDice } from "./conditions.js?v=3.6.1";
+import { conditionAdjustment, formatConditionDice } from "./conditions.js?v=3.6.4";
 
 export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, options) => writeTokenStats(obr, id, scores, options), rollSave } = {}) {
   const fields = form.querySelector("fieldset");

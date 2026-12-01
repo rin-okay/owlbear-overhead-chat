@@ -1,4 +1,4 @@
-import { conditionCatalog } from "./conditions.js?v=3.6.1";
+import { conditionCatalog } from "./conditions.js?v=3.6.4";
 import { CUSTOM_ID } from "./combat-catalog.js?v=3.6.0";
 import { SKILLS, aimsAtLocation, readSkills, syncClientSkills } from "./skills.js?v=3.6.0";
 
@@ -108,6 +108,7 @@ add("hotbar-mode", "Show / hide quickbar", "Minus", room);
 add("keyboard", "Open keyboard settings", "Slash", room);
 add("move-mode", "Toggle move mode", null, room);
 add("combat-log", "Open combat log", null, room);
+add("saving-throw", "Saving throw", null, room);
 
 add("look-mode", "Toggle look mode", null, { group: "Movement" });
 
@@ -206,7 +207,7 @@ function refreshCustomActions(obr) {
 }
 export const FIXED_KEYS = [
   ["F1", "Chat"], ["F2", "Move"], ["F3", "Center avatar"], ["F4", "Camera follow"],
-  ["F8", "GM Assign"], ["F10", "Keyboard settings"],
+  ["F6", "Saving throw"], ["F8", "GM Assign"], ["F10", "Keyboard settings"],
 ];
 
 export function editableTarget(target) {

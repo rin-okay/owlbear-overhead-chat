@@ -133,7 +133,11 @@ export function activeConditions(token) {
   return active.slice(0, maxActive).flatMap(entry => {
     if (typeof entry?.instance !== "string" || typeof entry.id !== "string" || typeof entry.source !== "string" ||
         !bounded(entry.remaining, 1, 999)) return [];
-    try { return [{ ...entry, definition: normalizeCondition(entry.definition) }]; } catch { return []; }
+    try {
+      const definition = normalizeCondition(entry.definition);
+      if (entry.id === "sneak-attack" && definition.damage.scope === "finesse-ranged") definition.damage.scope = "weapon";
+      return [{ ...entry, definition }];
+    } catch { return []; }
   });
 }
 
@@ -295,17 +299,20 @@ export function applyConditionDamage(formula, effect) {
     modifier: (formula.modifier ?? 0) + effect.flat };
 }
 
-export async function consumeDamageConditions(obr, tokenId, consumed, current) {
-  const removed = [];
-  if (!consumed.length || !current()) return removed;
+export async function resolveHitDamageConditions(obr, tokenId, context, current) {
+  const [latest] = await obr.scene.items.getItems([tokenId]);
+  if (!current() || !latest) return conditionAdjustment(undefined, "damage", context);
+  const preview = conditionAdjustment(latest, "damage", context);
+  if (!preview.consumed.length) return preview;
+  let damage = conditionAdjustment(undefined, "damage", context);
   await obr.scene.items.updateItems([tokenId], ([token]) => {
     if (!token || !current()) return;
-    const active = activeConditions(token).filter(entry => {
-      if (!consumed.includes(entry.instance)) return true;
-      removed.push(entry.instance);
-      return false;
-    });
-    if (removed.length) replaceState(token, { active });
+    // Resolve and claim on the same token revision so a later hit cannot take these dice.
+    damage = conditionAdjustment(token, "damage", context);
+    if (damage.consumed.length) {
+      const spent = new Set(damage.consumed);
+      replaceState(token, { active: activeConditions(token).filter(entry => !spent.has(entry.instance)) });
+    }
   });
-  return removed;
+  return damage;
 }

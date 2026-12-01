@@ -1,0 +1,8 @@
+header { justify-content: space-between; margin-bottom: 12px; }
+header h1 { margin: 0; font-size: 17px; }
+form { display: flex; align-items: end; gap: .5rem; }
+form label { flex: 1; margin: 0; }
+form label, #save-ability { display: block; width: 100%; }
+#save-ability { margin-top: 4px; }
+#save-ability, #roll-save { min-height: 32px; }
+#save-status { margin-top: .75rem; }

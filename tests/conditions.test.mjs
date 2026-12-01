@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   activeConditions, activateCondition, applyConditionDamage, applySpellCondition, conditionAdjustment, conditionCatalog,
-  conditionGrants, consumeDamageConditions, d20Notation, decrementCondition, grantCondition, linkedSpellCondition,
+  conditionGrants, d20Notation, decrementCondition, grantCondition, linkedSpellCondition, resolveHitDamageConditions,
   normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition, toggleGrantedCondition, TOKEN_CONDITIONS,
 } from "../conditions.js";
 import { rollAttackDamage } from "../combat-catalog.js";
@@ -21,7 +21,8 @@ function fixture() {
     player: { id: "gm", getRole: async () => role },
     room: { getMetadata: async () => metadata, setMetadata: async (patch) => Object.assign(metadata, patch),
       getPermissions: async () => ["CHARACTER_UPDATE", "CHARACTER_OWNER_ONLY"] },
-    scene: { isReady: async () => true, items: { updateItems: async (ids, update) => update(ids.includes(token.id) ? [token] : []) } },
+    scene: { isReady: async () => true, items: { getItems: async (ids) => ids.includes(token.id) ? [token] : [],
+      updateItems: async (ids, update) => update(ids.includes(token.id) ? [token] : []) } },
   };
   return { obr, token, metadata, player(id = "owner") { role = "PLAYER"; obr.player.id = id; } };
 }
@@ -92,12 +93,24 @@ test("Sneak Attack applies to all weapon hits and can be consumed or toggled off
   assert.deepEqual(conditionAdjustment(token, "damage", {}).dice, []);
   const bonus = conditionAdjustment(token, "damage", { weapon: "ranged-weapon" });
   assert.equal(bonus.dice[0].count, 2);
-  await consumeDamageConditions(obr, token.id, bonus.consumed, () => true);
+  const first = await resolveHitDamageConditions(obr, token.id, { weapon: "weapon" }, () => true);
+  assert.equal(damageNotation(applyConditionDamage({ count: 1, sides: 8 }, first)), "1d8+2d6");
+  assert.deepEqual((await resolveHitDamageConditions(obr, token.id, { weapon: "weapon" }, () => true)).dice, []);
   assert.deepEqual(activeConditions(token), []);
   assert.deepEqual(await toggleGrantedCondition(obr, token.id, "sneak-attack"), { active: true, name: "Sneak Attack" });
   assert.deepEqual(await toggleGrantedCondition(obr, token.id, "sneak-attack"), { active: false, name: "Sneak Attack" });
   assert.deepEqual(activeConditions(token), []);
   await assert.rejects(() => toggleGrantedCondition(obr, token.id, "rage"), /hasn’t granted/);
+});
+
+test("a preexisting Sneak Attack with the old finesse scope applies to the first melee hit", async () => {
+  const { obr, token } = fixture();
+  await grantCondition(obr, token.id, "sneak-attack", {});
+  await activateCondition(obr, token.id, "sneak-attack");
+  token.metadata[TOKEN_CONDITIONS].active[0].definition.damage.scope = "finesse-ranged";
+  const first = await resolveHitDamageConditions(obr, token.id, { weapon: "weapon" }, () => true);
+  assert.equal(first.dice[0].count, 2);
+  assert.deepEqual(activeConditions(token), []);
 });
 
 test("Chronicle save bonuses persist through token export and old tokens use ability modifiers", () => {

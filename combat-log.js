@@ -56,7 +56,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=3.6.3&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=3.6.4&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -119,6 +119,16 @@ function damageFromRoll(formula, roll) {
       (modifier !== 0 && roll.breakdown[count] !== modifier) ||
       dice.reduce((sum, die) => sum + die, modifier) !== roll.total) return;
   return { amount: Math.max(0, roll.total), type, dice, sides, groups, modifier };
+}
+
+export function validSavingThrowResult(expectedNotation, roll) {
+  if (!expectedNotation || roll?.notation !== expectedNotation || !Number.isInteger(roll.total)) return false;
+  const [minimum, maximum] = parseDice(expectedNotation).reduce(([low, high], term) => {
+    if (term.constant !== undefined) return [low + term.constant, high + term.constant];
+    const count = term.filter ? term.filterCount : term.count;
+    return term.factor < 0 ? [low - count * term.sides, high - count] : [low + count, high + count * term.sides];
+  }, [0, 0]);
+  return roll.total >= minimum && roll.total <= maximum;
 }
 
 export function setupCombatLog(obr) {
@@ -237,20 +247,21 @@ export function setupCombatLog(obr) {
       result.damage = damageFromRoll(entry.damageFormula, roll);
       if (!result.damage) return;
     } else {
-      if (phase !== "resolved" || !expectedNotation || notation !== expectedNotation ||
+      if (phase !== "resolved" || notation !== expectedNotation ||
           !entries.some((entry) => entry.saveAbility === saveAbility && entry.hits.some((hit) => hit.id === tokenId)) ||
-          !Number.isInteger(roll?.total)) return;
-      const limits = parseDice(expectedNotation).reduce(([low, high], term) => {
-        if (term.constant !== undefined) return [low + term.constant, high + term.constant];
-        const count = term.filter ? term.filterCount : term.count;
-        return term.factor < 0 ? [low - count * term.sides, high - count] : [low + count, high + count * term.sides];
-      }, [0, 0]);
-      if (roll.total < limits[0] || roll.total > limits[1]) return;
+          !validSavingThrowResult(expectedNotation, roll)) return;
       result.save = { tokenId, total: roll.total };
     }
     receiveResult(result);
     await obr.broadcast.sendMessage(COMBAT_EVENT, result, { destination: "REMOTE" });
   }
 
-  return { record, acceptRoll };
+  function recordSave({ id, token, ability, expectedNotation, roll }) {
+    if (!validSavingThrowResult(expectedNotation, roll)) return;
+    receive({ id: "save:" + id, actor: name(token.name), saveRoll: {
+      ability, total: roll.total, notation: roll.notation, detail: roll.detail,
+    } });
+  }
+
+  return { record, recordSave, acceptRoll };
 }

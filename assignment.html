@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=3.6.3">
-  <script type="module" src="./assignment.js?v=3.6.3"></script>
+  <link rel="stylesheet" href="./assignment.css?v=3.6.4">
+  <script type="module" src="./assignment.js?v=3.6.4"></script>
 </head>
 <body>
 <main>
@@ -50,7 +50,7 @@
         </aside>
       </section>
       <section id="stats" aria-label="Token stats" hidden>
-        <form class="stats-form">
+        <form class="stats-form assignment-card">
           <h2>Ability scores</h2>
           <fieldset aria-label="Ability scores"></fieldset>
           <h2>Combat stats</h2>
@@ -59,7 +59,7 @@
           <div class="form-actions"><button type="submit">Save stats</button></div>
           <p role="status"></p>
         </form>
-        <section class="active-effects" data-condition-controls hidden>
+        <section class="active-effects assignment-card" data-condition-controls hidden>
           <h2>Buffs &amp; debuffs</h2>
           <ul data-active-effects></ul>
           <div data-effect-controls class="form-actions"></div>
@@ -130,6 +130,7 @@
         <button type="button" aria-controls="create-attack" aria-pressed="true">Attack</button>
         <button type="button" aria-controls="create-effect" aria-pressed="false">Effect</button>
       </div>
+      <p id="editing-definition-label" class="editing-definition-label" hidden></p>
       <section id="create-attack" aria-label="Create or edit attacks and abilities">
         <form id="definition">
           <div class="editor-heading"><h2 id="editor-title">Create a definition</h2><button type="button" id="new-definition">New definition</button></div>
@@ -179,7 +180,7 @@
         </form>
         <section id="spell-editor" aria-label="Edit spell" hidden>
           <form id="spell-sounds">
-            <div class="editor-heading"><h2 id="spell-sound-title"></h2><button type="button" id="back-to-skills">Back to skills</button></div>
+            <div class="editor-heading"><h2 id="spell-sound-title"></h2></div>
             <h3>Animation + sound</h3>
             <fieldset class="editor" aria-label="Animation and sound">
               <label>Cast sound effect <select name="castSound"></select></label>
@@ -191,7 +192,7 @@
             </fieldset>
             <div class="form-actions"><button id="save-spell-sounds" type="submit">Save</button></div>
           </form>
-          <form id="effect-spell-binding" class="assignment-card" hidden>
+          <form id="effect-spell-binding" hidden>
             <h3>Applied effect</h3>
             <div class="editor">
               <label>Effect <select name="condition"></select></label>
@@ -229,6 +230,10 @@
           </fieldset>
         </form>
       </section>
+      <div id="create-edit-actions" class="form-actions" hidden>
+        <button type="button" id="exit-edit">Exit edit</button>
+        <button type="button" id="back-to-skills">Return to Skills</button>
+      </div>
     </section>
     <div id="condition-menu" class="assignment-menu" popover="auto" aria-label="Effect actions">
       <button type="button" data-edit-effect>Edit</button>

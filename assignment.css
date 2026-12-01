@@ -34,7 +34,7 @@ label { display: grid; gap: 5px; }
 .token-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
 .token-picker select { min-width: min(220px, 65vw); max-width: min(500px, 75vw); }
 .skills { display: grid; grid-template-columns: minmax(0, 1fr) minmax(255px, 31%); align-items: start; gap: 16px; }
-aside, .library, #stats, #create { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 15px; }
+aside, .library, #definition, #spell-editor { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 15px; }
 .search-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 #search { flex: 1 1 185px; }
 .filters { display: flex; gap: 4px; }
@@ -197,5 +197,10 @@ nav { flex-wrap: wrap; }
 .condition-damage-trigger .check { display: flex; padding-block: .45rem; }
 #effect-definition .form-actions { margin-top: .75rem; }
 
-#effect-spell-binding { margin-top: .9rem; }
+#effect-spell-binding { margin-top: .9rem; padding-top: .9rem; border-top: 1px solid var(--line); }
 #spell-editor h3 { margin-block: 0 .6rem; }
+
+
+#stats > .assignment-card + .assignment-card { margin-top: .75rem; }
+.editing-definition-label { margin-bottom: .6rem; font-weight: 650; }
+#create-edit-actions { justify-content: flex-end; margin-top: .75rem; }

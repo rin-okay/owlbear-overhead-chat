@@ -2,7 +2,7 @@ import {
   activeConditions, activateCondition, linkedSpellCondition, CONDITION_MARKERS, CONDITION_MODES, CONDITION_SCOPES,
   conditionCatalog, conditionGrants, decrementCondition, formatConditionDice, grantCondition, mayControlConditions,
   normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition,
-} from "./conditions.js?v=3.6.1";
+} from "./conditions.js?v=3.6.4";
 import { SKILLS, SPELLS } from "./skills.js?v=3.6.0";
 import { ABILITIES } from "./stats.js?v=3.6.0";
 
@@ -289,7 +289,7 @@ export function setupGMConditionPanel(obr, { onCreate, current, report }) {
     adjustments.fill(def);
   }
 
-  const create = (id, copy) => { fill(id, copy); onCreate(); };
+  const create = (id, copy) => { fill(id, copy); onCreate(copy ? undefined : catalog[id]?.name); };
   const face = (id) => {
     sideId = id;
     options.replaceChildren();
@@ -438,6 +438,7 @@ export function setupGMConditionPanel(obr, { onCreate, current, report }) {
       if (!sideId) options.hidden = true;
       refresh();
     },
+    resetEffect() { fill(); },
     showSpell(id) {
       spell = id !== "sleep" && SPELLS.includes(id) ? id : undefined;
       showBinding();
