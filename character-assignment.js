@@ -1,4 +1,4 @@
-import { characterLibraryKey, CHARACTER_ENTRY, characterForItem, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=3.4.0";
+import { characterEntry, characterLibraryKey, CHARACTER_ENTRY, characterForItem, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=3.4.3";
 import { skillConnections } from "./skills.js?v=3.2.15";
 
 export function setupCharacterAssignment(obr, byId, currentItem, sceneVersion) {
@@ -89,10 +89,9 @@ export function setupCharacterAssignment(obr, byId, currentItem, sceneVersion) {
   }
 
   function showEntry(metadata) {
-    const point = Object.hasOwn(metadata, CHARACTER_ENTRY) ? metadata[CHARACTER_ENTRY]
-      : metadata["chat.overhead.discord-arrivals/config"]?.spawn;
+    const point = characterEntry(metadata);
     entryStatus.textContent = point ? `Character entry · ${Math.round(point.x)}, ${Math.round(point.y)}`
-      : "No character entry point set for this scene.";
+      : "Character placement is disabled for this scene.";
   }
 
   async function writeEntry(useSelection) {

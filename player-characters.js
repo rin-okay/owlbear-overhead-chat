@@ -17,6 +17,15 @@ const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const emptyLibrary = () => ({ version: 1, characters: [], excludedArrivals: [] });
 export const characterLibraryKey = (obr) => JSON.stringify([CHARACTER_ID, obr.room.id, obr.player.id]);
 
+export function characterEntry(metadata) {
+  if (Object.hasOwn(metadata, CHARACTER_ENTRY)) {
+    const saved = metadata[CHARACTER_ENTRY];
+    return point(saved) ? saved : null;
+  }
+  const arrival = metadata["chat.overhead.discord-arrivals/config"]?.spawn;
+  return point(arrival) ? arrival : { x: 0, y: 0 };
+}
+
 function imageSetup(item) {
   const { image, grid, scale } = item ?? {};
   if (typeof image?.url !== "string" || image.url.length > 4096 || !/^https:\/\//i.test(image.url) ||
@@ -352,8 +361,8 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar) {
       const activeItems = await obr.scene.items.getItems();
       if (!current()) return;
       const token = currentToken(activeItems, entry);
-      const spawn = Object.hasOwn(scene, CHARACTER_ENTRY) ? scene[CHARACTER_ENTRY] : scene["chat.overhead.discord-arrivals/config"]?.spawn;
-      if (!token && !point(spawn)) return answer({ name, error: "The GM hasn’t set a character entry point in this scene." });
+      const spawn = characterEntry(scene);
+      if (!token && !spawn) return answer({ name, error: "Character placement is disabled in this scene. Ask the GM to set a map entry." });
       if (!token && !data.place) return answer({ name, place: true });
       if (!token && activeItems.some(({ id }) => id === entry.id)) throw Error("A token ID conflicts with this saved character.");
       if (actor.role !== "GM" && (!permissions.includes("CHARACTER_UPDATE") || token && (token.locked || token.visible !== true))) {

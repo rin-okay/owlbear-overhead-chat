@@ -1,10 +1,10 @@
-import { setupCharacterAssignment } from "./character-assignment.js?v=3.4.1";
+import { setupCharacterAssignment } from "./character-assignment.js?v=3.4.3";
 import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.4.2";
 import { setupPlayerRoster } from "./profile-roster.js?v=3.4.2";
 import OBR from "./obr.js";
 import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.2.15";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.2.15";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.4.2";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.4.3";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.1.0";
 import { weaponDefinition } from "./melee-damage.js?v=3.2.15";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
@@ -327,7 +327,6 @@ function initialize(obr) {
     customEntry = undefined;
     customize.replaceChildren();
     customize.hidden = true;
-    byId("rules").hidden = false;
   }
 
   function openCustomization(entry) {
@@ -352,7 +351,6 @@ function initialize(obr) {
     actions.append(submit, button("Cancel", () => { hideCustomization(); renderResults(); }));
     customize.append(actions);
     customize.hidden = false;
-    byId("rules").hidden = true;
     renderResults();
     customize.querySelector("input")?.focus({ preventScroll: true });
   }

@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import test from "node:test";
 import { setImmediate, setTimeout } from "node:timers/promises";
 import {
-  CHARACTER_CHANNEL, CHARACTER_ENTRY, CHARACTER_ID, planCharacterLibrary, readCharacterLibrary,
+  CHARACTER_CHANNEL, CHARACTER_ENTRY, CHARACTER_ID, characterEntry, planCharacterLibrary, readCharacterLibrary,
   setPlayerCharacter, setSavedCharacterOwner, setupCharacterPlacement,
 } from "../player-characters.js";
 import { ARRIVAL, linkKey } from "../discord-arrivals/model.mjs";
@@ -153,8 +153,18 @@ test("a prepared character reconnects, spawns once, and returns with its updated
   assert.equal(original.metadata[TOKEN_PROFILE].quickbar[0].emote.id, "heart");
   assert.equal(owner.selected.at(-1), original.id);
 
-  h.open({ items: [], metadata: {} });
+  const defaultScene = { items: [], metadata: {} };
+  h.open(defaultScene);
   await h.settle();
+  assert.equal(owner.views.at(-1).place, true);
+  await owner.send("place");
+  await h.settle();
+  assert.deepEqual(defaultScene.items[0].position, { x: 0, y: 0 });
+  assert.deepEqual(defaultScene.metadata, {});
+
+  h.open({ items: [], metadata: { [CHARACTER_ENTRY]: null } });
+  await h.settle();
+  assert.match(owner.views.at(-1).error, /placement is disabled/);
   const id = initial.characters[0].id;
   await gm.run(() => setSavedCharacterOwner(gm.obr, id, visitor.id, () => true));
   assert.equal(gm.run(() => readCharacterLibrary(gm.obr)).characters[0].owner, visitor.id);
@@ -184,4 +194,13 @@ test("a confirmed Discord arrival is registered when the owner link and item agr
   await gm.run(() => setPlayerCharacter(gm.obr, original.id, { registered: false, owner: "", current: () => true }));
   await h.edited();
   assert.equal(gm.run(() => readCharacterLibrary(gm.obr)).characters.length, 0);
+});
+
+test("entry resolution prefers the scene setting, then Discord Arrivals, then the origin", () => {
+  const arrivals = { "chat.overhead.discord-arrivals/config": { spawn: { x: 3, y: -5 } } };
+  assert.deepEqual(characterEntry({}), { x: 0, y: 0 });
+  assert.deepEqual(characterEntry(arrivals), { x: 3, y: -5 });
+  assert.deepEqual(characterEntry({ ...arrivals, [CHARACTER_ENTRY]: { x: 9, y: 8 } }), { x: 9, y: 8 });
+  assert.equal(characterEntry({ ...arrivals, [CHARACTER_ENTRY]: null }), null);
+  assert.deepEqual(characterEntry({ "chat.overhead.discord-arrivals/config": { spawn: { x: 3 } } }), { x: 0, y: 0 });
 });
