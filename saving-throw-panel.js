@@ -1,11 +1,11 @@
 import OBR from "./obr.js";
-import { AVATAR, GENERAL_CHAT_ROOM, SPEECH, canSpeak } from "./rules.js";
+import { GENERAL_CHAT_ROOM, SPEECH } from "./rules.js";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { savedAppearance, savedAvatar } from "./session.js?v=3.2.15";
 import { ABILITIES } from "./stats.js?v=3.6.0";
-import { bindSaveOptions, savingThrowNotation } from "./saving-throws.js?v=3.6.4";
+import { bindSaveOptions, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=3.6.5";
 import { resolveRoll } from "./roll-resolution.js?v=3.6.4";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=3.6.4";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=3.6.5";
 
 OBR.onReady(() => {
   const choice = document.querySelector("#save-ability");
@@ -17,18 +17,7 @@ OBR.onReady(() => {
   let token;
   let revision = 0;
 
-  async function currentToken() {
-    if (!await OBR.scene.isReady()) return {};
-    const [metadata, role, permissions, selection] = await Promise.all([
-      OBR.player.getMetadata(), OBR.player.getRole(), OBR.room.getPermissions(), OBR.player.getSelection(),
-    ]);
-    const fallback = selection.length === 1 ? selection[0] : undefined;
-    const ids = [...new Set([metadata[AVATAR]?.tokenId ?? savedAvatar(), fallback].filter(Boolean))];
-    if (!ids.length) return {};
-    const items = await OBR.scene.items.getItems(ids);
-    const user = { role, id: OBR.player.id };
-    return { role, token: ids.map(id => items.find(item => item.id === id)).find(item => canSpeak(user, item, permissions)) };
-  }
+  const currentToken = () => savingThrowCharacter(OBR, savedAvatar());
 
   async function refresh() {
     const version = ++revision;

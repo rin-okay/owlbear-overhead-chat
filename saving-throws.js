@@ -1,9 +1,31 @@
+import { AVATAR, canSpeak } from "./rules.js";
 import { conditionAdjustment, d20Notation, CONDITION_MODES } from "./conditions.js?v=3.6.4";
 import { ABILITIES, abilitySaveModifier, readTokenStats } from "./stats.js?v=3.6.0";
 
 export function savingThrowNotation(token, ability, mode) {
   if (!Object.hasOwn(ABILITIES, ability) || !CONDITION_MODES.includes(mode)) throw Error("Choose a valid saving throw.");
   return d20Notation(abilitySaveModifier(readTokenStats(token), ability), conditionAdjustment(token, "save", ability, mode));
+}
+
+export async function savingThrowCharacter(obr, savedAvatarId) {
+  if (!await obr.scene.isReady()) return {};
+  const [metadata, role, permissions] = await Promise.all([
+    obr.player.getMetadata(), obr.player.getRole(), obr.room.getPermissions(),
+  ]);
+  const actor = { role, id: obr.player.id };
+  async function eligibleToken(id) {
+    if (!id) return;
+    const [token] = await obr.scene.items.getItems([id]);
+    if (canSpeak(actor, token, permissions)) return token;
+  }
+  const avatarId = metadata[AVATAR]?.tokenId ?? savedAvatarId;
+  const avatar = await eligibleToken(avatarId);
+  if (avatar) return { role, token: avatar };
+
+  const selection = await obr.player.getSelection().catch(() => undefined);
+  const selectedId = selection?.length === 1 ? selection[0] : undefined;
+  const token = selectedId === avatarId ? undefined : await eligibleToken(selectedId);
+  return { role, token };
 }
 
 export function bindSaveOptions(button, menu, roll, { available = () => true } = {}) {

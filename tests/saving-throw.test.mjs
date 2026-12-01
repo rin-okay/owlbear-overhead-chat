@@ -4,7 +4,7 @@ import { assignBinding, resolveBindings, actionForEvent } from "../key-bindings.
 import { handleRoomKey } from "../keyboard-shortcuts.js";
 import { setupCombatLog, validSavingThrowResult } from "../combat-log.js";
 import { registerSavingThrowTool } from "../saving-throw-window.js";
-import { savingThrowNotation } from "../saving-throws.js";
+import { savingThrowCharacter, savingThrowNotation } from "../saving-throws.js";
 
 test("F6 opens the save popup and the player can bind a second shortcut", async () => {
   const overrides = assignBinding({}, "saving-throw", { code: "KeyY", modifiers: 0 });
@@ -43,4 +43,29 @@ test("standalone saving throw entries keep notation and roll details without rel
   assert.deepEqual(sent.at(-1).entries, [{
     id: "save:roll-1", actor: "Scout", saveRoll: { ability: "dex", total: 18, notation, detail: roll.detail },
   }]);
+});
+
+test("the F6 popup loads the avatar without requiring a map selection", async () => {
+  const avatar = { id: "avatar", type: "IMAGE", layer: "CHARACTER", visible: true, createdUserId: "p" };
+  const metadata = { "chat.overhead.avatar.v1": { tokenId: avatar.id } };
+  let selectionCalls = 0;
+  const obr = {
+    player: {
+      id: "p", getRole: async () => "PLAYER", getMetadata: async () => metadata,
+      getSelection: async () => { selectionCalls++; return undefined; },
+    },
+    room: { getPermissions: async () => ["CHARACTER_UPDATE", "CHARACTER_OWNER_ONLY"] },
+    scene: { isReady: async () => true, items: { getItems: async ids => ids.includes(avatar.id) ? [avatar] : [] } },
+  };
+  assert.deepEqual(await savingThrowCharacter(obr), { role: "PLAYER", token: avatar });
+  assert.equal(selectionCalls, 0);
+  delete metadata["chat.overhead.avatar.v1"];
+  assert.deepEqual(await savingThrowCharacter(obr, avatar.id), { role: "PLAYER", token: avatar });
+  assert.equal(selectionCalls, 0);
+  assert.deepEqual(await savingThrowCharacter(obr), { role: "PLAYER", token: undefined });
+  assert.equal(selectionCalls, 1);
+  obr.player.getSelection = async () => [avatar.id];
+  assert.deepEqual(await savingThrowCharacter(obr), { role: "PLAYER", token: avatar });
+  obr.player.getSelection = async () => { throw Error("Selection unavailable"); };
+  assert.deepEqual(await savingThrowCharacter(obr), { role: "PLAYER", token: undefined });
 });
