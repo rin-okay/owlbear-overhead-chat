@@ -1,6 +1,6 @@
-import { CHARACTER_CHANNEL } from "./player-characters.js?v=3.4.3";
+import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.4.4";
 import { preferenceKeys } from "./player-profiles.js?v=3.4.2";
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.4.3";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.4.4";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, SPEECH,
@@ -30,7 +30,7 @@ import { rollSpans, validateRollSpans } from "./dice.js";
 import { rollWithRumble } from "./rumble.js?v=3.1.0";
 import { rollWithNativeDice } from "./native-dice.js";
 import { hotbarHorizontalPosition, hotbarOrientation, hotbarShowsLabels, hotbarVerticalPosition, hotbarVerticalRange, sendHotbarCommand,
-  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.4.3";
+  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.4.4";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.4.2";
 import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.4.2";
 
@@ -1190,7 +1190,7 @@ function setupCharacterButton() {
     button.disabled = false;
     button.hidden = data.place !== true;
     panel.hidden = !data.error && button.hidden;
-    status.textContent = data.error || data.name || "";
+    status.textContent = characterPlacementError(data.error) || data.name || "";
   });
   button.addEventListener("click", () => {
     button.disabled = true;

@@ -1,4 +1,4 @@
-import { characterEntry, characterLibraryKey, CHARACTER_ENTRY, characterForItem, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=3.4.3";
+import { characterEntry, characterLibraryKey, CHARACTER_ENTRY, characterForItem, readCharacterLibrary, requestGMCharacterPlacement, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=3.4.4";
 import { skillConnections } from "./skills.js?v=3.2.15";
 
 export function setupCharacterAssignment(obr, byId, currentItem, sceneVersion) {
@@ -9,6 +9,7 @@ export function setupCharacterAssignment(obr, byId, currentItem, sceneVersion) {
   const savedOwnerField = byId("library-owner-field");
   const savedOwner = byId("library-character-owner");
   const libraryStatus = byId("character-library-status");
+  const placeToken = byId("place-saved-character");
   const entryStatus = byId("character-entry-status");
   const setEntry = byId("set-character-entry");
   const clearEntry = byId("clear-character-entry");
@@ -50,7 +51,7 @@ export function setupCharacterAssignment(obr, byId, currentItem, sceneVersion) {
     ], selected?.id ?? "");
     savedCharacter.disabled = !records.length || !enabled || busy;
     savedOwnerField.hidden = !selected;
-    savedOwner.disabled = !selected || !enabled || busy;
+    savedOwner.disabled = placeToken.disabled = !selected || !enabled || busy;
     if (selected) fillChoices(savedOwner, owners(selected.owner), selected.owner);
   }
 
@@ -67,8 +68,8 @@ export function setupCharacterAssignment(obr, byId, currentItem, sceneVersion) {
     busy = true;
     feedback.textContent = "";
     try {
-      await action();
-      feedback.textContent = message;
+      const result = await action();
+      feedback.textContent = typeof message === "function" ? message(result) : message;
     } catch (error) {
       feedback.textContent = error.message;
     } finally {
@@ -117,6 +118,17 @@ export function setupCharacterAssignment(obr, byId, currentItem, sceneVersion) {
   savedCharacter.addEventListener("change", () => {
     libraryStatus.textContent = "";
     render();
+  });
+  placeToken.addEventListener("click", () => {
+    const id = savedCharacter.value;
+    if (!id) return;
+    const version = sceneVersion();
+    void save(async () => {
+      placeToken.disabled = true;
+      const result = await requestGMCharacterPlacement(obr, id);
+      if (version !== sceneVersion()) throw Error("The scene changed. Check the original scene for the token.");
+      return result;
+    }, ({ name, existing }) => existing ? name + " is already in this scene." : "Placed " + name + ".", libraryStatus);
   });
   savedOwner.addEventListener("change", () => {
     const id = savedCharacter.value;

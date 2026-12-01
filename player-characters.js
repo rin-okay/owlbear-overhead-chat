@@ -9,6 +9,13 @@ export const CHARACTER_ID = "chat.overhead.player-character.v1";
 export const CHARACTER_ENTRY = CHARACTER_ID + "/entry";
 export const CHARACTER_CHANNEL = CHARACTER_ID + "/placement";
 
+const LEGACY_ENTRY_WARNING = "The GM hasn’t set a character entry point in this scene.";
+const RELOAD_PLACEMENT = "The GM’s character placement is out of date. Reload the active GM’s Owlbear room and try again.";
+
+export function characterPlacementError(error) {
+  return error === LEGACY_ENTRY_WARNING ? RELOAD_PLACEMENT : error;
+}
+
 const signedIn = (id) => typeof id === "string" && id.length > 0 && id.length <= 128;
 const uuid = (id) => typeof id === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
 const point = (value) => Number.isFinite(value?.x) && Number.isFinite(value?.y);
@@ -264,6 +271,30 @@ async function applySavedCharacter(obr, buildImage, character, token, spawn, cur
   return saved;
 }
 
+export async function requestGMCharacterPlacement(obr, id) {
+  const connection = await obr.player.getConnectionId();
+  const request = crypto.randomUUID();
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    function finish(result, error) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      unsubscribe();
+      if (error) reject(Error(error));
+      else resolve(result);
+    }
+    const unsubscribe = obr.broadcast.onMessage(CHARACTER_CHANNEL, ({ connectionId, data }) => {
+      if (connectionId !== connection || data?.kind !== "gm-placed" || data.request !== request) return;
+      finish(data, data.error);
+    });
+    const timer = setTimeout(() => finish(undefined,
+      "The character placement service didn’t respond. Reload your Owlbear room and try again."), 8000);
+    void obr.broadcast.sendMessage(CHARACTER_CHANNEL, { kind: "gm-place", id, request }, { destination: "LOCAL" })
+      .catch((error) => finish(undefined, error.message || "Couldn’t request token placement."));
+  });
+}
+
 export function setupCharacterPlacement(obr, buildImage, selectAvatar) {
   let epoch = 0;
   let connected = false;
@@ -290,8 +321,9 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar) {
     pending = { request, version, place, host: gm.connectionId };
     requestTimer = setTimeout(() => {
       if (pending?.request !== request) return;
+      const { staleHost } = pending;
       pending = undefined;
-      if (place) void publish({ place: true, error: "The GM didn’t respond. Try placing your character again." }).catch(console.error);
+      if (place && !staleHost) void publish({ place: true, error: "The GM didn’t respond. Try placing your character again." }).catch(console.error);
     }, 5000);
     try {
       await send({ kind: "request", to: gm.connectionId, request, place }, gm.connectionId === self.connectionId ? "LOCAL" : "ALL");
@@ -376,9 +408,41 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar) {
     }
   }
 
+  async function handleGMPlacement(connectionId, data, version) {
+    const current = () => version === epoch;
+    const { self, gm } = await skillConnections(obr);
+    if (connectionId !== self.connectionId || !uuid(data.id) || !uuid(data.request)) return;
+    const answer = (result) => send({ kind: "gm-placed", request: data.request, ...result }, "LOCAL");
+    try {
+      if (self.role !== "GM" || gm?.connectionId !== self.connectionId) throw Error("Only the active GM can place a saved character.");
+      if (!current() || !await obr.scene.isReady()) throw Error("Open the destination scene and try again.");
+      const [items, scene] = await Promise.all([obr.scene.items.getItems(), obr.scene.getMetadata()]);
+      if (!current()) throw Error("The scene changed. Try again.");
+      const entry = readCharacterLibrary(obr).characters.find(({ id }) => id === data.id);
+      if (!entry) throw Error("This saved character is unavailable.");
+      const existing = currentToken(items, entry);
+      if (existing) return answer({ name: existing.name, tokenId: existing.id, existing: true });
+      const spawn = characterEntry(scene);
+      if (!spawn) throw Error("Set a map entry before placing a saved character in this scene.");
+      if (items.some(({ id }) => id === entry.id)) throw Error("A token ID conflicts with this saved character.");
+      const active = await skillConnections(obr);
+      if (!current() || active.self.role !== "GM" || active.gm?.connectionId !== self.connectionId) {
+        throw Error("The scene or active GM changed. Try again.");
+      }
+      const token = await applySavedCharacter(obr, buildImage, { ...entry, owner: entry.owner || self.id }, undefined, spawn, current);
+      return answer({ name: token.name, tokenId: token.id, existing: false });
+    } catch (error) {
+      return answer({ error: error.message || "Couldn’t place the saved character." });
+    }
+  }
+
   async function receive({ connectionId, data }) {
     const version = epoch;
     if (!data) return;
+    if (data.kind === "gm-place") {
+      queue(() => handleGMPlacement(connectionId, data, version));
+      return;
+    }
     if (data.kind === "request") {
       queue(() => handleRequest({ connectionId, data }, version));
       return;
@@ -390,6 +454,11 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar) {
     if (connectionId === self.connectionId && (data.kind === "place" || data.kind === "probe")) return probe(data.kind === "place", data.kind === "place");
     if (data.kind !== "result" || connectionId !== gm?.connectionId || data.to !== self.connectionId ||
         pending?.request !== data.request || pending.version !== version) return;
+    if (data.error === LEGACY_ENTRY_WARNING) {
+      pending.staleHost = true;
+      await publish({ name: data.name, error: RELOAD_PLACEMENT });
+      return;
+    }
     const { place } = pending;
     clearTimeout(requestTimer);
     pending = undefined;
