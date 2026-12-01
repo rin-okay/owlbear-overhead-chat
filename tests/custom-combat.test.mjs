@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { customSkill, parseDamageDice, rollAttackDamage } from "../combat-catalog.js?v=3.1.0";
-import { combatDamage, damageNotation, formatCombatDamage } from "../combat-log.js?v=3.1.0";
-import { attackDamageFormula, weaponDefinition } from "../melee-damage.js?v=3.1.0";
-import { availableSkills, availableWeapons, configuredSkill } from "../skills.js?v=3.1.0";
+import { combatDamage, damageNotation, formatCombatDamage } from "../combat-log.js?v=3.2.15";
+import { attackDamageFormula, weaponDefinition } from "../melee-damage.js?v=3.2.15";
+import { availableSkills, availableWeapons, configuredSkill } from "../skills.js?v=3.2.15";
 import { TOKEN_STATS } from "../stats.js?v=3.1.0";
 
 const actor = { metadata: { [TOKEN_STATS]: { scores: { str: 16, dex: 18 } } } };

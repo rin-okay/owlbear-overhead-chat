@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import {
-  TOKEN_PROFILE, migrateTokenEquipment, migrateTokenGrants, tokenEquipment,
+  TOKEN_PROFILE, tokenEquipment,
   tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants,
 } from "../token-profile.js";
 import { catalogSnapshot, importCatalog, importToken, readBackup, tokenSnapshot } from "../assignment-backup.js";
-import { availableSpells, availableWeapons, tokenTeams } from "../skills.js?v=3.1.0";
+import { availableSpells, availableWeapons, tokenTeams } from "../skills.js?v=3.2.15";
 import { reachableTargets } from "../target-cycle.js";
 import { TOKEN_STATS } from "../stats.js?v=3.1.0";
 
@@ -65,64 +65,55 @@ const hooks = registerHooks({
     return next(specifier, context);
   },
 });
-const { savedQuickbarSlots, legacyQuickbarSlots, importLegacyQuickbar, saveQuickbarSlot } = await import("../session.js");
+const { savedQuickbarSlots, saveQuickbarSlot } = await import("../session.js");
 hooks.deregister();
 
-test("GM migration follows token IDs, preserves metadata and is safe to repeat", async () => {
+test("token configuration is authoritative and browser-only grants are ignored", async () => {
   const a = token("a");
-  const b = token("b", { createdUserId: "gm" });
+  const b = token("b");
   const { sdk, writes } = fakeSDK([a, b], "GM");
-  const legacy = { enabled: true, weaponsByToken: { a: ["maul"] }, missileTokens: ["a"],
-    teamsByToken: { a: ["red"], absent: ["blue"] }, spellParametersByToken: { a: { bless: 4 } } };
-  const snapshot = structuredClone(legacy);
-  await migrateTokenGrants(sdk, a, legacy);
-  assert.equal(migrateTokenGrants(sdk, b, legacy), undefined);
-  assert.equal(migrateTokenGrants(sdk, a, legacy), undefined);
-  assert.deepEqual(legacy, snapshot);
+  const old = { enabled: true, weaponsByToken: { a: ["maul"] }, missileTokens: ["a"],
+    teamsByToken: { b: ["red"] }, spellParametersByToken: { a: { bless: 4 } } };
+  await updateTokenProfile(sdk, a.id, { gm: true }, (profile) => ({
+    ...profile, grants: { weapons: ["sword"], spells: ["bless"], teams: ["green"] },
+  }));
   assert.equal(writes(), 1);
-  assert.deepEqual(tokenProfile(a).grants, { weapons: ["maul"], spells: ["missile"],
-    teams: ["red"], spellParameters: { bless: 4 } });
+  const combined = withTokenGrants(old, [a, b]);
+  assert.deepEqual(availableSpells(combined, a.id), ["bless"]);
+  assert.deepEqual(availableWeapons(combined.weaponsByToken.a, combined), ["generic_slash", "sword"]);
+  assert.deepEqual(tokenTeams(combined, b.id), []);
+  assert.equal(combined.spellParametersByToken, undefined);
+  assert.equal(combined.missileTokens, undefined);
   assert.deepEqual(a.metadata[TOKEN_STATS], { editable: true });
   assert.deepEqual(a.metadata[listenerKey], { userId: "guest" });
-
-  await updateTokenProfile(sdk, a.id, { gm: true }, (profile) =>
-    ({ ...profile, grants: { ...profile.grants, weapons: [], spells: [], teams: [] } }));
-  const merged = withTokenGrants(legacy, [a, b]);
-  assert.deepEqual(availableSpells(merged, a.id), []);
-  assert.deepEqual(availableWeapons(merged.weaponsByToken.a, merged), ["generic_slash"]);
-  assert.deepEqual(tokenTeams(merged, a.id), []);
-  assert.equal(migrateTokenGrants(sdk, a, legacy), undefined);
 });
 
-test("a failed or stale copy leaves legacy data usable and can be retried", async () => {
+test("failed or stale updates keep the token unchanged and can be retried", async () => {
   const a = token("a");
   const { sdk, fail } = fakeSDK([a], "GM");
-  const legacy = { spellsByToken: { a: ["bless"] } };
+  const change = (profile) => ({ ...profile, grants: { spells: ["bless"] } });
   fail(Error("SDK write rejected"));
-  await assert.rejects(migrateTokenGrants(sdk, a, legacy), /rejected/);
+  await assert.rejects(updateTokenProfile(sdk, a.id, { gm: true }, change), /rejected/);
   assert.deepEqual(tokenProfile(a), {});
-  assert.deepEqual(availableSpells(withTokenGrants(legacy, [a]), "a"), ["bless"]);
   fail();
-  await assert.rejects(migrateTokenGrants(sdk, a, legacy, () => false), /changed/);
-  await migrateTokenGrants(sdk, a, legacy);
+  await assert.rejects(updateTokenProfile(sdk, a.id, { gm: true, current: () => false }, change), /changed/);
+  await updateTokenProfile(sdk, a.id, { gm: true }, change);
   assert.deepEqual(tokenProfile(a).grants.spells, ["bless"]);
 });
 
-test("player equipment is per token and respects native ownership in normal use", async () => {
+test("equipment is per token and respects native ownership in normal use", async () => {
   const a = token("a");
   const b = token("b", { createdUserId: "gm" });
   const { sdk } = fakeSDK([a, b]);
-  const old = { weaponsByToken: { a: "maul", b: "sword" }, rangedWeaponsByToken: { a: "bolt" },
-    facings: { [a.image.url]: 180 } };
-  await migrateTokenEquipment(sdk, a, old);
-  assert.deepEqual(tokenProfile(a).equipment, { weapon: "maul", rangedWeapon: "bolt", facing: 180 });
-  await assert.rejects(migrateTokenEquipment(sdk, b, old), /edit this token/);
-  assert.deepEqual(tokenProfile(b), {});
-  assert.equal(tokenEquipment(old, b).weapon, "sword");
-  assert.equal(migrateTokenEquipment(sdk, a, old), undefined);
+  const equipment = { weapon: "maul", rangedWeapon: "bolt", facing: 180 };
+  const change = (profile) => ({ ...profile, equipment });
+  await updateTokenProfile(sdk, a.id, {}, change);
+  assert.deepEqual(tokenEquipment(a), equipment);
+  await assert.rejects(updateTokenProfile(sdk, b.id, {}, change), /edit this token/);
+  assert.deepEqual(tokenEquipment(b), {});
 });
 
-test("legacy artwork and emotes copy explicitly to one token and slots follow selection", async () => {
+test("quickbar slots follow the selected token and ignore old browser slots", async () => {
   const a = token("a");
   const b = token("b");
   playerSdk = fakeSDK([a, b]).sdk;
@@ -130,40 +121,64 @@ test("legacy artwork and emotes copy explicitly to one token and slots follow se
     name: "Alternate art", image: { url: "https://example.test/art.png", mime: "image/png", width: 256, height: 256 },
     grid: { dpi: 150, offset: { x: 0, y: 0 } },
   };
-  storage.set(avatarKey + ":art", JSON.stringify([artwork]));
-  assert.deepEqual(legacyQuickbarSlots()[0], { kind: "avatar", artwork });
-  const old = [null, { kind: "avatar", artwork }, { kind: "emote", emote: { id: "heart" } }];
-  storage.set(avatarKey + ":quickbar", JSON.stringify(old));
-  const preview = legacyQuickbarSlots();
-  assert.equal(preview[1].artwork.name, "Alternate art");
-  assert.equal(preview[2].emote.id, "heart");
-  assert.equal(savedQuickbarSlots(a)[1], null);
-  await importLegacyQuickbar(a, preview, () => true);
-  assert.deepEqual(savedQuickbarSlots(a), preview);
-  assert.equal(savedQuickbarSlots(b)[1], null);
+  storage.set(avatarKey + ":quickbar", JSON.stringify([{ kind: "avatar", artwork }]));
+  assert.equal(savedQuickbarSlots(a)[0], null);
+  await saveQuickbarSlot(a, 1, { kind: "avatar", artwork }, () => true);
   await saveQuickbarSlot(b, 1, { kind: "spell", skill: "bless" }, () => true);
   assert.equal(savedQuickbarSlots(b)[1].skill, "bless");
   assert.equal(savedQuickbarSlots(a)[1].artwork.name, "Alternate art");
-  await assert.rejects(importLegacyQuickbar(a, preview), /already has a quickbar/);
-  assert.equal(storage.get(avatarKey + ":quickbar"), JSON.stringify(old));
-  assert.ok(storage.has(avatarKey + ":art"));
+  assert.equal(savedQuickbarSlots(a)[9].skill, "sleep");
+  assert.throws(() => saveQuickbarSlot(a, 2, { kind: "avatar", artwork: { ...artwork, image: { ...artwork.image, url: "data:image/png;base64,eA==" } } }), /couldn’t be saved/);
 });
 
-test("version-one catalog and token backups still round-trip through the importer", async () => {
+const file = (type, data, version = 1) => new Blob([JSON.stringify({ type, version, data })]);
+
+test("version-one catalog and token backups restore their original fields", async () => {
   const a = token("a");
-  const rules = { enabled: true, friendlyFire: "disabled", spellsByToken: { a: ["bless"] },
-    spellParametersByToken: { a: { bless: { parameter: 5, targetLimit: 2 } } }, teamsByToken: { a: ["green"] } };
-  const file = (type, data) => new Blob([JSON.stringify({ type, version: 1, data })]);
+  a.metadata[TOKEN_PROFILE] = { grants: { spells: ["bless"], spellParameters: { bless: { parameter: 5, targetLimit: 2 } }, teams: ["green"] } };
+  const rules = { enabled: true, friendlyFire: "disabled" };
   const catalog = {};
   importCatalog(catalog, await readBackup(file("overhead-chat-catalog", catalogSnapshot(rules)), "overhead-chat-catalog"));
-  const snapshot = tokenSnapshot(rules, a);
-  const stats = importToken(catalog, "b", await readBackup(file("overhead-chat-token", snapshot), "overhead-chat-token"));
-  const b = token("b", { metadata: { [TOKEN_STATS]: stats, [TOKEN_PROFILE]: { grants: tokenGrants(catalog, "b") } } });
-  assert.deepEqual(tokenSnapshot(withTokenGrants(catalog, [b]), b), { ...snapshot, name: "b" });
+  const { setup, ...snapshot } = tokenSnapshot(rules, a);
+  const restored = importToken(catalog, "b", await readBackup(file("overhead-chat-token", snapshot), "overhead-chat-token"));
+  assert.equal(restored.setup, undefined);
+  const b = token("b", { metadata: { [TOKEN_STATS]: restored.stats, [TOKEN_PROFILE]: { grants: tokenGrants(catalog, "b") } } });
+  assert.deepEqual(tokenSnapshot(catalog, b), { ...snapshot, setup, name: "b" });
   assert.equal(catalog.enabled, true);
   assert.equal(catalog.friendlyFire, "disabled");
 });
 
+test("token backup v2 restores image references, facing and remapped custom setup", async () => {
+  const weaponId = "custom-00000000-0000-4000-8000-000000000001";
+  const skillId = "custom-00000000-0000-4000-8000-000000000002";
+  const weapon = { name: "Spear", kind: "weapon", dice: { count: 1, sides: 6 }, damageType: "piercing",
+    animation: "spear", modifier: "str", damageBonus: 1, hitBonus: 0 };
+  const skill = { name: "Trip", kind: "skill", uses: "weapon", dice: { count: 1, sides: 6 }, damageType: "bludgeoning" };
+  const emote = { kind: "emote", name: "Lantern", emote: {
+    image: { url: "https://assets.owlbear.rodeo/fixture/lantern.png", mime: "image/png", width: 512, height: 512 },
+  } };
+  const a = token("a");
+  a.metadata[TOKEN_PROFILE] = {
+    grants: { weapons: [weaponId], skills: [skillId] }, equipment: { weapon: weaponId, facing: 180 },
+    quickbar: [emote, { kind: "spell", skill: skillId }, ...Array(8).fill(null)],
+  };
+  const snapshot = tokenSnapshot({ catalog: { [weaponId]: weapon, [skillId]: skill } }, a);
+  assert.deepEqual(snapshot.setup.quickbar[0], emote);
+  assert.ok(JSON.stringify(snapshot).length < 2500);
+  const target = { catalog: { [weaponId]: { ...weapon, name: "Other spear" }, [skillId]: { ...skill, name: "Other skill" } } };
+  const data = await readBackup(file("overhead-chat-token", snapshot, 2), "overhead-chat-token");
+  const { stats, setup } = importToken(target, "b", data);
+  const grants = tokenGrants(target, "b");
+  assert.ok(grants.weapons.length);
+  assert.notEqual(setup.equipment.weapon, weaponId);
+  assert.notEqual(setup.quickbar[1].skill, skillId);
+  assert.equal(setup.equipment.weapon, grants.weapons[0]);
+  assert.equal(setup.quickbar[1].skill, grants.skills[0]);
+  assert.equal(setup.equipment.facing, 180);
+  assert.deepEqual(setup.quickbar[0], emote);
+  assert.equal(setup.quickbar[9], null);
+  assert.equal(stats.editable, true);
+});
 
 test("targeting recognizes migrated teams with no browser grants", () => {
   const at = (id, x, y, teams) => token(id, {

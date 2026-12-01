@@ -1,3 +1,4 @@
+import { parseEmote } from "./emotes.js?v=2.7.21";
 import { canSpeak } from "./rules.js";
 
 export const TOKEN_PROFILE = "chat.overhead.token-profile.v1";
@@ -21,22 +22,25 @@ export function tokenGrants(config, id) {
   return Object.fromEntries(Object.entries(grantKeys).flatMap(([map, field]) => {
     const value = Object.hasOwn(config[map] ?? {}, id) ? config[map][id] : undefined;
     if (map === "spellParametersByToken" ? record(value) : Array.isArray(value)) return [[field, value]];
-    if (map === "spellsByToken" && Array.isArray(config.missileTokens) && config.missileTokens.includes(id)) {
-      return [[field, ["missile"]]];
-    }
     return [];
   }));
 }
 
+export function roomCombatSettings(config) {
+  const room = { ...config };
+  for (const map of [...Object.keys(grantKeys), "missileTokens"]) delete room[map];
+  return room;
+}
+
 export function withTokenGrants(config, items) {
-  const combined = { ...config };
+  const combined = roomCombatSettings(config);
   for (const item of items) {
     const grants = tokenProfile(item).grants;
     if (!record(grants)) continue;
     for (const [map, field] of Object.entries(grantKeys)) {
       const value = grants[field];
       if (map === "spellParametersByToken" ? !record(value) : !Array.isArray(value)) continue;
-      if (combined[map] === config[map]) combined[map] = { ...config[map] };
+      combined[map] ??= {};
       Object.defineProperty(combined[map], item.id, {
         value, enumerable: true, writable: true, configurable: true,
       });
@@ -45,19 +49,52 @@ export function withTokenGrants(config, items) {
   return combined;
 }
 
-export function legacyEquipment(settings, item) {
-  const weapon = settings.weaponsByToken?.[item?.id];
-  const rangedWeapon = settings.rangedWeaponsByToken?.[item?.id];
-  const facing = settings.facings?.[item?.image?.url];
+export function tokenEquipment(item) {
+  return normalizeEquipment(tokenProfile(item).equipment);
+}
+
+export function normalizeEquipment(value) {
+  if (!record(value)) return {};
   return {
-    ...(typeof weapon === "string" && weapon ? { weapon } : {}),
-    ...(typeof rangedWeapon === "string" && rangedWeapon ? { rangedWeapon } : {}),
-    ...(Number.isInteger(facing) && facing >= 0 && facing < 360 && facing % 45 === 0 ? { facing } : {}),
+    ...(typeof value.weapon === "string" ? { weapon: value.weapon } : {}),
+    ...(typeof value.rangedWeapon === "string" ? { rangedWeapon: value.rangedWeapon } : {}),
+    ...(Number.isInteger(value.facing) && value.facing >= 0 && value.facing < 360 && value.facing % 45 === 0
+      ? { facing: value.facing } : {}),
   };
 }
 
-export function tokenEquipment(settings, item) {
-  return { ...legacyEquipment(settings, item), ...tokenProfile(item).equipment };
+function normalizeAvatarArt(asset) {
+  const { name, image, grid } = asset ?? {};
+  if (!image || !grid ||
+      typeof image.url !== "string" || !/^https:\/\//i.test(image.url) || image.url.length > 4096 ||
+      typeof image.mime !== "string" || !image.mime ||
+      ![image.width, image.height, grid.dpi].every((value) => Number.isFinite(value) && value > 0) ||
+      !Number.isFinite(grid.offset?.x) || !Number.isFinite(grid.offset?.y)) return null;
+  return {
+    name: typeof name === "string" && name.trim() ? name : "Character art",
+    image: { url: image.url, mime: image.mime, width: image.width, height: image.height },
+    grid: { dpi: grid.dpi, offset: { x: grid.offset.x, y: grid.offset.y } },
+  };
+}
+
+export function normalizeQuickbar(slot) {
+  if (slot?.kind === "avatar") {
+    const artwork = normalizeAvatarArt(slot.artwork);
+    if (artwork) return { kind: "avatar", artwork };
+  }
+  if (slot?.kind === "emote") {
+    const emote = parseEmote(slot.emote);
+    if (emote) return { kind: "emote", emote, name: typeof slot.name === "string" ? slot.name.slice(0, 100) : "" };
+  }
+  if (slot?.kind === "spell" && typeof slot.skill === "string") return { kind: "spell", skill: slot.skill };
+  return null;
+}
+
+export function quickbarSlots(stored) {
+  return Array.from({ length: 10 }, (_, index) => {
+    if (index === 9 && stored?.[index] === undefined) return { kind: "spell", skill: "sleep" };
+    return normalizeQuickbar(stored?.[index]);
+  });
 }
 
 async function updateCharacter(obr, id, { gm = false, current = () => true }, change) {
@@ -93,20 +130,4 @@ export async function updateTokenProfile(obr, id, options, change) {
   if (patch.some(([key, value]) => JSON.stringify(tokenProfile(item)[key]) !== JSON.stringify(value))) {
     throw Error("Owlbear didn’t confirm the token change. Refresh and try again.");
   }
-}
-
-export function migrateTokenGrants(obr, item, legacy, current) {
-  const grants = tokenGrants(legacy, item.id);
-  if (!Object.keys(grants).length || tokenProfile(item).grants !== undefined) return;
-  return updateTokenProfile(obr, item.id, { gm: true, current }, (profile) => {
-    if (profile.grants === undefined) return { ...profile, grants };
-  });
-}
-
-export function migrateTokenEquipment(obr, item, legacy, current) {
-  const equipment = legacyEquipment(legacy, item);
-  if (!Object.keys(equipment).length || tokenProfile(item).equipment !== undefined) return;
-  return updateTokenProfile(obr, item.id, { current }, (profile) => {
-    if (profile.equipment === undefined) return { ...profile, equipment };
-  });
 }

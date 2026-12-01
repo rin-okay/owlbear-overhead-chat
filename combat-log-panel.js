@@ -1,6 +1,6 @@
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.2.11";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.2.15";
 import OBR from "./obr.js";
-import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.1.0";
+import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.2.15";
 import { appliedCombatDamage, applyForgeDamage, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=2.9.7";
 
 const combatWindow = document.querySelector("#combat-window");

@@ -1,5 +1,5 @@
 import { CUSTOM_ID } from "./combat-catalog.js?v=3.1.0";
-import { SKILLS, aimsAtLocation, readSkills, syncClientSkills } from "./skills.js?v=3.1.0";
+import { SKILLS, aimsAtLocation, readSkills, syncClientSkills } from "./skills.js?v=3.2.15";
 
 const SHIFT = 1;
 const CTRL = 2;

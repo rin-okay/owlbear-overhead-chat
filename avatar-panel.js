@@ -1,13 +1,13 @@
-import { tokenProfile } from "./token-profile.js";
+import { tokenProfile } from "./token-profile.js?v=3.2.15";
 import OBR from "./obr.js";
-import { setupAvatarCreator } from "./avatar-creator.js?v=3.0.2";
+import { setupAvatarCreator } from "./avatar-creator.js?v=3.2.15";
 import { BUILTIN_EMOTES } from "./emotes.js?v=2.7.21";
-import { SKILLS } from "./skills.js?v=3.1.0";
+import { SKILLS } from "./skills.js?v=3.2.15";
 import { isPublicToken } from "./rules.js";
 import {
   savedAvatarSlots, saveAvatarSlot, savedAvatarMode, saveAvatarMode,
-  importLegacyQuickbar, legacyQuickbarSlots, savedQuickbarSlots, saveQuickbarSlot,
-} from "./session.js?v=3.2.13";
+  savedQuickbarSlots, saveQuickbarSlot,
+} from "./session.js?v=3.2.15";
 
 export function setupAvatarPanel(panel, openDialog = (open) => open()) {
   const list = panel.querySelector("#avatar-slots");
@@ -116,15 +116,6 @@ function setupQuickbar(panel, openDialog) {
   const source = panel.querySelector("#avatar-art-source");
   const use = panel.querySelector("#avatar-art-use");
   const cancel = panel.querySelector("#avatar-art-cancel");
-  const legacyDetails = document.createElement("details");
-  const summary = document.createElement("summary");
-  summary.textContent = "Preview saved browser quickbar";
-  const legacyList = document.createElement("ul");
-  const migrate = document.createElement("button");
-  migrate.type = "button";
-  legacyDetails.append(summary, legacyList, migrate);
-  list.before(legacyDetails);
-
   let token;
   let revision = 0;
   let spells = [];
@@ -297,20 +288,6 @@ function setupQuickbar(panel, openDialog) {
   function render() {
     slots = savedQuickbarSlots(token);
     const disabled = !token || token.locked || saving || opening;
-    const legacy = tokenProfile(token).quickbar === undefined && legacyQuickbarSlots();
-    legacyDetails.hidden = !token || !legacy;
-    migrate.disabled = disabled;
-    migrate.textContent = "Copy to " + (token?.name || "selected token");
-    if (legacy) {
-      legacyList.replaceChildren(...legacy.flatMap((slot, index) => {
-        if (!slot) return [];
-        const li = document.createElement("li");
-        const name = slot.artwork?.name ?? (slot.name || slot.emote?.id ||
-          (slot.skill && (SKILLS[slot.skill]?.name ?? slot.skill)) || "image emote");
-        li.textContent = ((index + 1) % 10) + " · " + name;
-        return [li];
-      }));
-    }
     if (!token) status.textContent = "Choose an avatar to edit its quickbar.";
     if (token?.locked) status.textContent = "Unlock this token to edit its quickbar.";
     rows.forEach(({ type, art, emote, spell }, index) => {
@@ -336,11 +313,6 @@ function setupQuickbar(panel, openDialog) {
       spell.value = skill || "";
     });
   }
-
-  migrate.addEventListener("click", () => {
-    const legacy = legacyQuickbarSlots();
-    if (legacy) void save((chosen, current) => importLegacyQuickbar(chosen, legacy, current), "Saved browser quickbar copied.");
-  });
 
   render();
   return { setToken, showSpells(available) {

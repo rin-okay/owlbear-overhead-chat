@@ -1,5 +1,5 @@
 import OBR from "./obr.js";
-import { normalizeAppearance } from "./appearance.js";
+import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 
 const POPOVER_ID = "chat.overhead.dice-tray";
 const queue = [];

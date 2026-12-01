@@ -1,7 +1,7 @@
-import { sendHotbarCommand } from "./hotbar.js?v=3.2.13";
-import { normalizeAppearance } from "./appearance.js?v=2.7.9";
-import { readSkills, skillConnections } from "./skills.js?v=3.1.0";
-import { KEYBOARD_LAYOUTS, legacyOverrides } from "./key-bindings.js?v=3.2.11";
+import { sendHotbarCommand } from "./hotbar.js?v=3.2.15";
+import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=3.2.15";
+import { readSkills, skillConnections } from "./skills.js?v=3.2.15";
+import { KEYBOARD_LAYOUTS, legacyOverrides } from "./key-bindings.js?v=3.2.15";
 
 export const PROFILE_CHANNEL = "chat.overhead.player-profile.v1";
 export const PROFILE_MODAL = PROFILE_CHANNEL + "/restore";
@@ -18,7 +18,7 @@ const flags = { camera: ["true", "false"], quickcast: ["on", "off"], mirror: ["o
 export function preferenceKeys(obr) {
   const hotbar = (field) => roomKey(obr, "chat.overhead.hotbar.v1", field);
   return {
-    appearance: JSON.stringify(["chat.overhead.appearance.v1", obr.player.id]),
+    appearance: appearanceStorageKey(obr),
     keyboard: roomKey(obr, "chat.overhead.keyboard.v1"),
     camera: roomKey(obr, "chat.overhead.camera-follow.v1"),
     mirror: roomKey(obr, "chat.overhead.auto-mirror-token"),
@@ -70,7 +70,9 @@ function decode(field, raw) {
 export function readPlayerPreferences(obr, storage = localStorage) {
   const settings = {};
   try {
-    for (const [field, key] of Object.entries(preferenceKeys(obr))) settings[field] = decode(field, storage.getItem(key));
+    for (const [field, key] of Object.entries(preferenceKeys(obr))) {
+      settings[field] = decode(field, field === "appearance" ? readAppearanceStorage(obr, storage) : storage.getItem(key));
+    }
     if (!settings.keyboard && storage === localStorage) {
       settings.keyboard = { overrides: legacyOverrides(readSkills(obr, "player").bindings) };
     }
@@ -109,37 +111,64 @@ function cleanProfile(value) {
   if (!name) return;
   const settings = cleanPreferences(value.settings);
   settings.appearance = normalizeAppearance({ ...settings.appearance, name });
-  return { id: value.id, name, users: [...new Set(value.users.filter(userId))].slice(0, 32), settings, updatedAt: value.updatedAt };
+  const source = value.source;
+  const importedFrom = record(source) && (source.roomId === null || userId(source.roomId)) && profileId(source.id)
+    ? { source: { roomId: source.roomId, id: source.id } } : {};
+  return { id: value.id, name, users: [...new Set(value.users.filter(userId))].slice(0, 32), settings,
+    updatedAt: value.updatedAt, ...importedFrom };
 }
 
 export function parseProfileBackup(value) {
-  if (value?.type !== "overhead-chat-player-profiles" || value.version !== 1 || !Array.isArray(value.profiles) ||
+  if (value?.type !== "overhead-chat-player-profiles" || ![1, 2].includes(value.version) ||
+      value.version === 2 && !userId(value.roomId) || !Array.isArray(value.profiles) ||
       value.profiles.length > 250) throw Error("Choose an Overhead Chat player profiles backup.");
   const profiles = value.profiles.map(cleanProfile);
   if (profiles.some((profile) => !profile) || new Set(profiles.map((profile) => profile.id)).size !== profiles.length) {
     throw Error("The profile backup contains invalid or duplicate records.");
   }
-  return profiles;
+  return { roomId: value.version === 2 ? value.roomId : null, profiles };
 }
 
 export function readPlayerRoster(obr) {
-  try { return parseProfileBackup(JSON.parse(localStorage.getItem(playerRosterKey(obr)))); }
-  catch { return []; }
+  try {
+    const backup = parseProfileBackup(JSON.parse(localStorage.getItem(playerRosterKey(obr))));
+    return backup.roomId === null || backup.roomId === obr.room.id ? backup.profiles : [];
+  } catch { return []; }
+}
+
+function rosterBackup(obr, profiles) {
+  return { type: "overhead-chat-player-profiles", version: 2, roomId: obr.room.id, profiles };
 }
 
 function writeRoster(obr, profiles) {
   if (profiles.length > 250) throw Error("The player roster is full.");
-  localStorage.setItem(playerRosterKey(obr), JSON.stringify({ type: "overhead-chat-player-profiles", version: 1, profiles }));
+  localStorage.setItem(playerRosterKey(obr), JSON.stringify(rosterBackup(obr, profiles)));
 }
 
-export function mergePlayerRoster(obr, profiles) {
+export function mergePlayerRoster(obr, backup) {
   const merged = new Map(readPlayerRoster(obr).map((profile) => [profile.id, profile]));
-  for (const profile of profiles) if (!merged.has(profile.id) || merged.get(profile.id).updatedAt < profile.updatedAt) merged.set(profile.id, profile);
+  const converted = backup.roomId !== obr.room.id;
+  for (const profile of backup.profiles) {
+    let next = profile;
+    if (converted) {
+      const existing = [...merged.values()].find((entry) => entry.source?.roomId === backup.roomId && entry.source?.id === profile.id);
+      const settings = { ...profile.settings };
+      if (settings.keyboard) {
+        settings.keyboard = { ...settings.keyboard, overrides: Object.fromEntries(
+          Object.entries(settings.keyboard.overrides).filter(([action]) => !action.startsWith("skill-custom-")),
+        ) };
+      }
+      next = { ...profile, id: existing?.id ?? crypto.randomUUID(), users: existing?.users ?? [], settings,
+        source: { roomId: backup.roomId, id: profile.id } };
+    }
+    if (!merged.has(next.id) || merged.get(next.id).updatedAt < next.updatedAt) merged.set(next.id, next);
+  }
   writeRoster(obr, [...merged.values()].sort((a, b) => b.updatedAt - a.updatedAt));
+  return converted;
 }
 
 export function playerRosterBackup(obr) {
-  return { type: "overhead-chat-player-profiles", version: 1, profiles: readPlayerRoster(obr) };
+  return rosterBackup(obr, readPlayerRoster(obr));
 }
 
 function send(obr, message, destination = "ALL") {
@@ -321,7 +350,7 @@ export function setupPlayerProfiles(obr) {
     } else if (data.kind === "offer" && cleanName(data.name) && (data.automatic !== true || !Object.keys(readPlayerPreferences(obr)).length)) {
       if (activeOffer?.id === data.id) return;
       activeOffer = { id: data.id, host: connectionId };
-      const url = new URL("./profile-restore.html?v=3.2.14", import.meta.url);
+      const url = new URL("./profile-restore.html?v=3.2.15", import.meta.url);
       url.searchParams.set("id", data.id);
       url.searchParams.set("name", cleanName(data.name));
       if (data.automatic === true) url.searchParams.set("missing", "1");

@@ -1,19 +1,19 @@
-import { isCharacter, migrateTokenGrants, tokenGrants, tokenProfile, withTokenGrants } from "./token-profile.js";
-import { reachableTargets, targetGeometry } from "./target-cycle.js?v=3.2.13";
+import { withTokenGrants } from "./token-profile.js?v=3.2.15";
+import { reachableTargets, targetGeometry } from "./target-cycle.js?v=3.2.15";
 import { addHeartEffects } from "./heart-spells.js?v=3.2.8";
-import { setupBless } from "./bless.js?v=3.2.13";
-import { combatDamage } from "./combat-log.js?v=3.2.2";
-import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=3.2.3";
+import { setupBless } from "./bless.js?v=3.2.15";
+import { combatDamage } from "./combat-log.js?v=3.2.15";
+import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=3.2.15";
 import { setupSleep } from "./sleep.js?v=3.2.3";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=2.9.4";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
 } from "./projectile-collision.js?v=2.10.2";
-import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=3.2.9";
-import { attackDamageFormula, weaponDefinition } from "./melee-damage.js?v=3.1.0";
+import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=3.2.15";
+import { attackDamageFormula, weaponDefinition } from "./melee-damage.js?v=3.2.15";
 import { CUSTOM_ID, rollAttackDamage } from "./combat-catalog.js?v=3.1.0";
 import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=3.2.9";
-import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=3.2.2";
+import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=3.2.15";
 import { readTokenStats } from "./stats.js?v=3.1.0";
 import {
   BLOCKED_MAGIC_MISSILE, MAGIC_MISSILE_INTERVAL, rollMagicMissileDart, rollSpellDamage, spellDamageFormula,
@@ -21,7 +21,7 @@ import {
 import {
   DEFAULT_WEAPON, EMBERS_EFFECTS, MAX_CAST_LEVEL, SKILLS, SKILL_REQUEST, SKILL_RESULT,
   availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, friendlyFireMode, readSkills, skillConnections, skillEffect, spellParameter, tokenTeams, turnToHeading,
-} from "./skills.js?v=3.1.0";
+} from "./skills.js?v=3.2.15";
 
 function aimAtTarget(source, target, range = 0, passThrough = false, maxRange = Infinity) {
   if (![target?.center?.x, target?.center?.y].every(Number.isFinite)) return;
@@ -71,44 +71,11 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
   const toggleSleep = setupSleep(obr, buildImage);
   const lastCast = new Map();
   let sceneVersion = 0;
-  const migrating = new Set();
-  const failed = new Set();
-  async function migrate(items) {
-    const version = sceneVersion;
-    const legacy = readSkills(obr, "gm");
-    const candidates = (items ?? await obr.scene.items.getItems(isCharacter)).filter((item) =>
-      isCharacter(item) && !migrating.has(item.id) && !failed.has(item.id) &&
-      tokenProfile(item).grants === undefined && Object.keys(tokenGrants(legacy, item.id)).length > 0);
-    if (!candidates.length || version !== sceneVersion || !await obr.scene.isReady()) return;
-    const { self, gm } = await skillConnections(obr);
-    if (self.role !== "GM" || self.connectionId !== gm?.connectionId) return;
-    for (const item of candidates) {
-      if (version !== sceneVersion) return;
-      if (migrating.has(item.id) || failed.has(item.id)) continue;
-      const pending = migrateTokenGrants(obr, item, legacy, () => version === sceneVersion);
-      if (!pending) continue;
-      migrating.add(item.id);
-      try {
-        await pending;
-      } catch (error) {
-        if (version === sceneVersion) failed.add(item.id);
-        console.error("Couldn’t migrate Overhead Chat assignments for", item.name || item.id, error);
-      } finally {
-        migrating.delete(item.id);
-      }
-    }
-  }
-  const migrateScene = (items) => { void migrate(items).catch(console.error); };
-  obr.scene.onReadyChange((ready) => {
+  obr.scene.onReadyChange(() => {
     sceneVersion++;
     lastCast.clear();
-    failed.clear();
-    if (ready) migrateScene();
   });
-  obr.scene.items.onChange(migrateScene);
-  migrateScene();
   obr.party.onChange((players) => {
-    migrateScene();
     for (const id of lastCast.keys()) {
       if (id !== obr.player.id && !players.some((player) => player.id === id)) lastCast.delete(id);
     }

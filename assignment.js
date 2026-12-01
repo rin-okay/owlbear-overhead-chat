@@ -1,18 +1,18 @@
-import { setupPlayerRoster } from "./profile-roster.js?v=3.2.14";
+import { setupPlayerRoster } from "./profile-roster.js?v=3.2.15";
 import OBR from "./obr.js";
-import { CATALOG_BACKUP, TOKEN_BACKUP, catalogSnapshot, importCatalog, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.2.8";
-import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.2.2";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.2.14";
+import { CATALOG_BACKUP, TOKEN_BACKUP, catalogSnapshot, importCatalog, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.2.15";
+import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.2.15";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.2.15";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.1.0";
-import { weaponDefinition } from "./melee-damage.js?v=3.1.0";
+import { weaponDefinition } from "./melee-damage.js?v=3.2.15";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
 import {
   DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SPELLS, TEAMS, WEAPONS,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons, friendlyFireMode,
   readSkills, skillConnections, spellParameter, tokenTeams, validSpellParameter, weaponNames, writeSkills,
-} from "./skills.js?v=3.1.0";
+} from "./skills.js?v=3.2.15";
 import { ABILITIES, TOKEN_STATS, readTokenStats } from "./stats.js?v=3.1.0";
-import { isCharacter, TOKEN_PROFILE, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js";
+import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=3.2.15";
 import { setupStatsEditor } from "./stats-panel.js?v=3.1.0";
 
 const labels = { spell: "Spell", weapon: "Weapon", "ranged-weapon": "Ranged weapon", skill: "Skill", ability: "Special ability" };
@@ -210,9 +210,7 @@ function initialize(obr) {
     if (storage) {
       const selected = tokens.get(token.value);
       const stored = tokenProfile(selected).grants !== undefined;
-      const legacy = selected && Object.keys(tokenGrants(config, selected.id)).length > 0;
-      storage.textContent = stored ? "Assignments are stored on this token."
-        : legacy ? "Assignments are still using the saved browser copy." : "No saved assignments for this token.";
+      storage.textContent = stored ? "Assignments are stored on this token." : "No saved assignments for this token.";
     }
     for (const id of ["export-catalog", "import-catalog", "export-token", "import-token"]) byId(id).disabled = !allowed || saving;
     renderResults();
@@ -535,7 +533,7 @@ function initialize(obr) {
     }, message: name + " saved." });
   });
 
-  async function save(change, { tokenRequired = false, restoredStats, after, message = "Saved." } = {}) {
+  async function save(change, { tokenRequired = false, restoredToken, after, message = "Saved." } = {}) {
     if (saving || !allowed) return;
     const id = token.value;
     const version = scene;
@@ -549,35 +547,36 @@ function initialize(obr) {
       const [item] = tokenRequired && id ? await obr.scene.items.getItems([id]) : [];
       if (tokenRequired && !isCharacter(item)) throw Error("Choose a character in the open scene.");
       if (!current()) throw Error("The scene or your GM access changed.");
-      const legacy = readSkills(obr, "gm");
-      const next = withTokenGrants(legacy, item ? [item] : []);
+      const room = roomCombatSettings(readSkills(obr, "gm"));
+      const next = withTokenGrants(room, item ? [item] : []);
       const grant = change(next, id);
       if (item) {
         const grants = tokenGrants(next, id);
-        const expected = JSON.stringify(tokenProfile(item).grants);
-        const stats = restoredStats?.();
+        const expected = tokenProfile(item);
+        const { stats, setup } = restoredToken?.() ?? {};
+        const patch = { grants, ...setup };
         const expectedStats = JSON.stringify(item.metadata[TOKEN_STATS]);
-        const catalogChanged = next.catalog !== legacy.catalog;
-        const global = catalogChanged ? { ...legacy, catalog: next.catalog } : legacy;
+        const catalogChanged = next.catalog !== room.catalog;
+        const global = catalogChanged ? { ...room, catalog: next.catalog } : room;
         if (catalogChanged) writeSkills(obr, "gm", global);
         try {
           await updateTokenProfile(obr, id, { gm: true, current }, (profile, latest) => {
-            if (JSON.stringify(profile.grants) !== expected ||
+            if (Object.keys(patch).some((key) => JSON.stringify(profile[key]) !== JSON.stringify(expected[key])) ||
                 stats && JSON.stringify(latest.metadata[TOKEN_STATS]) !== expectedStats) {
               throw Error("The token changed. Review its current assignments and try again.");
             }
             if (stats) latest.metadata[TOKEN_STATS] = stats;
-            return { ...profile, grants };
+            return { ...profile, ...patch };
           });
         } catch (error) {
           if (catalogChanged && JSON.stringify(readSkills(obr, "gm")) === JSON.stringify(global)) {
-            writeSkills(obr, "gm", legacy);
+            writeSkills(obr, "gm", room);
           }
           throw error;
         }
         const latest = tokens.get(id) ?? item;
         tokens.set(id, { ...latest, metadata: {
-          ...latest.metadata, [TOKEN_PROFILE]: { ...tokenProfile(latest), grants },
+          ...latest.metadata, [TOKEN_PROFILE]: { ...tokenProfile(latest), ...patch },
           ...(stats ? { [TOKEN_STATS]: stats } : {}),
         } });
       } else {
@@ -627,15 +626,15 @@ function initialize(obr) {
           throw Error("The selection changed. Choose the backup again.");
         }
         if (isToken && !selected) throw Error("Choose a character to receive the backup.");
-        let stats;
+        let restored;
         await save((next, id) => {
-          if (isToken) stats = importToken(next, id, data);
+          if (isToken) restored = importToken(next, id, data);
           else importCatalog(next, data);
         }, {
           tokenRequired: isToken,
-          restoredStats: isToken ? () => stats : undefined,
+          restoredToken: isToken ? () => restored : undefined,
           after: () => { if (isToken) hideCustomization(); else startDefinition(); },
-          message: isToken ? "Token stats and assignments imported." : "Catalog imported.",
+          message: isToken ? "Token backup imported." : "Catalog imported.",
         });
       } catch (error) { feedback.textContent = error.message || "Couldn’t import the backup."; }
     });

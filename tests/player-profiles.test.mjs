@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { setImmediate, setTimeout as delay } from "node:timers/promises";
-import { answerPlayerOffer, applyPlayerPreferences, assignPlayerProfile, parseProfileBackup,
+import { answerPlayerOffer, applyPlayerPreferences, assignPlayerProfile, mergePlayerRoster, parseProfileBackup,
   playerRosterBackup, preferenceKeys, readPlayerPreferences, readPlayerRoster, setupPlayerProfiles } from "../player-profiles.js";
 
 function memory() {
@@ -28,6 +28,42 @@ test("restore keeps device keyboard detection and applies the named profile's sa
   assert.equal(settings["bottom-height"], "20");
   assert.deepEqual(settings.motif, { music: .4, effect: .6 });
   assert.equal(settings.sessionCookie, undefined);
+});
+
+test("appearance moves into one room and restoring it never changes another room", () => {
+  const player = { id: "player" };
+  const a = { room: { id: "room-a" }, player };
+  const b = { room: { id: "room-b" }, player };
+  const storage = memory();
+  storage.setItem(JSON.stringify(["chat.overhead.appearance.v1", player.id]), JSON.stringify({ name: "Lantern Fox" }));
+  assert.equal(readPlayerPreferences(a, storage).appearance.name, "Lantern Fox");
+  assert.equal(readPlayerPreferences(b, storage).appearance, undefined);
+  applyPlayerPreferences(b, { appearance: { name: "Snow Owl" } }, storage);
+  assert.equal(readPlayerPreferences(a, storage).appearance.name, "Lantern Fox");
+  assert.equal(readPlayerPreferences(b, storage).appearance.name, "Snow Owl");
+});
+
+test("cross-room roster imports remove custom shortcuts and links and can be repeated", (t) => {
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: memory() });
+  t.after(() => { delete globalThis.localStorage; });
+  const gm = { player: { id: "gm" }, room: { id: "destination" } };
+  const custom = "skill-custom-00000000-0000-4000-8000-000000000001";
+  const raw = { type: "overhead-chat-player-profiles", version: 2, roomId: "source", profiles: [{
+    id: "source-profile", name: "Lantern Fox", users: ["existing-player"], updatedAt: 1000,
+    settings: { keyboard: { layoutMode: "us", overrides: { "move-up": { code: "KeyW", modifiers: 0 },
+      [custom]: { code: "KeyK", modifiers: 0 } } } },
+  }] };
+  const original = { ...gm, room: { id: "source" } };
+  assert.equal(mergePlayerRoster(original, parseProfileBackup(raw)), false);
+  assert.equal(readPlayerRoster(original)[0].settings.keyboard.overrides[custom].code, "KeyK");
+  assert.equal(mergePlayerRoster(gm, parseProfileBackup(raw)), true);
+  const [converted] = readPlayerRoster(gm);
+  assert.notEqual(converted.id, raw.profiles[0].id);
+  assert.deepEqual(converted.users, []);
+  assert.deepEqual(converted.settings.keyboard.overrides, { "move-up": { code: "KeyW", modifiers: 0 } });
+  mergePlayerRoster(gm, parseProfileBackup(raw));
+  assert.equal(readPlayerRoster(gm).length, 1);
+  assert.equal(playerRosterBackup(gm).roomId, "destination");
 });
 
 test("the GM captures a named profile, restores a clean join with consent, and relinks a guest", async (t) => {
@@ -125,5 +161,5 @@ test("the GM captures a named profile, restores a clean join with consent, and r
   assert.equal(guest.settings().quickcast, "off");
   assert.deepEqual(read()[0].users, ["player", "new-guest"]);
   const backup = gm.run(() => playerRosterBackup(gm.obr));
-  assert.deepEqual(parseProfileBackup(JSON.parse(JSON.stringify(backup))), backup.profiles);
+  assert.deepEqual(parseProfileBackup(JSON.parse(JSON.stringify(backup))).profiles, backup.profiles);
 });

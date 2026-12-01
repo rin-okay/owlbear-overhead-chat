@@ -1,12 +1,13 @@
+import { normalizeEquipment, normalizeQuickbar, quickbarSlots, tokenEquipment, tokenProfile, withTokenGrants } from "./token-profile.js?v=3.2.15";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isWeapon, validDice } from "./combat-catalog.js?v=3.1.0";
 import {
   DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, RANGED_WEAPONS, SPELLS, TEAMS, WEAPONS,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons,
   friendlyFireMode, tokenTeams, validSpellParameter,
-} from "./skills.js?v=3.1.0";
+} from "./skills.js?v=3.2.15";
 import { ABILITIES, COMBAT_STATS, readTokenStats, validAbilityScore } from "./stats.js?v=3.1.0";
-import { weaponDefinition } from "./melee-damage.js?v=3.1.0";
-import { validWeaponDelay } from "./weapon-timing.js?v=3.2.2";
+import { weaponDefinition } from "./melee-damage.js?v=3.2.15";
+import { validWeaponDelay } from "./weapon-timing.js?v=3.2.15";
 
 export const CATALOG_BACKUP = "overhead-chat-catalog";
 export const TOKEN_BACKUP = "overhead-chat-token";
@@ -17,7 +18,7 @@ const requireValid = (valid, message) => { if (!valid) throw Error(message); };
 const grantFields = ["weaponsByToken", "rangedWeaponsByToken", "spellsByToken", "customSkillsByToken", "teamsByToken"];
 
 export function saveBackup(type, data, filename) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify({ type, version: 1, data }, null, 2)], { type: "application/json" }));
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ type, version: type === TOKEN_BACKUP ? 2 : 1, data }, null, 2)], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;
   link.download = filename + ".json";
@@ -31,8 +32,13 @@ export async function readBackup(file, type) {
   requireValid(file.size <= 2 * 1024 * 1024, "The backup file is larger than 2 MB.");
   let backup;
   try { backup = JSON.parse(await file.text()); } catch { throw Error("Choose a valid JSON backup."); }
-  requireValid(backup?.type === type && backup.version === 1 && record(backup.data),
+  requireValid(backup?.type === type && record(backup.data) &&
+    (backup.version === 1 || type === TOKEN_BACKUP && backup.version === 2 && record(backup.data.setup)),
     type === TOKEN_BACKUP ? "Choose an Overhead Chat token backup." : "Choose an Overhead Chat catalog backup.");
+  if (backup.version === 1 && type === TOKEN_BACKUP) {
+    const { setup, ...data } = backup.data;
+    return data;
+  }
   return backup.data;
 }
 
@@ -93,6 +99,7 @@ function spellParameters(values, spells) {
 }
 
 export function tokenSnapshot(config, token) {
+  config = withTokenGrants(config, [token]);
   const id = token.id;
   const grants = {
     weaponsByToken: availableWeapons(config.weaponsByToken?.[id], config),
@@ -102,18 +109,48 @@ export function tokenSnapshot(config, token) {
     teamsByToken: tokenTeams(config, id),
   };
   const { scores, details, editable } = readTokenStats(token);
+  const equipment = tokenEquipment(token);
+  const quickbar = quickbarSlots(tokenProfile(token).quickbar);
   const catalog = Object.fromEntries([
     ...grants.weaponsByToken.map(id => [id, weaponDefinition(config, "weapon", id)]),
     ...grants.rangedWeaponsByToken.map(id => [id, weaponDefinition(config, "ranged-weapon", id)]),
     ...grants.customSkillsByToken.map(id => [id, config.catalog[id]]),
+    ...setupReferences({ equipment, quickbar }).flatMap(id => Object.hasOwn(config.catalog ?? {}, id) ? [[id, config.catalog[id]]] : []),
   ]);
   return { name: token.name || "Character", stats: { scores, details, editable }, grants, catalog,
-    spellParameters: spellParameters(config.spellParametersByToken?.[id] ?? {}, grants.spellsByToken) };
+    spellParameters: spellParameters(config.spellParametersByToken?.[id] ?? {}, grants.spellsByToken), setup: { equipment, quickbar } };
+}
+
+function setupReferences({ equipment = {}, quickbar = [] } = {}) {
+  return [equipment.weapon, equipment.rangedWeapon, ...quickbar.map((slot) => slot?.kind === "spell" && slot.skill)]
+    .filter((id) => typeof id === "string");
+}
+
+function readTokenSetup(setup) {
+  if (setup === undefined) return;
+  requireValid(record(setup) && record(setup.equipment) && Array.isArray(setup.quickbar) && setup.quickbar.length === 10,
+    "This token backup has invalid equipment or quickbar slots.");
+  const equipment = normalizeEquipment(setup.equipment);
+  for (const [field, stock] of [["weapon", WEAPONS], ["rangedWeapon", RANGED_WEAPONS]]) {
+    const id = equipment[field];
+    requireValid(setup.equipment[field] === undefined || id && (Object.hasOwn(stock, id) || CUSTOM_ID.test(id)),
+      "This token backup has invalid equipped weapons.");
+  }
+  requireValid(setup.equipment.facing === undefined || equipment.facing !== undefined, "This token backup has an invalid facing.");
+  const quickbar = setup.quickbar.map((value) => {
+    if (value === null) return null;
+    const slot = normalizeQuickbar(value);
+    requireValid(slot && (slot.kind !== "spell" || SPELLS.includes(slot.skill) || CUSTOM_ID.test(slot.skill)),
+      "This token backup has an invalid quickbar slot.");
+    return slot;
+  });
+  return { equipment, quickbar };
 }
 
 export function importToken(config, tokenId, data) {
   const catalog = checkCatalog(data.catalog);
   const { stats, grants } = data;
+  const setup = readTokenSetup(data.setup);
   requireValid(record(stats?.scores) && record(stats?.details) && typeof stats.editable === "boolean" &&
     Object.keys(ABILITIES).every(key => validAbilityScore(stats.scores[key])) &&
     Object.entries(COMBAT_STATS).every(([key, { minimum, maximum }]) =>
@@ -130,12 +167,13 @@ export function importToken(config, tokenId, data) {
   const params = spellParameters(data.spellParameters, spells);
   const definitions = { ...config.catalog };
   const remap = new Map();
-  const used = new Set([...weapons, ...ranged, ...skills]);
+  const used = new Set([...weapons, ...ranged, ...skills, ...setupReferences(setup)]);
   const sameDefinition = (a, b) => a && Object.keys(a).length === Object.keys(b).length &&
     Object.entries(b).every(([key, value]) => JSON.stringify(value) === JSON.stringify(a[key]));
   for (const [id, definition] of Object.entries(catalog)) {
     if (!used.has(id)) continue;
-    const previous = isWeapon(definition.kind) ? weaponDefinition({ catalog: definitions }, definition.kind, id) : definitions[id];
+    const previous = definitions[id] ?? (isWeapon(definition.kind)
+      ? weaponDefinition({ catalog: definitions }, definition.kind, id) : undefined);
     // Keep existing stock overrides and custom definitions in use by other characters.
     if (sameDefinition(previous, definition)) continue;
     const equivalent = previous && Object.entries(definitions).find(([other, entry]) =>
@@ -150,9 +188,19 @@ export function importToken(config, tokenId, data) {
     config[key] = { ...config[key], [tokenId]: key === "weaponsByToken" ? ids.filter(id => id !== DEFAULT_WEAPON) : ids };
   }
   config.spellParametersByToken = { ...config.spellParametersByToken, [tokenId]: params };
-  return {
+  if (setup) {
+    for (const field of ["weapon", "rangedWeapon"]) {
+      const mapped = remap.get(setup.equipment[field]);
+      if (mapped) setup.equipment[field] = mapped;
+    }
+    for (const slot of setup.quickbar) {
+      if (slot?.kind === "spell" && remap.has(slot.skill)) slot.skill = remap.get(slot.skill);
+    }
+  }
+  const restoredStats = {
     scores: Object.fromEntries(Object.keys(ABILITIES).map(key => [key, stats.scores[key]])),
     details: Object.fromEntries(Object.keys(COMBAT_STATS).map(key => [key, stats.details[key]])),
     editable: stats.editable,
   };
+  return { stats: restoredStats, setup };
 }

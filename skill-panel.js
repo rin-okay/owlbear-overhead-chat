@@ -1,22 +1,22 @@
-import { migrateTokenEquipment, tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js";
+import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=3.2.15";
 import {
   KEY_ACTIONS, actionForChord, assignBinding, bindingLabel, bindingStorageKey,
   eventChord, keyboardProfile, keyIdentity, writeKeyboard,
-} from "./key-bindings.js?v=3.2.11";
+} from "./key-bindings.js?v=3.2.15";
 import { isProjectileToken } from "./projectile-collision.js?v=2.9.10";
 import { spellDamageFormula } from "./spell-damage.js?v=2.9.13";
 import { readTokenStats } from "./stats.js?v=3.1.0";
 import {
   DEFAULT_WEAPON, FACINGS, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, WEAPONS,
-  aimsAtLocation, readSkills, rememberCustomSkills, skillConnections, syncClientSkills,
-} from "./skills.js?v=3.1.0";
+  aimsAtLocation, rememberCustomSkills, skillConnections, syncClientSkills,
+} from "./skills.js?v=3.2.15";
 
 function characterLabel(token) {
   return token.name || "unnamed character";
 }
 
-function facingFor(settings, token) {
-  const facing = tokenEquipment(settings, token).facing;
+function facingFor(token) {
+  const facing = tokenEquipment(token).facing;
   return FACINGS.some(([angle]) => angle === facing) ? facing : 0;
 }
 
@@ -35,8 +35,6 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
   let capture;
   let capturedKey;
   const pending = new Map();
-  const preferences = readSkills(obr, "player");
-  const migrations = new Set();
   let avatar;
   let available = [];
   let weapons = [];
@@ -47,13 +45,13 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
   let listRevision = 0;
 
   function selectedWeapon(tokenId) {
-    const selected = tokenEquipment(preferences, avatar).weapon;
+    const selected = tokenEquipment(avatar).weapon;
     return tokenId === avatar?.id && weapons.includes(selected) ? selected : DEFAULT_WEAPON;
   }
 
   function selectedRangedWeapon(tokenId) {
     if (tokenId !== avatar?.id) return;
-    const selected = tokenEquipment(preferences, avatar).rangedWeapon;
+    const selected = tokenEquipment(avatar).rangedWeapon;
     return rangedWeapons.includes(selected) ? selected : rangedWeapons[0];
   }
 
@@ -66,7 +64,7 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
   function render() {
     showSpells(available);
     facing.disabled = !avatar;
-    facing.value = String(facingFor(preferences, avatar));
+    facing.value = String(facingFor(avatar));
     arrow.style.transform = `rotate(${facing.value}deg)`;
     const options = weapons.length ? weapons : [DEFAULT_WEAPON];
     weapon.replaceChildren(...options.map((id) => new Option(weaponLabels[id] ?? WEAPONS[id], id)));
@@ -202,7 +200,7 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
     const current = () => avatar?.id === token.id;
     try {
       await updateTokenProfile(obr, token.id, { current }, (profile, item) =>
-        ({ ...profile, equipment: { ...tokenEquipment(preferences, item), ...changes } }));
+        ({ ...profile, equipment: { ...tokenEquipment(item), ...changes } }));
       if (current()) {
         const [updated] = await obr.scene.items.getItems([token.id]);
         if (current() && updated) { avatar = updated; render(); }
@@ -252,7 +250,7 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
     const melee = id === "spear" || skill?.uses === "weapon";
     const ranged = id === "ranged" || skill?.uses === "ranged-weapon";
     const requestId = crypto.randomUUID();
-    const facing = type === "cast" ? facingFor(preferences, token) : undefined;
+    const facing = type === "cast" ? facingFor(token) : undefined;
     const expected = {
       requestId, gm: gm.connectionId, target: self.connectionId, tokenId: token.id, facing, openTarget,
       timeout: setTimeout(() => {
@@ -291,15 +289,6 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
     }
     syncClientSkills(obr);
     avatar = token;
-    if (avatar && !avatar.locked && !migrations.has(avatar.id)) {
-      const id = avatar.id;
-      const migration = migrateTokenEquipment(obr, avatar, preferences, () => avatar?.id === id);
-      if (migration) {
-        migrations.add(id);
-        void migration.catch((error) => console.error("Couldn’t migrate token equipment", error))
-          .finally(() => migrations.delete(id));
-      }
-    }
     const revision = ++listRevision;
     clearPending("list");
     if (changed) {
@@ -375,6 +364,6 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
 
   return {
     refresh, cast, hasSkill: (id) => available.includes(id),
-    facingFor: (token) => facingFor(preferences, token),
+    facingFor: (token) => facingFor(token),
   };
 }

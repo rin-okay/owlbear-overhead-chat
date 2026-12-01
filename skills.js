@@ -210,7 +210,7 @@ export function availableSkills(config, tokenId) {
 export function availableSpells(config, tokenId) {
   const spells = config.spellsByToken?.[tokenId];
   if (Array.isArray(spells)) return SPELLS.filter((id) => id !== "sleep" && spells.includes(id));
-  return Array.isArray(config.missileTokens) && config.missileTokens.includes(tokenId) ? ["missile"] : [];
+  return [];
 }
 
 export function tokenTeams(config, tokenId) {

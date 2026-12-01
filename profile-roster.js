@@ -1,5 +1,5 @@
-import { assignPlayerProfile, mergePlayerRoster, parseProfileBackup, playerRosterBackup, playerRosterKey, readPlayerRoster } from "./player-profiles.js?v=3.2.14";
-import { skillConnections } from "./skills.js?v=3.1.0";
+import { assignPlayerProfile, mergePlayerRoster, parseProfileBackup, playerRosterBackup, playerRosterKey, readPlayerRoster } from "./player-profiles.js?v=3.2.15";
+import { skillConnections } from "./skills.js?v=3.2.15";
 
 export function setupPlayerRoster(obr, panel) {
   const saved = panel.querySelector("#saved-player-profile");
@@ -69,9 +69,11 @@ export function setupPlayerRoster(obr, panel) {
     input.value = "";
     if (!file || await obr.player.getRole() !== "GM") return;
     if (file.size > 2 * 1024 * 1024) throw Error("The backup file is larger than 2 MB.");
-    mergePlayerRoster(obr, parseProfileBackup(JSON.parse(await file.text())));
+    const converted = mergePlayerRoster(obr, parseProfileBackup(JSON.parse(await file.text())));
     await load();
-    status.textContent = "Player profiles imported.";
+    status.textContent = converted
+      ? "Profiles copied to this room. Custom skill shortcuts were cleared. Offer the profiles to players to link them."
+      : "Player profiles imported.";
   }));
   obr.party.onChange(() => run(load));
   window.addEventListener("storage", (event) => {
