@@ -1,5 +1,5 @@
 import { preferenceKeys } from "./player-profiles.js?v=3.3.5";
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.3.5";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.3.6";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, SPEECH,

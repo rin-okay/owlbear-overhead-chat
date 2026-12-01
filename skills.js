@@ -185,6 +185,8 @@ export const FACINGS = [
   [180, "left"], [225, "up-left"], [270, "up"], [315, "up-right"],
 ];
 
+export { storageKey as skillsStorageKey };
+
 function storageKey(obr, type) {
   return JSON.stringify(["chat.overhead.skills.v1", obr.room.id, obr.player.id, type]);
 }

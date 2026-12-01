@@ -97,3 +97,28 @@ aside summary { cursor: pointer; }
 
 .editor-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
 #entry-menu:not([hidden]) { display: grid; gap: 4px; }
+
+#backup { display: grid; gap: 12px; }
+.campaign-card {
+  min-width: 0; padding: 15px; background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+}
+.campaign-card fieldset { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 10px 0; }
+.campaign-card legend { margin-bottom: 7px; }
+.campaign-card small, .campaign-note { color: var(--muted); }
+#campaign-review { margin-top: 12px; }
+#campaign-differences { display: grid; gap: 10px; }
+.campaign-diff { min-width: 0; }
+.campaign-diff summary { cursor: pointer; font-weight: 600; }
+.campaign-table { width: 100%; border-collapse: collapse; margin: 6px 0 0; }
+.campaign-table th, .campaign-table td {
+  border-bottom: 1px solid var(--line); padding: 6px 5px; text-align: left; vertical-align: top; overflow-wrap: anywhere;
+}
+.campaign-table th[scope=row] { font-weight: 500; }
+.campaign-table td details { margin-top: 4px; }
+.campaign-table td summary { font-size: .86em; font-weight: 400; }
+.campaign-table ul { margin: 5px 0; padding-left: 19px; }
+#campaign-status:empty { display: none; }
+@media (max-width: 640px) {
+  nav { flex-wrap: wrap; }
+  .campaign-table { font-size: .84em; }
+}

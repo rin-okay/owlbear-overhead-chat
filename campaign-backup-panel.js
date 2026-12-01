@@ -1,0 +1,229 @@
+import { applyChatPlan, captureCampaign, makeRestorePlan, MAX_BACKUP_BYTES, readCampaignBackup, samePreview, SECTIONS } from "./campaign-backup.js?v=3.3.6";
+
+const byId = (id) => document.getElementById(id);
+const checks = (id) => [...byId(id).querySelectorAll("input[type=checkbox]")];
+const selected = (inputs) => inputs.filter(input => input.checked && !input.disabled).map(input => input.value);
+const element = (tag, text) => {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+const motifModule = (sections) => sections.includes("motif")
+  ? import("./motif/configuration-backup.js?v=3.3.6").catch(() => undefined) : undefined;
+
+function download(backup, prefix) {
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+  if (blob.size > MAX_BACKUP_BYTES) throw Error("This backup exceeds 16 MB. Try backing up one extension at a time.");
+  const url = URL.createObjectURL(blob);
+  const link = element("a");
+  link.href = url;
+  link.download = prefix + "-" + backup.createdAt.replaceAll(":", "-").replace(/\.\d+Z$/, "Z") + ".json";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+function savedWhen(fileTime, currentTime) {
+  const date = new Date(fileTime);
+  const milliseconds = Number(new Date(currentTime)) - Number(date);
+  const magnitude = Math.abs(milliseconds);
+  const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "always" });
+  for (const [unit, size] of [["day", 86400000], ["hour", 3600000], ["minute", 60000]]) {
+    if (magnitude >= size) {
+      return date.toLocaleString() + " (" + relative.format(-Math.trunc(milliseconds / size), unit) + " at comparison)";
+    }
+  }
+  return date.toLocaleString() + " (within a minute of comparison)";
+}
+
+function showRows(key, plan) {
+  const section = element("details");
+  section.className = "campaign-diff";
+  section.open = true;
+  section.append(element("summary", SECTIONS[key]));
+  if (plan.error) {
+    section.append(element("p", plan.error));
+    return section;
+  }
+  const table = element("table");
+  table.className = "campaign-table";
+  table.setAttribute("aria-label", SECTIONS[key] + " restore changes");
+  const headings = table.createTHead().insertRow();
+  for (const name of ["Data", "Backup file", "Current", "If restored"]) {
+    const cell = element("th", name);
+    cell.scope = "col";
+    headings.append(cell);
+  }
+  const body = table.createTBody();
+  for (const change of plan.rows) {
+    const row = body.insertRow();
+    const label = element("th", change.label);
+    label.scope = "row";
+    row.append(label, element("td", change.incoming), element("td", change.live));
+    const contents = row.insertCell();
+    if (change.effect) {
+      contents.textContent = change.effect;
+      continue;
+    }
+    const actions = [["Add", change.add], ["Overwrite", change.replace], ["Skip", change.skipped], ["Unchanged", change.unchanged], ["Keep current", change.keep]];
+    const count = (value) => Array.isArray(value) ? value.length : value;
+    contents.append(element("span", actions.filter(([, values]) => count(values))
+      .map(([action, values]) => action + " " + count(values)).join(" · ") || "No changes"));
+    const lists = actions.filter(([, values]) => Array.isArray(values) && values.length);
+    if (!lists.length) continue;
+    const details = element("details");
+    details.append(element("summary", "Show records"));
+    const list = element("ul");
+    for (const [action, values] of lists) for (const value of values) list.append(element("li", action + " " + value));
+    details.append(list);
+    contents.append(details);
+  }
+  section.append(table);
+  return section;
+}
+
+export function setupCampaignBackup(obr, { scene, usable, refreshed, setRestoring }) {
+  const exportInputs = checks("campaign-export-options");
+  const restoreInputs = checks("campaign-restore-options");
+  const exportOptions = byId("campaign-export-options");
+  const restoreOptions = byId("campaign-restore-options");
+  const downloadButton = byId("campaign-download");
+  const choose = byId("campaign-choose");
+  const fileInput = byId("campaign-file");
+  const review = byId("campaign-review");
+  const source = byId("campaign-source");
+  const ageNote = byId("campaign-age-note");
+  const differences = byId("campaign-differences");
+  const checkpoint = byId("campaign-checkpoint");
+  const apply = byId("campaign-apply");
+  const status = byId("campaign-status");
+  let file, reviewed, plans, checkpointData;
+  let busy = false;
+
+  function sync() {
+    exportOptions.disabled = restoreOptions.disabled = choose.disabled = busy;
+    downloadButton.disabled = busy || !selected(exportInputs).length;
+    apply.disabled = busy || !reviewed || !selected(restoreInputs).length;
+    checkpoint.disabled = busy || !checkpointData;
+  }
+
+  async function run(work) {
+    if (busy) return;
+    busy = true;
+    sync();
+    status.textContent = "";
+    try {
+      if (!usable()) throw Error("GM Assign is unavailable. Open the active scene and try again.");
+      await work();
+    } catch (error) { status.textContent = error.message || "The backup operation failed."; }
+    finally { busy = false; setRestoring(false); sync(); }
+  }
+
+  function show(snapshot, sections, motif) {
+    reviewed = snapshot;
+    plans = makeRestorePlan(obr, file, snapshot, motif, sections);
+    checkpointData = Object.keys(snapshot.backup.sections).length ? snapshot.backup : undefined;
+    source.textContent = "Saved " + savedWhen(file.createdAt, snapshot.backup.createdAt) + ". Current state captured " +
+      new Date(snapshot.backup.createdAt).toLocaleString() + ". " +
+      (file.roomId === snapshot.backup.roomId ? "Same room. Check that the destination scene is open." :
+        "Different room. Overhead Chat matches character names. Check the destination scene and Motif trigger coordinates.");
+    ageNote.textContent = "The age is measured from when the file was saved. Individual records may have been edited at different times.";
+    for (const input of restoreInputs) {
+      const plan = plans[input.value];
+      input.disabled = !plan || Boolean(plan.error);
+      if (input.disabled) input.checked = false;
+      byId("campaign-" + input.value + "-available").textContent = !plan ? "(absent from file)" : plan.error ? "(unavailable)" : "";
+    }
+    differences.replaceChildren(...sections.map(key => showRows(key, plans[key])));
+    review.hidden = false;
+  }
+
+  const context = () => {
+    const version = scene();
+    const room = obr.room.id;
+    return () => version === scene() && room === obr.room.id && usable();
+  };
+
+  for (const input of [...exportInputs, ...restoreInputs]) input.addEventListener("change", sync);
+
+  downloadButton.addEventListener("click", () => void run(async () => {
+    const sections = selected(exportInputs);
+    const current = context();
+    const motif = await motifModule(sections);
+    const snapshot = await captureCampaign(obr, sections, motif, current);
+    download(snapshot.backup, "owlbear-backup");
+    status.textContent = "Backup sent to your browser’s downloads.";
+  }));
+
+  choose.addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", () => {
+    const chosen = fileInput.files[0];
+    fileInput.value = "";
+    if (!chosen) return;
+    void run(async () => {
+      const current = context();
+      review.hidden = true;
+      reviewed = checkpointData = undefined;
+      file = await readCampaignBackup(chosen);
+      const sections = Object.keys(SECTIONS).filter(key => Object.hasOwn(file.sections, key));
+      const motif = await motifModule(sections);
+      for (const input of restoreInputs) input.checked = input.value === "chat";
+      show(await captureCampaign(obr, sections, motif, current, { preview: true }), sections, motif);
+      status.textContent = "Restore preview ready. Select the sections you want to apply.";
+    });
+  });
+
+  checkpoint.addEventListener("click", () => {
+    try {
+      download(checkpointData, "owlbear-before-restore");
+      status.textContent = "Pre-restore snapshot sent to your browser’s downloads.";
+    } catch (error) { status.textContent = error.message; }
+  });
+
+  apply.addEventListener("click", () => void run(async () => {
+    const sections = Object.keys(plans);
+    const chosen = selected(restoreInputs);
+    const current = context();
+    const motif = await motifModule(sections);
+    const latest = await captureCampaign(obr, sections, motif, current, { preview: true });
+    if (!samePreview(reviewed, latest)) {
+      show(latest, sections, motif);
+      status.textContent = "Current data changed. Review the updated comparison before restoring.";
+      return;
+    }
+    const freshPlans = makeRestorePlan(obr, file, latest, motif, chosen);
+    const invalid = chosen.find(key => freshPlans[key].error);
+    if (invalid) throw Error(freshPlans[invalid].error);
+    setRestoring(true);
+    status.textContent = "Restoring the selected sections…";
+    const completed = [];
+    let failure;
+    for (const key of chosen) {
+      try {
+        if (!current()) throw Error("The room or scene changed.");
+        if (key === "chat") await applyChatPlan(obr, freshPlans.chat, current);
+        else await motif.applyMotifConfiguration(freshPlans.motif.backup, current, freshPlans.motif.current);
+        completed.push(SECTIONS[key]);
+        restoreInputs.find(input => input.value === key).checked = false;
+      } catch (error) {
+        failure = SECTIONS[key] + " restore failed. " + error.message;
+        break;
+      }
+    }
+    reviewed = undefined;
+    status.textContent = [
+      completed.length ? "Restored " + completed.join(" and ") + "." : "",
+      failure,
+      "Choose the backup file again to preview another restore.",
+    ].filter(Boolean).join(" ");
+    if (chosen.includes("chat")) await refreshed().catch(console.error);
+  }));
+  obr.scene.onReadyChange(() => {
+    if (!reviewed) return;
+    reviewed = undefined;
+    sync();
+    status.textContent = "The scene changed. Choose the backup file again for a new preview.";
+  });
+  sync();
+}

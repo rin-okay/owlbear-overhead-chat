@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=3.3.5">
-  <script type="module" src="./assignment.js?v=3.3.5"></script>
+  <link rel="stylesheet" href="./assignment.css?v=3.3.6">
+  <script type="module" src="./assignment.js?v=3.3.6"></script>
 </head>
 <body>
 <main>
@@ -27,6 +27,7 @@
       <button type="button" aria-pressed="false" aria-controls="stats">Stats</button>
       <button type="button" aria-pressed="false" aria-controls="create">Create</button>
       <button type="button" aria-pressed="false" aria-controls="players">Players</button>
+      <button type="button" aria-pressed="false" aria-controls="backup">Backup</button>
     </nav>
     <section id="skills" class="skills" aria-label="Skills">
       <div class="library">
@@ -158,6 +159,38 @@
         </div>
       </div>
       <p id="player-profile-status" role="status"></p>
+    </section>
+    <section id="backup" aria-label="Backup and restore" hidden>
+      <div class="campaign-card">
+        <h2>Download a local backup</h2>
+        <fieldset id="campaign-export-options">
+          <legend>Include in backup</legend>
+          <label class="check"><input type="checkbox" value="chat" checked> Overhead Chat</label>
+          <label class="check"><input type="checkbox" value="motif"> Motif</label>
+        </fieldset>
+        <p class="campaign-note">Covers the current room and open scene. Character art and Motif audio are saved as links.</p>
+        <div class="form-actions"><button type="button" id="campaign-download">Download backup</button></div>
+      </div>
+      <div class="campaign-card">
+        <h2>Restore from a local backup</h2>
+        <button type="button" id="campaign-choose">Choose backup file</button>
+        <input type="file" id="campaign-file" accept=".json,application/json" hidden>
+        <div id="campaign-review" hidden>
+          <p id="campaign-source"></p>
+          <p id="campaign-age-note" class="campaign-note"></p>
+          <fieldset id="campaign-restore-options">
+            <legend>Restore from this file</legend>
+            <label class="check"><input type="checkbox" value="chat"> Overhead Chat <small id="campaign-chat-available"></small></label>
+            <label class="check"><input type="checkbox" value="motif"> Motif <small id="campaign-motif-available"></small></label>
+          </fieldset>
+          <div id="campaign-differences"></div>
+          <div class="form-actions">
+            <button type="button" id="campaign-checkpoint">Download pre-restore snapshot</button>
+            <button type="button" id="campaign-apply">Restore selected</button>
+          </div>
+        </div>
+      </div>
+      <p id="campaign-status" role="status" aria-live="polite"></p>
     </section>
     <footer id="token-backup" class="backup-footer" hidden>
       <details class="backup-menu">

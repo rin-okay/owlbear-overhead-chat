@@ -170,9 +170,10 @@ export function deletePlayerProfile(obr, id) {
   return true;
 }
 
-export function mergePlayerRoster(obr, backup) {
-  const merged = new Map(readPlayerRoster(obr).map((profile) => [profile.id, profile]));
+export function planPlayerRosterMerge(obr, backup, current = readPlayerRoster(obr)) {
+  const merged = new Map(current.map((profile) => [profile.id, profile]));
   const converted = backup.roomId !== obr.room.id;
+  const changes = [];
   for (const profile of backup.profiles) {
     let next = profile;
     if (converted) {
@@ -186,9 +187,18 @@ export function mergePlayerRoster(obr, backup) {
       next = { ...profile, id: existing?.id ?? crypto.randomUUID(), users: existing?.users ?? [], settings,
         source: { roomId: backup.roomId, id: profile.id } };
     }
-    if (!merged.has(next.id) || merged.get(next.id).updatedAt < next.updatedAt) merged.set(next.id, next);
+    const previous = merged.get(next.id);
+    const action = !previous ? "add" : previous.updatedAt < next.updatedAt ? "replace" : "keep";
+    if (action !== "keep") merged.set(next.id, next);
+    changes.push({ profile, previous, action });
   }
-  writeRoster(obr, [...merged.values()].sort((a, b) => b.updatedAt - a.updatedAt));
+  if (merged.size > 250) throw Error("The player roster is full.");
+  return { profiles: [...merged.values()].sort((a, b) => b.updatedAt - a.updatedAt), changes, converted };
+}
+
+export function mergePlayerRoster(obr, backup) {
+  const { profiles, converted } = planPlayerRosterMerge(obr, backup);
+  writeRoster(obr, profiles);
   return converted;
 }
 

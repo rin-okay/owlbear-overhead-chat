@@ -1,8 +1,9 @@
-import { setupPlayerRoster } from "./profile-roster.js?v=3.3.5";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.3.6";
+import { setupPlayerRoster } from "./profile-roster.js?v=3.3.6";
 import OBR from "./obr.js";
 import { CATALOG_BACKUP, TOKEN_BACKUP, catalogSnapshot, importCatalog, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.2.15";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.2.15";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.3.5";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.3.6";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.1.0";
 import { weaponDefinition } from "./melee-damage.js?v=3.2.15";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
@@ -96,7 +97,7 @@ function restoreForm(form, values, onSelect, updateInputs = false) {
 }
 
 function initialize(obr) {
-  setupPlayerRoster(obr, byId("players"));
+  const refreshPlayerRoster = setupPlayerRoster(obr, byId("players"));
   const token = byId("token");
   const params = new URLSearchParams(location.search);
   const tokenInput = params.get("token");
@@ -121,6 +122,7 @@ function initialize(obr) {
   let tokens = new Map();
   let allowed = false;
   let saving = false;
+  let restoringBackup = false;
   let editing;
   let editingSpell;
   let templateEntry;
@@ -137,7 +139,18 @@ function initialize(obr) {
 
   const statsForm = byId("stats").querySelector("form");
   const showStats = setupStatsEditor(obr, statsForm, { gm: true });
+  setupCampaignBackup(obr, {
+    scene: () => scene,
+    usable: () => allowed && !saving,
+    refreshed: () => Promise.all([refresh(), refreshPlayerRoster()]),
+    setRestoring(active) {
+      restoringBackup = active;
+      for (const tab of views) tab.disabled = active;
+      byId("close").disabled = active;
+    },
+  });
   const close = () => {
+    if (restoringBackup) return;
     remember();
     void obr.modal.close(ASSIGNMENT_MODAL).catch(console.error);
   };
@@ -165,6 +178,8 @@ function initialize(obr) {
       byId(tab.getAttribute("aria-controls")).hidden = !active;
     }
     if (name === "skills") results.scrollTop = resultsScroll;
+    byId("catalog-backup").hidden = name === "backup";
+    byId("token-backup").hidden = name === "backup" || !allowed || !token.value;
     closeMenu();
   };
   for (const tab of views) tab.addEventListener("click", () => {
@@ -205,7 +220,7 @@ function initialize(obr) {
     byId("save-definition").disabled = byId("save-spell-sounds").disabled = saving || !allowed;
     showStats(tokens.get(token.value), allowed);
     for (const input of customize.elements) input.disabled = saving || !allowed;
-    byId("token-backup").hidden = !allowed || !token.value;
+    byId("token-backup").hidden = activeView === "backup" || !allowed || !token.value;
     const storage = byId("assignment-storage");
     if (storage) {
       const selected = tokens.get(token.value);
@@ -534,7 +549,7 @@ function initialize(obr) {
   });
 
   async function save(change, { tokenRequired = false, restoredToken, after, message = "Saved." } = {}) {
-    if (saving || !allowed) return;
+    if (saving || restoringBackup || !allowed) return;
     const id = token.value;
     const version = scene;
     const current = () => scene === version && allowed && token.value === id;
