@@ -1,18 +1,18 @@
-import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=3.6.2";
+import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=3.6.3";
 import { setupChronicleImport } from "./chronicle-panel.js?v=3.6.0";
 import { gmScene } from "./gm-actions.js?v=3.6.0";
-import { setupHostingPanel } from "./hosting-panel.js?v=3.6.2";
+import { setupHostingPanel } from "./hosting-panel.js?v=3.6.3";
 import { callHost } from "./hosting-rpc.js?v=3.6.0";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
 import { setupTokenLoadout } from "./gm-token-loadout.js?v=3.6.0";
 import { catalogEntries, grantedIds, updateGrant } from "./gm-combat.js?v=3.6.0";
 import { setupCharacterAssignment } from "./character-assignment.js?v=3.6.0";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.6.2";
-import { setupPlayerRoster } from "./profile-roster.js?v=3.6.2";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.6.3";
+import { setupPlayerRoster } from "./profile-roster.js?v=3.6.3";
 import OBR from "./obr.js";
 import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.6.0";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.6.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.6.2";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.6.3";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.6.0";
 import { weaponDefinition } from "./melee-damage.js?v=3.6.0";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
@@ -87,6 +87,7 @@ function initialize(obr) {
   const customize = byId("customize");
   const editor = byId("definition");
   const spellEditor = byId("spell-sounds");
+  const editSpellPane = byId("spell-editor");
   const fields = editor.elements;
   const feedback = byId("feedback");
   const menu = byId("entry-menu");
@@ -94,6 +95,7 @@ function initialize(obr) {
   const template = byId("create-template");
   const views = [...document.querySelectorAll("nav button")];
   const tokenTabs = [...byId("token-views").querySelectorAll("button")];
+  const createTabs = [...byId("create-views").querySelectorAll("button")];
   const teams = byId("teams");
   let config = {};
   let tokens = new Map();
@@ -108,6 +110,7 @@ function initialize(obr) {
   let templateEntry;
   let editorBaseline;
   let activeView = "token-panel";
+  let activeCreatePane = "create-attack";
   let activeTokenPane = "skills";
   let activePane = "definition-stats";
   let resultsScroll = 0;
@@ -186,6 +189,16 @@ function initialize(obr) {
   }
   for (const tab of tokenTabs) tab.addEventListener("click", () => showTokenPane(tab.getAttribute("aria-controls")));
 
+  function showCreatePane(name) {
+    activeCreatePane = name;
+    for (const tab of createTabs) {
+      const id = tab.getAttribute("aria-controls");
+      tab.setAttribute("aria-pressed", String(id === name));
+      byId(id).hidden = id !== name;
+    }
+  }
+  for (const tab of createTabs) tab.addEventListener("click", () => showCreatePane(tab.getAttribute("aria-controls")));
+
   const showView = (name) => {
     if (activeView === "token-panel" && activeTokenPane === "skills") resultsScroll = results.scrollTop;
     activeView = name;
@@ -199,7 +212,7 @@ function initialize(obr) {
   };
   for (const tab of views) tab.addEventListener("click", () => {
     const view = tab.getAttribute("aria-controls");
-    if (view === "create" && editingSpell) startDefinition();
+    if (view === "create" && activeCreatePane === "create-attack" && editingSpell) startDefinition();
     showView(view);
   });
 
@@ -225,7 +238,7 @@ function initialize(obr) {
   }));
   function render() {
     chronicle.render();
-    showGMConditions(tokens.get(token.value), allowed && !saving);
+    gmConditions.render(tokens.get(token.value), allowed && !saving);
     showConditions(tokens.get(token.value));
     token.disabled = !allowed || saving;
     characters.render(tokens.get(token.value), allowed && !saving);
@@ -429,7 +442,8 @@ function initialize(obr) {
     templateEntry = fromTemplate ? entry : undefined;
     editingSpell = undefined;
     editor.hidden = false;
-    spellEditor.hidden = true;
+    editSpellPane.hidden = true;
+    gmConditions.showSpell();
     editor.reset();
     selectEditorPane("definition-stats");
     const definition = entry && (isWeapon(entry.kind) ? weaponDefinition(config, entry.kind, entry.id) : config.catalog?.[entry.id]);
@@ -465,7 +479,8 @@ function initialize(obr) {
       editingSpell = entry;
       editing = templateEntry = undefined;
       editor.hidden = true;
-      spellEditor.hidden = false;
+      editSpellPane.hidden = false;
+      gmConditions.showSpell(entry.id);
       const saved = config.spellSounds?.[entry.id];
       for (const key of ["castSound", "hitSound", "missSound", "loopSound"]) soundChoices(spellEditor.elements[key], saved?.[key]);
       spellEditor.elements.castDelay.value = saved?.castDelay ?? 0;
@@ -473,13 +488,15 @@ function initialize(obr) {
       const area = areaSound(SKILLS[entry.id]);
       byId("spell-miss-label").textContent = area ? "AoE" : "On miss";
       byId("spell-miss-delay-label").textContent = area ? "AoE delay after burst (ms)" : "On miss delay after impact (ms)";
-      byId("spell-sound-title").textContent = "Edit " + entry.name + " sounds";
+      byId("spell-sound-title").textContent = "Edit " + entry.name;
       editorBaseline = formValues(spellEditor);
+      showCreatePane("create-attack");
       showView("create");
       if (focus) spellEditor.elements.castSound.focus();
       return;
     }
     startDefinition(entry);
+    showCreatePane("create-attack");
     showView("create");
     if (focus) fields.name.focus();
   }
@@ -503,6 +520,7 @@ function initialize(obr) {
     const entry = menuEntry?.entry;
     if (!isWeapon(entry?.kind)) return;
     startDefinition(entry, true);
+    showCreatePane("create-attack");
     showView("create");
     fields.name.focus();
     fields.name.select();
@@ -644,8 +662,8 @@ function initialize(obr) {
   }
 
   const showConditions = setupConditionControls(obr, document.querySelector("[data-condition-controls]"));
-  const showGMConditions = setupGMConditionPanel(obr, {
-    onCreate: () => showView("create-effect"),
+  const gmConditions = setupGMConditionPanel(obr, {
+    onCreate: () => { showCreatePane("create-effect"); showView("create"); },
     current: () => {
       const version = scene;
       return () => allowed && version === scene;
@@ -705,6 +723,7 @@ function initialize(obr) {
       token: token.value,
       view: activeView,
       tokenPane: activeTokenPane,
+      createPane: activeCreatePane,
       pane: activePane,
       search: search.value,
       filter: filters.find((input) => input.checked)?.value,
@@ -761,7 +780,9 @@ function initialize(obr) {
     }
     const requestedPane = state.view === "stats" ? "stats" : state.tokenPane;
     const previousPane = tokenTabs.some((tab) => tab.getAttribute("aria-controls") === requestedPane) ? requestedPane : "skills";
-    const view = ["skills", "stats"].includes(state.view) ? "token-panel" : state.view;
+    const view = state.view === "create-effect" ? "create"
+      : ["skills", "stats"].includes(state.view) ? "token-panel" : state.view;
+    showCreatePane(state.view === "create-effect" || state.createPane === "create-effect" ? "create-effect" : "create-attack");
     if (views.some((tab) => tab.getAttribute("aria-controls") === view)) showView(view);
     showTokenPane(previousPane);
     resultsScroll = Number.isFinite(state.resultsScroll) ? state.resultsScroll : 0;
@@ -865,7 +886,7 @@ function initialize(obr) {
       if (JSON.stringify(config) !== before) render();
       else {
         showStats(tokens.get(token.value), allowed);
-        showGMConditions(tokens.get(token.value), allowed && !saving);
+        gmConditions.render(tokens.get(token.value), allowed && !saving);
         showConditions(tokens.get(token.value));
         characters.render(tokens.get(token.value), allowed && !saving);
         const storage = byId("assignment-storage");

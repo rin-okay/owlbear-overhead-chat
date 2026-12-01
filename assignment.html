@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=3.6.2">
-  <script type="module" src="./assignment.js?v=3.6.2"></script>
+  <link rel="stylesheet" href="./assignment.css?v=3.6.3">
+  <script type="module" src="./assignment.js?v=3.6.3"></script>
 </head>
 <body>
 <main>
@@ -18,7 +18,6 @@
     <nav aria-label="Assignment views">
       <button type="button" aria-pressed="true" aria-controls="token-panel">Token</button>
       <button type="button" aria-pressed="false" aria-controls="create">Create</button>
-      <button type="button" aria-pressed="false" aria-controls="create-effect">Create effect</button>
       <button type="button" aria-pressed="false" aria-controls="players">Players</button>
       <button type="button" aria-pressed="false" aria-controls="backup">Data</button>
     </nav>
@@ -126,107 +125,115 @@
         </section>
       </section>
     </section>
-    <section id="create-effect" aria-label="Create buffs and debuffs" hidden>
-      <form id="effect-spell-binding" class="assignment-card">
-        <h2>Effects applied by spells</h2>
-        <div class="editor">
-          <label>Spell <select name="spell"></select></label>
-          <label>Applies <select name="condition"></select></label>
-          <label>Recipient <select name="target"><option value="caster">Caster</option><option value="hit">Tokens hit</option></select></label>
-        </div>
-        <div class="form-actions"><button type="submit">Save spell link</button></div>
-      </form>
-      <form id="effect-definition" class="assignment-card">
-        <div class="editor-heading"><h2>Create a buff or debuff</h2><button type="button" id="new-condition">New effect</button></div>
-        <fieldset class="effect-editor-fields" disabled>
-          <div class="editor">
-            <label>Name <input name="name" maxlength="60" required></label>
-            <label>Type <select name="kind"><option value="buff">Buff</option><option value="debuff">Debuff</option></select></label>
-            <label>Duration <input name="duration" type="number" min="1" max="999" step="1" required></label>
-            <label>Loop animation <select name="marker"></select></label>
+    <section id="create" aria-label="Create" hidden>
+      <div class="editor-tabs" id="create-views" role="group" aria-label="Create options">
+        <button type="button" aria-controls="create-attack" aria-pressed="true">Attack</button>
+        <button type="button" aria-controls="create-effect" aria-pressed="false">Effect</button>
+      </div>
+      <section id="create-attack" aria-label="Create or edit attacks and abilities">
+        <form id="definition">
+          <div class="editor-heading"><h2 id="editor-title">Create a definition</h2><button type="button" id="new-definition">New definition</button></div>
+          <div class="editor-tabs" role="group" aria-label="Definition editor">
+            <button type="button" aria-controls="definition-stats" aria-pressed="true">Stats</button>
+            <button type="button" aria-controls="definition-effects" aria-pressed="false">Animation + sound</button>
           </div>
-          <fieldset class="condition-effects">
-            <legend>Effect applies to</legend>
-            <div class="condition-checks">
-              <label class="check"><input type="checkbox" name="has-attack" aria-controls="effect-attack-options"> Attack rolls</label>
-              <label class="check"><input type="checkbox" name="has-damage" aria-controls="effect-damage-options"> Damage rolls</label>
-              <label class="check"><input type="checkbox" name="has-saves" aria-controls="effect-save-options"> Saving throws</label>
+          <section id="definition-stats" aria-label="Stats">
+            <div class="editor">
+              <label>Type <select name="kind" id="definition-kind"><option value="weapon">Weapon</option><option value="ranged-weapon">Ranged weapon</option><option value="skill">Skill</option><option value="ability">Special ability</option></select></label>
+              <label>Name <input name="name" required maxlength="80"></label>
+              <label>Damage dice <input name="dice" placeholder="1d8" maxlength="8"></label>
+              <label id="damage-type">Damage type <select name="damageType"></select></label>
             </div>
-            <div class="condition-adjustments">
-              <div id="effect-damage-trigger" class="condition-damage-trigger">
-                <label>Damage applies to <select name="scope"></select></label>
-                <label class="check"><input type="checkbox" name="consume"> End after the first qualifying damaging hit</label>
+            <fieldset id="weapon-fields" class="editor" aria-label="Weapon settings">
+              <label>Ability modifier <select name="modifier"></select></label>
+              <label>Bonus damage <input name="damageBonus" type="number" min="-99" max="99" value="0" required></label>
+              <label>Bonus to hit <input name="hitBonus" type="number" min="-99" max="99" value="0" required><small>Saved for future attack rolls.</small></label>
+            </fieldset>
+            <fieldset id="skill-fields" class="editor" aria-label="Skill settings" hidden>
+              <label>Attack used <select name="uses"><option value="none">Standalone</option><option value="weapon">Current melee weapon</option><option value="ranged-weapon">Current ranged weapon</option></select></label>
+              <label>Saving throw <select name="saveAbility"><option value="">None</option></select></label>
+              <label id="cast-range">Range (cells) <input name="range" type="number" min="1" max="120" value="6"></label>
+              <p id="additional-damage" hidden>Bonus dice use the equipped weapon’s damage type.</p>
+            </fieldset>
+          </section>
+          <section id="definition-effects" aria-label="Animation and sound" hidden>
+            <fieldset id="weapon-effects" class="editor" aria-label="Weapon animation and sounds">
+              <label>Animation <select name="animation"></select></label>
+              <label>Damage marker delay (%) <input name="hitDelay" type="number" min="0" max="100" step="1" value="45" required></label>
+              <label>Swing sound effect <select name="swingSound"></select></label>
+              <label>Swing sound delay (%) <input name="swingDelay" type="number" min="0" max="100" step="1" value="45" required></label>
+              <label>On hit <select name="hitSound"></select></label>
+              <label>On miss <select name="missSound"></select></label>
+              <label>On miss delay (%) <input name="missDelay" type="number" min="0" max="100" step="1" value="45" required></label>
+            </fieldset>
+            <fieldset id="skill-effects" class="editor" aria-label="Skill sounds" hidden>
+              <label>Cast sound effect <select name="castSound"></select></label>
+              <label>Cast sound delay (ms) <input name="castDelay" type="number" min="0" max="10000" value="0" required></label>
+              <label>On hit <select name="skillHitSound"></select></label>
+              <label>On miss <select name="skillMissSound"></select></label>
+              <label>On miss delay after impact (ms) <input name="skillMissDelay" type="number" min="0" max="10000" value="0" required></label>
+            </fieldset>
+            <p id="weapon-timing-help">0% is the start of the animation. 100% is the end.</p>
+          </section>
+          <div class="form-actions"><button id="save-definition" type="submit">Save</button></div>
+        </form>
+        <section id="spell-editor" aria-label="Edit spell" hidden>
+          <form id="spell-sounds">
+            <div class="editor-heading"><h2 id="spell-sound-title"></h2><button type="button" id="back-to-skills">Back to skills</button></div>
+            <h3>Animation + sound</h3>
+            <fieldset class="editor" aria-label="Animation and sound">
+              <label>Cast sound effect <select name="castSound"></select></label>
+              <label>Cast sound delay (ms) <input name="castDelay" type="number" min="0" max="10000" value="0" required></label>
+              <label>On hit <select name="hitSound"></select></label>
+              <label><span id="spell-miss-label">On miss</span><select name="missSound"></select></label>
+              <label><span id="spell-miss-delay-label">On miss delay after impact (ms)</span><input name="missDelay" type="number" min="0" max="10000" value="0" required></label>
+              <label>Loop sound effect <select name="loopSound"></select></label>
+            </fieldset>
+            <div class="form-actions"><button id="save-spell-sounds" type="submit">Save</button></div>
+          </form>
+          <form id="effect-spell-binding" class="assignment-card" hidden>
+            <h3>Applied effect</h3>
+            <div class="editor">
+              <label>Effect <select name="condition"></select></label>
+              <label>Recipient <select name="target"><option value="caster">Caster</option><option value="hit">Tokens hit</option></select></label>
+            </div>
+            <div class="form-actions"><button type="submit">Save effect link</button></div>
+          </form>
+        </section>
+      </section>
+      <section id="create-effect" aria-label="Create buffs and debuffs" hidden>
+        <form id="effect-definition" class="assignment-card">
+          <div class="editor-heading"><h2>Create a buff or debuff</h2><button type="button" id="new-condition">New effect</button></div>
+          <fieldset class="effect-editor-fields" disabled>
+            <div class="editor">
+              <label>Name <input name="name" maxlength="60" required></label>
+              <label>Type <select name="kind"><option value="buff">Buff</option><option value="debuff">Debuff</option></select></label>
+              <label>Duration <input name="duration" type="number" min="1" max="999" step="1" required></label>
+              <label>Loop animation <select name="marker"></select></label>
+            </div>
+            <fieldset class="condition-effects">
+              <legend>Effect applies to</legend>
+              <div class="condition-checks">
+                <label class="check"><input type="checkbox" name="has-attack" aria-controls="effect-attack-options"> Attack rolls</label>
+                <label class="check"><input type="checkbox" name="has-damage" aria-controls="effect-damage-options"> Damage rolls</label>
+                <label class="check"><input type="checkbox" name="has-saves" aria-controls="effect-save-options"> Saving throws</label>
               </div>
-            </div>
+              <div class="condition-adjustments">
+                <div id="effect-damage-trigger" class="condition-damage-trigger">
+                  <label>Damage applies to <select name="scope"></select></label>
+                  <label class="check"><input type="checkbox" name="consume"> End after the first qualifying damaging hit</label>
+                </div>
+              </div>
+            </fieldset>
+            <div class="form-actions"><button type="submit">Save effect</button></div>
           </fieldset>
-          <div class="form-actions"><button type="submit">Save effect</button></div>
-        </fieldset>
-      </form>
+        </form>
+      </section>
     </section>
     <div id="condition-menu" class="assignment-menu" popover="auto" aria-label="Effect actions">
       <button type="button" data-edit-effect>Edit</button>
       <button type="button" data-copy-effect>Create from</button>
     </div>
-    <section id="create" aria-label="Create or edit attacks and abilities" hidden>
-      <form id="definition">
-        <div class="editor-heading"><h2 id="editor-title">Create a definition</h2><button type="button" id="new-definition">New definition</button></div>
-        <div class="editor-tabs" role="group" aria-label="Definition editor">
-          <button type="button" aria-controls="definition-stats" aria-pressed="true">Stats</button>
-          <button type="button" aria-controls="definition-effects" aria-pressed="false">Animation + sound</button>
-        </div>
-        <section id="definition-stats" aria-label="Stats">
-          <div class="editor">
-            <label>Type <select name="kind" id="definition-kind"><option value="weapon">Weapon</option><option value="ranged-weapon">Ranged weapon</option><option value="skill">Skill</option><option value="ability">Special ability</option></select></label>
-            <label>Name <input name="name" required maxlength="80"></label>
-            <label>Damage dice <input name="dice" placeholder="1d8" maxlength="8"></label>
-            <label id="damage-type">Damage type <select name="damageType"></select></label>
-          </div>
-          <fieldset id="weapon-fields" class="editor" aria-label="Weapon settings">
-            <label>Ability modifier <select name="modifier"></select></label>
-            <label>Bonus damage <input name="damageBonus" type="number" min="-99" max="99" value="0" required></label>
-            <label>Bonus to hit <input name="hitBonus" type="number" min="-99" max="99" value="0" required><small>Saved for future attack rolls.</small></label>
-          </fieldset>
-          <fieldset id="skill-fields" class="editor" aria-label="Skill settings" hidden>
-            <label>Attack used <select name="uses"><option value="none">Standalone</option><option value="weapon">Current melee weapon</option><option value="ranged-weapon">Current ranged weapon</option></select></label>
-            <label>Saving throw <select name="saveAbility"><option value="">None</option></select></label>
-            <label id="cast-range">Range (cells) <input name="range" type="number" min="1" max="120" value="6"></label>
-            <p id="additional-damage" hidden>Bonus dice use the equipped weapon’s damage type.</p>
-          </fieldset>
-        </section>
-        <section id="definition-effects" aria-label="Animation and sound" hidden>
-          <fieldset id="weapon-effects" class="editor" aria-label="Weapon animation and sounds">
-            <label>Animation <select name="animation"></select></label>
-            <label>Damage marker delay (%) <input name="hitDelay" type="number" min="0" max="100" step="1" value="45" required></label>
-            <label>Swing sound effect <select name="swingSound"></select></label>
-            <label>Swing sound delay (%) <input name="swingDelay" type="number" min="0" max="100" step="1" value="45" required></label>
-            <label>On hit <select name="hitSound"></select></label>
-            <label>On miss <select name="missSound"></select></label>
-            <label>On miss delay (%) <input name="missDelay" type="number" min="0" max="100" step="1" value="45" required></label>
-          </fieldset>
-          <fieldset id="skill-effects" class="editor" aria-label="Skill sounds" hidden>
-            <label>Cast sound effect <select name="castSound"></select></label>
-            <label>Cast sound delay (ms) <input name="castDelay" type="number" min="0" max="10000" value="0" required></label>
-            <label>On hit <select name="skillHitSound"></select></label>
-            <label>On miss <select name="skillMissSound"></select></label>
-            <label>On miss delay after impact (ms) <input name="skillMissDelay" type="number" min="0" max="10000" value="0" required></label>
-          </fieldset>
-          <p id="weapon-timing-help">0% is the start of the animation. 100% is the end.</p>
-        </section>
-        <div class="form-actions"><button id="save-definition" type="submit">Save</button></div>
-      </form>
-      <form id="spell-sounds" hidden>
-        <div class="editor-heading"><h2 id="spell-sound-title"></h2><button type="button" id="back-to-skills">Back to skills</button></div>
-        <fieldset class="editor" aria-label="Motif sounds">
-          <label>Cast sound effect <select name="castSound"></select></label>
-          <label>Cast sound delay (ms) <input name="castDelay" type="number" min="0" max="10000" value="0" required></label>
-          <label>On hit <select name="hitSound"></select></label>
-          <label><span id="spell-miss-label">On miss</span><select name="missSound"></select></label>
-          <label><span id="spell-miss-delay-label">On miss delay after impact (ms)</span><input name="missDelay" type="number" min="0" max="10000" value="0" required></label>
-          <label>Loop sound effect <select name="loopSound"></select></label>
-        </fieldset>
-        <div class="form-actions"><button id="save-spell-sounds" type="submit">Save</button></div>
-      </form>
-    </section>
     <section id="players" aria-label="Players" hidden>
       <section class="assignment-card" id="host-profile-controls" aria-labelledby="player-profiles-heading">
         <div class="assignment-card-heading">

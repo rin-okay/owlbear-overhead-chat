@@ -256,12 +256,10 @@ export function setupGMConditionPanel(obr, { onCreate, current, report }) {
   const options = document.querySelector("#condition-options");
   const editor = document.querySelector("#effect-definition");
   const bindings = document.querySelector("#effect-spell-binding");
-  const spell = bindings.elements.namedItem("spell");
   const assigned = bindings.elements.namedItem("condition");
   const recipients = bindings.elements.namedItem("target");
   const recipientLabel = recipients.closest("label");
-  spell.append(...SPELLS.filter(id => id !== "sleep").map(id => new Option(capitalize(SKILLS[id].name), id)));
-  spell.value = "bless";
+  let spell;
   const menu = document.querySelector("#condition-menu");
   const adjustments = setupEffectAdjustments(editor);
   const editorFields = editor.querySelector(".effect-editor-fields");
@@ -342,12 +340,12 @@ export function setupGMConditionPanel(obr, { onCreate, current, report }) {
       report(value.name + " saved.");
     });
   };
-  spell.onchange = showBinding;
   bindings.onsubmit = event => {
     event.preventDefault();
     void change(async () => {
       const id = assigned.value;
-      const spellId = spell.value;
+      const spellId = spell;
+      if (!spellId) return;
       await saveSpellCondition(obr, spellId, id, spellId === "bless" ? "bless" : recipients.value, current());
       report(id ? capitalize(SKILLS[spellId].name) + " now applies " + catalog[id].name + "."
         : "Effect link removed from " + SKILLS[spellId].name + ".");
@@ -355,14 +353,16 @@ export function setupGMConditionPanel(obr, { onCreate, current, report }) {
   };
 
   function showBinding() {
-    const link = linkedSpellCondition(metadata, spell.value, catalog);
-    const bless = spell.value === "bless";
+    bindings.hidden = !spell;
+    if (!spell) return;
+    const link = linkedSpellCondition(metadata, spell, catalog);
+    const bless = spell === "bless";
     assigned.replaceChildren(...(bless ? [] : [new Option("No effect", "")]),
       ...Object.entries(catalog).map(([id, def]) => new Option(def.name, id)));
     assigned.value = link?.id ?? "";
     recipients.value = link?.target === "hit" ? "hit" : "caster";
     const hitOption = recipients.querySelector('[value="hit"]');
-    const skill = SKILLS[spell.value];
+    const skill = SKILLS[spell];
     hitOption.disabled = !skill || !(skill.range || skill.cone || skill.meleeReach) || skill.location === "teleport";
     if (hitOption.disabled) recipients.value = "caster";
     recipientLabel.hidden = bless;
@@ -430,11 +430,17 @@ export function setupGMConditionPanel(obr, { onCreate, current, report }) {
   fill();
   obr.room.onMetadataChange(readRoom);
   void obr.room.getMetadata().then(readRoom).catch(error => report(error.message));
-  return (next, usable) => {
-    if (next?.id !== token?.id || !usable && enabled) sideId = undefined;
-    token = next;
-    enabled = usable;
-    if (!sideId) options.hidden = true;
-    refresh();
+  return {
+    render(next, usable) {
+      if (next?.id !== token?.id || !usable && enabled) sideId = undefined;
+      token = next;
+      enabled = usable;
+      if (!sideId) options.hidden = true;
+      refresh();
+    },
+    showSpell(id) {
+      spell = id !== "sleep" && SPELLS.includes(id) ? id : undefined;
+      showBinding();
+    },
   };
 }
