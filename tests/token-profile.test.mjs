@@ -60,13 +60,61 @@ globalThis.profileTestOBR.player.getRole = () => playerSdk.player.getRole();
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (specifier === "./obr.js") {
-      return { url: "data:text/javascript,export default globalThis.profileTestOBR", shortCircuit: true };
+      return { url: "data:text/javascript,export default globalThis.profileTestOBR; export function buildImage() {}", shortCircuit: true };
     }
     return next(specifier, context);
   },
 });
 const { savedQuickbarSlots, saveQuickbarSlot } = await import("../session.js");
+const { setupAvatarPanel } = await import("../avatar-panel.js");
 hooks.deregister();
+
+test("the avatar panel refreshes the quickbar when the assigned token changes", (t) => {
+  class Element {
+    children = [];
+    textContent = "";
+
+    addEventListener() {}
+    setAttribute() {}
+    append(...children) { this.children.push(...children); }
+    add(child) { this.append(child); }
+    replaceChildren(...children) { this.children = children; }
+  }
+  const slots = new Element();
+  const status = new Element();
+  const change = new Element();
+  const talk = new Element();
+  const controls = new Map(["#avatar-scene-art", "#avatar-art-source", "#avatar-art-use",
+    "#avatar-art-cancel"].map((key) => [key, new Element()]));
+  controls.set("#avatar-art-slots", slots);
+  controls.set("[role=status]", status);
+  change.querySelector = (selector) => controls.get(selector) ?? null;
+  talk.querySelector = () => new Element();
+  const panel = new Map([["#avatar-slots", new Element()], ["#avatar-talk-panel", talk],
+    ["#avatar-change-panel", change], ["#avatar-talk", new Element()], ["#avatar-change", new Element()]]);
+  const oldDocument = globalThis.document;
+  const oldOption = globalThis.Option;
+  globalThis.document = { createElement: () => new Element() };
+  globalThis.Option = class { constructor(text, value) { this.text = text; this.value = value; } };
+  t.after(() => { globalThis.document = oldDocument; globalThis.Option = oldOption; });
+
+  const first = token("first", { metadata: { [TOKEN_PROFILE]: { quickbar: [
+    { kind: "emote", emote: { id: "heart" } },
+  ] } } });
+  const second = token("second");
+  const { setQuickbarToken } = setupAvatarPanel({ querySelector: (selector) => panel.get(selector) ?? null });
+  const [, type, , emote] = slots.children[0].children;
+  assert.equal(type.disabled, true);
+  setQuickbarToken(first);
+  assert.equal(type.disabled, false);
+  assert.equal(type.value, "emote");
+  assert.equal(emote.value, "heart");
+  setQuickbarToken(second);
+  assert.equal(type.value, "");
+  setQuickbarToken(null);
+  assert.equal(type.disabled, true);
+  assert.match(status.textContent, /Choose an avatar/);
+});
 
 test("token configuration is authoritative and browser-only grants are ignored", async () => {
   const a = token("a");

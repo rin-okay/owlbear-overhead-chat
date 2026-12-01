@@ -13,10 +13,10 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupDiscordPanel } from "./discord-panel.js?v=3.2.3";
-import { damageNotation, openCombatLog, saveNotation, toggleCombatLog } from "./combat-log.js?v=3.2.15";
+import { damageNotation, openCombatLog, saveNotation, toggleCombatLog } from "./combat-log.js?v=3.2.16";
 import { aimsAtLocation, artworkFacingAngle, MAX_CAST_LEVEL, SKILLS, turnToHeading } from "./skills.js?v=3.2.15";
 import { ABILITIES, readTokenStats } from "./stats.js?v=3.1.0";
-import { setupAvatarPanel } from "./avatar-panel.js?v=3.2.15";
+import { setupAvatarPanel } from "./avatar-panel.js?v=3.2.16";
 import { setupSkillPanel } from "./skill-panel.js?v=3.2.15";
 import { setupStatsEditor } from "./stats-panel.js?v=3.1.0";
 import { EMOTE } from "./emotes.js?v=2.7.21";
@@ -58,7 +58,7 @@ if (combatWindow) {
   stylesheet.rel = "stylesheet";
   stylesheet.href = new URL("./combat-log.css?v=2.9.16", import.meta.url).href;
   document.head.append(stylesheet);
-  void import("./combat-log-panel.js?v=3.2.15")
+  void import("./combat-log-panel.js?v=3.2.16")
     .then(({ setCombatRollers }) => setCombatRollers(rollCombatSave, rollCombatDamage)).catch(console.error);
 }
 

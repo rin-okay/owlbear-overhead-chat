@@ -143,7 +143,6 @@ function setupQuickbar(panel, openDialog) {
       revision++;
       drafts.clear();
       closePicker();
-      legacyDetails.open = false;
       status.textContent = "";
     }
     if (redraw) render();
