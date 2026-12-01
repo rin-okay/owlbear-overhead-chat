@@ -208,3 +208,64 @@ test("a state change after preview blocks both imports before writing", async ()
   assert.equal(destination.state.items[0].metadata[TOKEN_STATS].details.ac, 8);
   assert.equal(JSON.parse(localStorage.getItem(APP + "/spells/cue")).name, "Destination cue");
 });
+
+test("catalog-only restore from a combined file leaves tokens, roster, and Motif unchanged", async () => {
+  writeSkills(initial.sdk, "gm", { enabled: true, friendlyFire: "aoe" });
+  const { backup } = await snapshot(initial.sdk, ["chat", "motif"]);
+  const destination = room("select-catalog", [token("new-aria", "Aria", 8)]);
+  populateMotif(destination, "Untouched cue", "new-aria");
+  const savedProfiles = { ...playerRosterBackup(destination.sdk), profiles: [
+    { id: "local", name: "Local profile", users: ["u"], updatedAt: 200, settings: {} },
+  ] };
+  localStorage.setItem(playerRosterKey(destination.sdk), JSON.stringify(savedProfiles));
+  const before = await snapshot(destination.sdk, ["chat", "motif"]);
+  const { chat } = makeRestorePlan(destination.sdk, backup, before, motif, ["chat"], { chat: ["catalog"] });
+  assert.equal(row(chat, "Character tokens"), undefined);
+  assert.equal(row(chat, "Saved player profiles"), undefined);
+  assert.equal(row(chat, "Skill hotkeys").effect, "Overwrite");
+  await applyChatPlan(destination.sdk, chat, ready);
+  assert.equal(readSkills(destination.sdk, "gm").enabled, true);
+  assert.equal(destination.state.items[0].metadata[TOKEN_STATS].details.ac, 8);
+  assert.deepEqual(JSON.parse(localStorage.getItem(playerRosterKey(destination.sdk))), savedProfiles);
+  assert.equal(JSON.parse(localStorage.getItem(APP + "/spells/cue")).name, "Untouched cue");
+});
+
+test("the restore picker accepts standalone catalog files from the old F8 menu", async () => {
+  const current = await snapshot(initial.sdk, ["chat"]);
+  const old = await extract({ type: "overhead-chat-catalog", version: 1, data: current.backup.sections.chat.catalog });
+  assert.equal(old.createdAt, null);
+  const { chat } = makeRestorePlan(initial.sdk, old, current, motif, ["chat"]);
+  assert.equal(chat.error, undefined);
+  assert.equal(chat.updates.size, 0);
+  assert.equal(chat.roster, undefined);
+});
+
+test("Motif mix-only restore changes neither the sound library nor scene metadata", async () => {
+  populateMotif(initial, "Backup cue", a.id);
+  const { backup } = await snapshot(initial.sdk, ["motif"]);
+  const destination = room("motif-mix", [token("fresh-aria", "Aria")]);
+  populateMotif(destination, "Keep this cue", "fresh-aria");
+  destination.state.metadata.unrelated = 1;
+  localStorage.setItem(APP + "/audio-settings", JSON.stringify({ music: .9, effect: .9 }));
+  const current = await snapshot(destination.sdk, ["motif"]);
+  const { motif: plan } = makeRestorePlan(destination.sdk, backup, current, motif, ["motif"], { motif: ["mix"] });
+  assert.deepEqual(plan.rows.map(({ label }) => label), ["Music volume", "Effects volume"]);
+  await motif.applyMotifConfiguration(plan.backup, ready, plan.current, plan.parts);
+  assert.deepEqual(JSON.parse(localStorage.getItem(APP + "/audio-settings")), { music: .4, effect: .6 });
+  assert.equal(JSON.parse(localStorage.getItem(APP + "/spells/cue")).name, "Keep this cue");
+  assert.deepEqual(destination.state.metadata, { unrelated: 1 });
+  assert.equal(destination.state.items[0].metadata[APP + "/audio-token"].userId, "player");
+});
+
+test("tokens-only restore applies token data without applying the room combat settings", async () => {
+  writeSkills(initial.sdk, "gm", { enabled: true, friendlyFire: "aoe" });
+  const { backup } = await snapshot(initial.sdk, ["chat"]);
+  const destination = room("select-tokens", [token("new-aria", "Aria", 8)]);
+  writeSkills(destination.sdk, "gm", { enabled: false, friendlyFire: "disabled" });
+  const current = await snapshot(destination.sdk, ["chat"]);
+  const { chat } = makeRestorePlan(destination.sdk, backup, current, motif, ["chat"], { chat: ["tokens"] });
+  assert.equal(row(chat, "Skill hotkeys"), undefined);
+  await applyChatPlan(destination.sdk, chat, ready);
+  assert.equal(destination.state.items[0].metadata[TOKEN_STATS].details.ac, 14);
+  assert.deepEqual(readSkills(destination.sdk, "gm"), { enabled: false, friendlyFire: "disabled" });
+});

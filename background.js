@@ -1,5 +1,5 @@
 import { setupPlayerProfiles } from "./player-profiles.js?v=3.3.5";
-import { setupAssignmentMenu } from "./assignment-window.js?v=3.3.6";
+import { setupAssignmentMenu } from "./assignment-window.js?v=3.3.7";
 import OBR, { buildImage, buildLabel, buildPath, Command } from "./obr.js?v=2.5.1";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,

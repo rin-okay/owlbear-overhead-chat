@@ -122,3 +122,6 @@ aside summary { cursor: pointer; }
   nav { flex-wrap: wrap; }
   .campaign-table { font-size: .84em; }
 }
+
+#campaign-restore-options { display: grid; gap: 7px; }
+.campaign-parts { display: grid; gap: 6px; margin: 0 0 5px 25px; }

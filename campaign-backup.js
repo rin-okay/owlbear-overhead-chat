@@ -7,6 +7,10 @@ import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfi
 const TYPE = "owlbear-campaign-backup";
 export const MAX_BACKUP_BYTES = 16 * 1024 * 1024;
 export const SECTIONS = { chat: "Overhead Chat", motif: "Motif" };
+export const RESTORE_PARTS = {
+  chat: { catalog: "Combat catalog and settings", tokens: "Character tokens and quickbars", roster: "Saved player profiles" },
+  motif: { sounds: "Custom sound library", mix: "Personal audio mix", scene: "Scene automations and token listeners" },
+};
 const record = (value) => value && typeof value === "object" && !Array.isArray(value);
 const text = (value, max) => typeof value === "string" && value.length > 0 && value.length <= max;
 const byId = (items) => new Map(items.map((item) => [item.id, item]));
@@ -31,10 +35,17 @@ export async function requireBackupGM(obr, sections) {
   }
 }
 
+export function availableRestoreParts(section, data) {
+  return Object.keys(RESTORE_PARTS[section]).filter(part => data?.[part] !== undefined && data[part] !== null);
+}
+
 export async function readCampaignBackup(file) {
   fail(file.size <= MAX_BACKUP_BYTES, "Choose a backup smaller than 16 MB.");
   let backup;
   try { backup = JSON.parse(await file.text()); } catch { throw Error("Choose a valid JSON backup."); }
+  if (backup?.type === "overhead-chat-catalog" && backup.version === 1 && record(backup.data)) {
+    return { type: TYPE, version: 1, createdAt: null, roomId: null, sections: { chat: { catalog: backup.data } } };
+  }
   fail(backup?.type === TYPE && backup.version === 1 && text(backup.roomId, 128) &&
     typeof backup.createdAt === "string" && Number.isFinite(Date.parse(backup.createdAt)) &&
     record(backup.sections), "Choose a Stage 1 campaign backup.");
@@ -122,18 +133,27 @@ const tokenFields = {
 };
 const setupFields = { equipment: "equipment and facing", quickbar: "quickbar" };
 
-function chatPlan(obr, incoming, snapshot, sourceRoom) {
-  fail(record(incoming.catalog) && incoming.roster?.roomId === sourceRoom && Array.isArray(incoming.tokens) &&
-    incoming.tokens.length <= 10000 && incoming.tokens.every(token => record(token) && text(token.id, 128) &&
+function chatPlan(obr, incoming, snapshot, sourceRoom, parts) {
+  const take = part => parts.includes(part);
+  const tokens = take("tokens") ? incoming.tokens : [];
+  fail(Array.isArray(tokens) &&
+    tokens.length <= 10000 && tokens.every(token => record(token) && text(token.id, 128) &&
       text(token.name, 1024) && record(token.setup)), "The Overhead Chat section is invalid.");
-  fail(byId(incoming.tokens).size === incoming.tokens.length, "The backup contains duplicate character IDs.");
+  fail(byId(tokens).size === tokens.length, "The backup contains duplicate character IDs.");
   const current = snapshot.backup.sections.chat;
-  const roster = parseProfileBackup(incoming.roster);
-  const rosterPlan = planPlayerRosterMerge(obr, roster, parseProfileBackup(current.roster).profiles);
+  let roster, rosterPlan;
+  if (take("roster")) {
+    fail(incoming.roster?.roomId === sourceRoom, "The player roster belongs to a different source room.");
+    roster = parseProfileBackup(incoming.roster);
+    rosterPlan = planPlayerRosterMerge(obr, roster, parseProfileBackup(current.roster).profiles);
+  }
   const next = { ...snapshot.room };
-  importCatalog(next, incoming.catalog);
+  if (take("catalog")) {
+    fail(record(incoming.catalog), "The combat catalog is invalid.");
+    importCatalog(next, incoming.catalog);
+  }
   const validation = { ...next };
-  const matches = tokenMatches(incoming.tokens, snapshot.items, sourceRoom === snapshot.backup.roomId);
+  const matches = tokenMatches(tokens, snapshot.items, sourceRoom === snapshot.backup.roomId);
   const live = byId(current.tokens);
   const itemById = byId(snapshot.items);
   const updates = new Map();
@@ -141,7 +161,7 @@ function chatPlan(obr, incoming, snapshot, sourceRoom) {
   const replaced = [];
   let unchanged = 0;
 
-  for (const token of incoming.tokens) {
+  for (const token of tokens) {
     const id = matches.get(token.id);
     if (!id) {
       importToken({ ...validation }, token.id, token);
@@ -173,35 +193,42 @@ function chatPlan(obr, incoming, snapshot, sourceRoom) {
     const target = item.name && item.name !== token.name ? token.name + " → " + item.name : token.name;
     replaced.push(target + (token.id === id ? "" : " (matched by name)") + " — " + fields.join(", "));
   }
-  const profileNames = (action) => rosterPlan.changes.filter(change => change.action === action)
-    .map(({ profile, previous }) => previous && action === "keep" ? profile.name + " (current is as recent or newer)" : profile.name);
-  const definitions = compareRecords("Room combat definitions", incoming.catalog.catalog, current.catalog.catalog);
-  const carried = Object.fromEntries(Object.entries(next.catalog).filter(([id]) =>
-    !Object.hasOwn(incoming.catalog.catalog, id) && !Object.hasOwn(current.catalog.catalog, id)));
-  const namesToAdd = Object.values(carried).map(definition => definition.name);
-  return {
-    next: roomCombatSettings(next), beforeRoom: snapshot.room, beforeRoster: current.roster, roster, updates,
-    rows: [
-      definitions,
-      ...(namesToAdd.length ? [{ label: "Token definitions added", incoming: namesToAdd.length, live: 0, add: namesToAdd }] : []),
-      compareRecords("Spell sound settings", incoming.catalog.spellSounds, current.catalog.spellSounds),
-      setting("Skill hotkeys", incoming.catalog.enabled ? "Enabled" : "Disabled", current.catalog.enabled ? "Enabled" : "Disabled"),
-      setting("Friendly fire", incoming.catalog.friendlyFire, current.catalog.friendlyFire),
-      { label: "Saved player profiles", incoming: roster.profiles.length, live: current.roster.profiles.length,
-        add: profileNames("add"), replace: profileNames("replace"), skipped: profileNames("keep"),
-        keep: current.roster.profiles.length - profileNames("keep").length - profileNames("replace").length },
-      { label: "Character tokens", incoming: incoming.tokens.length, live: current.tokens.length,
-        replace: replaced, unchanged, skipped, keep: current.tokens.length - matches.size },
-    ],
-  };
+  const rows = [];
+  if (take("catalog")) rows.push(
+    compareRecords("Room combat definitions", incoming.catalog.catalog, current.catalog.catalog),
+    compareRecords("Spell sound settings", incoming.catalog.spellSounds, current.catalog.spellSounds),
+    setting("Skill hotkeys", incoming.catalog.enabled ? "Enabled" : "Disabled", current.catalog.enabled ? "Enabled" : "Disabled"),
+    setting("Friendly fire", incoming.catalog.friendlyFire, current.catalog.friendlyFire),
+  );
+  if (take("tokens")) {
+    const namesToAdd = Object.entries(next.catalog ?? {}).filter(([id]) =>
+      !Object.hasOwn(take("catalog") ? incoming.catalog.catalog : {}, id) && !Object.hasOwn(current.catalog.catalog, id))
+      .map(([, definition]) => definition.name);
+    if (namesToAdd.length) rows.push({ label: "Token definitions added", incoming: namesToAdd.length, live: 0, add: namesToAdd });
+    rows.push({ label: "Character tokens", incoming: tokens.length, live: current.tokens.length,
+      replace: replaced, unchanged, skipped, keep: current.tokens.length - matches.size });
+  }
+  if (roster) {
+    const names = (action) => rosterPlan.changes.filter(change => change.action === action)
+      .map(({ profile }) => action === "keep" ? profile.name + " (current is as recent or newer)" : profile.name);
+    const keep = names("keep"), replace = names("replace");
+    rows.push({ label: "Saved player profiles", incoming: roster.profiles.length, live: current.roster.profiles.length,
+      add: names("add"), replace, skipped: keep, keep: current.roster.profiles.length - keep.length - replace.length });
+  }
+  return { next: roomCombatSettings(next), beforeRoom: snapshot.room, beforeRoster: current.roster, roster, updates,
+    writeRoom: take("catalog") || take("tokens") && !equal(next.catalog ?? {}, snapshot.room.catalog ?? {}), rows };
 }
 
-function motifPlan(incoming, snapshot, motif) {
-  const { backup, matches, skipped } = motif.planMotifConfiguration(incoming, snapshot.items);
+function motifPlan(incoming, snapshot, motif, parts) {
   const live = snapshot.backup.sections.motif;
+  const take = part => parts.includes(part);
+  const { backup, matches, skipped } = motif.planMotifConfiguration({
+    ...incoming, sounds: take("sounds") ? incoming.sounds : {}, mix: take("mix") ? incoming.mix : live.mix,
+    scene: take("scene") ? incoming.scene : null,
+  }, snapshot.items);
   const rows = [
-    compareRecords("Custom sounds", backup.sounds, live.sounds),
-    ...["music", "effect"].map(field => {
+    ...(take("sounds") ? [compareRecords("Custom sounds", backup.sounds, live.sounds)] : []),
+    ...(take("mix") ? ["music", "effect"] : []).map(field => {
       const percent = (mix) => new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 6 }).format(mix[field]);
       return setting(field === "music" ? "Music volume" : "Effects volume", percent(backup.mix), percent(live.mix),
         backup.mix[field] !== live.mix[field]);
@@ -221,25 +248,21 @@ function motifPlan(incoming, snapshot, motif) {
       setting("Players can cast sounds", backup.scene.playersCanCast ? "Yes" : "No", live.scene.playersCanCast ? "Yes" : "No"),
       listenerRow,
     );
-  } else {
-    for (const [label, values] of [["Triggers and regions", live.scene?.triggers], ["Automation rules", live.scene?.rules],
-      ["Token listeners", live.scene?.listeners]]) {
-      if (values) rows.push({ label, incoming: "Absent", live: values.length, effect: "Keep current" });
-    }
-    if (live.scene) rows.push({ label: "Players can cast sounds", incoming: "Absent",
-      live: live.scene.playersCanCast ? "Yes" : "No", effect: "Keep current" });
   }
-  return { backup, current: live, rows };
+  return { backup, current: live, rows, parts };
 }
 
-export function makeRestorePlan(obr, file, snapshot, motif, sections) {
+export function makeRestorePlan(obr, file, snapshot, motif, sections, selection = {}) {
   const plans = {};
   for (const key of sections) {
     try {
       fail(!snapshot.errors[key], snapshot.errors[key]);
       fail(record(file.sections[key]), SECTIONS[key] + " data is invalid.");
-      plans[key] = key === "chat" ? chatPlan(obr, file.sections.chat, snapshot, file.roomId)
-        : motifPlan(file.sections.motif, snapshot, motif);
+      const available = availableRestoreParts(key, file.sections[key]);
+      const parts = selection[key] ?? available;
+      fail(parts.length && parts.every(part => available.includes(part)), "Select content available in this backup.");
+      plans[key] = key === "chat" ? chatPlan(obr, file.sections.chat, snapshot, file.roomId, parts)
+        : motifPlan(file.sections.motif, snapshot, motif, parts);
     } catch (error) { plans[key] = { error: error.message }; }
   }
   return plans;
@@ -254,17 +277,21 @@ export function samePreview(reviewed, latest) {
 export async function applyChatPlan(obr, plan, current) {
   await requireBackupGM(obr, ["chat"]);
   fail(current(), "The room or scene changed. Preview the backup again.");
-  fail(equal(roomCombatSettings(readSkills(obr, "gm")), plan.beforeRoom) &&
-    equal(playerRosterBackup(obr), plan.beforeRoster), "Overhead Chat data changed. Preview the backup again.");
+  fail((!plan.writeRoom && !plan.updates.size || equal(roomCombatSettings(readSkills(obr, "gm")), plan.beforeRoom)) &&
+    (!plan.roster || equal(playerRosterBackup(obr), plan.beforeRoster)), "Overhead Chat data changed. Preview the backup again.");
   const roomKey = skillsStorageKey(obr, "gm");
   const rosterKey = playerRosterKey(obr);
   const originals = new Map([roomKey, rosterKey].map(key => [key, localStorage.getItem(key)]));
   const written = new Map();
   try {
-    writeSkills(obr, "gm", plan.next);
-    written.set(roomKey, localStorage.getItem(roomKey));
-    mergePlayerRoster(obr, plan.roster);
-    written.set(rosterKey, localStorage.getItem(rosterKey));
+    if (plan.writeRoom) {
+      writeSkills(obr, "gm", plan.next);
+      written.set(roomKey, localStorage.getItem(roomKey));
+    }
+    if (plan.roster) {
+      mergePlayerRoster(obr, plan.roster);
+      written.set(rosterKey, localStorage.getItem(rosterKey));
+    }
     if (plan.updates.size) {
       await obr.scene.items.updateItems([...plan.updates.keys()], (items) => {
         fail(current() && items.length === plan.updates.size, "The scene or a target token changed. Preview the backup again.");
@@ -287,7 +314,7 @@ export async function applyChatPlan(obr, plan, current) {
     }
     throw error;
   }
-  await obr.broadcast.sendMessage(SKILL_CHANGED, {}, { destination: "ALL" }).catch(console.error);
+  if (plan.writeRoom || plan.updates.size) await obr.broadcast.sendMessage(SKILL_CHANGED, {}, { destination: "ALL" }).catch(console.error);
   if (plan.updates.size) {
     fail(current(), "The scene changed after writing. Verify the restore in the original destination scene.");
     const confirmed = byId(await obr.scene.items.getItems([...plan.updates.keys()]));

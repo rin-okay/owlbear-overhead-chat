@@ -1,4 +1,4 @@
-import { applyChatPlan, captureCampaign, makeRestorePlan, MAX_BACKUP_BYTES, readCampaignBackup, samePreview, SECTIONS } from "./campaign-backup.js?v=3.3.6";
+import { applyChatPlan, availableRestoreParts, captureCampaign, makeRestorePlan, MAX_BACKUP_BYTES, readCampaignBackup, RESTORE_PARTS, samePreview, SECTIONS } from "./campaign-backup.js?v=3.3.7";
 
 const byId = (id) => document.getElementById(id);
 const checks = (id) => [...byId(id).querySelectorAll("input[type=checkbox]")];
@@ -9,7 +9,7 @@ const element = (tag, text) => {
   return node;
 };
 const motifModule = (sections) => sections.includes("motif")
-  ? import("./motif/configuration-backup.js?v=3.3.6").catch(() => undefined) : undefined;
+  ? import("./motif/configuration-backup.js?v=3.3.7").catch(() => undefined) : undefined;
 
 function download(backup, prefix) {
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
@@ -98,13 +98,17 @@ export function setupCampaignBackup(obr, { scene, usable, refreshed, setRestorin
   const checkpoint = byId("campaign-checkpoint");
   const apply = byId("campaign-apply");
   const status = byId("campaign-status");
-  let file, reviewed, plans, checkpointData;
+  let file, reviewed, checkpointData, previewMotif;
+  let fileSections = [], plans = {};
+  const partInputs = {};
+  const partsFor = () => Object.fromEntries(selected(restoreInputs)
+    .map(key => [key, selected(partInputs[key])]).filter(([, parts]) => parts.length));
   let busy = false;
 
   function sync() {
     exportOptions.disabled = restoreOptions.disabled = choose.disabled = busy;
     downloadButton.disabled = busy || !selected(exportInputs).length;
-    apply.disabled = busy || !reviewed || !selected(restoreInputs).length;
+    apply.disabled = busy || !reviewed || !Object.keys(plans).length || Object.values(plans).some(plan => plan.error);
     checkpoint.disabled = busy || !checkpointData;
   }
 
@@ -120,23 +124,54 @@ export function setupCampaignBackup(obr, { scene, usable, refreshed, setRestorin
     finally { busy = false; setRestoring(false); sync(); }
   }
 
-  function show(snapshot, sections, motif) {
-    reviewed = snapshot;
-    plans = makeRestorePlan(obr, file, snapshot, motif, sections);
-    checkpointData = Object.keys(snapshot.backup.sections).length ? snapshot.backup : undefined;
-    source.textContent = "Saved " + savedWhen(file.createdAt, snapshot.backup.createdAt) + ". Current state captured " +
-      new Date(snapshot.backup.createdAt).toLocaleString() + ". " +
-      (file.roomId === snapshot.backup.roomId ? "Same room. Check that the destination scene is open." :
-        "Different room. Overhead Chat matches character names. Check the destination scene and Motif trigger coordinates.");
-    ageNote.textContent = "The age is measured from when the file was saved. Individual records may have been edited at different times.";
+  function renderComparison() {
+    if (!reviewed) return;
+    const selection = partsFor();
+    const sections = Object.keys(selection);
+    plans = makeRestorePlan(obr, file, reviewed, previewMotif, sections, selection);
+    for (const input of restoreInputs) byId("campaign-" + input.value + "-parts").hidden = input.disabled || !input.checked;
+    differences.replaceChildren(...(sections.length ? sections.map(key => showRows(key, plans[key]))
+      : [element("p", "Select the content you want to restore.")]));
+    sync();
+  }
+
+  function initializeOptions() {
     for (const input of restoreInputs) {
-      const plan = plans[input.value];
-      input.disabled = !plan || Boolean(plan.error);
-      if (input.disabled) input.checked = false;
-      byId("campaign-" + input.value + "-available").textContent = !plan ? "(absent from file)" : plan.error ? "(unavailable)" : "";
+      const key = input.value;
+      const available = availableRestoreParts(key, file.sections[key]);
+      input.disabled = !available.length;
+      input.checked = !input.disabled && key === "chat";
+      byId("campaign-" + key + "-available").textContent = input.disabled ? "(absent or unavailable)" : "";
+      partInputs[key] = [];
+      const container = byId("campaign-" + key + "-parts");
+      container.replaceChildren(...available.map(part => {
+        const option = element("input");
+        option.type = "checkbox";
+        option.value = part;
+        option.checked = true;
+        option.addEventListener("change", renderComparison);
+        partInputs[key].push(option);
+        const label = element("label");
+        label.className = "check";
+        label.append(option, RESTORE_PARTS[key][part]);
+        return label;
+      }));
     }
-    differences.replaceChildren(...sections.map(key => showRows(key, plans[key])));
+  }
+
+  function show(snapshot, motif) {
+    reviewed = snapshot;
+    previewMotif = motif;
+    checkpointData = Object.keys(snapshot.backup.sections).length ? snapshot.backup : undefined;
+    source.textContent = (file.createdAt ? "Saved " + savedWhen(file.createdAt, snapshot.backup.createdAt) + ". " :
+      "This catalog file has no saved date. ") + "Current state captured " +
+      new Date(snapshot.backup.createdAt).toLocaleString() + ". " +
+      (file.roomId === null ? "" : file.roomId === snapshot.backup.roomId ? "Same room. Check that the destination scene is open." :
+        "Different room. Overhead Chat matches character names. Check the destination scene and Motif trigger coordinates.");
+    ageNote.textContent = file.createdAt ? "Individual records may have been edited at different times." : "";
+    ageNote.hidden = !file.createdAt;
     review.hidden = false;
+    renderComparison();
   }
 
   const context = () => {
@@ -145,7 +180,8 @@ export function setupCampaignBackup(obr, { scene, usable, refreshed, setRestorin
     return () => version === scene() && room === obr.room.id && usable();
   };
 
-  for (const input of [...exportInputs, ...restoreInputs]) input.addEventListener("change", sync);
+  for (const input of exportInputs) input.addEventListener("change", sync);
+  for (const input of restoreInputs) input.addEventListener("change", renderComparison);
 
   downloadButton.addEventListener("click", () => void run(async () => {
     const sections = selected(exportInputs);
@@ -166,10 +202,10 @@ export function setupCampaignBackup(obr, { scene, usable, refreshed, setRestorin
       review.hidden = true;
       reviewed = checkpointData = undefined;
       file = await readCampaignBackup(chosen);
-      const sections = Object.keys(SECTIONS).filter(key => Object.hasOwn(file.sections, key));
-      const motif = await motifModule(sections);
-      for (const input of restoreInputs) input.checked = input.value === "chat";
-      show(await captureCampaign(obr, sections, motif, current, { preview: true }), sections, motif);
+      fileSections = Object.keys(SECTIONS).filter(key => Object.hasOwn(file.sections, key));
+      const motif = await motifModule(fileSections);
+      initializeOptions();
+      show(await captureCampaign(obr, fileSections, motif, current, { preview: true }), motif);
       status.textContent = "Restore preview ready. Select the sections you want to apply.";
     });
   });
@@ -182,17 +218,17 @@ export function setupCampaignBackup(obr, { scene, usable, refreshed, setRestorin
   });
 
   apply.addEventListener("click", () => void run(async () => {
-    const sections = Object.keys(plans);
-    const chosen = selected(restoreInputs);
+    const selection = partsFor();
+    const chosen = Object.keys(selection);
     const current = context();
-    const motif = await motifModule(sections);
-    const latest = await captureCampaign(obr, sections, motif, current, { preview: true });
+    const motif = previewMotif;
+    const latest = await captureCampaign(obr, fileSections, motif, current, { preview: true });
     if (!samePreview(reviewed, latest)) {
-      show(latest, sections, motif);
+      show(latest, motif);
       status.textContent = "Current data changed. Review the updated comparison before restoring.";
       return;
     }
-    const freshPlans = makeRestorePlan(obr, file, latest, motif, chosen);
+    const freshPlans = makeRestorePlan(obr, file, latest, motif, chosen, selection);
     const invalid = chosen.find(key => freshPlans[key].error);
     if (invalid) throw Error(freshPlans[invalid].error);
     setRestoring(true);
@@ -203,7 +239,7 @@ export function setupCampaignBackup(obr, { scene, usable, refreshed, setRestorin
       try {
         if (!current()) throw Error("The room or scene changed.");
         if (key === "chat") await applyChatPlan(obr, freshPlans.chat, current);
-        else await motif.applyMotifConfiguration(freshPlans.motif.backup, current, freshPlans.motif.current);
+        else await motif.applyMotifConfiguration(freshPlans.motif.backup, current, freshPlans.motif.current, freshPlans.motif.parts);
         completed.push(SECTIONS[key]);
         restoreInputs.find(input => input.value === key).checked = false;
       } catch (error) {

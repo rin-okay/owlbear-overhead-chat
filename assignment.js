@@ -1,9 +1,9 @@
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.3.6";
-import { setupPlayerRoster } from "./profile-roster.js?v=3.3.6";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.3.7";
+import { setupPlayerRoster } from "./profile-roster.js?v=3.3.7";
 import OBR from "./obr.js";
 import { CATALOG_BACKUP, TOKEN_BACKUP, catalogSnapshot, importCatalog, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.2.15";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.2.15";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.3.6";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.3.7";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.1.0";
 import { weaponDefinition } from "./melee-damage.js?v=3.2.15";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
