@@ -1,6 +1,6 @@
-import { importToken, tokenSnapshot } from "./assignment-backup.js?v=3.2.15";
+import { importToken, tokenSnapshot } from "./assignment-backup.js?v=3.5.0";
 import { canSpeak } from "./rules.js?v=2.9.4";
-import { readSkills, skillConnections, SKILL_CHANGED, writeSkills } from "./skills.js?v=3.2.15";
+import { readSkills, skillConnections, SKILL_CHANGED, writeSkills } from "./skills.js?v=3.5.0";
 import { TOKEN_STATS } from "./stats.js?v=3.1.0";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=3.2.15";
 import { ARRIVAL, linkKey } from "./discord-arrivals/model.mjs";
@@ -226,7 +226,20 @@ function restoredState(obr, entry, itemId) {
   };
 }
 
-async function applySavedCharacter(obr, buildImage, character, token, spawn, current) {
+let placementQueue = Promise.resolve();
+
+function applySavedCharacter(obr, buildImage, character, token, spawn, current) {
+  const task = placementQueue.then(async () => {
+    if (!current()) throw Error("The scene changed. Try again.");
+    const existing = currentToken(await obr.scene.items.getItems(), character);
+    if (!token && existing) return existing;
+    return applyCharacter(obr, buildImage, character, existing ?? token, spawn, current);
+  });
+  placementQueue = task.catch(() => {});
+  return task;
+}
+
+async function applyCharacter(obr, buildImage, character, token, spawn, current) {
   const id = token?.id ?? character.id;
   const restore = !token || token.metadata[CHARACTER_ID].revision !== character.revision;
   const state = restore ? restoredState(obr, character, id) : null;
@@ -269,6 +282,28 @@ async function applySavedCharacter(obr, buildImage, character, token, spawn, cur
     throw Error("Owlbear didn’t confirm ownership. Ask the GM to use the token’s Owner menu.");
   }
   return saved;
+}
+
+export async function placeSavedCharacter(obr, buildImage, id, current) {
+  const { self, gm } = await skillConnections(obr);
+  if (self.role !== "GM" || self.connectionId !== gm?.connectionId || !current()) {
+    throw Error("Only the active GM can place a saved character.");
+  }
+  const [items, scene] = await Promise.all([obr.scene.items.getItems(), obr.scene.getMetadata()]);
+  if (!current()) throw Error("The scene changed. Try again.");
+  const entry = readCharacterLibrary(obr).characters.find(entry => entry.id === id);
+  if (!entry) throw Error("This saved character is unavailable.");
+  const existing = currentToken(items, entry);
+  if (existing) return { name: existing.name, tokenId: existing.id, existing: true };
+  const spawn = characterEntry(scene);
+  if (!spawn) throw Error("Set a map entry before placing a saved character in this scene.");
+  if (items.some(({ id }) => id === entry.id)) throw Error("A token ID conflicts with this saved character.");
+  const active = await skillConnections(obr);
+  if (!current() || active.self.role !== "GM" || active.gm?.connectionId !== self.connectionId) {
+    throw Error("The scene or active GM changed. Try again.");
+  }
+  const token = await applySavedCharacter(obr, buildImage, { ...entry, owner: entry.owner || self.id }, undefined, spawn, current);
+  return { name: token.name, tokenId: token.id, existing: false };
 }
 
 export async function requestGMCharacterPlacement(obr, id) {
@@ -416,21 +451,7 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar) {
     try {
       if (self.role !== "GM" || gm?.connectionId !== self.connectionId) throw Error("Only the active GM can place a saved character.");
       if (!current() || !await obr.scene.isReady()) throw Error("Open the destination scene and try again.");
-      const [items, scene] = await Promise.all([obr.scene.items.getItems(), obr.scene.getMetadata()]);
-      if (!current()) throw Error("The scene changed. Try again.");
-      const entry = readCharacterLibrary(obr).characters.find(({ id }) => id === data.id);
-      if (!entry) throw Error("This saved character is unavailable.");
-      const existing = currentToken(items, entry);
-      if (existing) return answer({ name: existing.name, tokenId: existing.id, existing: true });
-      const spawn = characterEntry(scene);
-      if (!spawn) throw Error("Set a map entry before placing a saved character in this scene.");
-      if (items.some(({ id }) => id === entry.id)) throw Error("A token ID conflicts with this saved character.");
-      const active = await skillConnections(obr);
-      if (!current() || active.self.role !== "GM" || active.gm?.connectionId !== self.connectionId) {
-        throw Error("The scene or active GM changed. Try again.");
-      }
-      const token = await applySavedCharacter(obr, buildImage, { ...entry, owner: entry.owner || self.id }, undefined, spawn, current);
-      return answer({ name: token.name, tokenId: token.id, existing: false });
+      return answer(await placeSavedCharacter(obr, buildImage, data.id, current));
     } catch (error) {
       return answer({ error: error.message || "Couldn’t place the saved character." });
     }
@@ -500,7 +521,20 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar) {
     void probe().catch(console.error);
   });
   obr.scene.onMetadataChange(() => void probe().catch(console.error));
-  obr.room.onMetadataChange(scheduleSync);
+  let hostSignature, lastLinks;
+  obr.room.onMetadataChange(metadata => {
+    const state = metadata?.["chat.overhead.hosting.v1"];
+    const signature = state?.term + "/" + state?.ready;
+    if (signature !== hostSignature) {
+      hostSignature = signature;
+      void probe().catch(console.error);
+      scheduleSync();
+    }
+    const others = { ...metadata };
+    delete others["chat.overhead.hosting.v1"];
+    const links = JSON.stringify(Object.entries(others).filter(([key]) => key.startsWith(linkKey(""))));
+    if (links !== lastLinks) { lastLinks = links; scheduleSync(); }
+  });
   obr.party.onChange(() => void skillConnections(obr).then(({ gm }) => {
     if (gm?.connectionId !== readyHost) return probe();
   }).catch(console.error));

@@ -2,7 +2,7 @@ import { tokenProfile } from "./token-profile.js?v=3.2.15";
 import OBR from "./obr.js";
 import { setupAvatarCreator } from "./avatar-creator.js?v=3.2.15";
 import { BUILTIN_EMOTES } from "./emotes.js?v=2.7.21";
-import { SKILLS } from "./skills.js?v=3.2.15";
+import { SKILLS } from "./skills.js?v=3.5.0";
 import { isPublicToken } from "./rules.js";
 import {
   savedAvatarSlots, saveAvatarSlot, savedAvatarMode, saveAvatarMode,

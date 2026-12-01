@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
   <link rel="stylesheet" href="./assignment.css?v=3.4.2">
-  <script type="module" src="./assignment.js?v=3.4.4"></script>
+  <script type="module" src="./assignment.js?v=3.5.0"></script>
 </head>
 <body>
 <main>
@@ -19,7 +19,7 @@
       <button type="button" aria-pressed="true" aria-controls="token-panel">Token</button>
       <button type="button" aria-pressed="false" aria-controls="create">Create</button>
       <button type="button" aria-pressed="false" aria-controls="players">Players</button>
-      <button type="button" aria-pressed="false" aria-controls="backup">Backup</button>
+      <button type="button" aria-pressed="false" aria-controls="backup">Data</button>
     </nav>
     <section id="token-panel" aria-label="Token">
       <label class="token-picker">Selected token <select id="token"></select></label>
@@ -70,6 +70,18 @@
         <section class="assignment-card" aria-labelledby="token-teams-heading">
           <h2 id="token-teams-heading">Token teams</h2>
           <fieldset id="teams" aria-labelledby="token-teams-heading"></fieldset>
+        </section>
+        <section class="assignment-card" aria-labelledby="token-loadout-heading">
+          <h2 id="token-loadout-heading">Equipment and quickbar</h2>
+          <div class="editor">
+            <label>Melee weapon <select id="gm-melee"></select></label>
+            <label>Ranged weapon <select id="gm-ranged"></select></label>
+            <label>Quickbar slot <select id="gm-quickbar-slot"></select></label>
+            <label>Slot action <select id="gm-quickbar-action"></select></label>
+          </div>
+          <div class="form-actions"><button type="button" id="gm-quickbar-art">Choose artwork</button>
+            <button type="button" id="gm-quickbar-image">Choose emote image</button></div>
+          <p id="gm-loadout-status" role="status"></p>
         </section>
         <section id="token-backup" class="assignment-card" aria-labelledby="token-backup-heading">
           <h2 id="token-backup-heading">Token backup</h2>
@@ -144,7 +156,7 @@
       </form>
     </section>
     <section id="players" aria-label="Players" hidden>
-      <section class="assignment-card" aria-labelledby="player-profiles-heading">
+      <section class="assignment-card" id="host-profile-controls" aria-labelledby="player-profiles-heading">
         <div class="assignment-card-heading">
           <h2 id="player-profiles-heading">Player profiles</h2>
           <button type="button" class="assignment-help" aria-label="About player profiles" aria-controls="player-profiles-help" aria-expanded="false">?</button>
@@ -202,7 +214,29 @@
         <p id="character-library-status" role="status"></p>
       </section>
     </section>
-    <section id="backup" aria-label="Backup and restore" hidden>
+    <section id="backup" aria-label="Data" hidden>
+      <div class="campaign-card" id="hosting-data">
+        <h2>Hosting and sync</h2>
+        <p id="hosting-status" role="status"></p>
+        <ul id="hosting-gms"></ul>
+        <p id="hosting-sync-status" class="campaign-note"></p>
+        <div class="form-actions">
+          <button type="button" id="hosting-sync" hidden>Sync from host</button>
+          <button type="button" id="hosting-claim" hidden>Claim hosting</button>
+          <button type="button" id="hosting-reclaim" hidden>Reclaim hosting</button>
+          <button type="button" id="hosting-recovery" hidden>Restore pre-handoff copy</button>
+        </div>
+        <dialog id="hosting-confirm">
+          <h2 id="hosting-confirm-title"></h2>
+          <p id="hosting-confirm-text"></p>
+          <div class="form-actions">
+            <button type="button" id="hosting-keep"></button>
+            <button type="button" id="hosting-replace"></button>
+            <button type="button" id="hosting-cancel"></button>
+          </div>
+        </dialog>
+      </div>
+      <div id="host-backup-controls" hidden>
       <div class="campaign-card">
         <h2>Download a local backup</h2>
         <fieldset id="campaign-export-options">
@@ -235,6 +269,7 @@
         </div>
       </div>
       <p id="campaign-status" role="status" aria-live="polite"></p>
+      </div>
     </section>
     <p id="feedback" role="status"></p>
   </div>

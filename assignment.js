@@ -1,26 +1,29 @@
-import { setupCharacterAssignment } from "./character-assignment.js?v=3.4.4";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.4.2";
-import { setupPlayerRoster } from "./profile-roster.js?v=3.4.2";
+import { gmScene } from "./gm-actions.js?v=3.5.0";
+import { setupHostingPanel } from "./hosting-panel.js?v=3.5.0";
+import { callHost } from "./hosting-rpc.js?v=3.5.0";
+import { hostingRecord } from "./hosting-state.js?v=3.5.0";
+import { setupTokenLoadout } from "./gm-token-loadout.js?v=3.5.0";
+import { catalogEntries, grantedIds, updateGrant } from "./gm-combat.js?v=3.5.0";
+import { setupCharacterAssignment } from "./character-assignment.js?v=3.5.0";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.5.0";
+import { setupPlayerRoster } from "./profile-roster.js?v=3.5.0";
 import OBR from "./obr.js";
-import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.2.15";
-import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.2.15";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.4.4";
+import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.5.0";
+import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.5.0";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.5.0";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.1.0";
-import { weaponDefinition } from "./melee-damage.js?v=3.2.15";
+import { weaponDefinition } from "./melee-damage.js?v=3.5.0";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
 import {
   DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SPELLS, TEAMS, WEAPONS,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons,
   readSkills, skillConnections, spellParameter, tokenTeams, validSpellParameter, weaponNames, writeSkills,
-} from "./skills.js?v=3.2.15";
-import { ABILITIES, TOKEN_STATS, readTokenStats } from "./stats.js?v=3.1.0";
+} from "./skills.js?v=3.5.0";
+import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=3.1.0";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=3.2.15";
-import { setupStatsEditor } from "./stats-panel.js?v=3.1.0";
+import { setupStatsEditor } from "./stats-panel.js?v=3.5.0";
 
 const labels = { spell: "Spell", weapon: "Weapon", "ranged-weapon": "Ranged weapon", skill: "Skill", ability: "Special ability" };
-const parameterFields = ["parameter", "targetLimit"];
-const catalogFields = { spell: "spellsByToken", weapon: "weaponsByToken", "ranged-weapon": "rangedWeaponsByToken",
-  skill: "customSkillsByToken", ability: "customSkillsByToken" };
 const byId = (id) => document.getElementById(id);
 const make = (tag, text, className) => {
   const element = document.createElement(tag);
@@ -36,42 +39,7 @@ const button = (text, handler, className) => {
 };
 const choices = (select, options) => select.replaceChildren(...options.map(([id, name]) => new Option(name, id)));
 
-export function catalogEntries(config) {
-  return [
-    ...SPELLS.map((id) => ({
-      id, kind: "spell", category: id === "heart" || id === "sleep" ? "skill" : "spell",
-      name: SKILLS[id].name, fields: parameterFields.filter((field) => SKILLS[id][field]),
-      always: id === "sleep",
-    })),
-    ...["weapon", "ranged-weapon"].flatMap((kind) => Object.entries(weaponNames(config, kind))
-      .map(([id, name]) => ({ id, kind, name }))),
-    ...Object.entries(config.catalog ?? {}).flatMap(([id, definition]) => CUSTOM_ID.test(id) && customSkill(definition)
-      ? [{ id, kind: definition.kind, name: definition.name }] : []),
-  ];
-}
-
-function grantedIds(config, kind, token) {
-  if (kind === "spell") return availableSpells(config, token);
-  if (kind === "weapon") return availableWeapons(config.weaponsByToken?.[token], config);
-  if (kind === "ranged-weapon") return availableRangedWeapons(config.rangedWeaponsByToken?.[token], config);
-  return availableCustomSkills(config, token);
-}
-
-export function updateGrant(config, token, entry, grant, parameters) {
-  const ids = new Set(grantedIds(config, entry.kind, token));
-  const added = grant && !ids.has(entry.id);
-  if (grant) ids.add(entry.id);
-  else ids.delete(entry.id);
-  const field = catalogFields[entry.kind];
-  config[field] = { ...config[field], [token]: [...ids].filter((id) => id !== DEFAULT_WEAPON) };
-  if (entry.fields?.length && (parameters || !grant)) {
-    const tokenParameters = { ...config.spellParametersByToken?.[token] };
-    delete tokenParameters[entry.id];
-    if (parameters && Object.keys(parameters).length) tokenParameters[entry.id] = parameters;
-    config.spellParametersByToken = { ...config.spellParametersByToken, [token]: tokenParameters };
-  }
-  return added ? { kind: entry.kind, variant: entry.id, name: entry.name, tokenId: token, id: crypto.randomUUID() } : {};
-}
+export { catalogEntries, updateGrant };
 
 function formValues(form) {
   return Object.fromEntries([...form.elements]
@@ -128,6 +96,9 @@ function initialize(obr) {
   let config = {};
   let tokens = new Map();
   let allowed = false;
+  let isHost = false;
+  let hostEditor;
+  let observedTerm;
   let saving = false;
   let restoringBackup = false;
   let editing;
@@ -145,12 +116,32 @@ function initialize(obr) {
   let firstLoad = true;
   let roster;
 
-  const characters = setupCharacterAssignment(obr, byId, () => tokens.get(token.value), () => scene);
+  const delegate = async (action, data) => {
+    if (!allowed) throw Error("An active host is required.");
+    if (["definition", "spell-sounds", "combat"].includes(action)) return callHost(obr, action, data);
+    const scene = await gmScene(obr);
+    if (!scene || scene !== hostEditor?.scene) throw Error("Open GM Assign with the active host in this scene.");
+    return callHost(obr, action, { ...data, scene });
+  };
+  const characters = setupCharacterAssignment(obr, byId, () => tokens.get(token.value), () => scene, {
+    isHost: () => isHost,
+    library: () => ({ characters: hostEditor?.characters ?? [] }),
+    delegate,
+    refreshed: () => refresh(),
+  });
+  setupHostingPanel(obr, byId, { autoReclaim: params.has("reclaim") });
+  const editLoadout = setupTokenLoadout(obr, byId, async (action, data) => {
+    await delegate(action, { ...data, tokenId: token.value });
+    await refresh();
+  });
   const statsForm = byId("stats").querySelector("form");
-  const showStats = setupStatsEditor(obr, statsForm, { gm: true });
+  const showStats = setupStatsEditor(obr, statsForm, { gm: true,
+    save: (id, scores, options) => isHost ? writeTokenStats(obr, id, scores, options) :
+      delegate("stats", { tokenId: id, scores, expected: options.expected, editable: options.editable, details: options.details }),
+  });
   setupCampaignBackup(obr, {
     scene: () => scene,
-    usable: () => allowed && !saving,
+    usable: () => allowed && isHost && !saving,
     refreshed: () => Promise.all([refresh(), refreshPlayerRoster()]),
     setRestoring(active) {
       restoringBackup = active;
@@ -166,7 +157,7 @@ function initialize(obr) {
   byId("close").addEventListener("click", close);
   const closeMenu = () => { menu.hidden = true; menuEntry = undefined; };
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+    if (event.key !== "Escape" || event.target?.closest?.("dialog") || event.defaultPrevented || event.isComposing) return;
     event.preventDefault();
     event.stopPropagation();
     if (event.repeat) return;
@@ -224,7 +215,7 @@ function initialize(obr) {
         if (checked) assigned.add(name);
         else assigned.delete(name);
         next.teamsByToken = { ...next.teamsByToken, [id]: [...assigned] };
-      }, { tokenRequired: true });
+      }, { tokenRequired: true, request: ["team", { team: name, assigned: checked }] });
     });
     return [name, input];
   }));
@@ -237,6 +228,7 @@ function initialize(obr) {
     }
     byId("save-definition").disabled = byId("save-spell-sounds").disabled = saving || !allowed;
     showStats(tokens.get(token.value), allowed);
+    editLoadout(tokens.get(token.value), config, allowed && !saving && Boolean(hostEditor?.scene));
     for (const input of customize.elements) input.disabled = saving || !allowed;
     const storage = byId("assignment-storage");
     if (storage) {
@@ -245,7 +237,7 @@ function initialize(obr) {
       storage.textContent = !selected ? "Select a token to export or import."
         : stored ? "Assignments are stored on this token." : "No saved assignments for this token.";
     }
-    for (const id of ["export-token", "import-token"]) byId(id).disabled = !allowed || saving || !token.value;
+    for (const id of ["export-token", "import-token"]) byId(id).disabled = !isHost || !allowed || saving || !token.value;
     renderResults();
   }
 
@@ -278,7 +270,7 @@ function initialize(obr) {
       check.setAttribute("aria-label", (fixed ? "Always available: " : "Grant ") + name);
       check.addEventListener("change", () => {
         const checked = check.checked;
-        void save((next, targetId) => updateGrant(next, targetId, entry, checked), { tokenRequired: true });
+        void save((next, targetId) => updateGrant(next, targetId, entry, checked), { tokenRequired: true, request: ["grant", { id, kind, granted: checked }] });
       });
       const label = entry.fields?.length
         ? button(name, () => openCustomization(entry), "entry-name")
@@ -370,7 +362,8 @@ function initialize(obr) {
       if (input.valueAsNumber !== SKILLS[entry.id][field].defaultValue) parameters[field] = input.valueAsNumber;
     }
     void save((next, id) => updateGrant(next, id, entry, true, parameters), {
-      tokenRequired: true, after: () => { if (customEntry === entry) hideCustomization(); },
+      tokenRequired: true, request: ["grant", { id: entry.id, kind: entry.kind, granted: true, parameters }],
+      after: () => { if (customEntry === entry) hideCustomization(); },
     });
   });
 
@@ -487,7 +480,7 @@ function initialize(obr) {
     const sounds = { castSound: castSound.value, castDelay: delays[0],
       hitSound: hitSound.value, missSound: missSound.value, missDelay: delays[1], loopSound: loopSound.value };
     void save((next) => { next.spellSounds = { ...next.spellSounds, [entry.id]: sounds }; },
-      { after: () => { if (editingSpell === entry) editorBaseline = submitted; },
+      { request: ["spell-sounds", { id: entry.id, sounds }], after: () => { if (editingSpell === entry) editorBaseline = submitted; },
         message: entry.name + " sounds saved." });
   });
   menuEdit.addEventListener("click", () => { if (menuEntry) editDefinition(menuEntry.entry); });
@@ -554,7 +547,7 @@ function initialize(obr) {
     const baseline = editorBaseline;
     void save((next) => {
       next.catalog = { ...next.catalog, [id]: definition };
-    }, { after: () => {
+    }, { request: ["definition", { id, definition }], after: () => {
       if (editorBaseline !== baseline) return;
       const pane = activePane;
       const scroll = document.scrollingElement.scrollTop;
@@ -564,7 +557,7 @@ function initialize(obr) {
     }, message: name + " saved." });
   });
 
-  async function save(change, { tokenRequired = false, restoredToken, after, message = "Saved." } = {}) {
+  async function save(change, { tokenRequired = false, restoredToken, after, request, message = "Saved." } = {}) {
     if (saving || restoringBackup || !allowed) return;
     const id = token.value;
     const version = scene;
@@ -574,7 +567,16 @@ function initialize(obr) {
     render();
     try {
       const { self, gm } = await skillConnections(obr);
-      if (self.role !== "GM" || gm?.connectionId !== self.connectionId) throw Error("The active skills GM must save changes.");
+      if (!isHost || request && hostEditor) {
+        if (!request || restoredToken) throw Error("Only the active host can import or restore data.");
+        await delegate(request[0], { ...request[1], tokenId: id });
+        if (!current()) return;
+        await refresh();
+        after?.();
+        feedback.textContent = message;
+        return;
+      }
+      if (self.role !== "GM" || gm?.connectionId !== self.connectionId) throw Error("The active host must save changes.");
       const [item] = tokenRequired && id ? await obr.scene.items.getItems([id]) : [];
       if (tokenRequired && !isCharacter(item)) throw Error("Choose a character in the open scene.");
       if (!current()) throw Error("The scene or your GM access changed.");
@@ -627,10 +629,12 @@ function initialize(obr) {
   }
 
   const tokenFile = byId("token-file");
-  byId("export-token").addEventListener("click", () => {
+  byId("export-token").addEventListener("click", async () => {
     const item = tokens.get(token.value);
-    if (!allowed || saving || !item) return;
+    if (!allowed || !isHost || saving || !item) return;
     try {
+      const { self, gm } = await skillConnections(obr);
+      if (self.role !== "GM" || gm?.connectionId !== self.connectionId) throw Error("Only the current host can export a token.");
       const slug = (item.name || "token").replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 50);
       saveBackup(TOKEN_BACKUP, tokenSnapshot(config, item), "overhead-chat-" + slug);
       feedback.textContent = "Backup exported.";
@@ -737,30 +741,41 @@ function initialize(obr) {
   async function refresh() {
     const requested = ++revision;
     try {
-      const [{ self, gm }, ready] = await Promise.all([skillConnections(obr), obr.scene.isReady()]);
+      const [{ self, gm, hosting }, ready] = await Promise.all([skillConnections(obr), obr.scene.isReady()]);
       if (requested !== revision) return;
-      allowed = self.role === "GM" && gm?.connectionId === self.connectionId && ready;
+      const eligible = self.role === "GM";
+      isHost = eligible && gm?.connectionId === self.connectionId;
+      observedTerm = hosting?.term + "/" + hosting?.ready;
+      allowed = eligible && Boolean(gm) && ready;
       byId("access").hidden = allowed;
-      byId("workspace").hidden = !allowed;
+      byId("workspace").hidden = !eligible;
+      byId("host-backup-controls").hidden = !isHost;
+      for (const id of ["host-profile-controls", "token-backup"]) {
+        const panel = byId(id);
+        if (panel) panel.hidden = !isHost;
+      }
       if (!allowed) {
         tokens.clear();
         roster = undefined;
         token.replaceChildren();
         showStats(undefined, false);
         byId("access").textContent = self.role !== "GM" ? "GM access required."
-          : !ready ? "Open a scene to assign skills and equipment." : "Another connected GM is handling skills.";
+          : !ready ? "Open a scene to assign skills and equipment." : "The host is offline. Use Data to claim hosting.";
+        if (eligible) { showView("backup"); render(); }
         return;
       }
       const state = firstLoad ? recalled() : undefined;
-      const [items, selection] = await Promise.all([
+      const [items, selection, editView] = await Promise.all([
         obr.scene.items.getItems(isCharacter), firstLoad && !tokenInput ? obr.player.getSelection() : [],
+        hosting ? callHost(obr, "edit-view") : undefined,
       ]);
       if (requested !== revision) return;
       const fallback = tokenInput || (selection?.length === 1 ? selection[0] : "");
       const resumeToken = state && (!state.token || items.some(({ id }) => id === state.token));
       const selected = firstLoad ? (resumeToken ? state.token : fallback) : token.value;
       firstLoad = false;
-      config = withTokenGrants(readSkills(obr, "gm"), items);
+      hostEditor = editView;
+      config = withTokenGrants(isHost ? readSkills(obr, "gm") : editView?.config ?? {}, items);
       tokens = new Map(items.sort((a, b) => (a.name || "").localeCompare(b.name || "")).map((item) => [item.id, item]));
       const options = [...tokens.values()].map(({ id, name }) => [id, name || "Unnamed character"]);
       const nextRoster = JSON.stringify(options);
@@ -772,13 +787,14 @@ function initialize(obr) {
       if (!token.value) hideCustomization();
       render();
       if (state) restore(state);
+      if (params.has("data")) { showView("backup"); params.delete("data"); }
       void characters.refresh().catch(console.error);
     } catch (error) {
       if (requested !== revision) return;
       allowed = false;
       byId("access").hidden = false;
       byId("access").textContent = "Couldn’t load the assignment window.";
-      byId("workspace").hidden = true;
+      if (!byId("workspace").hidden) showView("backup");
       console.error(error);
     }
   }
@@ -788,6 +804,11 @@ function initialize(obr) {
   document.querySelector(".filters").addEventListener("change", renderResults);
   obr.player.onChange(({ role }) => { if (role !== "GM" || !allowed) reload(); });
   obr.party.onChange(reload);
+  obr.room.onMetadataChange(metadata => {
+    const state = hostingRecord(metadata);
+    if (state?.term + "/" + state?.ready !== observedTerm || !allowed) reload();
+  });
+  obr.broadcast.onMessage(SKILL_CHANGED, () => { if (!isHost) reload(); });
   obr.scene.onReadyChange(() => { scene++; hideCustomization(); reload(); });
   obr.scene.items.onChange((items) => {
     if (!allowed) return;
@@ -798,7 +819,7 @@ function initialize(obr) {
     else {
       tokens = new Map(characters.map((item) => [item.id, item]));
       const before = JSON.stringify(config);
-      config = withTokenGrants(readSkills(obr, "gm"), characters);
+      config = withTokenGrants(isHost ? readSkills(obr, "gm") : hostEditor?.config ?? {}, characters);
       if (JSON.stringify(config) !== before) render();
       else {
         showStats(tokens.get(token.value), allowed);

@@ -1,0 +1,69 @@
+import { BUILTIN_EMOTES } from "./emotes.js?v=2.7.21";
+import { catalogEntries, grantedIds } from "./gm-combat.js?v=3.5.0";
+import { DEFAULT_WEAPON } from "./skills.js?v=3.5.0";
+import { quickbarSlots, tokenEquipment, tokenProfile } from "./token-profile.js?v=3.2.15";
+
+export function setupTokenLoadout(obr, byId, send) {
+  const melee = byId("gm-melee"), ranged = byId("gm-ranged"), slot = byId("gm-quickbar-slot");
+  const action = byId("gm-quickbar-action"), artwork = byId("gm-quickbar-art"), image = byId("gm-quickbar-image");
+  const status = byId("gm-loadout-status");
+  const controls = [melee, ranged, slot, action, artwork, image];
+  let item, config, enabled, pending = false;
+  const options = (select, entries, value) => {
+    select.replaceChildren(...entries.map(([id, label]) => new Option(label, id)));
+    select.value = value;
+  };
+  options(slot, Array.from({ length: 10 }, (_, i) => [i, (i + 1) % 10]), "0");
+  function render(next = item, settings = config, allowed = enabled) {
+    if (next?.id !== item?.id) status.textContent = "";
+    item = next;
+    config = settings;
+    enabled = allowed;
+    for (const control of controls) control.disabled = !enabled || !item || pending;
+    if (!item) return;
+    const entries = catalogEntries(config);
+    const weapons = kind => entries.filter(entry => entry.kind === kind && grantedIds(config, kind, item.id).includes(entry.id))
+      .map(({ id, name }) => [id, name]);
+    const equipment = tokenEquipment(item);
+    options(melee, [["", "Default melee"], ...weapons("weapon")], equipment.weapon ?? "");
+    options(ranged, [["", "None"], ...weapons("ranged-weapon")], equipment.rangedWeapon ?? "");
+    const chosen = quickbarSlots(tokenProfile(item).quickbar)[Number(slot.value)];
+    const actions = [["", "Empty"], ...entries.filter(entry => entry.always || ["spell", "skill", "ability"].includes(entry.kind) &&
+      grantedIds(config, entry.kind, item.id).includes(entry.id)).map(({ id, name }) => ["spell/" + id, name]),
+      ...Object.keys(BUILTIN_EMOTES).map(id => ["emote/" + id, "Emote · " + id])];
+    const key = chosen?.kind === "spell" ? "spell/" + chosen.skill : chosen?.emote?.id ? "emote/" + chosen.emote.id : chosen ? "image" : "";
+    if (key && !actions.some(([id]) => id === key)) actions.push([key, chosen?.name || chosen?.artwork?.name || "Current action"]);
+    options(action, actions, key);
+  }
+
+  async function save(kind, data, chooseImage) {
+    if (!item || !enabled || pending) return;
+    const id = item.id;
+    pending = true;
+    render();
+    try {
+      if (chooseImage) {
+        const [asset] = await obr.assets.downloadImages(false, undefined, chooseImage === "avatar" ? "CHARACTER" : undefined);
+        if (!asset || item?.id !== id) return;
+        data.value = chooseImage === "avatar" ? { kind: "avatar", artwork: asset } :
+          { kind: "emote", emote: { image: asset.image }, name: asset.name };
+      }
+      await send(kind, data);
+      status.textContent = "Saved.";
+    } catch (error) { status.textContent = error.message || "Couldn’t save the loadout."; }
+    finally { pending = false; render(); }
+  }
+  for (const [field, control] of [["weapon", melee], ["rangedWeapon", ranged]]) {
+    control.addEventListener("change", () => void save("equipment", { field, value: control.value === DEFAULT_WEAPON ? "" : control.value }));
+  }
+  slot.addEventListener("change", () => render());
+  action.addEventListener("change", () => {
+    if (action.value === "image") return;
+    const [kind, id] = action.value.split("/");
+    const value = kind === "spell" ? { kind, skill: id } : kind === "emote" ? { kind, emote: { id } } : null;
+    void save("quickbar", { index: Number(slot.value), value });
+  });
+  artwork.addEventListener("click", () => void save("quickbar", { index: Number(slot.value) }, "avatar"));
+  image.addEventListener("click", () => void save("quickbar", { index: Number(slot.value) }, "emote"));
+  return render;
+}

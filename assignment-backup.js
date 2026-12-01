@@ -4,10 +4,10 @@ import {
   DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, RANGED_WEAPONS, SPELLS, TEAMS, WEAPONS,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons,
   friendlyFireMode, tokenTeams, validSpellParameter,
-} from "./skills.js?v=3.2.15";
+} from "./skills.js?v=3.5.0";
 import { ABILITIES, COMBAT_STATS, readTokenStats, validAbilityScore } from "./stats.js?v=3.1.0";
-import { weaponDefinition } from "./melee-damage.js?v=3.2.15";
-import { validWeaponDelay } from "./weapon-timing.js?v=3.2.15";
+import { weaponDefinition } from "./melee-damage.js?v=3.5.0";
+import { validWeaponDelay } from "./weapon-timing.js?v=3.5.0";
 
 export const CATALOG_BACKUP = "overhead-chat-catalog";
 export const TOKEN_BACKUP = "overhead-chat-token";

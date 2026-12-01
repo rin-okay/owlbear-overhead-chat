@@ -35,7 +35,7 @@ const customSound = (name) => ({ name, audio: { url: "https://example.test/cue.o
 const room = (id, items, role = "GM") => {
   const state = { items, metadata: {}, calls: [], failUpdates: false, role };
   const sdk = {
-    room: { id }, player: { id: "gm", getRole: async () => state.role, getConnectionId: async () => "gm-client" },
+    room: { id, getMetadata: async () => ({}) }, player: { id: "gm", getId: async () => "gm", getRole: async () => state.role, getConnectionId: async () => "gm-client" },
     party: { getPlayers: async () => [] },
     broadcast: { async sendMessage(...args) { state.calls.push(args); } },
     scene: {
@@ -64,7 +64,7 @@ a.metadata[TOKEN_PROFILE] = {
 };
 const initial = room("source", [a, token("source-absent", "Absent", 16)]);
 globalThis.backupTestOBR = {
-  get room() { return currentSDK.room; }, get player() { return currentSDK.player; },
+  get room() { return currentSDK.room; }, get party() { return currentSDK.party; }, get player() { return currentSDK.player; },
   get scene() { return currentSDK.scene; }, get broadcast() { return currentSDK.broadcast; },
 };
 let currentSDK = initial.sdk;

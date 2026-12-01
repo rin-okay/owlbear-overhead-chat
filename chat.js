@@ -1,6 +1,7 @@
-import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.4.4";
-import { preferenceKeys } from "./player-profiles.js?v=3.4.2";
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.4.4";
+import { callHost } from "./hosting-rpc.js?v=3.5.0";
+import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.5.0";
+import { preferenceKeys } from "./player-profiles.js?v=3.5.0";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.5.0";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, SPEECH,
@@ -14,12 +15,12 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupDiscordPanel } from "./discord-panel.js?v=3.3.3";
-import { damageNotation, openCombatLog, saveNotation, toggleCombatLog } from "./combat-log.js?v=3.4.2";
-import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, turnToHeading, writeSkills } from "./skills.js?v=3.2.15";
+import { damageNotation, openCombatLog, saveNotation, toggleCombatLog } from "./combat-log.js?v=3.5.0";
+import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, turnToHeading, writeSkills } from "./skills.js?v=3.5.0";
 import { ABILITIES, readTokenStats } from "./stats.js?v=3.1.0";
-import { setupAvatarPanel } from "./avatar-panel.js?v=3.2.16";
-import { setupSkillPanel } from "./skill-panel.js?v=3.4.2";
-import { setupStatsEditor } from "./stats-panel.js?v=3.1.0";
+import { setupAvatarPanel } from "./avatar-panel.js?v=3.5.0";
+import { setupSkillPanel } from "./skill-panel.js?v=3.5.0";
+import { setupStatsEditor } from "./stats-panel.js?v=3.5.0";
 import { EMOTE } from "./emotes.js?v=2.7.21";
 import { setupTargeting } from "./targeting.js?v=3.2.15";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
@@ -30,9 +31,9 @@ import { rollSpans, validateRollSpans } from "./dice.js";
 import { rollWithRumble } from "./rumble.js?v=3.1.0";
 import { rollWithNativeDice } from "./native-dice.js";
 import { hotbarHorizontalPosition, hotbarOrientation, hotbarShowsLabels, hotbarVerticalPosition, hotbarVerticalRange, sendHotbarCommand,
-  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.4.4";
-import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.4.2";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.4.2";
+  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.5.0";
+import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.5.0";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.5.0";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -59,7 +60,7 @@ if (combatWindow) {
   stylesheet.rel = "stylesheet";
   stylesheet.href = new URL("./combat-log.css?v=2.9.16", import.meta.url).href;
   document.head.append(stylesheet);
-  void import("./combat-log-panel.js?v=3.4.2")
+  void import("./combat-log-panel.js?v=3.5.0")
     .then(({ setCombatRollers }) => setCombatRollers(rollCombatSave, rollCombatDamage)).catch(console.error);
 }
 
@@ -1120,7 +1121,7 @@ function setupRoomToggle(id, key) {
     checkbox.disabled = true;
     try {
       if (await OBR.player.getRole() !== "GM") return;
-      await OBR.room.setMetadata({ [key]: requested });
+      await callHost(OBR, "room-setting", { key, value: requested });
       saved = requested;
       feedback.textContent = "";
     } catch {
@@ -1143,8 +1144,10 @@ function setupGMCombatSettings() {
     const request = ++revision;
     const { self, gm } = await skillConnections(OBR);
     if (request !== revision) return;
-    const allowed = self.role === "GM" && self.connectionId === gm?.connectionId;
-    const config = allowed ? readSkills(OBR, "gm") : {};
+    const allowed = self.role === "GM" && Boolean(gm);
+    const config = !allowed ? {} : self.connectionId === gm.connectionId ? readSkills(OBR, "gm") :
+      (await callHost(OBR, "edit-view")).config;
+    if (request !== revision) return;
     enable.checked = config.enabled === true;
     friendly.value = friendlyFireMode(config);
     enable.disabled = friendly.disabled = !allowed || saving;
@@ -1159,7 +1162,11 @@ function setupGMCombatSettings() {
     feedback.textContent = "";
     try {
       const { self, gm } = await skillConnections(OBR);
-      if (self.role !== "GM" || self.connectionId !== gm?.connectionId) throw Error("Only the active GM can change combat settings.");
+      if (self.role !== "GM" || !gm) throw Error("An active host is required.");
+      if (self.connectionId !== gm.connectionId) {
+        await callHost(OBR, "combat", { [key]: value });
+        return;
+      }
       writeSkills(OBR, "gm", { ...readSkills(OBR, "gm"), [key]: value });
       await OBR.broadcast.sendMessage(SKILL_CHANGED, {}, { destination: "ALL" }).catch(console.error);
     } catch (error) {
@@ -1174,6 +1181,12 @@ function setupGMCombatSettings() {
   friendly.addEventListener("change", () => void save("friendlyFire", friendly.value));
   OBR.player.onChange(refreshSettings);
   OBR.party.onChange(refreshSettings);
+  let term;
+  OBR.room.onMetadataChange(metadata => {
+    const state = metadata["chat.overhead.hosting.v1"];
+    const next = state?.term + "/" + state?.ready;
+    if (next !== term) { term = next; refreshSettings(); }
+  });
   OBR.broadcast.onMessage(SKILL_CHANGED, refreshSettings);
   window.addEventListener("storage", refreshSettings);
   refreshSettings();
@@ -1239,7 +1252,7 @@ function setupHabboScale() {
     input.disabled = true;
     try {
       if (await OBR.player.getRole() !== "GM") return;
-      await OBR.room.setMetadata({ [HABBO_SCALE]: requested });
+      await callHost(OBR, "room-setting", { key: HABBO_SCALE, value: requested });
       saved = requested;
       feedback.textContent = "";
     } catch {

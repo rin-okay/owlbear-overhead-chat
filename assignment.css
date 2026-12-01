@@ -154,3 +154,11 @@ nav { flex-wrap: wrap; }
 
 #campaign-restore-options { display: grid; gap: 7px; }
 .campaign-parts { display: grid; gap: 6px; margin: 0 0 5px 25px; }
+
+#hosting-gms { margin: 8px 0; padding-left: 22px; }
+#host-backup-controls { display: grid; gap: 12px; }
+#hosting-confirm {
+  max-width: min(560px, calc(100% - 32px)); color: inherit; background: var(--card);
+  border: 1px solid var(--line); border-radius: 12px; padding: 18px;
+}
+#hosting-confirm::backdrop { background: #100c17b3; }

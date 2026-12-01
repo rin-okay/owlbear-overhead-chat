@@ -1,6 +1,6 @@
 import { ABILITIES, COMBAT_STATS, abilityModifier, readTokenStats, validAbilityScore, writeTokenStats } from "./stats.js?v=3.1.0";
 
-export function setupStatsEditor(obr, form, { gm = false } = {}) {
+export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, options) => writeTokenStats(obr, id, scores, options) } = {}) {
   const fields = form.querySelector("fieldset");
   const details = form.querySelector(".stats-details");
   const button = form.querySelector("[type=submit]");
@@ -104,7 +104,7 @@ export function setupStatsEditor(obr, form, { gm = false } = {}) {
     busy = true;
     updateControls();
     try {
-      await writeTokenStats(obr, id, scores, { gm, editable: editable?.checked, expected, current, details: values });
+      await save(id, scores, { gm, editable: editable?.checked, expected, current, details: values });
       if (current()) status.textContent = "Stats saved.";
     } catch (error) {
       if (current()) status.textContent = error.message || "Couldn’t save stats.";

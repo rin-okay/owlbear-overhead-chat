@@ -1,5 +1,5 @@
-import { assignPlayerProfile, deletePlayerProfile, mergePlayerRoster, parseProfileBackup, playerRosterBackup, playerRosterKey, readPlayerRoster } from "./player-profiles.js?v=3.4.2";
-import { skillConnections } from "./skills.js?v=3.2.15";
+import { assignPlayerProfile, deletePlayerProfile, mergePlayerRoster, parseProfileBackup, playerRosterBackup, playerRosterKey, readPlayerRoster } from "./player-profiles.js?v=3.5.0";
+import { skillConnections } from "./skills.js?v=3.5.0";
 
 export function setupPlayerRoster(obr, panel) {
   const saved = panel.querySelector("#saved-player-profile");
@@ -106,7 +106,8 @@ export function setupPlayerRoster(obr, panel) {
     status.textContent = "Restore offer sent. The player can accept it or keep their settings.";
   }));
   exportButton.addEventListener("click", () => run(async () => {
-    if (await obr.player.getRole() !== "GM") return;
+    const { self, gm } = await skillConnections(obr);
+    if (self.role !== "GM" || gm?.connectionId !== self.connectionId) return;
     const url = URL.createObjectURL(new Blob([JSON.stringify(playerRosterBackup(obr), null, 2)], { type: "application/json" }));
     const link = document.createElement("a");
     link.href = url;
@@ -120,7 +121,8 @@ export function setupPlayerRoster(obr, panel) {
   input.addEventListener("change", () => run(async () => {
     const file = input.files[0];
     input.value = "";
-    if (!file || await obr.player.getRole() !== "GM") return;
+    const { self, gm } = await skillConnections(obr);
+    if (!file || self.role !== "GM" || gm?.connectionId !== self.connectionId) return;
     if (file.size > 2 * 1024 * 1024) throw Error("The backup file is larger than 2 MB.");
     const converted = mergePlayerRoster(obr, parseProfileBackup(JSON.parse(await file.text())));
     await load();
@@ -129,6 +131,12 @@ export function setupPlayerRoster(obr, panel) {
       : "Player profiles imported.";
   }));
   obr.party.onChange(() => run(load));
+  let authority;
+  obr.room.onMetadataChange?.(data => {
+    const state = data["chat.overhead.hosting.v1"];
+    const next = state?.term + "/" + state?.ready;
+    if (next !== authority) { authority = next; run(load); }
+  });
   window.addEventListener("storage", (event) => {
     if (event.key === null || event.key === playerRosterKey(obr)) run(load);
   });

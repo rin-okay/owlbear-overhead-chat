@@ -1,0 +1,160 @@
+import { ABOVE_FOG, HABBO_MODE, HABBO_SCALE, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, normalizeHabboScale } from "./rules.js?v=2.9.4";
+import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=3.2.15";
+import { catalogEntries, updateGrant } from "./gm-combat.js?v=3.5.0";
+import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=3.5.0";
+import { DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, readSkills, skillConnections, SKILL_CHANGED, TEAMS, validSpellParameter,
+  writeSkills } from "./skills.js?v=3.5.0";
+import { writeTokenStats } from "./stats.js?v=3.1.0";
+import { isCharacter, normalizeQuickbar, quickbarSlots, roomCombatSettings, tokenEquipment, tokenGrants, tokenProfile,
+  updateTokenProfile, withTokenGrants } from "./token-profile.js?v=3.2.15";
+
+const checked = (ok, message = "That GM action is unavailable.") => { if (!ok) throw Error(message); };
+const record = (value) => value && typeof value === "object" && !Array.isArray(value);
+const id = (value) => typeof value === "string" && value.length > 0 && value.length <= 128;
+const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const sceneKey = "chat.overhead.hosting.v1/scene";
+
+export async function gmScene(obr) {
+  if (!await obr.scene.isReady()) return undefined;
+  return (await obr.scene.getMetadata())[sceneKey];
+}
+
+export function setupGMActions(obr, buildImage) {
+  let epoch = 0;
+  let stamped;
+  obr.scene.onReadyChange(() => epoch++);
+  return async (authority, actor, action, data) => {
+    const version = epoch;
+    const current = () => version === epoch;
+    const room = roomCombatSettings(readSkills(obr, "gm"));
+    if (action === "edit-view") {
+      const ready = await obr.scene.isReady();
+      let scene = ready ? await gmScene(obr) : undefined;
+      if (ready && stamped !== version) {
+        scene = crypto.randomUUID();
+        await obr.scene.setMetadata({ [sceneKey]: scene });
+        stamped = version;
+      }
+      checked(current(), "The scene changed. Open GM Assign again.");
+      return { scene, config: catalogSnapshot(room),
+        characters: readCharacterLibrary(obr).characters.map(({ id, owner, art }) => ({ id, owner, art: { token: { name: art.token.name } } })) };
+    }
+    checked(record(data), "Invalid GM action.");
+    const tokenAction = ["grant", "team", "stats", "equipment", "quickbar", "register-character", "set-entry"].includes(action);
+    const roomAction = ["definition", "spell-sounds", "combat", "room-setting"].includes(action);
+    const sceneAction = tokenAction || ["character-owner", "place-character", "disable-entry"].includes(action);
+    checked(roomAction || sceneAction);
+    if (sceneAction) {
+      const scene = await gmScene(obr);
+      checked(id(scene) && scene === data.scene && current(), "The host is in a different scene. Reopen GM Assign.");
+    }
+    if (["disable-entry"].includes(action)) checked(actor.connectionId === authority.self.connectionId, "Only the host can disable placement.");
+    const [item] = tokenAction && id(data.tokenId) ? await obr.scene.items.getItems([data.tokenId]) : [];
+    if (tokenAction) checked(item && (action === "set-entry" || isCharacter(item)), "Choose a token in the host’s scene.");
+    const latest = await skillConnections(obr);
+    checked(latest.gm?.connectionId === authority.self.connectionId && latest.hosting?.term === authority.hosting.term &&
+      latest.players.some(p => p.role === "GM" && p.connectionId === actor.connectionId) && current(),
+    "GM access or the active host changed. Try again.");
+    if (action === "register-character") {
+      checked(data.owner === "" || id(data.owner), "Choose a player owner.");
+      return setPlayerCharacter(obr, item.id, { registered: true, owner: data.owner, current });
+    }
+    if (action === "character-owner") {
+      checked(id(data.id) && (data.owner === "" || id(data.owner)), "Choose a saved character and owner.");
+      return setSavedCharacterOwner(obr, data.id, data.owner, current);
+    }
+    if (action === "place-character") {
+      checked(id(data.id), "Choose a saved character.");
+      return placeSavedCharacter(obr, buildImage, data.id, current);
+    }
+    if (action === "set-entry" || action === "disable-entry") {
+      const position = item ? { x: item.position?.x, y: item.position?.y } : null;
+      checked(!position || Number.isFinite(position.x) && Number.isFinite(position.y), "Choose a map item at the entry point.");
+      return obr.scene.setMetadata({ [CHARACTER_ENTRY]: position });
+    }
+    if (action === "stats") {
+      checked(typeof data.expected === "string" && data.expected.length <= 4000 && typeof data.editable === "boolean", "Invalid token stats.");
+      return writeTokenStats(obr, item.id, data.scores, { gm: true, editable: data.editable, expected: data.expected,
+        current, details: data.details });
+    }
+    if (action === "room-setting") {
+      const { key, value } = data;
+      const toggles = [ABOVE_FOG, HABBO_MODE, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE];
+      checked(toggles.includes(key) && typeof value === "boolean" ||
+        key === HABBO_SCALE && typeof value === "number" && normalizeHabboScale(value) === value,
+      "This room setting is unavailable.");
+      return obr.room.setMetadata({ [key]: value });
+    }
+    if (roomAction) {
+      const draft = catalogSnapshot(room);
+      if (action === "definition") {
+        checked(id(data.id) && record(data.definition), "Invalid combat definition.");
+        if (room.catalog?.[data.id]) checked(room.catalog[data.id].kind === data.definition.kind, "This definition changed. Reopen it.");
+        draft.catalog = { [data.id]: data.definition };
+        draft.spellSounds = {};
+      } else if (action === "spell-sounds") {
+        checked(id(data.id) && record(data.sounds), "Invalid spell sounds.");
+        draft.catalog = {};
+        draft.spellSounds = { [data.id]: data.sounds };
+      } else {
+        if (typeof data.enabled === "boolean") draft.enabled = data.enabled;
+        else {
+          checked(FRIENDLY_FIRE_MODES.includes(data.friendlyFire), "Choose a friendly fire setting.");
+          draft.friendlyFire = data.friendlyFire;
+        }
+        draft.catalog = {};
+        draft.spellSounds = {};
+      }
+      const next = { ...room };
+      importCatalog(next, draft);
+      writeSkills(obr, "gm", next);
+      await obr.broadcast.sendMessage(SKILL_CHANGED, {}, { destination: "ALL" }).catch(console.error);
+      return;
+    }
+    const before = tokenProfile(item);
+    const next = withTokenGrants(room, [item]);
+    let patch, grant;
+    if (action === "grant") {
+      const entry = catalogEntries(next).find(entry => entry.id === data.id && entry.kind === data.kind);
+      checked(entry && !entry.always && entry.id !== DEFAULT_WEAPON && typeof data.granted === "boolean", "Choose a grant to change.");
+      checked(data.parameters === undefined || record(data.parameters) && Object.entries(data.parameters).every(([key, value]) =>
+        entry.fields?.includes(key) && validSpellParameter(entry.id, value, key)), "Invalid spell parameters.");
+      grant = updateGrant(next, item.id, entry, data.granted, data.parameters);
+      patch = { grants: tokenGrants(next, item.id) };
+    } else if (action === "team") {
+      checked(TEAMS.includes(data.team) && typeof data.assigned === "boolean", "Choose a valid team.");
+      const teams = (tokenGrants(next, item.id).teams ?? []).filter(value => value !== data.team);
+      if (data.assigned) teams.push(data.team);
+      patch = { grants: { ...tokenGrants(next, item.id), teams } };
+    } else if (action === "equipment") {
+      const { field, value } = data;
+      checked(["weapon", "rangedWeapon"].includes(field) && (value === "" || id(value)), "Choose an equipment slot.");
+      const kind = field === "weapon" ? "weapon" : "ranged-weapon";
+      const grants = tokenGrants(next, item.id)[field === "weapon" ? "weapons" : "rangedWeapons"] ?? [];
+      checked(!value || field === "weapon" && value === DEFAULT_WEAPON ||
+        grants.includes(value) && catalogEntries(next).some(entry => entry.id === value && entry.kind === kind), "This equipment is unavailable.");
+      const equipment = tokenEquipment(item);
+      if (value) equipment[field] = value;
+      else delete equipment[field];
+      patch = { equipment };
+    } else {
+      checked(Number.isInteger(data.index) && data.index >= 0 && data.index < 10, "Choose a quickbar slot.");
+      const slot = normalizeQuickbar(data.value);
+      checked(data.value === null || slot &&
+        (slot.kind !== "spell" || slot.skill === "sleep" || catalogEntries(next).some(entry => entry.id === slot.skill)),
+      "This quickbar action is unavailable.");
+      if (slot?.kind === "spell" && slot.skill !== "sleep") {
+        const grants = tokenGrants(next, item.id);
+        checked(grants.spells?.includes(slot.skill) || grants.skills?.includes(slot.skill), "This skill isn’t granted to the token.");
+      }
+      const quickbar = quickbarSlots(before.quickbar);
+      quickbar[data.index] = slot;
+      patch = { quickbar };
+    }
+    await updateTokenProfile(obr, item.id, { gm: true, current }, profile => {
+      checked(Object.keys(patch).every(key => equal(profile[key], before[key])), "The token changed. Review it and try again.");
+      return { ...profile, ...patch };
+    });
+    await obr.broadcast.sendMessage(SKILL_CHANGED, grant?.id ? { grant } : {}, { destination: "ALL" }).catch(console.error);
+  };
+}

@@ -1,0 +1,192 @@
+import assert from "node:assert/strict";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { registerHooks } from "node:module";
+import test from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
+
+const mocked = registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === "../obr.js") return { url: "data:text/javascript,export default {};", shortCircuit: true };
+    return next(specifier, context);
+  },
+});
+globalThis.window = { location: new URL("https://example.test") };
+await import("../motif/configuration-backup.js?v=3.5.0");
+mocked.deregister();
+delete globalThis.window;
+const { claimHosting, reclaimHosting, restoreHandoffCopy, setupHosting, syncHostingData } = await import("../hosting.js");
+const { HOSTING } = await import("../hosting-state.js");
+const { callHost } = await import("../hosting-rpc.js?v=3.5.0");
+const { hostData, hostingRecovery, savedHostSync } = await import("../hosting-data.js?v=3.5.0");
+const { setupGMActions } = await import("../gm-actions.js");
+const { skillConnections, writeSkills } = await import("../skills.js?v=3.5.0");
+
+function room(t) {
+  const local = new AsyncLocalStorage();
+  for (const prop of ["window", "localStorage"]) {
+    Object.defineProperty(globalThis, prop, { configurable: true, get: () => local.getStore()?.[prop] });
+    t.after(() => { delete globalThis[prop]; });
+  }
+  let metadata = {}, scene = {};
+  const clients = [], frames = [], items = [];
+  function emit(type, data) {
+    for (const client of clients.filter(client => client.online)) client.run(() => {
+      for (const listener of client.events[type] ?? []) listener(structuredClone(data));
+    });
+  }
+  function client(id, role = "GM") {
+    const storage = new Map();
+    const connectionId = id + "-connection";
+    const entry = {
+      id, role, connectionId, online: true, events: {}, frames: new Set(),
+      window: { location: new URL("https://example.test"), addEventListener(type, cb) { on(type, cb); } },
+      localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: (k) => storage.delete(k) },
+      run: (fn) => local.run(entry, fn),
+    };
+    function on(type, fn) { (entry.events[type] ??= new Set()).add(fn); return () => entry.events[type].delete(fn); }
+    const party = () => clients.filter(c => c.online && c.id !== id).map(({ id, role, connectionId }) => ({ id, role, connectionId }));
+    const obr = entry.obr = {
+      player: { id, getRole: async () => entry.role, getConnectionId: async () => connectionId, onChange: fn => on("player", fn),
+        async setMetadata() {} },
+      room: { id: "room", getPermissions: async () => ["CHARACTER_UPDATE"], getMetadata: async () => structuredClone(metadata), async setMetadata(patch) {
+        metadata = { ...metadata, ...structuredClone(patch) }; emit("metadata", metadata);
+      } },
+      party: { getPlayers: async () => party(), onChange: fn => on("party", fn) },
+      scene: { isReady: async () => true, getMetadata: async () => structuredClone(scene), onReadyChange: fn => on("scene", fn),
+        async setMetadata(patch) { Object.assign(scene, patch); }, items: {
+          async getItems(ids) { return structuredClone(Array.isArray(ids) ? items.filter(i => ids.includes(i.id)) : items); },
+          async updateItems(ids, apply) {
+            const found = await this.getItems(ids);
+            apply(found);
+            for (const item of found) Object.assign(items.find(i => i.id === item.id), item);
+          },
+        } },
+      broadcast: {
+        onMessage(channel, fn) { const listener = { channel, fn }; entry.frames.add(listener); return () => entry.frames.delete(listener); },
+        async sendMessage(channel, data, { destination }) {
+          frames.push({ channel, data });
+          for (const to of clients.filter(c => c.online && (destination === "ALL" || (destination === "LOCAL") === (c === entry)))) {
+            queueMicrotask(() => to.run(() => {
+              for (const listener of to.frames) if (listener.channel === channel) listener.fn({ connectionId, data: structuredClone(data) });
+            }));
+          }
+        },
+      },
+    };
+    entry.start = (onReturn) => entry.run(() => setupHosting(obr, setupGMActions(obr), onReturn));
+    entry.offline = () => { entry.online = false; emit("party", []); };
+    entry.onlineAgain = () => { entry.online = true; emit("party", []); };
+    clients.push(entry);
+    t.after(() => entry.run(() => { for (const stop of entry.events.pagehide ?? []) stop(); }));
+    return entry;
+  }
+  return { client, read: () => metadata[HOSTING], scene, items, frames, expire() { metadata[HOSTING].expires = Date.now() - 1; },
+    async until(fn) { for (let i = 0; i < 30; i++) { if (fn()) return; await wait(25); } throw Error("State did not settle."); } };
+}
+
+test("a co-GM can change combat through the host but cannot invoke destructive operations", async t => {
+  const h = room(t), gm = h.client("a"), co = h.client("b"), player = h.client("player", "PLAYER");
+  gm.start();
+  await h.until(() => h.read()?.ready);
+  await co.run(() => callHost(co.obr, "combat", { enabled: true }));
+  assert.equal(gm.run(() => hostData(gm.obr)).catalog.enabled, true);
+  assert.equal(co.run(() => hostData(co.obr)).catalog.enabled, false);
+  assert.ok(h.frames.some(frame => frame.data.kind === "request" && frame.data.payload && frame.data.action === undefined));
+  await assert.rejects(co.run(() => callHost(co.obr, "delete", { id: "somebody" })), /unavailable/);
+  await assert.rejects(co.run(() => callHost(co.obr, "disable-entry", {})), /different scene|Only the host/);
+  await assert.rejects(player.run(() => callHost(player.obr, "sync")), /active GM host/);
+});
+
+test("the synced successor claims while primary is offline and the primary can reclaim with the successor's data", async t => {
+  const h = room(t), primary = h.client("a"), co = h.client("b");
+  let prompted = 0;
+  primary.start(() => { prompted++; });
+  co.start();
+  await h.until(() => h.read()?.ready);
+  await primary.run(() => writeSkills(primary.obr, "gm", { enabled: true, friendlyFire: "aoe" }));
+  const snapshot = await co.run(() => syncHostingData(co.obr));
+  assert.equal(snapshot.from, "a");
+  assert.equal(co.run(() => savedHostSync(co.obr)).data.catalog.enabled, true);
+  await assert.rejects(co.run(() => claimHosting(co.obr, { currentData: true })), /GM is hosting/);
+  primary.offline();
+  await assert.rejects(co.run(() => claimHosting(co.obr)), /grace period/);
+  h.expire();
+  await assert.rejects(co.run(() => callHost(co.obr, "combat", { enabled: false })), /active GM host/);
+  await co.run(() => claimHosting(co.obr, { currentData: true }));
+  assert.equal(h.read().host, "b");
+  assert.equal(co.run(() => hostData(co.obr)).catalog.enabled, true);
+  await co.run(() => callHost(co.obr, "combat", { enabled: false }));
+  primary.onlineAgain();
+  await h.until(() => prompted === 1);
+  const review = await primary.run(() => syncHostingData(primary.obr));
+  await primary.run(() => reclaimHosting(primary.obr, true, review));
+  assert.equal(h.read().host, "a");
+  assert.equal(primary.run(() => hostData(primary.obr)).catalog.enabled, false);
+  assert.equal((await co.run(() => skillConnections(co.obr))).gm.id, "a");
+});
+
+test("two colliding claims leave a single confirmed host", async t => {
+  const h = room(t), primary = h.client("a"), first = h.client("b"), second = h.client("c");
+  primary.start();
+  await h.until(() => h.read()?.ready);
+  primary.offline();
+  h.expire();
+  const result = await Promise.allSettled([
+    first.run(() => claimHosting(first.obr)),
+    second.run(() => claimHosting(second.obr)),
+  ]);
+  assert.equal(result.filter(item => item.status === "fulfilled").length, 1);
+  assert.equal(h.read().ready, true);
+  assert.ok(["b", "c"].includes(h.read().host));
+});
+
+test("co-GM edits use the host scene and persist grants, stats, quickbar, equipment and entry", async t => {
+  const { TOKEN_PROFILE } = await import("../token-profile.js");
+  const { readTokenStats, TOKEN_STATS } = await import("../stats.js");
+  const { CHARACTER_ENTRY } = await import("../player-characters.js");
+  const h = room(t), gm = h.client("a"), co = h.client("b");
+  const token = { id: "token-a", name: "A", type: "IMAGE", visible: true, layer: "CHARACTER", createdUserId: "a",
+    image: { url: "https://example.test/avatar.png", mime: "image/png", width: 100, height: 100 },
+    grid: { dpi: 100, offset: { x: 0, y: 0 } }, position: { x: 22, y: 7 }, metadata: {} };
+  h.items.push(token);
+  gm.start();
+  await h.until(() => h.read()?.ready);
+  const edit = await co.run(() => callHost(co.obr, "edit-view"));
+  const tokenId = token.id, scene = edit.scene;
+  const send = (action, data) => co.run(() => callHost(co.obr, action, { tokenId, scene, ...data }));
+  await assert.rejects(send("team", { scene: "different" }), /different scene/);
+  await send("grant", { id: "missile", kind: "spell", granted: true });
+  await send("grant", { id: "maul", kind: "weapon", granted: true });
+  await send("equipment", { field: "weapon", value: "maul" });
+  await send("quickbar", { index: 0, value: { kind: "spell", skill: "missile" } });
+  await send("set-entry", {});
+  await send("register-character", { owner: "b" });
+  const stats = readTokenStats(token);
+  await send("stats", { scores: stats.scores, details: { ...stats.details, ac: 17 }, editable: true, expected: JSON.stringify(stats) });
+  assert.equal(token.metadata[TOKEN_PROFILE].equipment.weapon, "maul");
+  assert.equal(token.metadata[TOKEN_PROFILE].quickbar[0].skill, "missile");
+  assert.equal(token.metadata[TOKEN_STATS].details.ac, 17);
+  assert.equal(token.createdUserId, "b");
+  assert.deepEqual(h.scene[CHARACTER_ENTRY], { x: 22, y: 7 });
+});
+
+test("reclaim with the primary copy preserves the acting host’s copy for recovery", async t => {
+  const h = room(t), primary = h.client("a"), co = h.client("b");
+  primary.start();
+  co.start();
+  await h.until(() => h.read()?.ready);
+  await primary.run(() => writeSkills(primary.obr, "gm", { enabled: true }));
+  primary.offline();
+  h.expire();
+  await co.run(() => claimHosting(co.obr));
+  assert.equal(h.read().host, "b");
+  assert.equal(co.run(() => hostData(co.obr)).catalog.enabled, false);
+  primary.onlineAgain();
+  const reviewed = await primary.run(() => syncHostingData(primary.obr));
+  await primary.run(() => reclaimHosting(primary.obr, false, reviewed));
+  assert.equal(primary.run(() => hostData(primary.obr)).catalog.enabled, true);
+  assert.equal(primary.run(() => hostingRecovery(primary.obr)).catalog.enabled, false);
+  await assert.rejects(co.run(() => restoreHandoffCopy(co.obr)), /Only the active host/);
+  await primary.run(() => restoreHandoffCopy(primary.obr));
+  assert.equal(primary.run(() => hostData(primary.obr)).catalog.enabled, false);
+});

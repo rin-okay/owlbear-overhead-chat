@@ -1,7 +1,7 @@
-import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=3.4.0";
-import { catalogSnapshot, importCatalog, importToken, tokenSnapshot } from "./assignment-backup.js?v=3.2.15";
-import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=3.4.2";
-import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=3.3.6";
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=3.5.0";
+import { catalogSnapshot, importCatalog, importToken, tokenSnapshot } from "./assignment-backup.js?v=3.5.0";
+import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=3.5.0";
+import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=3.5.0";
 import { TOKEN_STATS } from "./stats.js?v=3.1.0";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile } from "./token-profile.js?v=3.2.15";
 
@@ -30,10 +30,8 @@ const fail = (valid, message) => { if (!valid) throw Error(message); };
 
 export async function requireBackupGM(obr, sections) {
   fail(await obr.player.getRole() === "GM" && await obr.scene.isReady(), "Open a scene with GM access.");
-  if (sections.includes("chat")) {
-    const { self, gm } = await skillConnections(obr);
-    fail(self.role === "GM" && self.connectionId === gm?.connectionId, "Only the active skills GM can back up or restore Overhead Chat.");
-  }
+  const { self, gm } = await skillConnections(obr);
+  fail(self.role === "GM" && self.connectionId === gm?.connectionId, "Only the active host can back up or restore this campaign.");
 }
 
 export function availableRestoreParts(section, data) {

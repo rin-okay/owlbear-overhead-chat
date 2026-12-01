@@ -1,3 +1,4 @@
+import { connectedHost, readHosting } from "./hosting-state.js?v=3.5.0";
 import { CUSTOM_ID, customSkill } from "./combat-catalog.js?v=3.1.0";
 
 export const SKILL_REQUEST = "chat.overhead.skills/request.v1";
@@ -282,10 +283,8 @@ export async function skillConnections(obr) {
   ]);
   const self = { id: obr.player.id, role, connectionId };
   const players = [self, ...party.filter((player) => player.connectionId !== connectionId)];
-  // All clients select the same GM so a cast only plays once.
-  const gm = players.filter((p) => p.role === "GM").sort((a, b) =>
-    a.id.localeCompare(b.id) || a.connectionId.localeCompare(b.connectionId))[0];
-  return { self, players, gm };
+  const hosting = typeof obr.room?.getMetadata === "function" ? await readHosting(obr) : null;
+  return { self, players, gm: connectedHost(hosting, players), hosting };
 }
 
 export function artworkFacingAngle(token, facing) {

@@ -1,7 +1,7 @@
-import { sendHotbarCommand } from "./hotbar.js?v=3.4.2";
+import { sendHotbarCommand } from "./hotbar.js?v=3.5.0";
 import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=3.2.15";
-import { readSkills, skillConnections } from "./skills.js?v=3.2.15";
-import { KEYBOARD_LAYOUTS, legacyOverrides } from "./key-bindings.js?v=3.4.2";
+import { readSkills, skillConnections } from "./skills.js?v=3.5.0";
+import { KEYBOARD_LAYOUTS, legacyOverrides } from "./key-bindings.js?v=3.5.0";
 
 export const PROFILE_CHANNEL = "chat.overhead.player-profile.v1";
 export const PROFILE_MODAL = PROFILE_CHANNEL + "/restore";
@@ -386,7 +386,7 @@ export function setupPlayerProfiles(obr) {
     } else if (data.kind === "offer" && cleanName(data.name) && (data.automatic !== true || !Object.keys(readPlayerPreferences(obr)).length)) {
       if (activeOffer?.id === data.id) return;
       activeOffer = { id: data.id, host: connectionId };
-      const url = new URL("./profile-restore.html?v=3.4.2", import.meta.url);
+      const url = new URL("./profile-restore.html?v=3.5.0", import.meta.url);
       url.searchParams.set("id", data.id);
       url.searchParams.set("name", cleanName(data.name));
       if (data.automatic === true) url.searchParams.set("missing", "1");
@@ -411,6 +411,7 @@ export function setupPlayerProfiles(obr) {
     messages = messages.then(() => receive(message)).catch(console.warn);
   });
   obr.party.onChange(() => safely(announce()));
+  obr.room.onMetadataChange?.(() => safely(announce()));
   window.addEventListener("storage", (event) => {
     if (event.key !== null && !keys.includes(event.key)) return;
     const next = readPlayerPreferences(obr);
