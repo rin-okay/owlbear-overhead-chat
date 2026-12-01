@@ -1,4 +1,4 @@
-import { skillConnections } from "./skills.js?v=3.5.0";
+import { skillConnections } from "./skills.js?v=3.5.2";
 
 export const PROJECTILE_PLAYBACK = "chat.overhead.projectile-playback.v1";
 

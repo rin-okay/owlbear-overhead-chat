@@ -1,6 +1,6 @@
 import { BUILTIN_EMOTES } from "./emotes.js?v=2.7.21";
-import { catalogEntries, grantedIds } from "./gm-combat.js?v=3.5.1";
-import { DEFAULT_WEAPON } from "./skills.js?v=3.5.0";
+import { catalogEntries, grantedIds } from "./gm-combat.js?v=3.5.2";
+import { DEFAULT_WEAPON } from "./skills.js?v=3.5.2";
 import { quickbarSlots, tokenEquipment, tokenProfile } from "./token-profile.js?v=3.2.15";
 
 export function setupTokenLoadout(obr, byId, send) {

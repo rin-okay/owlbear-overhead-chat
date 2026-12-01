@@ -162,3 +162,11 @@ nav { flex-wrap: wrap; }
   border: 1px solid var(--line); border-radius: 12px; padding: 18px;
 }
 #hosting-confirm::backdrop { background: #100c17b3; }
+
+#chronicle-preview > label { display: block; margin-block: .65rem; }
+#chronicle-actions { display: grid; gap: .5rem; margin-block: .75rem; }
+#chronicle-actions fieldset { min-width: 0; padding: .6rem; }
+#chronicle-actions select { max-width: 100%; }
+#chronicle-actions p { margin: .35rem 0; }
+#chronicle-actions .editor { margin-top: .5rem; }
+#chronicle-actions [hidden] { display: none; }

@@ -1,24 +1,25 @@
-import { gmScene } from "./gm-actions.js?v=3.5.1";
-import { setupHostingPanel } from "./hosting-panel.js?v=3.5.1";
-import { callHost } from "./hosting-rpc.js?v=3.5.0";
+import { setupChronicleImport } from "./chronicle-panel.js?v=3.5.2";
+import { gmScene } from "./gm-actions.js?v=3.5.2";
+import { setupHostingPanel } from "./hosting-panel.js?v=3.5.2";
+import { callHost } from "./hosting-rpc.js?v=3.5.2";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
-import { setupTokenLoadout } from "./gm-token-loadout.js?v=3.5.1";
-import { catalogEntries, grantedIds, updateGrant } from "./gm-combat.js?v=3.5.1";
-import { setupCharacterAssignment } from "./character-assignment.js?v=3.5.0";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.5.0";
-import { setupPlayerRoster } from "./profile-roster.js?v=3.5.0";
+import { setupTokenLoadout } from "./gm-token-loadout.js?v=3.5.2";
+import { catalogEntries, grantedIds, updateGrant } from "./gm-combat.js?v=3.5.2";
+import { setupCharacterAssignment } from "./character-assignment.js?v=3.5.2";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.5.2";
+import { setupPlayerRoster } from "./profile-roster.js?v=3.5.2";
 import OBR from "./obr.js";
-import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.5.0";
-import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.5.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.5.1";
+import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.5.2";
+import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.5.2";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.5.2";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.1.0";
-import { weaponDefinition } from "./melee-damage.js?v=3.5.0";
+import { weaponDefinition } from "./melee-damage.js?v=3.5.2";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
 import {
   DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SPELLS, TEAMS, WEAPONS,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons,
   readSkills, skillConnections, spellParameter, tokenTeams, validSpellParameter, weaponNames, writeSkills,
-} from "./skills.js?v=3.5.0";
+} from "./skills.js?v=3.5.2";
 import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=3.1.0";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=3.2.15";
 import { setupStatsEditor } from "./stats-panel.js?v=3.5.0";
@@ -220,6 +221,7 @@ function initialize(obr) {
     return [name, input];
   }));
   function render() {
+    chronicle.render();
     token.disabled = !allowed || saving;
     characters.render(tokens.get(token.value), allowed && !saving);
     for (const [name, input] of teamControls) {
@@ -590,7 +592,7 @@ function initialize(obr) {
       if (!current()) throw Error("The scene or your GM access changed.");
       const room = roomCombatSettings(readSkills(obr, "gm"));
       const next = withTokenGrants(room, item ? [item] : []);
-      const grant = change(next, id);
+      const grant = change(next, id, item);
       if (item) {
         const grants = tokenGrants(next, id);
         const expected = tokenProfile(item);
@@ -635,6 +637,15 @@ function initialize(obr) {
       render();
     }
   }
+
+  const chronicle = setupChronicleImport({
+    active: () => allowed && isHost && !saving && !restoringBackup,
+    selected: () => tokens.get(token.value),
+    scene: () => scene,
+    entries: () => catalogEntries(config),
+    report: (message) => { feedback.textContent = message; },
+    save,
+  });
 
   const tokenFile = byId("token-file");
   byId("export-token").addEventListener("click", async () => {
@@ -758,7 +769,7 @@ function initialize(obr) {
       byId("access").hidden = allowed;
       byId("workspace").hidden = !eligible;
       byId("host-backup-controls").hidden = !isHost;
-      for (const id of ["host-profile-controls", "token-backup"]) {
+      for (const id of ["host-profile-controls", "token-backup", "chronicle-import"]) {
         const panel = byId(id);
         if (panel) panel.hidden = !isHost;
       }
@@ -829,14 +840,14 @@ function initialize(obr) {
   obr.scene.onReadyChange(() => { scene++; hideCustomization(); reload(); });
   obr.scene.items.onChange((items) => {
     if (!allowed) return;
-    const characters = items.filter(isCharacter);
-    const rosterChanged = characters.length !== tokens.size ||
-      characters.some(({ id, name }) => !tokens.has(id) || tokens.get(id).name !== name);
+    const sceneCharacters = items.filter(isCharacter);
+    const rosterChanged = sceneCharacters.length !== tokens.size ||
+      sceneCharacters.some(({ id, name }) => !tokens.has(id) || tokens.get(id).name !== name);
     if (rosterChanged) reload();
     else {
-      tokens = new Map(characters.map((item) => [item.id, item]));
+      tokens = new Map(sceneCharacters.map((item) => [item.id, item]));
       const before = JSON.stringify(config);
-      config = withTokenGrants(isHost ? readSkills(obr, "gm") : hostEditor?.config ?? {}, characters);
+      config = withTokenGrants(isHost ? readSkills(obr, "gm") : hostEditor?.config ?? {}, sceneCharacters);
       if (JSON.stringify(config) !== before) render();
       else {
         showStats(tokens.get(token.value), allowed);

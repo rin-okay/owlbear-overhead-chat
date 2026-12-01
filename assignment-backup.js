@@ -4,10 +4,10 @@ import {
   DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, RANGED_WEAPONS, SPELLS, TEAMS, WEAPONS,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons,
   friendlyFireMode, tokenTeams, validSpellParameter,
-} from "./skills.js?v=3.5.0";
+} from "./skills.js?v=3.5.2";
 import { ABILITIES, COMBAT_STATS, readTokenStats, validAbilityScore } from "./stats.js?v=3.1.0";
-import { weaponDefinition } from "./melee-damage.js?v=3.5.0";
-import { validWeaponDelay } from "./weapon-timing.js?v=3.5.0";
+import { weaponDefinition } from "./melee-damage.js?v=3.5.2";
+import { validWeaponDelay } from "./weapon-timing.js?v=3.5.2";
 
 export const CATALOG_BACKUP = "overhead-chat-catalog";
 export const TOKEN_BACKUP = "overhead-chat-token";
@@ -93,7 +93,7 @@ function spellParameters(values, spells) {
   return Object.fromEntries(Object.entries(values).filter(([id]) => spells.includes(id)).map(([id, saved]) => {
     const fields = typeof saved === "number" ? { parameter: saved } : saved;
     requireValid(record(fields) && Object.entries(fields).every(([field, value]) =>
-      ["parameter", "targetLimit"].includes(field) && validSpellParameter(id, value, field)), "Invalid spell options: " + id);
+      ["parameter", "targetLimit", "damage", "hitBonus"].includes(field) && validSpellParameter(id, value, field)), "Invalid spell options: " + id);
     return [id, fields];
   }));
 }

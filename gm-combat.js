@@ -1,6 +1,6 @@
 import { CUSTOM_ID, customSkill } from "./combat-catalog.js?v=3.1.0";
 import { DEFAULT_WEAPON, SKILLS, SPELLS, availableCustomSkills, availableRangedWeapons, availableSpells,
-  availableWeapons, weaponNames } from "./skills.js?v=3.5.0";
+  availableWeapons, weaponNames } from "./skills.js?v=3.5.2";
 
 const parameterFields = ["parameter", "targetLimit"];
 const catalogFields = { spell: "spellsByToken", weapon: "weaponsByToken", "ranged-weapon": "rangedWeaponsByToken",
@@ -35,10 +35,16 @@ export function updateGrant(config, token, entry, grant, parameters) {
   if (grant) ids.add(entry.id);
   else ids.delete(entry.id);
   config[field] = { ...config[field], [token]: [...ids].filter((id) => id !== DEFAULT_WEAPON) };
-  if (entry.fields?.length && (parameters || !grant)) {
+  if (entry.kind === "spell" && (parameters || !grant)) {
     const tokenParameters = { ...config.spellParametersByToken?.[token] };
-    delete tokenParameters[entry.id];
-    if (parameters && Object.keys(parameters).length) tokenParameters[entry.id] = parameters;
+    if (!grant) delete tokenParameters[entry.id];
+    else {
+      const { damage, hitBonus } = tokenParameters[entry.id] ?? {};
+      const next = { ...parameters, ...(damage ? { damage } : {}),
+        ...(hitBonus !== undefined ? { hitBonus } : {}) };
+      if (Object.keys(next).length) tokenParameters[entry.id] = next;
+      else delete tokenParameters[entry.id];
+    }
     config.spellParametersByToken = { ...config.spellParametersByToken, [token]: tokenParameters };
   }
   return added ? { kind: entry.kind, variant: entry.id, name: entry.name, tokenId: token, id: crypto.randomUUID() } : {};

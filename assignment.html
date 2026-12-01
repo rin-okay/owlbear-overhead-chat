@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=3.4.2">
-  <script type="module" src="./assignment.js?v=3.5.1"></script>
+  <link rel="stylesheet" href="./assignment.css?v=3.5.2">
+  <script type="module" src="./assignment.js?v=3.5.2"></script>
 </head>
 <body>
 <main>
@@ -83,6 +83,22 @@
           <div class="form-actions"><button type="button" id="gm-quickbar-art">Choose artwork</button>
             <button type="button" id="gm-quickbar-image">Choose emote image</button></div>
           <p id="gm-loadout-status" role="status"></p>
+        </section>
+        <section id="chronicle-import" class="assignment-card" aria-labelledby="chronicle-heading" hidden>
+          <h2 id="chronicle-heading">Import from Chronicle!</h2>
+          <div class="form-actions">
+            <button type="button" id="chronicle-open" disabled>Choose Chronicle export</button>
+            <input type="file" id="chronicle-file" accept=".json,.txt,application/json,text/plain" hidden>
+          </div>
+          <form id="chronicle-preview" hidden>
+            <p id="chronicle-target"></p>
+            <label><input type="checkbox" id="chronicle-stats"> <span id="chronicle-stat-label"></span></label>
+            <div id="chronicle-actions"></div>
+            <div class="form-actions">
+              <button type="submit">Import selected actions</button>
+              <button type="button" id="chronicle-cancel">Cancel</button>
+            </div>
+          </form>
         </section>
         <section id="token-backup" class="assignment-card" aria-labelledby="token-backup-heading">
           <h2 id="token-backup-heading">Token backup</h2>

@@ -1,5 +1,5 @@
 import { DAMAGE_TYPES, combineDamage, rollAttackDamage } from "./combat-catalog.js?v=3.1.0";
-import { RANGED_WEAPONS, WEAPONS } from "./skills.js?v=3.5.0";
+import { RANGED_WEAPONS, WEAPONS } from "./skills.js?v=3.5.2";
 import { readTokenStats } from "./stats.js?v=3.1.0";
 
 const bludgeoning = "bludgeoning";

@@ -1,20 +1,20 @@
-import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=3.5.0";
+import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=3.5.2";
 import { withTokenGrants } from "./token-profile.js?v=3.2.15";
-import { reachableTargets, targetGeometry } from "./target-cycle.js?v=3.5.0";
+import { reachableTargets, targetGeometry } from "./target-cycle.js?v=3.5.2";
 import { addHeartEffects } from "./heart-spells.js?v=3.2.8";
-import { setupBless } from "./bless.js?v=3.2.15";
-import { combatDamage } from "./combat-log.js?v=3.5.0";
-import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=3.5.0";
+import { setupBless } from "./bless.js?v=3.5.2";
+import { combatDamage } from "./combat-log.js?v=3.5.2";
+import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=3.5.2";
 import { setupSleep } from "./sleep.js?v=3.2.3";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=2.9.4";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
 } from "./projectile-collision.js?v=2.10.2";
-import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=3.5.0";
-import { attackDamageFormula, weaponDefinition } from "./melee-damage.js?v=3.5.0";
+import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=3.5.2";
+import { attackDamageFormula, weaponDefinition } from "./melee-damage.js?v=3.5.2";
 import { CUSTOM_ID, rollAttackDamage } from "./combat-catalog.js?v=3.1.0";
 import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=3.2.9";
-import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=3.5.0";
+import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=3.5.2";
 import { readTokenStats } from "./stats.js?v=3.1.0";
 import {
   BLOCKED_MAGIC_MISSILE, MAGIC_MISSILE_INTERVAL, rollMagicMissileDart, rollSpellDamage, spellDamageFormula,
@@ -22,7 +22,7 @@ import {
 import {
   DEFAULT_WEAPON, EMBERS_EFFECTS, MAX_CAST_LEVEL, SKILLS, SKILL_REQUEST, SKILL_RESULT,
   availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, friendlyFireMode, readSkills, skillConnections, skillEffect, spellParameter, tokenTeams, turnToHeading,
-} from "./skills.js?v=3.5.0";
+} from "./skills.js?v=3.5.2";
 
 function aimAtTarget(source, target, range = 0, passThrough = false, maxRange = Infinity) {
   if (![target?.center?.x, target?.center?.y].every(Number.isFinite)) return;
@@ -64,6 +64,11 @@ async function teleportCaster(obr, token, source, destination, sender, permissio
     moved = true;
   });
   return moved;
+}
+
+function beamDamage(formula, override, beams) {
+  if (!override) return { ...formula, count: beams };
+  return { ...override, count: override.count * beams, modifier: override.modifier * beams };
 }
 
 export function setupSkillHost(obr, buildImage, recordCombat) {
@@ -259,6 +264,8 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       }
       const equipped = ranged || skill.meleeReach ? weaponDefinition(latest, ranged ? "ranged-weapon" : "weapon", weapon) : undefined;
       const parameter = spellParameter(latest, token.id, data.skill);
+      const damageOverride = spellParameter(latest, token.id, data.skill, "damage");
+      const hitBonus = spellParameter(latest, token.id, data.skill, "hitBonus") ?? (equipped ? latest.catalog?.[weapon]?.hitBonus : undefined);
       const instruction = skillEffect(data.skill, token, bounds?.center, dpi, data.facing, equipped?.animation, parameter, skill);
       if (!instruction) {
         await answer({ ...result, error: "Couldn’t determine avatar facing. Check the scene grid and facing setting." });
@@ -364,13 +371,16 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
             const key = hitId ? `hit:${hitId}` : `miss:${selected.id}`;
             const previous = outcomes.get(key);
             if (previous) {
-              previous.formula.count += count;
-              if (missile) previous.formula.modifier += count;
+              const dicePerBeam = eldritch ? damageOverride?.count ?? 1 : 1;
+              previous.formula.count += count * dicePerBeam;
+              previous.formula.modifier += count * (missile ? 1 : damageOverride?.modifier ?? 0);
               previous.selected = undefined;
             } else {
               outcomes.set(key, {
                 requestId: index === 0 ? data.requestId : crypto.randomUUID(),
-                selected, hitId, firstDart, formula: { ...beamFormula, count, modifier: missile ? count : 0 },
+                selected, hitId, firstDart,
+                formula: missile ? { ...beamFormula, count, modifier: count }
+                  : beamDamage(beamFormula, damageOverride, count),
                 blocked: missile && Boolean(hitId) &&
                   items.some((item) => item.attachedTo === hitId && isShieldGraphic(item)),
               });
@@ -584,11 +594,11 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
               await sendMarkers(delay, damage, { ...marker, missileFollowUps: followUps.length ? followUps : undefined });
             }
           } else if (hit) {
-            rolls = manual ? undefined : [rollSpellDamage(formula)];
+            rolls = manual ? undefined : [damageOverride ? rollAttackDamage(formula) : rollSpellDamage(formula)];
             await sendMarkers(skill.hitDelay, rolls?.[0], marker);
           }
           await logCast({
-            requestId, selected, attack: true, hits: hit ? [hit] : [],
+            requestId, selected, attack: true, hitBonus, hits: hit ? [hit] : [],
             damage: combatDamage(rolls),
             damageFormula: hit && manual && !blocked ? formula : undefined,
           });
@@ -607,14 +617,17 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           await sendMarkers(skill.hitDelay, damage, { missileFollowUps });
         }
       } else if (version === sceneVersion && hitTokenIds.length && !weaponHit && !skill.heartMarker) {
-        const formula = skill.custom ? attackDamageFormula(undefined, skill, token) : spellDamageFormula(skill, token, spellLevel);
+        const normalFormula = skill.custom ? attackDamageFormula(undefined, skill, token) : spellDamageFormula(skill, token, spellLevel);
+        const formula = damageOverride && data.skill === "eldritch-blast"
+          ? beamDamage(normalFormula, damageOverride, normalFormula.count)
+          : damageOverride ?? normalFormula;
         if (manual) damageFormula = formula;
-        else if (formula) damageRolls = [skill.custom ? rollAttackDamage(formula) : rollSpellDamage(formula)];
+        else if (formula) damageRolls = [skill.custom || damageOverride ? rollAttackDamage(formula) : rollSpellDamage(formula)];
         if (formula || !skill.custom) await sendMarkers(skill.impact?.delay ?? skill.hitDelay, damageRolls?.[0]);
       }
       await logCast({
         action: !skill.custom && equipped && (ranged || weapon !== DEFAULT_WEAPON || latest.catalog?.[weapon]) ? equipped.name : skill.name,
-        attack: checksHit && skill.location !== "teleport",
+        attack: checksHit && skill.location !== "teleport", hitBonus,
         selected: logSelected, hits: hitTokens, damage: combatDamage(damageRolls), damageFormula,
       });
       if (version === sceneVersion) await answer(latestLoadout);

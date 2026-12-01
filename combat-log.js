@@ -1,5 +1,5 @@
 import { CUSTOM_ID, diceGroups } from "./combat-catalog.js?v=3.1.0";
-import { SKILLS, skillConnections } from "./skills.js?v=3.5.0";
+import { SKILLS, skillConnections } from "./skills.js?v=3.5.2";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
 const COMBAT_EVENT = "chat.overhead.combat-event.v1";
@@ -55,7 +55,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=3.5.1&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=3.5.2&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -191,7 +191,7 @@ export function setupCombatLog(obr) {
     return incoming;
   });
 
-  async function record({ requestId, caster, skill, level, selected, hits = [], damage, damageFormula, action, attack = false, definition = SKILLS[skill] }) {
+  async function record({ requestId, caster, skill, level, selected, hits = [], damage, damageFormula, action, attack = false, hitBonus, definition = SKILLS[skill] }) {
     const version = sceneVersion;
     const targets = [...new Map(hits.map((token) => [token.id, { id: token.id, name: name(token.name) }])).values()];
     const groups = [];
@@ -206,6 +206,7 @@ export function setupCombatLog(obr) {
           selected: selected ? { id: selected.id, name: name(selected.name) } : undefined,
           hits: group,
           saveAbility: definition.saveAbility,
+          hitBonus,
           damage, damageFormula,
         };
         receive(entry);

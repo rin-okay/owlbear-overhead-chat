@@ -1,6 +1,6 @@
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.5.0";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.5.2";
 import OBR from "./obr.js";
-import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.5.0";
+import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.5.2";
 import { appliedCombatDamage, applyForgeDamage, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=2.9.7";
 
 const combatWindow = document.querySelector("#combat-window");
@@ -13,10 +13,12 @@ let tokens = new Map();
 let sceneVersion = 0;
 let rollSave;
 let rollDamage;
+let rollAttack;
 
-export function setCombatRollers(saveRoller, damageRoller) {
+export function setCombatRollers(saveRoller, damageRoller, attackRoller) {
   rollSave = saveRoller;
   rollDamage = damageRoller;
+  rollAttack = attackRoller;
 }
 
 function restoreMovementFocus(control) {
@@ -244,6 +246,21 @@ function createEntry(entry) {
     ? entry.actor + " attacks " + entry.selected.name + " with " + entry.action + level
     : entry.actor + " uses " + entry.action + level;
   item.append(paragraph(heading, "action"));
+  if (Number.isInteger(entry.hitBonus) && Math.abs(entry.hitBonus) <= 99) {
+    const attackRoll = document.createElement("button");
+    attackRoll.type = "button";
+    attackRoll.className = "compact-button";
+    attackRoll.textContent = "Roll to hit · 1d20" + (entry.hitBonus >= 0 ? "+" : "") + entry.hitBonus;
+    attackRoll.addEventListener("click", async () => {
+      if (!rollAttack || attackRoll.disabled) return;
+      restoreMovementFocus(attackRoll);
+      attackRoll.disabled = true;
+      try { await rollAttack(entry); }
+      catch (error) { showRollError(error, "Couldn’t roll to hit."); }
+      finally { attackRoll.disabled = false; }
+    });
+    item.append(attackRoll);
+  }
 
   const controls = [];
   const saves = new Map();

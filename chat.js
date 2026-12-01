@@ -1,7 +1,7 @@
-import { callHost } from "./hosting-rpc.js?v=3.5.0";
-import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.5.0";
-import { preferenceKeys } from "./player-profiles.js?v=3.5.0";
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.5.1";
+import { callHost } from "./hosting-rpc.js?v=3.5.2";
+import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.5.2";
+import { preferenceKeys } from "./player-profiles.js?v=3.5.2";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.5.2";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, SPEECH,
@@ -15,14 +15,14 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupDiscordPanel } from "./discord-panel.js?v=3.3.3";
-import { damageNotation, openCombatLog, saveNotation, toggleCombatLog } from "./combat-log.js?v=3.5.0";
-import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, turnToHeading, writeSkills } from "./skills.js?v=3.5.0";
+import { damageNotation, openCombatLog, saveNotation, toggleCombatLog } from "./combat-log.js?v=3.5.2";
+import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, turnToHeading, writeSkills } from "./skills.js?v=3.5.2";
 import { ABILITIES, readTokenStats } from "./stats.js?v=3.1.0";
-import { setupAvatarPanel } from "./avatar-panel.js?v=3.5.0";
-import { setupSkillPanel } from "./skill-panel.js?v=3.5.0";
+import { setupAvatarPanel } from "./avatar-panel.js?v=3.5.2";
+import { setupSkillPanel } from "./skill-panel.js?v=3.5.2";
 import { setupStatsEditor } from "./stats-panel.js?v=3.5.0";
 import { EMOTE } from "./emotes.js?v=2.7.21";
-import { setupTargeting } from "./targeting.js?v=3.2.15";
+import { setupTargeting } from "./targeting.js?v=3.5.2";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=3.2.15";
 
@@ -31,9 +31,9 @@ import { rollSpans, validateRollSpans } from "./dice.js";
 import { rollWithRumble } from "./rumble.js?v=3.1.0";
 import { rollWithNativeDice } from "./native-dice.js";
 import { hotbarHorizontalPosition, hotbarOrientation, hotbarShowsLabels, hotbarVerticalPosition, hotbarVerticalRange, sendHotbarCommand,
-  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.5.1";
-import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.5.0";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.5.0";
+  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.5.2";
+import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.5.2";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.5.2";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -60,8 +60,8 @@ if (combatWindow) {
   stylesheet.rel = "stylesheet";
   stylesheet.href = new URL("./combat-log.css?v=2.9.16", import.meta.url).href;
   document.head.append(stylesheet);
-  void import("./combat-log-panel.js?v=3.5.0")
-    .then(({ setCombatRollers }) => setCombatRollers(rollCombatSave, rollCombatDamage)).catch(console.error);
+  void import("./combat-log-panel.js?v=3.5.2")
+    .then(({ setCombatRollers }) => setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack)).catch(console.error);
 }
 
 let avatar = null;
@@ -1040,6 +1040,12 @@ async function rollCombatDamage(entry) {
   }));
 }
 
+async function rollCombatAttack(entry) {
+  return rollFromCombatLog(entry.id, entry.casterId, null, () => ({
+    notation: saveNotation(entry.hitBonus, "normal"),
+  }));
+}
+
 async function rollFromCombatLog(entryId, tokenId, kind, prepare) {
   if (!await OBR.scene.isReady()) throw Error("Open a scene to roll dice.");
   const [[token], role, permissions] = await Promise.all([
@@ -1053,7 +1059,7 @@ async function rollFromCombatLog(entryId, tokenId, kind, prepare) {
   if (!speech) throw Error("Couldn’t prepare this roll.");
   const { completion } = await sendChatRoll({
     ...speech, appearance: normalizeAppearance(savedAppearance(), role), messageId: crypto.randomUUID(),
-    combatRoll: { id: entryId.split(".")[0], kind }, ...fields,
+    ...(kind ? { combatRoll: { id: entryId.split(".")[0], kind } } : {}), ...fields,
   }, rollSpans(speech.text));
   const result = await completion;
   if (result.rollPhase !== "resolved") throw Error(result.rollError || "Couldn’t share this roll.");

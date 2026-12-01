@@ -1,0 +1,141 @@
+import { DAMAGE_TYPES, parseDamageDice } from "./combat-catalog.js?v=3.1.0";
+import { catalogEntries, updateGrant } from "./gm-combat.js?v=3.5.2";
+import { weaponDefinition } from "./melee-damage.js?v=3.5.2";
+import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=3.5.2";
+import { ABILITIES, abilityModifier, readTokenStats, validAbilityScore } from "./stats.js?v=3.1.0";
+
+const abilities = Object.keys(ABILITIES);
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const bounded = (n) => Number.isInteger(n) && Math.abs(n) <= 99;
+const integer = (value) => /^[-+]?\d+$/.test(String(value).trim()) ? Number(value) : undefined;
+const normalized = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+export function readChronicle(text) {
+  let sheet;
+  try { sheet = JSON.parse(text); } catch { throw Error("Choose a valid Chronicle JSON export."); }
+  if (sheet?.System !== "DND5E" || !Array.isArray(sheet.Action) || sheet.Action.length > 250) {
+    throw Error("Choose a Chronicle D&D 5e character export with up to 250 actions.");
+  }
+  const scores = Object.fromEntries(abilities.flatMap((key, i) => {
+    const value = integer(sheet[9 + i]);
+    return validAbilityScore(value) ? [[key, value]] : [];
+  }));
+  const level = integer(sheet[2]);
+  const ac = integer(sheet[3]);
+  const details = {
+    ...(Number.isInteger(level) && level >= 1 && level <= 20 ? { level, proficiency: 2 + Math.floor((level - 1) / 4) } : {}),
+    ...(Number.isSafeInteger(ac) && ac >= 0 ? { ac } : {}),
+  };
+  const ids = new Set();
+  const actions = sheet.Action.map((action, i) => {
+    const name = typeof action?.Name === "string" ? action.Name.trim() : "";
+    if (!name || name.length > 80) throw Error("Action " + (i + 1) + " needs a name of up to 80 characters.");
+    const id = uuid.test(action.Id) ? action.Id.toLowerCase() : name + "/" + i;
+    if (ids.has(id)) throw Error("The Chronicle export has duplicate action IDs.");
+    ids.add(id);
+    const source = String(action.O5 ?? "").trim();
+    const formula = /^(\d{0,2}d\d{1,2})\s*(?:([+-])\s*(\d{1,2}))?$/i.exec(source);
+    const attribute = abilities.find((key) => ABILITIES[key] === String(action.A4 ?? "").toLowerCase());
+    const modifier = attribute && Object.hasOwn(scores, attribute) ? abilityModifier(scores[attribute]) : 0;
+    const hitBonus = integer(action.A9);
+    const damageBonus = formula ? modifier + (formula[3] ? Number(formula[3]) * (formula[2] === "-" ? -1 : 1) : 0) : undefined;
+    const rawType = String(action.O6 ?? "").toLowerCase();
+    const damageType = DAMAGE_TYPES.includes(rawType) ? rawType : "";
+    const mode = String(action.A8 ?? "").toLowerCase();
+    const ranged = mode.includes("ranged") || rawType.includes("ranged") || /^\s*\d+\s*\/\s*\d+/.test(action.O2 ?? "");
+    const kind = ranged ? "ranged-weapon" : "weapon";
+    let dice = "";
+    if (formula) {
+      try { parseDamageDice(formula[1]); dice = formula[1]; } catch { /* Leave unsupported dice for review. */ }
+    }
+    const attack = (ranged || mode.includes("melee")) && Boolean(dice) && bounded(hitBonus) && bounded(damageBonus);
+    return { id, name, kind, attack, dice, source, damageType, damageBonus, hitBonus: bounded(hitBonus) ? hitBonus : undefined,
+      description: typeof action.O1 === "string" ? action.O1.slice(0, 2000) : "" };
+  });
+  return { scores, details, actions };
+}
+
+export function suggestChronicleMapping(action, entries) {
+  const name = normalized(action.name);
+  const spell = entries.find((entry) => entry.kind === "spell" && normalized(entry.name) === name);
+  if (spell) return "spell:" + spell.id;
+  if (!action.attack || !action.damageType) return "skip";
+  const weapon = entries.find((entry) => entry.kind === action.kind && normalized(entry.name) === name);
+  return weapon ? weapon.kind + ":" + weapon.id : action.kind;
+}
+
+export function chronicleDamageForSpell(id) {
+  return Boolean(SKILLS[id]?.damage);
+}
+
+export function applyChronicle(config, token, sheet, mappings, stats) {
+  const targets = new Map(catalogEntries(config).map(entry => [entry.kind + ":" + entry.id, entry]));
+  const used = new Set();
+  for (const row of mappings) {
+    const { action, mapping, override, id } = row;
+    const target = targets.get(mapping);
+    if (mapping === "skip") continue;
+    try {
+      if (!target && !["weapon", "ranged-weapon"].includes(mapping)) throw Error("The mapped action is unavailable.");
+      if (target && (!override || target.kind === "spell")) {
+        if (used.has(mapping)) throw Error("This action is already mapped on another row.");
+        used.add(mapping);
+        if (target.always) continue;
+        updateGrant(config, token.id, target, true);
+        if (target.kind === "spell" && override) {
+          if (!chronicleDamageForSpell(target.id)) throw Error("This spell uses its built-in rules.");
+          const damage = row.dice.trim() ? readDamage(row) : undefined;
+          const bySpell = { ...config.spellParametersByToken?.[token.id] };
+          const current = bySpell[target.id];
+          const settings = typeof current === "number" ? { parameter: current } : { ...current };
+          bySpell[target.id] = { ...settings, ...(damage ? { damage } : {}),
+            ...(row.hitBonus.trim() ? { hitBonus: readHitBonus(row.hitBonus) } : {}) };
+          config.spellParametersByToken = { ...config.spellParametersByToken, [token.id]: bySpell };
+        }
+        continue;
+      }
+      const kind = target?.kind ?? mapping;
+      if (kind !== "weapon" && kind !== "ranged-weapon") throw Error("Only attacks and supported spells can use damage overrides.");
+      const visuals = kind === "weapon" ? WEAPONS : RANGED_WEAPONS;
+      const matched = Object.entries(visuals).find(([, name]) => normalized(name) === normalized(action.name));
+      const fallback = kind === "weapon" ? "generic_slash" : /revolver|pistol|gun/i.test(action.name) ? "bullet.orange" : "dagger.throw";
+      const base = target && weaponDefinition(config, kind, target.id);
+      const definition = { ...base, kind, name: action.name, animation: base?.animation ?? matched?.[0] ?? fallback };
+      if (!base || row.dice.trim()) {
+        const { modifier, type, ...dice } = readDamage(row);
+        Object.assign(definition, { dice, damageType: type, modifier: "none", damageBonus: modifier });
+      }
+      if (!base || row.hitBonus.trim()) definition.hitBonus = readHitBonus(row.hitBonus);
+      config.catalog = { ...config.catalog, [id]: definition };
+      updateGrant(config, token.id, { kind, name: definition.name, id }, true);
+    } catch (error) {
+      throw Error(action.name + ": " + error.message);
+    }
+  }
+  if (!stats) return;
+  const previous = readTokenStats(token);
+  return { stats: { scores: { ...previous.scores, ...sheet.scores }, details: { ...previous.details, ...sheet.details },
+    editable: previous.editable } };
+}
+
+function readDamage(row) {
+  const dice = parseDamageDice(row.dice);
+  const modifier = integer(row.damageBonus);
+  if (!bounded(modifier) || !DAMAGE_TYPES.includes(row.damageType)) {
+    throw Error("Choose a damage type and enter a whole damage bonus from −99 to 99.");
+  }
+  return { ...dice, type: row.damageType, modifier };
+}
+
+function readHitBonus(value) {
+  const n = integer(value);
+  if (!bounded(n)) throw Error("Enter a whole to-hit bonus from −99 to 99.");
+  return n;
+}
+
+export async function chronicleDefinitionId(tokenId, actionId) {
+  const input = new TextEncoder().encode(JSON.stringify(["chronicle", tokenId, actionId]));
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", input)).slice(0, 16);
+  const hex = Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return "custom-" + hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+}
