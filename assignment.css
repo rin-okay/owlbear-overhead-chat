@@ -66,6 +66,14 @@ aside summary { cursor: pointer; }
 .editor-heading h2 { margin: 0; }
 .editor { margin-bottom: 14px; align-items: start; }
 .editor small, #additional-damage, #empty { color: var(--muted); }
+.profile-identity { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0 0 12px; }
+.profile-identity dd { margin: 0; overflow-wrap: anywhere; }
+.profile-identity dt, .profile-colors small { color: var(--muted); }
+.profile-colors { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.profile-swatch { display: block; height: 16px; border: 1px solid #6d6279; border-radius: 3px; }
+.profile-colors small { display: block; padding-top: 3px; }
+#player-profile-delete-confirmation { margin-top: 12px; padding: 10px; border: 1px solid #a8788a; border-radius: 6px; }
+#player-profile-delete-confirmation p { margin: 0; }
 .form-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 #feedback { margin-top: 10px; }
 #feedback:empty { display: none; }

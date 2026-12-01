@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=3.2.8">
-  <script type="module" src="./assignment.js?v=3.3.4"></script>
+  <link rel="stylesheet" href="./assignment.css?v=3.3.5">
+  <script type="module" src="./assignment.js?v=3.3.5"></script>
 </head>
 <body>
 <main>
@@ -131,12 +131,31 @@
         <label>Saved profile <select id="saved-player-profile"></select></label>
         <label>Send to <select id="connected-player"></select></label>
       </div>
-      <p id="player-profile-details"></p>
+      <div id="player-profile-details" hidden>
+        <dl class="profile-identity">
+          <dt>Profile ID</dt><dd id="player-profile-id"></dd>
+          <dt>Linked Owlbear accounts</dt><dd id="player-profile-accounts"></dd>
+          <dt>Last saved</dt><dd id="player-profile-time"></dd>
+        </dl>
+        <div class="profile-colors" role="group" aria-label="Chat bubble colors">
+          <div><span id="player-profile-border" class="profile-swatch" role="img"></span><small>Border</small></div>
+          <div><span id="player-profile-fill" class="profile-swatch" role="img"></span><small>Fill</small></div>
+          <div><span id="player-profile-color" class="profile-swatch" role="img"></span><small>Text</small></div>
+        </div>
+      </div>
       <div class="form-actions">
         <button type="button" id="assign-player-profile" disabled>Offer restore</button>
+        <button type="button" id="delete-player-profile" disabled>Delete profile</button>
         <button type="button" id="export-player-profiles" disabled>Export profiles</button>
         <button type="button" id="import-player-profiles">Import profiles</button>
         <input type="file" id="player-profiles-file" accept=".json,application/json" hidden>
+      </div>
+      <div id="player-profile-delete-confirmation" hidden>
+        <p id="player-profile-delete-message"></p>
+        <div class="form-actions">
+          <button type="button" id="confirm-player-profile-delete">Delete saved profile</button>
+          <button type="button" id="cancel-player-profile-delete">Cancel</button>
+        </div>
       </div>
       <p id="player-profile-status" role="status"></p>
     </section>

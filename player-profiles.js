@@ -1,4 +1,4 @@
-import { sendHotbarCommand } from "./hotbar.js?v=3.3.4";
+import { sendHotbarCommand } from "./hotbar.js?v=3.3.5";
 import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=3.2.15";
 import { readSkills, skillConnections } from "./skills.js?v=3.2.15";
 import { KEYBOARD_LAYOUTS, legacyOverrides } from "./key-bindings.js?v=3.2.15";
@@ -129,20 +129,45 @@ export function parseProfileBackup(value) {
   return { roomId: value.version === 2 ? value.roomId : null, profiles };
 }
 
-export function readPlayerRoster(obr) {
+function readRoster(obr) {
   try {
-    const backup = parseProfileBackup(JSON.parse(localStorage.getItem(playerRosterKey(obr))));
-    return backup.roomId === null || backup.roomId === obr.room.id ? backup.profiles : [];
-  } catch { return []; }
+    const raw = JSON.parse(localStorage.getItem(playerRosterKey(obr)));
+    const backup = parseProfileBackup(raw);
+    if (backup.roomId === null || backup.roomId === obr.room.id) {
+      return {
+        profiles: backup.profiles,
+        ignoredUsers: new Set(Array.isArray(raw.ignoredUsers) ? raw.ignoredUsers.filter(userId) : []),
+      };
+    }
+  } catch { /* An unavailable roster starts empty. */ }
+  return { profiles: [], ignoredUsers: new Set() };
+}
+
+export function readPlayerRoster(obr) {
+  return readRoster(obr).profiles;
 }
 
 function rosterBackup(obr, profiles) {
   return { type: "overhead-chat-player-profiles", version: 2, roomId: obr.room.id, profiles };
 }
 
-function writeRoster(obr, profiles) {
+function writeRoster(obr, profiles, ignoredUsers = readRoster(obr).ignoredUsers) {
   if (profiles.length > 250) throw Error("The player roster is full.");
-  localStorage.setItem(playerRosterKey(obr), JSON.stringify(rosterBackup(obr, profiles)));
+  // An explicit link (assignment or a same-room import) resumes automatic capture.
+  const linkedUsers = new Set(profiles.flatMap(({ users }) => users));
+  const ignored = [...ignoredUsers].filter((id) => !linkedUsers.has(id));
+  const backup = rosterBackup(obr, profiles);
+  if (ignored.length) backup.ignoredUsers = ignored;
+  localStorage.setItem(playerRosterKey(obr), JSON.stringify(backup));
+}
+
+export function deletePlayerProfile(obr, id) {
+  const { profiles, ignoredUsers } = readRoster(obr);
+  const profile = profiles.find((entry) => entry.id === id);
+  if (!profile) return false;
+  for (const user of profile.users) ignoredUsers.add(user);
+  writeRoster(obr, profiles.filter((entry) => entry !== profile), ignoredUsers);
+  return true;
 }
 
 export function mergePlayerRoster(obr, backup) {
@@ -244,11 +269,13 @@ export function setupPlayerProfiles(obr) {
 
   function save(actor, snapshot, delta, create) {
     const settings = cleanPreferences(snapshot);
-    const profiles = readPlayerRoster(obr);
+    const { profiles, ignoredUsers } = readRoster(obr);
     const profile = profiles.find((entry) => entry.users.includes(actor.id));
     const name = settings.appearance?.name;
     if (!profile) {
-      if (name) writeRoster(obr, [{ id: crypto.randomUUID(), users: [actor.id], name, settings, updatedAt: Date.now() }, ...profiles]);
+      if (name && !ignoredUsers.has(actor.id)) {
+        writeRoster(obr, [{ id: crypto.randomUUID(), users: [actor.id], name, settings, updatedAt: Date.now() }, ...profiles], ignoredUsers);
+      }
       return;
     }
     if (create) return;
@@ -349,7 +376,7 @@ export function setupPlayerProfiles(obr) {
     } else if (data.kind === "offer" && cleanName(data.name) && (data.automatic !== true || !Object.keys(readPlayerPreferences(obr)).length)) {
       if (activeOffer?.id === data.id) return;
       activeOffer = { id: data.id, host: connectionId };
-      const url = new URL("./profile-restore.html?v=3.3.4", import.meta.url);
+      const url = new URL("./profile-restore.html?v=3.3.5", import.meta.url);
       url.searchParams.set("id", data.id);
       url.searchParams.set("name", cleanName(data.name));
       if (data.automatic === true) url.searchParams.set("missing", "1");

@@ -1,4 +1,4 @@
-import { assignPlayerProfile, mergePlayerRoster, parseProfileBackup, playerRosterBackup, playerRosterKey, readPlayerRoster } from "./player-profiles.js?v=3.3.4";
+import { assignPlayerProfile, deletePlayerProfile, mergePlayerRoster, parseProfileBackup, playerRosterBackup, playerRosterKey, readPlayerRoster } from "./player-profiles.js?v=3.3.5";
 import { skillConnections } from "./skills.js?v=3.2.15";
 
 export function setupPlayerRoster(obr, panel) {
@@ -9,6 +9,16 @@ export function setupPlayerRoster(obr, panel) {
   const input = panel.querySelector("#player-profiles-file");
   const status = panel.querySelector("#player-profile-status");
   const details = panel.querySelector("#player-profile-details");
+  const identifier = panel.querySelector("#player-profile-id");
+  const accounts = panel.querySelector("#player-profile-accounts");
+  const savedTime = panel.querySelector("#player-profile-time");
+  const swatches = ["border", "fill", "color"].map((field) => [field, panel.querySelector("#player-profile-" + field)]);
+  const remove = panel.querySelector("#delete-player-profile");
+  const confirmation = panel.querySelector("#player-profile-delete-confirmation");
+  const deleteMessage = panel.querySelector("#player-profile-delete-message");
+  const confirm = panel.querySelector("#confirm-player-profile-delete");
+  const cancel = panel.querySelector("#cancel-player-profile-delete");
+  let deleteId;
   let profiles = [];
   let revision = 0;
   let authorized = false;
@@ -19,10 +29,28 @@ export function setupPlayerRoster(obr, panel) {
     if (entries.some(([, id]) => id === prior)) select.value = prior;
   }
 
+  function closeConfirmation() {
+    deleteId = undefined;
+    confirmation.hidden = true;
+  }
+
   function selectionChanged() {
-    assign.disabled = !authorized || !saved.value || !connected.value;
-    const profile = profiles.find(({ id }) => id === saved.value);
-    details.textContent = profile ? "Last saved " + new Date(profile.updatedAt).toLocaleString() : "";
+    const profile = authorized && profiles.find(({ id }) => id === saved.value);
+    assign.disabled = !profile || !connected.value;
+    remove.disabled = !profile;
+    if (deleteId !== profile?.id) closeConfirmation();
+    details.hidden = !profile;
+    if (!profile) return;
+    identifier.textContent = profile.id;
+    accounts.textContent = profile.users.join(", ") || "Unlinked";
+    savedTime.textContent = new Date(profile.updatedAt).toLocaleString();
+    const appearance = profile.settings.appearance;
+    for (const [field, swatch] of swatches) {
+      const color = appearance[field];
+      swatch.style.backgroundColor = color;
+      swatch.title = color;
+      swatch.setAttribute("aria-label", color);
+    }
   }
 
   async function load() {
@@ -30,7 +58,10 @@ export function setupPlayerRoster(obr, panel) {
     const { self, gm, players } = await skillConnections(obr);
     if (current !== revision) return;
     authorized = self.role === "GM" && self.connectionId === gm?.connectionId;
-    if (!authorized) return;
+    if (!authorized) {
+      selectionChanged();
+      return;
+    }
     profiles = readPlayerRoster(obr);
     populate(saved, profiles.map(({ name, id }) => [name, id]), "Choose a saved profile");
     populate(connected, players.map(({ name, role, connectionId }) => {
@@ -47,6 +78,29 @@ export function setupPlayerRoster(obr, panel) {
 
   saved.addEventListener("change", selectionChanged);
   connected.addEventListener("change", selectionChanged);
+  remove.addEventListener("click", () => {
+    const profile = authorized && profiles.find(({ id }) => id === saved.value);
+    if (!profile) return;
+    deleteId = profile.id;
+    deleteMessage.textContent = 'Delete "' + profile.name + '" from this room’s roster?';
+    confirmation.hidden = false;
+    cancel.focus();
+  });
+  cancel.addEventListener("click", () => {
+    closeConfirmation();
+    remove.focus();
+  });
+  confirm.addEventListener("click", () => run(async () => {
+    const id = deleteId;
+    if (!id) return;
+    closeConfirmation();
+    const { self, gm } = await skillConnections(obr);
+    if (self.role !== "GM" || self.connectionId !== gm?.connectionId) return;
+    const removed = deletePlayerProfile(obr, id);
+    await load();
+    saved.focus();
+    status.textContent = removed ? "Saved profile deleted." : "That profile is already gone.";
+  }));
   assign.addEventListener("click", () => run(async () => {
     await assignPlayerProfile(obr, saved.value, connected.value);
     status.textContent = "Restore offer sent. The player can accept it or keep their settings.";

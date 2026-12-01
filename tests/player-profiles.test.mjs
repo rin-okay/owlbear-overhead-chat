@@ -4,7 +4,7 @@ import { setupPlayerRoster } from "../profile-roster.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { setImmediate, setTimeout as delay } from "node:timers/promises";
 import { answerPlayerOffer, applyPlayerPreferences, assignPlayerProfile, mergePlayerRoster, parseProfileBackup,
-  playerRosterBackup, preferenceKeys, readPlayerPreferences, readPlayerRoster, setupPlayerProfiles } from "../player-profiles.js";
+  playerRosterBackup, playerRosterKey, preferenceKeys, readPlayerPreferences, readPlayerRoster, setupPlayerProfiles } from "../player-profiles.js";
 
 function memory() {
   const data = new Map();
@@ -108,6 +108,7 @@ test("the GM captures player profiles, restores with consent, and can assign a p
     clients.push(view);
     return Object.assign(view, { obr, run,
       start: () => run(() => setupPlayerProfiles(obr)),
+      emitStorage: (key) => run(() => storageHandlers.forEach((fn) => fn({ key }))),
       set(field, value) {
         const key = preferenceKeys(obr)[field];
         localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
@@ -172,7 +173,9 @@ test("the GM captures player profiles, restores with consent, and can assign a p
   const controls = new Map();
   const panel = { querySelector(selector) {
     if (!controls.has(selector)) controls.set(selector, {
-      value: "", addEventListener() {}, replaceChildren(...options) { this.options = options; },
+      value: "", style: {}, hidden: true, events: new Map(), focus() {}, setAttribute() {},
+      addEventListener(type, listener) { this.events.set(type, listener); },
+      replaceChildren(...options) { this.options = options; },
     });
     return controls.get(selector);
   } };
@@ -201,4 +204,38 @@ test("the GM captures player profiles, restores with consent, and can assign a p
   assert.deepEqual(read().find(({ id }) => id === gmProfile.id).users, []);
   const backup = gm.run(() => playerRosterBackup(gm.obr));
   assert.deepEqual(parseProfileBackup(JSON.parse(JSON.stringify(backup))).profiles, backup.profiles);
+
+  gm.emitStorage(playerRosterKey(gm.obr));
+  await settle();
+  const select = controls.get("#saved-player-profile");
+  select.value = profile.id;
+  select.events.get("change")();
+  assert.equal(controls.get("#player-profile-id").textContent, profile.id);
+  assert.equal(controls.get("#player-profile-accounts").textContent, "player, new-guest, gm");
+  assert.equal(controls.get("#player-profile-color").style.backgroundColor, "#000000");
+  const remove = controls.get("#delete-player-profile");
+  const confirmation = controls.get("#player-profile-delete-confirmation");
+  remove.events.get("click")();
+  assert.equal(confirmation.hidden, false);
+  controls.get("#cancel-player-profile-delete").events.get("click")();
+  assert.ok(read().some(({ id }) => id === profile.id));
+  remove.events.get("click")();
+  gm.run(() => controls.get("#confirm-player-profile-delete").events.get("click")());
+  await settle();
+  assert.equal(confirmation.hidden, true);
+  assert.equal(controls.get("#player-profile-status").textContent, "Saved profile deleted.");
+  assert.equal(read().some(({ id }) => id === profile.id), false);
+  assert.equal(gm.settings().appearance.name, "Lantern Fox");
+  gm.set("quickcast", "on");
+  await delay(700);
+  await settle();
+  assert.deepEqual(read().map(({ id }) => id), [gmProfile.id]);
+  assert.equal(Object.hasOwn(gm.run(() => playerRosterBackup(gm.obr)), "ignoredUsers"), false);
+  gm.run(() => mergePlayerRoster(gm.obr, parseProfileBackup(backup)));
+  gm.set("mirror", "off");
+  await delay(700);
+  await settle();
+  const restored = read().find(({ id }) => id === profile.id);
+  assert.deepEqual(restored.users, ["player", "new-guest", "gm"]);
+  assert.equal(restored.settings.mirror, "off");
 });
