@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { setupPlayerRoster } from "../profile-roster.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { setImmediate, setTimeout as delay } from "node:timers/promises";
 import { answerPlayerOffer, applyPlayerPreferences, assignPlayerProfile, mergePlayerRoster, parseProfileBackup,
@@ -66,7 +67,7 @@ test("cross-room roster imports remove custom shortcuts and links and can be rep
   assert.equal(playerRosterBackup(gm).roomId, "destination");
 });
 
-test("the GM captures a named profile, restores a clean join with consent, and relinks a guest", async (t) => {
+test("the GM captures player profiles, restores with consent, and can assign a profile to themself", async (t) => {
   const scope = new AsyncLocalStorage();
   for (const key of ["localStorage", "window"]) {
     Object.defineProperty(globalThis, key, { configurable: true, get: () => scope.getStore()?.[key] });
@@ -160,6 +161,44 @@ test("the GM captures a named profile, restores a clean join with consent, and r
   await settle();
   assert.equal(guest.settings().quickcast, "off");
   assert.deepEqual(read()[0].users, ["player", "new-guest"]);
+  gm.set("appearance", { name: "Room Keeper" });
+  gm.set("quickcast", "on");
+  await delay(700);
+  await settle();
+  const gmProfile = read().find(({ users }) => users.includes(gm.member.id));
+  assert.equal(gmProfile?.name, "Room Keeper");
+  assert.equal(gmProfile.settings.quickcast, "on");
+
+  const controls = new Map();
+  const panel = { querySelector(selector) {
+    if (!controls.has(selector)) controls.set(selector, {
+      value: "", addEventListener() {}, replaceChildren(...options) { this.options = options; },
+    });
+    return controls.get(selector);
+  } };
+  globalThis.Option = class { constructor(label, value) { this.label = label; this.value = value; } };
+  t.after(() => { delete globalThis.Option; });
+  gm.run(() => setupPlayerRoster(gm.obr, panel));
+  await settle();
+  assert.ok(controls.get("#connected-player").options.some(({ value }) => value === gm.member.connectionId));
+  assert.ok(controls.get("#saved-player-profile").options.some(({ value }) => value === gmProfile.id));
+
+  await gm.run(() => assignPlayerProfile(gm.obr, profile.id, gm.member.connectionId));
+  await settle();
+  assert.equal(gm.offers.length, 1);
+  assert.equal(gm.settings().appearance.name, "Room Keeper");
+  await gm.run(() => answerPlayerOffer(gm.obr, gm.offers[0].get("id"), false));
+  await settle();
+  assert.equal(gm.settings().appearance.name, "Room Keeper");
+  assert.deepEqual(read().find(({ id }) => id === gmProfile.id).users, ["gm"]);
+  await gm.run(() => assignPlayerProfile(gm.obr, profile.id, gm.member.connectionId));
+  await settle();
+  await gm.run(() => answerPlayerOffer(gm.obr, gm.offers[1].get("id"), true));
+  await settle();
+  assert.equal(gm.settings().appearance.name, "Lantern Fox");
+  assert.equal(gm.settings().quickcast, "off");
+  assert.deepEqual(read().find(({ id }) => id === profile.id).users, ["player", "new-guest", "gm"]);
+  assert.deepEqual(read().find(({ id }) => id === gmProfile.id).users, []);
   const backup = gm.run(() => playerRosterBackup(gm.obr));
   assert.deepEqual(parseProfileBackup(JSON.parse(JSON.stringify(backup))).profiles, backup.profiles);
 });

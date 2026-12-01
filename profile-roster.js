@@ -1,4 +1,4 @@
-import { assignPlayerProfile, mergePlayerRoster, parseProfileBackup, playerRosterBackup, playerRosterKey, readPlayerRoster } from "./player-profiles.js?v=3.2.15";
+import { assignPlayerProfile, mergePlayerRoster, parseProfileBackup, playerRosterBackup, playerRosterKey, readPlayerRoster } from "./player-profiles.js?v=3.3.4";
 import { skillConnections } from "./skills.js?v=3.2.15";
 
 export function setupPlayerRoster(obr, panel) {
@@ -10,7 +10,6 @@ export function setupPlayerRoster(obr, panel) {
   const status = panel.querySelector("#player-profile-status");
   const details = panel.querySelector("#player-profile-details");
   let profiles = [];
-  let players = [];
   let revision = 0;
   let authorized = false;
 
@@ -28,16 +27,16 @@ export function setupPlayerRoster(obr, panel) {
 
   async function load() {
     const current = ++revision;
-    const { self, gm } = await skillConnections(obr);
+    const { self, gm, players } = await skillConnections(obr);
     if (current !== revision) return;
     authorized = self.role === "GM" && self.connectionId === gm?.connectionId;
     if (!authorized) return;
     profiles = readPlayerRoster(obr);
-    players = await obr.party.getPlayers();
-    if (current !== revision) return;
     populate(saved, profiles.map(({ name, id }) => [name, id]), "Choose a saved profile");
-    populate(connected, players.filter(({ role }) => role === "PLAYER")
-      .map(({ name, connectionId }) => [name || "Unnamed player", connectionId]), "Choose a connected player");
+    populate(connected, players.map(({ name, role, connectionId }) => {
+      const label = connectionId === self.connectionId ? "You" : name || "Unnamed player";
+      return [role === "GM" ? label + " (GM)" : label, connectionId];
+    }), "Choose a connected player");
     exportButton.disabled = !profiles.length;
     selectionChanged();
   }

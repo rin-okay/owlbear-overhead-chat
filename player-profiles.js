@@ -1,4 +1,4 @@
-import { sendHotbarCommand } from "./hotbar.js?v=3.2.15";
+import { sendHotbarCommand } from "./hotbar.js?v=3.3.4";
 import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=3.2.15";
 import { readSkills, skillConnections } from "./skills.js?v=3.2.15";
 import { KEYBOARD_LAYOUTS, legacyOverrides } from "./key-bindings.js?v=3.2.15";
@@ -213,34 +213,33 @@ export function setupPlayerProfiles(obr) {
     if (!force && gm?.connectionId === hostConnection) return;
     hostConnection = gm?.connectionId;
     if (!gm) return;
-    if (self.connectionId === hostConnection) {
-      await send(obr, { kind: "ready" }, "REMOTE");
-      return;
-    }
+    const host = self.connectionId === hostConnection;
     const settings = readPlayerPreferences(obr);
-    await send(obr, { kind: "hello", to: hostConnection, settings });
+    await send(obr, { kind: "hello", to: hostConnection, settings }, host ? "LOCAL" : "ALL");
+    if (host) await send(obr, { kind: "ready" }, "REMOTE");
     await flush();
   }
 
   async function flush() {
     const { self, gm } = await skillConnections(obr);
-    if (!gm || self.connectionId === gm.connectionId || activeOffer || waitingRestore) return;
+    if (!gm || activeOffer || waitingRestore) return;
     const changes = { ...localChanges };
     if (!Object.keys(changes).length) return;
-    await send(obr, { kind: "save", to: gm.connectionId, settings: readPlayerPreferences(obr), changes });
+    await send(obr, { kind: "save", to: gm.connectionId, settings: readPlayerPreferences(obr), changes },
+      self.connectionId === gm.connectionId ? "LOCAL" : "ALL");
     for (const [field, value] of Object.entries(changes)) {
       if (localChanges[field] === value) delete localChanges[field];
     }
     cacheChanges();
   }
 
-  async function offer(actor, profile, automatic) {
+  async function offer(actor, profile, automatic, destination) {
     const id = crypto.randomUUID();
     for (const [key, existing] of pending) {
       if (existing.connection === actor.connectionId || existing.until < Date.now()) pending.delete(key);
     }
     pending.set(id, { profile: profile.id, user: actor.id, connection: actor.connectionId, until: Date.now() + 300000 });
-    await send(obr, { kind: "offer", to: actor.connectionId, id, name: profile.name, automatic });
+    await send(obr, { kind: "offer", to: actor.connectionId, id, name: profile.name, automatic }, destination);
   }
 
   function save(actor, snapshot, delta, create) {
@@ -273,18 +272,19 @@ export function setupPlayerProfiles(obr) {
     const host = self.connectionId === gm.connectionId;
     const actor = players.find((player) => player.connectionId === connectionId);
     if (host && connectionId === self.connectionId && data.kind === "assign") {
-      const target = players.find((player) => player.role === "PLAYER" && player.connectionId === data.connection);
+      const target = players.find((player) => player.connectionId === data.connection);
       const profile = readPlayerRoster(obr).find(({ id }) => id === data.profile);
       if (!target || !profile) return obr.notification.show("The saved profile or connected player is unavailable.");
-      await offer(target, profile, false);
+      await offer(target, profile, false, target.connectionId === self.connectionId ? "LOCAL" : "ALL");
       return;
     }
-    if (host && actor?.role === "PLAYER" && data.to === self.connectionId) {
+    if (host && actor && data.to === self.connectionId && ["hello", "save", "decision"].includes(data.kind)) {
+      const destination = connectionId === self.connectionId ? "LOCAL" : "ALL";
       if (data.kind === "hello") {
         const profile = readPlayerRoster(obr).find((entry) => entry.users.includes(actor.id));
         if (profile && !Object.keys(cleanPreferences(data.settings)).length && !seenAuto.has(actor.connectionId)) {
           seenAuto.add(actor.connectionId);
-          await offer(actor, profile, true);
+          await offer(actor, profile, true, destination);
         } else save(actor, data.settings, null, true);
       } else if (data.kind === "save") save(actor, data.settings, data.changes, false);
       else if (data.kind === "decision") {
@@ -300,17 +300,16 @@ export function setupPlayerProfiles(obr) {
           return users.length === entry.users.length && users.every((id, i) => id === entry.users[i])
             ? entry : { ...entry, users, updatedAt: Date.now() };
         }));
-        await send(obr, { kind: "restore", to: connectionId, id: data.offer, settings: profile.settings });
+        await send(obr, { kind: "restore", to: connectionId, id: data.offer, settings: profile.settings }, destination);
       }
       return;
     }
-    if (host) return;
     if (connectionId === self.connectionId && data.kind === "answer" && activeOffer?.id === data.offer && !responding) {
       if (gm.connectionId !== activeOffer.host) return;
       responding = true;
       if (data.accepted === true) waitingRestore = data.offer;
       try {
-        await send(obr, { kind: "decision", to: gm.connectionId, offer: data.offer, accepted: data.accepted === true });
+        await send(obr, { kind: "decision", to: gm.connectionId, offer: data.offer, accepted: data.accepted === true }, host ? "LOCAL" : "ALL");
       } catch (error) {
         waitingRestore = undefined;
         throw error;
@@ -350,7 +349,7 @@ export function setupPlayerProfiles(obr) {
     } else if (data.kind === "offer" && cleanName(data.name) && (data.automatic !== true || !Object.keys(readPlayerPreferences(obr)).length)) {
       if (activeOffer?.id === data.id) return;
       activeOffer = { id: data.id, host: connectionId };
-      const url = new URL("./profile-restore.html?v=3.2.15", import.meta.url);
+      const url = new URL("./profile-restore.html?v=3.3.4", import.meta.url);
       url.searchParams.set("id", data.id);
       url.searchParams.set("name", cleanName(data.name));
       if (data.automatic === true) url.searchParams.set("missing", "1");
