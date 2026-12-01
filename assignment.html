@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=3.6.1">
-  <script type="module" src="./assignment.js?v=3.6.1"></script>
+  <link rel="stylesheet" href="./assignment.css?v=3.6.2">
+  <script type="module" src="./assignment.js?v=3.6.2"></script>
 </head>
 <body>
 <main>
@@ -138,16 +138,29 @@
       </form>
       <form id="effect-definition" class="assignment-card">
         <div class="editor-heading"><h2>Create a buff or debuff</h2><button type="button" id="new-condition">New effect</button></div>
-        <div class="editor">
-          <label>Name <input name="name" maxlength="60" required></label>
-          <label>Type <select name="kind"><option value="buff">Buff</option><option value="debuff">Debuff</option></select></label>
-          <label>Duration <input name="duration" type="number" min="1" max="999" step="1" required></label>
-          <label>Loop animation <select name="marker"></select></label>
-          <label>Damage applies to <select name="scope"></select></label>
-          <label class="check"><input type="checkbox" name="consume"> End after the first qualifying damaging hit</label>
-        </div>
-        <div class="condition-adjustments"></div>
-        <div class="form-actions"><button type="submit">Save effect</button></div>
+        <fieldset class="effect-editor-fields" disabled>
+          <div class="editor">
+            <label>Name <input name="name" maxlength="60" required></label>
+            <label>Type <select name="kind"><option value="buff">Buff</option><option value="debuff">Debuff</option></select></label>
+            <label>Duration <input name="duration" type="number" min="1" max="999" step="1" required></label>
+            <label>Loop animation <select name="marker"></select></label>
+          </div>
+          <fieldset class="condition-effects">
+            <legend>Effect applies to</legend>
+            <div class="condition-checks">
+              <label class="check"><input type="checkbox" name="has-attack" aria-controls="effect-attack-options"> Attack rolls</label>
+              <label class="check"><input type="checkbox" name="has-damage" aria-controls="effect-damage-options"> Damage rolls</label>
+              <label class="check"><input type="checkbox" name="has-saves" aria-controls="effect-save-options"> Saving throws</label>
+            </div>
+            <div class="condition-adjustments">
+              <div id="effect-damage-trigger" class="condition-damage-trigger">
+                <label>Damage applies to <select name="scope"></select></label>
+                <label class="check"><input type="checkbox" name="consume"> End after the first qualifying damaging hit</label>
+              </div>
+            </div>
+          </fieldset>
+          <div class="form-actions"><button type="submit">Save effect</button></div>
+        </fieldset>
       </form>
     </section>
     <div id="condition-menu" class="assignment-menu" popover="auto" aria-label="Effect actions">

@@ -125,19 +125,129 @@ function adjustmentFields(parent, title, hasMode = true) {
   const row = element("fieldset");
   row.className = "condition-adjustment";
   row.append(element("legend", title));
-  const mode = hasMode ? labeled(row, title + " roll mode", select(CONDITION_MODES.map(key => [key, capitalize(key)]))) : undefined;
-  const flat = labeled(row, title + " flat modifier", number(-99, 99));
-  const dice = labeled(row, title + " dice", element("input"));
+  const mode = hasMode ? labeled(row, "Roll mode", select(CONDITION_MODES.map(key => [key, capitalize(key)]))) : undefined;
+  const flat = labeled(row, "Flat modifier", number(-99, 99));
+  const dice = labeled(row, "Dice", element("input"));
   dice.maxLength = 55;
   dice.placeholder = "+1d4 or -1d4";
   parent.append(row);
   return {
+    row,
+    show(visible) { row.hidden = row.disabled = !visible; },
     fill(value) {
       if (mode) mode.value = value?.mode ?? "normal";
       flat.value = value?.flat ?? 0;
       dice.value = diceValue(value?.dice ?? []);
     },
+    draft() { return { mode: mode?.value, flat: flat.value, dice: dice.value }; },
+    restore(draft) {
+      if (mode) mode.value = draft.mode;
+      flat.value = draft.flat;
+      dice.value = draft.dice;
+    },
     read() { return { ...(mode ? { mode: mode.value } : {}), flat: flat.valueAsNumber, dice: parseConditionDice(dice.value) }; },
+  };
+}
+
+const hasAdjustment = value => Boolean(value && (value.flat || value.dice.length || value.mode !== "normal"));
+
+export function setupEffectAdjustments(editor) {
+  const fields = editor.elements;
+  const props = editor.querySelector(".condition-adjustments");
+  const trigger = editor.querySelector("#effect-damage-trigger");
+  const enabled = Object.fromEntries(["attack", "damage", "saves"].map(kind => [kind, fields.namedItem("has-" + kind)]));
+  const scope = fields.namedItem("scope");
+  const consume = fields.namedItem("consume");
+  scope.append(...Object.entries(CONDITION_SCOPES).map(([id, name]) => new Option(name, id)));
+  const attack = adjustmentFields(props, "Attack rolls");
+  attack.row.id = "effect-attack-options";
+  const damage = adjustmentFields(props, "Damage rolls", false);
+  damage.row.id = "effect-damage-options";
+  damage.row.append(trigger);
+
+  const saves = element("fieldset");
+  saves.id = "effect-save-options";
+  saves.append(element("legend", "Saving throws"));
+  const choices = element("div");
+  choices.className = "condition-checks";
+  const checkbox = (parent, title) => {
+    const input = element("input");
+    input.type = "checkbox";
+    const label = element("label");
+    label.className = "check";
+    label.append(input, title);
+    parent.append(label);
+    return input;
+  };
+  const saveLabels = { all: "All saves", ...Object.fromEntries(Object.entries(ABILITIES).map(([key, name]) => [key, capitalize(name)])) };
+  const picked = Object.fromEntries(Object.entries(saveLabels).map(([key, name]) => [key, checkbox(choices, name)]));
+  saves.append(choices);
+  const individually = checkbox(saves, "Assign saves individually");
+  const shared = adjustmentFields(saves, "Shared save modifiers");
+  const rows = Object.fromEntries(Object.entries(saveLabels).map(([key, name]) =>
+    [key, adjustmentFields(saves, key === "all" ? "All saves · base modifiers" : name + " save")]));
+  props.append(saves);
+  let individualDrafts = false;
+  const selected = () => Object.keys(picked).filter(key => picked[key].checked);
+
+  function refresh() {
+    attack.show(enabled.attack.checked);
+    damage.show(enabled.damage.checked);
+    saves.hidden = saves.disabled = !enabled.saves.checked;
+    if (saves.hidden) return;
+    const separate = individually.checked;
+    shared.show(!separate && selected().length > 0);
+    for (const [key, row] of Object.entries(rows)) {
+      picked[key].disabled = key !== "all" && !separate && picked.all.checked;
+      row.show(separate && picked[key].checked);
+    }
+  }
+
+  for (const field of [...Object.values(enabled), ...Object.values(picked)]) field.addEventListener("change", refresh);
+  individually.addEventListener("change", () => {
+    if (individually.checked && !individualDrafts) {
+      const draft = shared.draft();
+      for (const row of Object.values(rows)) row.restore(draft);
+      individualDrafts = true;
+    }
+    refresh();
+  });
+
+  return {
+    fill(def) {
+      enabled.attack.checked = hasAdjustment(def?.attack);
+      enabled.damage.checked = hasAdjustment(def?.damage) || Boolean(def?.damage.consume);
+      attack.fill(def?.attack);
+      damage.fill(def?.damage);
+      scope.value = def?.damage.scope ?? "any";
+      consume.checked = def?.damage.consume ?? false;
+      const existing = Object.entries(def?.saves ?? {}).filter(([, value]) => hasAdjustment(value));
+      const byKey = new Map(existing);
+      const first = byKey.get("all") ?? existing[0]?.[1];
+      const distinct = new Set(existing.map(([, value]) => JSON.stringify(value))).size > 1;
+      individually.checked = individualDrafts = distinct || byKey.has("all") && byKey.size > 1;
+      enabled.saves.checked = existing.length > 0;
+      shared.fill(first);
+      for (const [key, input] of Object.entries(picked)) {
+        input.checked = byKey.has(key);
+        rows[key].fill(byKey.get(key) ?? (individually.checked && byKey.has("all") ? undefined : first));
+      }
+      refresh();
+    },
+    read() {
+      let saveValues = {};
+      if (enabled.saves.checked) {
+        const keys = !individually.checked && picked.all.checked ? ["all"] : selected();
+        const common = !individually.checked && keys.length ? shared.read() : undefined;
+        saveValues = Object.fromEntries(keys.map(key => [key, common ?? rows[key].read()])
+          .filter(([, value]) => hasAdjustment(value)));
+      }
+      return {
+        attack: enabled.attack.checked ? attack.read() : undefined,
+        damage: enabled.damage.checked ? { ...damage.read(), scope: scope.value, consume: consume.checked } : undefined,
+        saves: saveValues,
+      };
+    },
   };
 }
 
@@ -153,17 +263,12 @@ export function setupGMConditionPanel(obr, { onCreate, current, report }) {
   spell.append(...SPELLS.filter(id => id !== "sleep").map(id => new Option(capitalize(SKILLS[id].name), id)));
   spell.value = "bless";
   const menu = document.querySelector("#condition-menu");
-  const props = editor.querySelector(".condition-adjustments");
-  const attack = adjustmentFields(props, "Attack rolls");
-  const damage = adjustmentFields(props, "Damage", false);
-  const saveFields = Object.fromEntries([["all", "All saves"], ...Object.entries(ABILITIES).map(([key, name]) =>
-    [key, capitalize(name) + " saves"])].map(([key, name]) => [key, adjustmentFields(props, name)]));
-
+  const adjustments = setupEffectAdjustments(editor);
+  const editorFields = editor.querySelector(".effect-editor-fields");
   const fields = editor.elements;
   const marker = fields.namedItem("marker");
   marker.append(new Option("No animation", ""), new Option("Bless loop", "bless"),
     ...Object.entries(CONDITION_MARKERS).map(([id, name]) => new Option(capitalize(name) + " marker", id)));
-  fields.namedItem("scope").append(...Object.entries(CONDITION_SCOPES).map(([id, name]) => new Option(name, id)));
   let metadata;
   let catalog = conditionCatalog();
   let editing;
@@ -183,11 +288,7 @@ export function setupGMConditionPanel(obr, { onCreate, current, report }) {
     fields.namedItem("kind").value = def?.kind ?? "buff";
     fields.namedItem("duration").value = def?.duration ?? 1;
     marker.value = def?.marker ?? "";
-    fields.namedItem("scope").value = def?.damage.scope ?? "any";
-    fields.namedItem("consume").checked = def?.damage.consume ?? false;
-    attack.fill(def?.attack);
-    damage.fill(def?.damage);
-    for (const [key, control] of Object.entries(saveFields)) control.fill(def?.saves[key]);
+    adjustments.fill(def);
   }
 
   const create = (id, copy) => { fill(id, copy); onCreate(); };
@@ -232,9 +333,7 @@ export function setupGMConditionPanel(obr, { onCreate, current, report }) {
       const read = field => fields.namedItem(field);
       const value = normalizeCondition({
         name: read("name").value, kind: read("kind").value, duration: read("duration").valueAsNumber,
-        marker: marker.value, attack: attack.read(), damage: { ...damage.read(), scope: read("scope").value, consume: read("consume").checked },
-        saves: Object.fromEntries(Object.entries(saveFields).map(([key, control]) => [key, control.read()])
-          .filter(([, value]) => value.flat || value.dice.length || value.mode !== "normal")),
+        marker: marker.value, ...adjustments.read(),
       });
       const id = editing ?? "condition-" + crypto.randomUUID();
       const stillHere = current();
@@ -312,7 +411,7 @@ export function setupGMConditionPanel(obr, { onCreate, current, report }) {
     results.replaceChildren(...elements);
     for (const control of bindings.elements) control.disabled = !enabled;
     showBinding();
-    for (const control of editor.elements) control.disabled = !enabled;
+    editorFields.disabled = !enabled;
   }
 
   function openMenu(id, { left, bottom }) {

@@ -1,3 +1,6 @@
+import { avatarActionGrants, canBindAvatarAction } from "./keyboard-availability.js?v=3.6.2";
+import { AVATAR } from "./rules.js";
+import { savedAvatar } from "./session.js?v=3.2.15";
 import { conditionCatalog } from "./conditions.js?v=3.6.1";
 import { skillCacheKey } from "./skills.js?v=3.6.0";
 import OBR from "./obr.js";
@@ -5,7 +8,7 @@ import {
   KEY_ACTIONS, KEYBOARD_KEYS, INTERNATIONAL_KEYS, FIXED_KEYS, KEYBOARD_LAYOUTS, MODIFIERS, actionForEvent, assignBinding, bindingLabel, bindingStorageKey, editableTarget, eventChord,
   keyLabel, readKeyboard, resolveBindings, setKeyboardLayout, syncConditionActions, syncKeyboardLayout, writeKeyboard,
 } from "./key-bindings.js?v=3.6.1";
-import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=3.6.1";
+import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=3.6.2";
 
 OBR.onReady(() => {
   const board = document.querySelector("#board");
@@ -28,6 +31,15 @@ OBR.onReady(() => {
     .sort((a, b) => a - b);
   let selected;
   let capturing = false;
+  let catalog = conditionCatalog();
+  let avatarId;
+  let avatar;
+  let actor;
+  let permissions = [];
+  let avatarRevision = 0;
+  let grantSignature;
+  let grants = avatarActionGrants(undefined, undefined, [], catalog);
+  const available = id => canBindAvatarAction(KEY_ACTIONS[id], grants);
 
   function button(label, click) {
     const node = document.createElement("button");
@@ -55,7 +67,7 @@ OBR.onReady(() => {
 
   function loadSettings() {
     ({ overrides, layout, layoutMode, detectedLayout } = readKeyboard(OBR));
-    if (selected && !Object.hasOwn(KEY_ACTIONS, selected)) {
+    if (selected && !available(selected)) {
       selected = undefined;
       capturing = false;
     }
@@ -80,6 +92,7 @@ OBR.onReady(() => {
   }
 
   function choose(id, capture = false) {
+    if (!available(id)) return;
     if (layer !== 0) {
       layer = 0;
       renderLayout();
@@ -100,7 +113,7 @@ OBR.onReady(() => {
 
   function assign(id, next) {
     const action = KEY_ACTIONS[id];
-    if (!action || action.base || layer !== 0) return;
+    if (!available(id) || action.base || layer !== 0) return;
     const replaced = next && occupant(next.code, next.modifiers);
     selected = id;
     capturing = false;
@@ -170,7 +183,8 @@ OBR.onReady(() => {
   }
 
   function renderKey(code, fixed = false) {
-    const id = fixed ? undefined : occupant(code, layer);
+    const bound = fixed ? undefined : occupant(code, layer);
+    const id = available(bound) ? bound : undefined;
     const actionName = fixed ? FIXED_KEYS.find(([key]) => key === code)?.[1] : KEY_ACTIONS[id]?.label;
     const editable = !layer && !fixed;
     const key = editable ? button("", () => {
@@ -204,7 +218,7 @@ OBR.onReady(() => {
   function renderSidebar() {
     const query = filter.value.trim().toLowerCase();
     const actions = Object.values(KEY_ACTIONS).filter(({ id, label, group, base }) =>
-      !base && (showAll.checked || !bindings[id]) && (label + " " + group).toLowerCase().includes(query));
+      !base && available(id) && (showAll.checked || !bindings[id]) && (label + " " + group).toLowerCase().includes(query));
     const groups = new Map();
     for (const action of actions) {
       if (!groups.has(action.group)) groups.set(action.group, []);
@@ -318,9 +332,50 @@ OBR.onReady(() => {
     if (event.key !== null && event.key !== skillCacheKey(OBR) && event.key !== bindingStorageKey(OBR)) return;
     loadSettings();
   });
+  function refreshGrants() {
+    grants = avatarActionGrants(actor, avatar, permissions, catalog);
+    const signature = JSON.stringify([[...grants.skills], [...grants.effects]]);
+    if (signature === grantSignature) return false;
+    grantSignature = signature;
+    return true;
+  }
+
+  async function refreshAvatar() {
+    const version = ++avatarRevision;
+    const [ready, metadata, role, currentPermissions] = await Promise.all([
+      OBR.scene.isReady(), OBR.player.getMetadata(), OBR.player.getRole(), OBR.room.getPermissions(),
+    ]);
+    const id = ready && (metadata[AVATAR]?.tokenId ?? savedAvatar());
+    const [token] = id ? await OBR.scene.items.getItems([id]) : [];
+    if (version !== avatarRevision) return;
+    avatarId = id;
+    avatar = token;
+    actor = { role, id: OBR.player.id };
+    permissions = currentPermissions;
+    if (refreshGrants()) loadSettings();
+  }
+
   const updateConditions = (metadata) => {
-    if (syncConditionActions(OBR, conditionCatalog(metadata))) loadSettings();
+    catalog = conditionCatalog(metadata);
+    const actionsChanged = syncConditionActions(OBR, catalog);
+    if (refreshGrants() || actionsChanged) loadSettings();
   };
+  const avatarChanged = () => void refreshAvatar().catch(console.error);
+  OBR.scene.onReadyChange((ready) => {
+    if (!ready) {
+      avatarRevision++;
+      avatarId = avatar = undefined;
+      if (refreshGrants()) loadSettings();
+    } else avatarChanged();
+  });
+  OBR.scene.items.onChange((items) => {
+    if (!avatarId) return;
+    avatar = items.find(item => item.id === avatarId);
+    if (refreshGrants()) loadSettings();
+  });
+  OBR.player.onChange(avatarChanged);
+  OBR.room.onPermissionsChange(avatarChanged);
+  avatarChanged();
   OBR.room.onMetadataChange(updateConditions);
   void OBR.room.getMetadata().then(updateConditions).catch(console.error);
   void detectLayout();

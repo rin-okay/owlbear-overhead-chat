@@ -3,12 +3,12 @@ import OBR from "./obr.js";
 import { AVATAR, canSpeak, isPublicToken } from "./rules.js";
 import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=3.2.15";
 import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills, skillConnections } from "./skills.js?v=3.6.0";
-import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=3.6.1";
+import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=3.6.2";
 import { BUILTIN_EMOTES } from "./emotes.js?v=2.7.21";
 
 import { bindingLabel, keyboardProfile } from "./key-bindings.js?v=3.6.1";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=3.6.1";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.1";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=3.6.2";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.2";
 
 const PRIORITY = "fghjklxcvbnmtyuiop";
 const ICONS = {
