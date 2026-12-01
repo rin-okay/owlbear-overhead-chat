@@ -1,9 +1,9 @@
-import { conditionAdjustment, d20Notation } from "./conditions.js?v=3.6.0";
-import { setupConditionControls } from "./condition-panel.js?v=3.6.0";
+import { conditionAdjustment, d20Notation } from "./conditions.js?v=3.6.1";
+import { setupConditionControls } from "./condition-panel.js?v=3.6.1";
 import { callHost } from "./hosting-rpc.js?v=3.6.0";
 import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.6.0";
-import { preferenceKeys } from "./player-profiles.js?v=3.6.0";
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.6.0";
+import { preferenceKeys } from "./player-profiles.js?v=3.6.1";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.6.1";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, SPEECH,
@@ -17,12 +17,12 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupDiscordPanel } from "./discord-panel.js?v=3.3.3";
-import { damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.0";
+import { damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.1";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, turnToHeading, writeSkills } from "./skills.js?v=3.6.0";
 import { ABILITIES, abilitySaveModifier, readTokenStats } from "./stats.js?v=3.6.0";
 import { setupAvatarPanel } from "./avatar-panel.js?v=3.6.0";
-import { setupSkillPanel } from "./skill-panel.js?v=3.6.0";
-import { setupStatsEditor } from "./stats-panel.js?v=3.6.0";
+import { setupSkillPanel } from "./skill-panel.js?v=3.6.1";
+import { setupStatsEditor } from "./stats-panel.js?v=3.6.1";
 import { EMOTE } from "./emotes.js?v=2.7.21";
 import { setupTargeting } from "./targeting.js?v=3.6.0";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
@@ -33,9 +33,9 @@ import { rollSpans, validateRollSpans } from "./dice.js";
 import { rollWithRumble } from "./rumble.js?v=3.1.0";
 import { rollWithNativeDice } from "./native-dice.js";
 import { hotbarHorizontalPosition, hotbarOrientation, hotbarShowsLabels, hotbarVerticalPosition, hotbarVerticalRange, sendHotbarCommand,
-  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.6.0";
-import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.6.0";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.0";
+  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.6.1";
+import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.6.1";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.1";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -60,9 +60,9 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
   const stylesheet = document.createElement("link");
   stylesheet.rel = "stylesheet";
-  stylesheet.href = new URL("./combat-log.css?v=2.9.16", import.meta.url).href;
+  stylesheet.href = new URL("./combat-log.css?v=3.6.1", import.meta.url).href;
   document.head.append(stylesheet);
-  void import("./combat-log-panel.js?v=3.6.0")
+  void import("./combat-log-panel.js?v=3.6.1")
     .then(({ setCombatRollers }) => setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack)).catch(console.error);
 }
 
@@ -882,6 +882,10 @@ function handleControlKeyDown(event) {
           (action.rotation || action.mirror || tokenControl.actions.length >= 4)) return;
       queueAvatarAction(tokenControl, action);
       if (action.rotation) holdRotation(tokenControl, physicalKey, action);
+    } else if (action?.condition) {
+      if (tokenControl.switching) return;
+      event.preventDefault();
+      if (!event.repeat) void skillPanel?.toggleCondition(action.condition, avatar);
     } else if (action?.skill && !action.aim && (action.skill !== "ranged" || skillPanel?.hasSkill("ranged"))) {
       if (tokenControl.switching) return;
       event.preventDefault();
@@ -1048,9 +1052,9 @@ async function rollCombatAttack(entry) {
   }));
 }
 
-async function rollStatSave(tokenId, ability) {
+async function rollStatSave(tokenId, ability, mode) {
   return rollFromCombatLog(null, tokenId, null, (token) => ({
-    notation: d20Notation(abilitySaveModifier(readTokenStats(token), ability), conditionAdjustment(token, "save", ability)),
+    notation: d20Notation(abilitySaveModifier(readTokenStats(token), ability), conditionAdjustment(token, "save", ability, mode)),
   }));
 }
 

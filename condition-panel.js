@@ -2,7 +2,7 @@ import {
   activeConditions, activateCondition, linkedSpellCondition, CONDITION_MARKERS, CONDITION_MODES, CONDITION_SCOPES,
   conditionCatalog, conditionGrants, decrementCondition, formatConditionDice, grantCondition, mayControlConditions,
   normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition,
-} from "./conditions.js?v=3.6.0";
+} from "./conditions.js?v=3.6.1";
 import { SKILLS, SPELLS } from "./skills.js?v=3.6.0";
 import { ABILITIES } from "./stats.js?v=3.6.0";
 

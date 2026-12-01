@@ -3,7 +3,7 @@ import test from "node:test";
 import {
   activeConditions, activateCondition, applyConditionDamage, applySpellCondition, conditionAdjustment, conditionCatalog,
   conditionGrants, consumeDamageConditions, d20Notation, decrementCondition, grantCondition, linkedSpellCondition,
-  normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition, TOKEN_CONDITIONS,
+  normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition, toggleGrantedCondition, TOKEN_CONDITIONS,
 } from "../conditions.js";
 import { rollAttackDamage } from "../combat-catalog.js";
 import { damageNotation } from "../combat-log.js";
@@ -84,15 +84,20 @@ test("advantage cancels disadvantage and penalties work in rolled and formula da
   assert.equal(dart.amount, 0);
 });
 
-test("Sneak Attack applies only to qualifying attacks and can be consumed once", async () => {
+test("Sneak Attack applies to all weapon hits and can be consumed or toggled off", async () => {
   const { obr, token } = fixture();
   await grantCondition(obr, token.id, "sneak-attack", {});
   await activateCondition(obr, token.id, "sneak-attack");
-  assert.deepEqual(conditionAdjustment(token, "damage", { weapon: "weapon" }).dice, []);
+  assert.equal(conditionAdjustment(token, "damage", { weapon: "weapon" }).dice[0].count, 2);
+  assert.deepEqual(conditionAdjustment(token, "damage", {}).dice, []);
   const bonus = conditionAdjustment(token, "damage", { weapon: "ranged-weapon" });
   assert.equal(bonus.dice[0].count, 2);
   await consumeDamageConditions(obr, token.id, bonus.consumed, () => true);
   assert.deepEqual(activeConditions(token), []);
+  assert.deepEqual(await toggleGrantedCondition(obr, token.id, "sneak-attack"), { active: true, name: "Sneak Attack" });
+  assert.deepEqual(await toggleGrantedCondition(obr, token.id, "sneak-attack"), { active: false, name: "Sneak Attack" });
+  assert.deepEqual(activeConditions(token), []);
+  await assert.rejects(() => toggleGrantedCondition(obr, token.id, "rage"), /hasn’t granted/);
 });
 
 test("Chronicle save bonuses persist through token export and old tokens use ability modifiers", () => {

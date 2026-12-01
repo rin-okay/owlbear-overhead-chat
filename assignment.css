@@ -185,3 +185,6 @@ nav { flex-wrap: wrap; }
 .save-bonus { display: block; }
 .save-bonus [data-tone="bonus"] { color: #8fdfad; }
 .save-bonus [data-tone="penalty"] { color: #ff929d; }
+
+.active-effects [data-effect-controls]:not([hidden]) { display: flex; flex-wrap: wrap; align-items: stretch; gap: .5rem; }
+.active-effects [data-effect-controls] > :is(select, button) { box-sizing: border-box; block-size: 32px; min-block-size: 32px; padding-block: 0; }

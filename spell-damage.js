@@ -1,5 +1,5 @@
 import { rollAttackDamage } from "./combat-catalog.js?v=3.6.0";
-import { applyConditionDamage } from "./conditions.js?v=3.6.0";
+import { applyConditionDamage } from "./conditions.js?v=3.6.1";
 import { readTokenStats } from "./stats.js?v=3.6.0";
 
 export const MAGIC_MISSILE_INTERVAL = 200;

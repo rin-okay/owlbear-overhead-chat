@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   actionForEvent, assignBinding, bindingLabel, bindingStorageKey, browserLayout, keyboardProfile,
-  eventChord, keyLabel, legacyOverrides, resolveBindings, setKeyboardLayout, syncKeyboardLayout, writeKeyboard,
+  eventChord, keyLabel, legacyOverrides, resolveBindings, setKeyboardLayout, syncConditionActions, syncKeyboardLayout, writeKeyboard,
 } from "../key-bindings.js";
 import { handleRoomKey, KEYBOARD_MODAL, registerKeyboardTool } from "../keyboard-shortcuts.js";
 
@@ -31,6 +31,21 @@ test("targeting, half steps, rotation, quickbar and spell chords use the same re
   assert.equal(command("Digit0", "à", { ctrlKey: true }), "aim-slot-0");
   assert.equal(command("ArrowDown", "ArrowDown", { altKey: true }), "save-options");
   assert.equal(command("Enter", "Enter", { shiftKey: true }), undefined);
+});
+
+test("built-in and custom buffs can share the keyboard resolver without adding aiming shortcuts", () => {
+  const obr = { room: { id: "conditions" }, player: { id: "p1" } };
+  const customId = "condition-extra";
+  syncConditionActions(obr, { [customId]: { name: "Extra Damage" } });
+  keyboardProfile(obr);
+  let overrides = assignBinding({}, "effect-rage", { code: "KeyY", modifiers: 0 });
+  overrides = assignBinding(overrides, "effect-" + customId, { code: "KeyT", modifiers: 0 });
+  const actions = resolveBindings(overrides);
+  assert.equal(actionForEvent(actions, event("KeyY", "y")).condition, "rage");
+  assert.equal(actionForEvent(actions, event("KeyT", "t")).condition, customId);
+  assert.equal(actionForEvent(actions, event("KeyT", "t", { ctrlKey: true })), undefined);
+  keyboardProfile({ room: { id: "other" }, player: { id: "p1" } });
+  assert.equal(command("KeyT", "t", {}, overrides), undefined);
 });
 
 test("camera shortcuts are independently assignable and Alt follows movement", () => {

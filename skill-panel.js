@@ -1,10 +1,11 @@
+import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=3.6.1";
 import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=3.2.15";
 import {
   KEY_ACTIONS, actionForChord, assignBinding, bindingLabel, bindingStorageKey,
-  eventChord, keyboardProfile, keyIdentity, writeKeyboard,
-} from "./key-bindings.js?v=3.6.0";
+  eventChord, keyboardProfile, keyIdentity, syncConditionActions, writeKeyboard,
+} from "./key-bindings.js?v=3.6.1";
 import { isProjectileToken } from "./projectile-collision.js?v=2.9.10";
-import { spellDamageFormula } from "./spell-damage.js?v=3.6.0";
+import { spellDamageFormula } from "./spell-damage.js?v=3.6.1";
 import { readTokenStats } from "./stats.js?v=3.6.0";
 import {
   DEFAULT_WEAPON, FACINGS, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, WEAPONS,
@@ -43,6 +44,8 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
   let enabled = false;
   let castStatusTimer;
   let listRevision = 0;
+  let effectCatalog = conditionCatalog();
+  let effectInFlight = false;
 
   function selectedWeapon(tokenId) {
     const selected = tokenEquipment(avatar).weapon;
@@ -96,15 +99,16 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
     const focusedSkill = document.activeElement?.dataset?.skillBinding;
     stopCapture();
     const { bindings, layout } = keyboardProfile(obr);
-    const rows = available.map((id) => {
+    const actions = [...available.map(id => ({ action: "skill-" + id, label: SKILLS[id].name })),
+      ...conditionGrants(avatar, effectCatalog).map(({ id, definition }) => ({ action: "effect-" + id, label: definition.name }))];
+    const rows = actions.map(({ action, label }) => {
       const row = document.createElement("li");
       const button = document.createElement("button");
       button.type = "button";
-      button.dataset.skillBinding = id;
+      button.dataset.skillBinding = action;
       button.setAttribute("aria-pressed", "false");
       const name = document.createElement("span");
-      name.textContent = SKILLS[id].name;
-      const action = "skill-" + id;
+      name.textContent = label;
       const key = document.createElement("kbd");
       key.textContent = bindingLabel(bindings[action], layout);
       button.append(name, key);
@@ -125,7 +129,7 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
       return row;
     });
     bindingsList.replaceChildren(...rows);
-    if (focusedSkill) rows[available.indexOf(focusedSkill)]?.firstElementChild.focus({ preventScroll: true });
+    if (focusedSkill) rows[actions.findIndex(({ action }) => action === focusedSkill)]?.firstElementChild.focus({ preventScroll: true });
   }
 
   if (bindingsList) {
@@ -283,8 +287,11 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
     const equipmentChanged = JSON.stringify(tokenProfile(token).equipment) !==
       JSON.stringify(tokenProfile(avatar).equipment);
     if (!changed && !force) {
+      const grantsChanged = JSON.stringify(token?.metadata?.[TOKEN_CONDITIONS]?.grants) !==
+        JSON.stringify(avatar?.metadata?.[TOKEN_CONDITIONS]?.grants);
       avatar = token;
       if (equipmentChanged) render();
+      else if (grantsChanged) renderBindings();
       return;
     }
     syncClientSkills(obr);
@@ -362,8 +369,29 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
     }
   }
 
+  const updateEffects = (metadata) => {
+    const next = conditionCatalog(metadata);
+    if (JSON.stringify(effectCatalog) === JSON.stringify(next)) return;
+    effectCatalog = next;
+    syncConditionActions(obr, effectCatalog);
+    renderBindings();
+  };
+  obr.room?.onMetadataChange?.(updateEffects);
+  void obr.room?.getMetadata?.().then(updateEffects).catch(console.error);
+
+  async function toggleCondition(id, token) {
+    if (!token || token.id !== avatar?.id || effectInFlight) return;
+    if (!conditionGrants(avatar, effectCatalog).some(grant => grant.id === id)) return;
+    effectInFlight = true;
+    try {
+      const result = await toggleGrantedCondition(obr, token.id, id, () => getAvatar()?.id === token.id);
+      setCastStatus(result.name + (result.active ? " active." : " ended."));
+    } catch (error) { setCastStatus(error.message || "Couldn’t change this effect."); }
+    finally { effectInFlight = false; }
+  }
+
   return {
-    refresh, cast, hasSkill: (id) => available.includes(id),
+    refresh, cast, toggleCondition, hasSkill: (id) => available.includes(id),
     facingFor: (token) => facingFor(token),
   };
 }

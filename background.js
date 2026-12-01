@@ -1,10 +1,10 @@
-import { CONDITION_MODES, conditionAdjustment, d20Notation } from "./conditions.js?v=3.6.0";
-import { setupConditionVisuals } from "./condition-visuals.js?v=3.6.0";
+import { CONDITION_MODES, conditionAdjustment, d20Notation } from "./conditions.js?v=3.6.1";
+import { setupConditionVisuals } from "./condition-visuals.js?v=3.6.1";
 import { setupGMActions } from "./gm-actions.js?v=3.6.0";
-import { setupHosting } from "./hosting.js?v=3.6.0";
+import { setupHosting } from "./hosting.js?v=3.6.1";
 import { setupCharacterPlacement } from "./player-characters.js?v=3.6.0";
-import { setupPlayerProfiles } from "./player-profiles.js?v=3.6.0";
-import { openAssignment, setupAssignmentMenu } from "./assignment-window.js?v=3.6.0";
+import { setupPlayerProfiles } from "./player-profiles.js?v=3.6.1";
+import { openAssignment, setupAssignmentMenu } from "./assignment-window.js?v=3.6.1";
 import OBR, { buildImage, buildLabel, buildPath, Command } from "./obr.js?v=2.5.1";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
@@ -20,16 +20,16 @@ import { chatParts, isRollCommand, rollSpans } from "./dice.js";
 import { queueDiscord } from "./discord.js?v=2.3.9";
 import { parseTray } from "./dice-replay.js";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=3.2.15";
-import { setupSkillHost } from "./skill-host.js?v=3.6.0";
+import { setupSkillHost } from "./skill-host.js?v=3.6.1";
 import { setupProjectilePlayback } from "./projectile-playback.js?v=3.6.0";
-import { setupHotbar } from "./hotbar.js?v=3.6.0";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.0";
+import { setupHotbar } from "./hotbar.js?v=3.6.1";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.1";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=3.6.0";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=2.7.22";
 import { setupHeartProjectiles } from "./heart-spells.js?v=2.11.12";
-import { setupHitMarkers } from "./hit-markers.js?v=3.6.0";
-import { syncKeyboardLayout } from "./key-bindings.js?v=3.6.0";
-import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=3.6.0";
+import { setupHitMarkers } from "./hit-markers.js?v=3.6.1";
+import { syncKeyboardLayout } from "./key-bindings.js?v=3.6.1";
+import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=3.6.1";
 import { requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { setupChatRecovery } from "./chat-recovery.js?v=2.6.6";
 import { setupCameraFollow } from "./avatar-viewport.js?v=3.2.15";
@@ -569,7 +569,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=3.6.0&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=3.6.1&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

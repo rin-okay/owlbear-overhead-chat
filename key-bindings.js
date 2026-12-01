@@ -1,3 +1,4 @@
+import { conditionCatalog } from "./conditions.js?v=3.6.1";
 import { CUSTOM_ID } from "./combat-catalog.js?v=3.6.0";
 import { SKILLS, aimsAtLocation, readSkills, syncClientSkills } from "./skills.js?v=3.6.0";
 
@@ -163,11 +164,26 @@ for (const [id, skill] of Object.entries(SKILLS)) {
   }
 }
 
+const baseConditions = conditionCatalog();
+const conditionActions = new Map();
+for (const [id, definition] of Object.entries(baseConditions)) {
+  add("effect-" + id, definition.name, null, { group: "Buffs & debuffs", condition: id });
+}
+
+export function syncConditionActions(obr, catalog) {
+  const conditions = Object.entries(catalog).map(([id, definition]) => [id, definition.name]);
+  const signature = JSON.stringify(conditions);
+  if (conditionActions.get(obr.room.id)?.signature === signature) return false;
+  conditionActions.set(obr.room.id, { conditions, signature });
+  return true;
+}
+
 export const KEY_ACTIONS = Object.fromEntries(commands.map((action) => [action.id, action]));
 const builtInCommands = [...commands];
 let customGeneration;
 function refreshCustomActions(obr) {
-  const generation = syncClientSkills(obr);
+  const { conditions, signature } = conditionActions.get(obr.room?.id) ?? {};
+  const generation = syncClientSkills(obr) + ":" + (signature ?? "");
   if (generation === customGeneration) return generation;
   customGeneration = generation;
   for (const action of commands.slice(builtInCommands.length)) delete KEY_ACTIONS[action.id];
@@ -176,6 +192,14 @@ function refreshCustomActions(obr) {
     { id: "aim-" + id, label: "Aim " + skill.name, base: "skill-" + id, modifiers: CTRL,
       group: "Skills", skill: id, aim: true },
   ] : []);
+  for (const command of builtInCommands) {
+    if (command.condition) command.label = conditions?.find(([id]) => id === command.condition)?.[1] ?? baseConditions[command.condition].name;
+  }
+  for (const [id, label] of conditions ?? []) {
+    if (!Object.hasOwn(baseConditions, id)) customActions.push({
+      id: "effect-" + id, label, defaultKey: null, group: "Buffs & debuffs", condition: id,
+    });
+  }
   commands.splice(0, commands.length, ...builtInCommands, ...customActions);
   for (const action of customActions) KEY_ACTIONS[action.id] = action;
   return generation;
@@ -214,7 +238,7 @@ function isBaseBinding(binding) {
 function baseOverrides(overrides) {
   return Object.fromEntries(Object.entries(overrides ?? {}).filter(([id, binding]) =>
     (Object.hasOwn(KEY_ACTIONS, id) && !KEY_ACTIONS[id].base ||
-      id.startsWith("skill-") && CUSTOM_ID.test(id.slice(6))) && isBaseBinding(binding)));
+      id.startsWith("skill-") && CUSTOM_ID.test(id.slice(6)) || /^effect-condition-[a-z0-9-]{1,70}$/.test(id)) && isBaseBinding(binding)));
 }
 
 export function legacyOverrides(legacy) {

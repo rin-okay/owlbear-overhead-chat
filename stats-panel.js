@@ -1,5 +1,5 @@
 import { ABILITIES, COMBAT_STATS, abilityModifier, readTokenStats, validAbilityScore, writeTokenStats } from "./stats.js?v=3.6.0";
-import { conditionAdjustment, formatConditionDice } from "./conditions.js?v=3.6.0";
+import { conditionAdjustment, formatConditionDice } from "./conditions.js?v=3.6.1";
 
 export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, options) => writeTokenStats(obr, id, scores, options), rollSave } = {}) {
   const fields = form.querySelector("fieldset");
@@ -11,6 +11,49 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
   saves.setAttribute("aria-label", "Saving throws");
   fields.after(saveHeading, saves);
   let displayed;
+  let selectedSave;
+  let rolling = false;
+  const rollMenu = rollSave ? document.createElement("div") : null;
+  if (rollMenu) {
+    rollMenu.className = "stats-save-menu";
+    rollMenu.popover = "auto";
+    rollMenu.setAttribute("aria-label", "Saving throw roll options");
+    for (const mode of ["advantage", "disadvantage"]) {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.textContent = "Roll with " + mode;
+      option.onclick = () => {
+        const { key, trigger } = selectedSave;
+        rollMenu.hidePopover();
+        trigger.focus({ preventScroll: true });
+        void startRoll(key, mode);
+      };
+      rollMenu.append(option);
+    }
+    saves.after(rollMenu);
+  }
+
+  async function startRoll(key, mode = "normal") {
+    if (!displayed || rolling) return;
+    const id = displayed.id;
+    rolling = true;
+    try { await rollSave(id, key, mode); }
+    catch (error) { if (displayed?.id === id) status.textContent = error.message; }
+    finally { rolling = false; }
+  }
+
+  function openRollMenu(trigger, key, event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!displayed || rolling) return;
+    selectedSave = { trigger, key };
+    if (!rollMenu.matches(":popover-open")) rollMenu.showPopover();
+    const { left, bottom, top } = trigger.getBoundingClientRect();
+    rollMenu.style.left = Math.max(4, Math.min(left, window.innerWidth - rollMenu.offsetWidth - 4)) + "px";
+    rollMenu.style.top = (bottom + rollMenu.offsetHeight + 4 <= window.innerHeight
+      ? bottom + 4 : Math.max(4, top - rollMenu.offsetHeight - 4)) + "px";
+    rollMenu.firstElementChild.focus({ preventScroll: true });
+  }
   const button = form.querySelector("[type=submit]");
   const status = form.querySelector("[role=status]");
   const editable = form.elements.namedItem("editable");
@@ -43,18 +86,26 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     Object.assign(input, { type: "number", name: "save-" + key, min: -99, max: 99, step: 1 });
     input.setAttribute("aria-label", name + " saving throw bonus");
     label.append(input);
-    row.append(label);
+    const value = document.createElement("div");
+    value.className = "stats-save-value";
+    value.append(label);
+    row.append(value);
     if (rollSave) {
       const roll = document.createElement("button");
       roll.type = "button";
-      roll.textContent = "Roll";
+      roll.className = "stats-save-dice";
+      roll.textContent = "⚄";
+      roll.title = "Roll " + name + " save. Right-click for advantage or disadvantage.";
       roll.setAttribute("aria-label", "Roll " + name + " saving throw");
-      roll.onclick = async () => {
-        if (!displayed) return;
-        try { await rollSave(displayed.id, key); }
-        catch (error) { status.textContent = error.message; }
+      roll.setAttribute("aria-haspopup", "true");
+      roll.onclick = () => void startRoll(key);
+      roll.oncontextmenu = (event) => openRollMenu(roll, key, event);
+      roll.onkeydown = (event) => {
+        if (event.key === "ContextMenu" || event.key === "F10" && event.shiftKey || event.key === "ArrowDown") {
+          openRollMenu(roll, key, event);
+        }
       };
-      row.append(roll);
+      value.append(roll);
     }
     const bonus = document.createElement("small");
     bonus.className = "save-bonus";
@@ -102,6 +153,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
   }
 
   function show(token, allowed = true) {
+    if (token?.id !== displayed?.id && rollMenu?.matches(":popover-open")) rollMenu.hidePopover();
     displayed = token;
     const stats = readTokenStats(token);
     const id = token?.id;

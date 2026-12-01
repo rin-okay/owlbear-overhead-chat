@@ -1,6 +1,7 @@
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.6.0";
+import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.6.1";
 import OBR from "./obr.js";
-import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.0";
+import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.1";
 import { appliedCombatDamage, applyForgeDamage, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=2.9.7";
 
 const combatWindow = document.querySelector("#combat-window");
@@ -14,6 +15,7 @@ let sceneVersion = 0;
 let rollSave;
 let rollDamage;
 let rollAttack;
+let rollFromLog = false;
 
 export function setCombatRollers(saveRoller, damageRoller, attackRoller) {
   rollSave = saveRoller;
@@ -246,24 +248,30 @@ function createEntry(entry) {
     ? entry.actor + " attacks " + entry.selected.name + " with " + entry.action + level
     : entry.actor + " uses " + entry.action + level;
   item.append(paragraph(heading, "action"));
+  const controls = [];
   if (Number.isSafeInteger(entry.hitBonus) && Math.abs(entry.hitBonus) <= 10000) {
     const attackRoll = document.createElement("button");
     attackRoll.type = "button";
-    attackRoll.className = "compact-button";
+    attackRoll.className = "compact-button log-attack-roll";
     attackRoll.textContent = "Roll to hit";
     attackRoll.title = "Includes current buffs and debuffs";
     attackRoll.addEventListener("click", async () => {
-      if (!rollAttack || attackRoll.disabled) return;
+      if (!rollFromLog || !rollAttack || attackRoll.disabled) return;
       restoreMovementFocus(attackRoll);
       attackRoll.disabled = true;
       try { await rollAttack(entry); }
       catch (error) { showRollError(error, "Couldn’t roll to hit."); }
       finally { attackRoll.disabled = false; }
     });
+    const showAttackRoll = () => {
+      if (!rollFromLog) restoreMovementFocus(attackRoll);
+      attackRoll.hidden = !rollFromLog;
+    };
+    showAttackRoll();
+    controls.push(showAttackRoll);
     item.append(attackRoll);
   }
 
-  const controls = [];
   const saves = new Map();
   const hasDamageLine = entry.damage || entry.damageFormula;
   if (entry.attack && !entry.hits.length) item.append(paragraph("it misses!", "outcome"));
@@ -333,7 +341,16 @@ function updateItems(items) {
 OBR.onReady(() => {
   document.querySelector("#combat-close").addEventListener("click", () => void closeCombatLog(OBR).catch(console.error));
   OBR.player.onChange((player) => { role = player.role; refreshControls(); });
-  OBR.room.onMetadataChange((metadata) => { hpKey = forgeHpKey(metadata); refreshControls(); });
+  const updateRoom = (metadata) => {
+    hpKey = forgeHpKey(metadata);
+    rollFromLog = metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] === true;
+    refreshControls();
+  };
+  let roomChanged = false;
+  OBR.room.onMetadataChange((metadata) => {
+    roomChanged = true;
+    updateRoom(metadata);
+  });
   let itemRevision = 0;
   const loadItems = async () => {
     const revision = ++itemRevision;
@@ -355,10 +372,7 @@ OBR.onReady(() => {
     if (ready) void loadItems().catch(console.error);
   });
   void OBR.player.getRole().then((value) => { role = value; refreshControls(); }).catch(console.error);
-  void OBR.room.getMetadata().then((metadata) => {
-    hpKey = forgeHpKey(metadata);
-    refreshControls();
-  }).catch(console.error);
+  void OBR.room.getMetadata().then((metadata) => { if (!roomChanged) updateRoom(metadata); }).catch(console.error);
   void loadItems().catch(console.error);
   void openCombatChannel(OBR).then((channel) => {
     channel.onmessage = ({ data }) => { if (data?.type === "entries") render(data.entries); };

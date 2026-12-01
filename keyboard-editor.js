@@ -1,10 +1,11 @@
+import { conditionCatalog } from "./conditions.js?v=3.6.1";
 import { skillCacheKey } from "./skills.js?v=3.6.0";
 import OBR from "./obr.js";
 import {
   KEY_ACTIONS, KEYBOARD_KEYS, INTERNATIONAL_KEYS, FIXED_KEYS, KEYBOARD_LAYOUTS, MODIFIERS, actionForEvent, assignBinding, bindingLabel, bindingStorageKey, editableTarget, eventChord,
-  keyLabel, readKeyboard, resolveBindings, setKeyboardLayout, syncKeyboardLayout, writeKeyboard,
-} from "./key-bindings.js?v=3.6.0";
-import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=3.6.0";
+  keyLabel, readKeyboard, resolveBindings, setKeyboardLayout, syncConditionActions, syncKeyboardLayout, writeKeyboard,
+} from "./key-bindings.js?v=3.6.1";
+import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=3.6.1";
 
 OBR.onReady(() => {
   const board = document.querySelector("#board");
@@ -317,5 +318,10 @@ OBR.onReady(() => {
     if (event.key !== null && event.key !== skillCacheKey(OBR) && event.key !== bindingStorageKey(OBR)) return;
     loadSettings();
   });
+  const updateConditions = (metadata) => {
+    if (syncConditionActions(OBR, conditionCatalog(metadata))) loadSettings();
+  };
+  OBR.room.onMetadataChange(updateConditions);
+  void OBR.room.getMetadata().then(updateConditions).catch(console.error);
   void detectLayout();
 });

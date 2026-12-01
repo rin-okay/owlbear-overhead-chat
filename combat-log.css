@@ -32,6 +32,7 @@ p { margin: 0; }
   inline-size: 76px; height: 16px; min-height: 0;
   border-radius: 4px; vertical-align: baseline; white-space: nowrap;
 }
+#combat-window .log-attack-roll[hidden] { display: none; }
 #combat-window .save-button { margin-left: 6px; }
 .save-menu {
   position: fixed; margin: 0; padding: 3px;

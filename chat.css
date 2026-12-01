@@ -273,11 +273,19 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 #avatar-character-preview img { width: 44px; height: 44px; object-fit: contain; }
 #avatar-panel #avatar-creator-status { margin-top: 8px; }
 
-#player-stats .stats-saves { grid-template-columns: repeat(auto-fit, minmax(98px, 1fr)); margin-block: .4rem .8rem; }
-#player-stats .stats-saves div label { display: grid; grid-template-columns: 3ch minmax(0, 1fr); }
+#player-stats .stats-saves { grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); margin-block: .4rem .8rem; }
+#player-stats .stats-save-value > label { display: grid; grid-template-columns: 3ch minmax(0, 1fr); }
 #player-stats .stats-saves input { width: 100%; min-width: 0; box-sizing: border-box; }
 .save-bonus { display: block; }
 .save-bonus [data-tone="bonus"] { color: #8fdfad; }
 .save-bonus [data-tone="penalty"] { color: #ff929d; }
 .active-effects ul { list-style: none; padding: 0; }
 .active-effects li { display: flex; justify-content: space-between; align-items: center; gap: .4rem; margin-block: .25rem; }
+
+#player-stats .stats-save-value { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; }
+#player-stats .stats-save-dice { inline-size: 26px; block-size: 26px; min-block-size: 0; padding: 0; font-size: 20px; line-height: 1; }
+.stats-save-menu { position: fixed; inset: auto; margin: 0; padding: 3px; color: inherit; background: #211c2b; border: 1px solid #645775; border-radius: 6px; }
+.stats-save-menu button { display: block; width: 100%; min-height: 26px; text-align: left; white-space: nowrap; font-size: 12px; }
+
+.active-effects [data-effect-controls]:not([hidden]) { display: flex; flex-wrap: wrap; align-items: stretch; gap: .5rem; }
+.active-effects [data-effect-controls] > :is(select, button) { box-sizing: border-box; block-size: 32px; min-block-size: 32px; padding-block: 0; }

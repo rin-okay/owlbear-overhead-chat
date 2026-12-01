@@ -24,7 +24,7 @@ const builtinConditions = {
   rage: { name: "Rage", kind: "buff", duration: 10, marker: "generic.marker.simple.red.loop",
     damage: { flat: 2, scope: "strength-melee" }, saves: { str: { mode: "advantage" } } },
   "sneak-attack": { name: "Sneak Attack", kind: "buff", duration: 1, marker: "generic.marker.simple.green.loop",
-    damage: { dice: [{ count: 2, sides: 6, factor: 1 }], scope: "finesse-ranged", consume: true } },
+    damage: { dice: [{ count: 2, sides: 6, factor: 1 }], scope: "weapon", consume: true } },
 };
 
 export function parseConditionDice(text) {
@@ -190,13 +190,28 @@ function makeActive(token, id, definition, source, visualAt, spell) {
   return next;
 }
 
-export async function activateCondition(obr, tokenId, id, current) {
+async function changeGrantedCondition(obr, tokenId, id, current, toggle) {
   const catalog = conditionCatalog(await obr.room.getMetadata());
-  return editToken(obr, tokenId, (token) => {
+  let outcome;
+  await editToken(obr, tokenId, (token) => {
     const grant = conditionGrants(token, catalog).find(entry => entry.id === id);
     if (!grant) throw Error("The GM hasn’t granted this effect.");
-    replaceState(token, { active: makeActive(token, id, grant.definition, token.id, 0) });
+    const active = activeConditions(token);
+    const previous = toggle && active.find(entry => entry.id === id);
+    if (previous && (previous.source !== token.id || previous.spell)) throw Error("This effect was applied by a spell or another token.");
+    replaceState(token, { active: previous ? active.filter(entry => entry.instance !== previous.instance)
+      : makeActive(token, id, grant.definition, token.id, 0) });
+    outcome = { active: !previous, name: grant.definition.name };
   }, current);
+  return outcome;
+}
+
+export function activateCondition(obr, tokenId, id, current) {
+  return changeGrantedCondition(obr, tokenId, id, current, false);
+}
+
+export function toggleGrantedCondition(obr, tokenId, id, current) {
+  return changeGrantedCondition(obr, tokenId, id, current, true);
 }
 
 export function decrementCondition(obr, tokenId, instance, current) {
