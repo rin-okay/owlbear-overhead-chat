@@ -1,3 +1,4 @@
+import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=3.3.1";
 import { withTokenGrants } from "./token-profile.js?v=3.2.15";
 import { reachableTargets, targetGeometry } from "./target-cycle.js?v=3.2.15";
 import { addHeartEffects } from "./heart-spells.js?v=3.2.8";
@@ -553,9 +554,15 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         }
       }
       if (instruction.id) {
-        await obr.broadcast.sendMessage(EMBERS_EFFECTS, {
-          instructions, spellData: { name: skill.name, caster: sender.id },
-        }, { destination: "ALL" });
+        const flight = projectileFlight(instructions, dpi);
+        if (flight) {
+          await obr.broadcast.sendMessage(PROJECTILE_PLAYBACK, flight, { destination: "ALL" })
+            .catch((error) => console.error("Overhead Chat projectile broadcast", error));
+        } else {
+          await obr.broadcast.sendMessage(EMBERS_EFFECTS, {
+            instructions, spellData: { name: skill.name, caster: sender.id },
+          }, { destination: "ALL" });
+        }
       }
       if (doorId && version === sceneVersion) {
         await openMeleeDoor(obr, doorId, sender.role, () => version === sceneVersion)

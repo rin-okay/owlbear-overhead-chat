@@ -15,7 +15,8 @@ import { chatParts, isRollCommand, rollSpans } from "./dice.js";
 import { queueDiscord } from "./discord.js?v=2.3.9";
 import { parseTray } from "./dice-replay.js";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=3.2.15";
-import { setupSkillHost } from "./skill-host.js?v=3.2.16";
+import { setupSkillHost } from "./skill-host.js?v=3.3.1";
+import { setupProjectilePlayback } from "./projectile-playback.js?v=3.3.1";
 import { setupHotbar } from "./hotbar.js?v=3.2.15";
 import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.2.16";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=3.2.15";
@@ -389,6 +390,7 @@ OBR.onReady(() => {
   resetCombatLogPopover(OBR);
   setupHitMarkers(OBR, buildLabel, buildPath, Command);
   setupHeartProjectiles(OBR);
+  setupProjectilePlayback(OBR, buildImage);
   setupCameraFollow(OBR);
   setupHotbar(OBR);
   let shortcutRevision = 0;
