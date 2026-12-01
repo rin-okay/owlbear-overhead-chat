@@ -24,6 +24,7 @@ import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=2.7.22";
 import { setupHeartProjectiles } from "./heart-spells.js?v=2.11.12";
 import { setupHitMarkers } from "./hit-markers.js?v=3.2.15";
 import { syncKeyboardLayout } from "./key-bindings.js?v=3.2.15";
+import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=3.3.8";
 import { requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { setupChatRecovery } from "./chat-recovery.js?v=2.6.6";
 import { setupCameraFollow } from "./avatar-viewport.js?v=3.2.15";
@@ -387,6 +388,7 @@ function queueSpeech(event) {
 OBR.onReady(() => {
   setupPlayerProfiles(OBR);
   void syncKeyboardLayout(OBR);
+  void registerKeyboardTool(OBR).catch(report);
   resetCombatLogPopover(OBR);
   setupHitMarkers(OBR, buildLabel, buildPath, Command);
   setupHeartProjectiles(OBR);

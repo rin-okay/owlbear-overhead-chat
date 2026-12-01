@@ -4,7 +4,7 @@ import {
   actionForEvent, assignBinding, bindingLabel, bindingStorageKey, browserLayout, keyboardProfile,
   eventChord, keyLabel, legacyOverrides, resolveBindings, setKeyboardLayout, syncKeyboardLayout, writeKeyboard,
 } from "../key-bindings.js";
-import { handleRoomKey } from "../keyboard-shortcuts.js";
+import { handleRoomKey, KEYBOARD_MODAL, registerKeyboardTool } from "../keyboard-shortcuts.js";
 
 const event = (code, key, props = {}) => ({ code, key, ...props });
 const command = (code, key, props, overrides) => actionForEvent(resolveBindings(overrides), event(code, key, props))?.id;
@@ -181,4 +181,35 @@ test("room dispatch protects typing, retains F10 and reads a change without relo
   assert.equal(handleRoomKey(obr, key("Equal", "Dead"), handlers), false);
   assert.equal(handleRoomKey(obr, key("KeyT", "t"), handlers), true);
   assert.deepEqual(calls, ["keyboard", "toggle", "toggle"]);
+});
+
+test("the native toolbar registers F10 and opens Keyboard Controls without the chat panel", async (t) => {
+  const originalWindow = globalThis.window;
+  const pageEvents = new Map();
+  globalThis.window = {
+    addEventListener(name, callback) { pageEvents.set(name, callback); },
+    removeEventListener(name) { pageEvents.delete(name); },
+  };
+  t.after(() => {
+    pageEvents.get("pagehide")?.();
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
+  });
+  let tool;
+  const opened = Promise.withResolvers();
+  const obr = {
+    tool: { async create(entry) { tool = entry; } },
+    viewport: { getWidth: async () => 1024, getHeight: async () => 768 },
+    modal: { async open(options) { opened.resolve(options); } },
+  };
+
+  await registerKeyboardTool(obr);
+  assert.equal(tool.shortcut, "F10");
+  assert.equal(tool.icons[0].label, "Keyboard Controls (F10)");
+  assert.equal(tool.onClick(), false);
+  const modal = await opened.promise;
+  assert.equal(modal.id, KEYBOARD_MODAL);
+  const url = new URL(modal.url);
+  assert.ok(url.pathname.endsWith("/keyboard.html"));
+  assert.ok(url.searchParams.has("keyboard-session"));
 });

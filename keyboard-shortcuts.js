@@ -68,6 +68,18 @@ export async function openKeyboard(obr, onClose) {
   }
 }
 
+export function registerKeyboardTool(obr) {
+  return obr.tool.create({
+    id: KEYBOARD_MODAL + "/shortcut",
+    shortcut: "F10",
+    icons: [{ icon: new URL("./keyboard.svg", import.meta.url).href, label: "Keyboard Controls (F10)" }],
+    onClick() {
+      void openKeyboard(obr).catch(console.error);
+      return false;
+    },
+  });
+}
+
 export function isFixedKeyboardShortcut(event) {
   return (event.code === "F10" || event.key === "F10") &&
     !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
