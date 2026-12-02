@@ -1,8 +1,9 @@
+import { chronicleTokenLabel, matchesGrantFilters } from "../chronicle-source.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { applyChronicle, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "../chronicle-import.js";
 import { importToken, tokenSnapshot } from "../assignment-backup.js";
-import { catalogEntries, updateGrant } from "../gm-combat.js";
+import { catalogEntries, deleteCustomDefinition, updateGrant } from "../gm-combat.js";
 import { spellParameter } from "../skills.js";
 import { TOKEN_STATS } from "../stats.js";
 import { TOKEN_PROFILE, tokenGrants } from "../token-profile.js";
@@ -43,6 +44,7 @@ test("mapped attack overrides grant a custom copy without changing the original 
   assert.deepEqual(Object.keys(config.catalog), [id]);
   assert.equal(config.catalog[id].animation, "great_axe");
   assert.equal(config.catalog[id].hitBonus, 7);
+  assert.deepEqual(config.catalog[id].chronicleToken, { id: token.id, name: token.name });
   assert.equal(config.catalog[id].damageBonus, 4);
   assert.equal(applied.stats.scores.wis, 17);
   assert.equal(applied.stats.editable, true);
@@ -112,4 +114,41 @@ test("Chronicle suggests effect creation and grants it alongside existing effect
   const grants = conditionGrants(item, importedCatalog).map(({ definition }) => definition);
   assert.deepEqual(grants.map(definition => definition.name), ["Bless", "Infused Weapon", "Rage", "Slow Reflexes"]);
   assert.equal(grants[1].damage.type, "fire");
+  assert.deepEqual(grants[1].chronicleToken, { id: item.id, name: item.name });
+  assert.equal(grants[2].chronicleToken, undefined);
+});
+
+test("Chronicle assignments are scoped to the intended token until explicitly revealed", async () => {
+  const action = sheet.actions[0];
+  const bliqtaz = { id: "bliqtaz", name: "Bliqtaz" };
+  const id = await chronicleDefinitionId(bliqtaz.id, action.id);
+  const olderImport = { name: action.name, kind: "weapon" };
+  const config = { catalog: { [id]: olderImport } };
+  applyChronicle(config, bliqtaz, sheet, [{ id, action, mapping: "weapon:" + id }], false);
+  const tag = catalogEntries(config).find(entry => entry.id === id).chronicleToken;
+  assert.deepEqual(tag, bliqtaz);
+  assert.equal(chronicleTokenLabel(tag, () => undefined), "Chronicle · Bliqtaz");
+  assert.equal(chronicleTokenLabel(tag, () => ({ name: "Bliqtaz renamed" })), "Chronicle · Bliqtaz renamed");
+  assert.equal(matchesGrantFilters(tag, "rin", true, {}), false);
+  assert.equal(matchesGrantFilters(tag, "bliqtaz", false, {}), true);
+  assert.equal(matchesGrantFilters(tag, "rin", true, { showOtherImports: true, assignedOnly: true }), true);
+  assert.equal(matchesGrantFilters(tag, "rin", false, { showOtherImports: true, assignedOnly: true }), false);
+  assert.equal(matchesGrantFilters(undefined, "rin", true, { assignedOnly: true }), true);
+  assert.equal(matchesGrantFilters(undefined, "rin", false, { assignedOnly: true }), false);
+});
+
+test("the catalog can delete a custom definition while protecting stock and changed entries", async () => {
+  const action = sheet.actions[0];
+  const id = await chronicleDefinitionId(token.id, action.id);
+  const config = {};
+  applyChronicle(config, token, sheet, [{ id, action, mapping: "weapon:great_axe", override: true,
+    dice: "1d12", damageBonus: "4", damageType: "slashing", hitBonus: "7" }], false);
+  const expected = JSON.stringify(config.catalog[id]);
+  const stock = { ...config.catalog[id] };
+  config.catalog.great_axe = stock;
+  assert.throws(() => deleteCustomDefinition(config, "great_axe", JSON.stringify(stock)), /only custom/i);
+  assert.throws(() => deleteCustomDefinition(config, id, "{}"), /definition changed/i);
+  deleteCustomDefinition(config, id, expected);
+  assert.equal(catalogEntries(config).some(entry => entry.id === id), false);
+  assert.equal(config.catalog.great_axe, stock);
 });

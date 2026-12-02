@@ -1,9 +1,10 @@
+import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js";
 import { DAMAGE_TYPES } from "./combat-catalog.js?v=3.6.11";
 import {
   activeConditions, activateCondition, linkedSpellCondition, CONDITION_MARKERS, CONDITION_MODES, CONDITION_SCOPES,
   conditionCatalog, conditionGrants, decrementCondition, formatConditionDice, grantCondition, mayControlConditions,
   normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition,
-} from "./conditions.js?v=3.6.11";
+} from "./conditions.js?v=3.6.13";
 import { SKILLS, SPELLS } from "./skills.js?v=3.6.0";
 import { ABILITIES } from "./stats.js?v=3.6.0";
 
@@ -259,8 +260,11 @@ export function setupEffectAdjustments(editor, prefix = "effect") {
   };
 }
 
-export function setupGMConditionPanel(obr, { onCreate, current, report }) {
+export function setupGMConditionPanel(obr, { onCreate, current, report, findToken }) {
   const results = document.querySelector("#condition-results");
+  const empty = document.querySelector("#empty-condition-grants");
+  const assignedOnly = document.querySelector("#assigned-effects-only");
+  const showOtherImports = document.querySelector("#show-other-effect-imports");
   const options = document.querySelector("#condition-options");
   const editor = document.querySelector("#effect-definition");
   const bindings = document.querySelector("#effect-spell-binding");
@@ -341,7 +345,7 @@ export function setupGMConditionPanel(obr, { onCreate, current, report }) {
       const read = field => fields.namedItem(field);
       const value = normalizeCondition({
         name: read("name").value, kind: read("kind").value, duration: read("duration").valueAsNumber,
-        marker: marker.value, ...adjustments.read(),
+        marker: marker.value, chronicleToken: catalog[editing]?.chronicleToken, ...adjustments.read(),
       });
       const id = editing ?? "condition-" + crypto.randomUUID();
       const stillHere = current();
@@ -384,14 +388,19 @@ export function setupGMConditionPanel(obr, { onCreate, current, report }) {
 
   function refresh() {
     const grants = new Map(conditionGrants(token, catalog).map(row => [row.id, row.definition]));
-    const signature = JSON.stringify([catalog, [...grants], token?.id, enabled, SPELLS.map(id => {
+    const settings = { assignedOnly: assignedOnly.checked, showOtherImports: showOtherImports.checked };
+    const rows = Object.entries(catalog)
+      .filter(([id, def]) => matchesGrantFilters(def.chronicleToken, token?.id, grants.has(id), settings))
+      .sort(([, a], [, b]) => a.name.localeCompare(b.name))
+      .map(([id, def]) => [id, def, chronicleTokenLabel(def.chronicleToken, findToken)]);
+    const signature = JSON.stringify([rows, catalog, [...grants], token?.id, enabled, SPELLS.map(id => {
       const link = linkedSpellCondition(metadata, id, catalog);
       return [link?.id, link?.target];
     })]);
     if (signature === last) return;
     last = signature;
     const elements = [];
-    for (const [id, def] of Object.entries(catalog).sort(([, a], [, b]) => a.name.localeCompare(b.name))) {
+    for (const [id, def, importLabel] of rows) {
       const row = element("li");
       const check = element("input");
       check.type = "checkbox";
@@ -407,6 +416,11 @@ export function setupGMConditionPanel(obr, { onCreate, current, report }) {
       };
       const settings = button(def.name + " · " + def.kind, () => face(id));
       settings.disabled = !enabled || !token;
+      if (importLabel) {
+        const tag = element("small", importLabel);
+        tag.className = "import-token-tag";
+        settings.append(tag);
+      }
       const more = button("Options", event => openMenu(id, event.currentTarget.getBoundingClientRect()));
       more.disabled = !enabled;
       more.setAttribute("aria-label", "Options for " + def.name);
@@ -419,6 +433,8 @@ export function setupGMConditionPanel(obr, { onCreate, current, report }) {
       elements.push(row);
     }
     results.replaceChildren(...elements);
+    empty.hidden = elements.length > 0;
+    if (sideId && !rows.some(([id]) => id === sideId)) face(undefined);
     for (const control of bindings.elements) control.disabled = !enabled;
     showBinding();
     editorFields.disabled = !enabled;
@@ -437,6 +453,8 @@ export function setupGMConditionPanel(obr, { onCreate, current, report }) {
     catalog = conditionCatalog(metadata);
     refresh();
   }
+  assignedOnly.addEventListener("change", refresh);
+  showOtherImports.addEventListener("change", refresh);
   fill();
   obr.room.onMetadataChange(readRoom);
   void obr.room.getMetadata().then(readRoom).catch(error => report(error.message));

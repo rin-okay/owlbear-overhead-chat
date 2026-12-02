@@ -1,7 +1,8 @@
-import { planConditionImport } from "./conditions.js?v=3.6.11";
+import { chronicleTokenTag } from "./chronicle-source.js";
+import { conditionCatalog, planConditionImport } from "./conditions.js?v=3.6.13";
 import { detectChronicleEffect } from "./chronicle-effects.js?v=3.6.11";
-import { DAMAGE_TYPES, parseDamageDice } from "./combat-catalog.js?v=3.6.0";
-import { catalogEntries, updateGrant } from "./gm-combat.js?v=3.6.0";
+import { CUSTOM_ID, DAMAGE_TYPES, parseDamageDice } from "./combat-catalog.js?v=3.6.0";
+import { catalogEntries, updateGrant } from "./gm-combat.js?v=3.6.13";
 import { weaponDefinition } from "./melee-damage.js?v=3.6.10";
 import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=3.6.0";
 import { ABILITIES, abilityModifier, readTokenStats, validAbilityScore, validAbilitySave } from "./stats.js?v=3.6.0";
@@ -98,6 +99,10 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
     const { action, mapping, override, id } = row;
     const target = targets.get(mapping);
     if (mapping === "skip" || isEffectMapping(mapping)) continue;
+    const imported = config.catalog?.[id];
+    if (imported && !imported.chronicleToken && CUSTOM_ID.test(id)) {
+      config.catalog = { ...config.catalog, [id]: { ...imported, chronicleToken: chronicleTokenTag(token) } };
+    }
     try {
       if (!target && !["weapon", "ranged-weapon"].includes(mapping)) throw Error("The mapped action is unavailable.");
       if (target && (!override || target.kind === "spell")) {
@@ -130,6 +135,7 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
       }
       if (!base || row.hitBonus.trim()) definition.hitBonus = readHitBonus(row.hitBonus);
       if (action.attribute) definition.attackAbility = action.attribute;
+      definition.chronicleToken = chronicleTokenTag(token);
       config.catalog = { ...config.catalog, [id]: definition };
       updateGrant(config, token.id, { kind, name: definition.name, id }, true);
     } catch (error) {
@@ -144,16 +150,22 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
 }
 
 export function planChronicleEffects(metadata, token, mappings) {
-  const entries = mappings.filter(row => isEffectMapping(row.mapping)).map(({ action, id, mapping, definition, effectOverride }) => {
+  const effectRows = mappings.filter(row => isEffectMapping(row.mapping));
+  if (!effectRows.length) return;
+  const catalog = conditionCatalog(metadata);
+  const entries = effectRows.map(({ action, id, mapping, definition, effectOverride }) => {
     const [kind, target] = mapping.split(":");
     const { duration, hasDuration, damage } = action.effect ?? {};
+    const importedId = id?.replace(/^custom-/, "condition-");
+    const previous = importedId === target ? catalog[target] : undefined;
+    const tagged = target ? (previous && !previous.chronicleToken ? previous : undefined) : definition;
     return {
-      id: target ?? "condition-" + id.slice("custom-".length), kind, name: action.name,
-      definition: target ? undefined : definition,
+      id: target ?? importedId, kind, name: action.name,
+      definition: tagged && { ...tagged, chronicleToken: chronicleTokenTag(token) },
       settings: target && effectOverride ? { ...(hasDuration ? { duration } : {}), ...(damage ? { damage } : {}) } : undefined,
     };
   });
-  return entries.length ? planConditionImport(metadata, token, entries) : undefined;
+  return planConditionImport(metadata, token, entries);
 }
 
 function readDamage(row) {

@@ -1,3 +1,4 @@
+import { readChronicleToken } from "./chronicle-source.js";
 import { CUSTOM_ID, customSkill } from "./combat-catalog.js?v=3.6.0";
 import { DEFAULT_WEAPON, SKILLS, SPELLS, availableCustomSkills, availableRangedWeapons, availableSpells,
   availableWeapons, weaponNames } from "./skills.js?v=3.6.0";
@@ -7,6 +8,10 @@ const catalogFields = { spell: "spellsByToken", weapon: "weaponsByToken", "range
   skill: "customSkillsByToken", ability: "customSkillsByToken" };
 
 export function catalogEntries(config) {
+  const tag = id => {
+    const source = readChronicleToken(config.catalog?.[id]?.chronicleToken);
+    return source && CUSTOM_ID.test(id) ? { chronicleToken: source } : {};
+  };
   return [
     ...SPELLS.map((id) => ({
       id, kind: "spell", category: id === "heart" || id === "sleep" ? "skill" : "spell",
@@ -14,10 +19,21 @@ export function catalogEntries(config) {
       always: id === "sleep",
     })),
     ...["weapon", "ranged-weapon"].flatMap((kind) => Object.entries(weaponNames(config, kind))
-      .map(([id, name]) => ({ id, kind, name }))),
+      .map(([id, name]) => ({ id, kind, name, ...tag(id) }))),
     ...Object.entries(config.catalog ?? {}).flatMap(([id, definition]) => CUSTOM_ID.test(id) && customSkill(definition)
-      ? [{ id, kind: definition.kind, name: definition.name }] : []),
+      ? [{ id, kind: definition.kind, name: definition.name, ...tag(id) }] : []),
   ];
+}
+
+export function deleteCustomDefinition(config, id, expected) {
+  if (!CUSTOM_ID.test(id)) throw Error("Only custom definitions can be deleted.");
+  const definition = config.catalog?.[id];
+  if (!definition || JSON.stringify(definition) !== expected) {
+    throw Error("This definition changed. Open its menu again before deleting it.");
+  }
+  const catalog = { ...config.catalog };
+  delete catalog[id];
+  config.catalog = catalog;
 }
 
 export function grantedIds(config, kind, token) {

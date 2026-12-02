@@ -37,6 +37,14 @@ label { display: grid; gap: 5px; }
 aside, .library, #definition, #spell-editor { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 15px; }
 .search-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 #search { flex: 1 1 185px; }
+.assignment-filters { display: flex; flex-wrap: wrap; gap: 5px 16px; margin-bottom: 10px; font-size: .9rem; }
+.assignment-filters label { cursor: pointer; }
+.custom-definition-tag { margin-inline-start: .5em; color: var(--muted); font-size: .8em; }
+#delete-definition { color: #ffacb2; }
+#delete-definition-confirm { width: min(420px, calc(100% - 28px)); }
+.import-token-tag { color: var(--accent); font-size: .8em; font-weight: 550; }
+#results .import-token-tag { color: var(--accent); }
+#condition-results .import-token-tag { display: block; }
 .filters { display: flex; gap: 4px; }
 .filters label { position: relative; }
 .filters input { position: absolute; opacity: 0; }

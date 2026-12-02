@@ -1,20 +1,21 @@
-import { applyConditionImport, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=3.6.11";
+import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js";
+import { applyConditionImport, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=3.6.13";
 import { setupGameplayPanel } from "./gameplay-panel.js?v=3.6.8";
-import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=3.6.11";
-import { setupChronicleImport } from "./chronicle-panel.js?v=3.6.11";
+import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=3.6.13";
+import { setupChronicleImport } from "./chronicle-panel.js?v=3.6.13";
 import { gmScene } from "./gm-actions.js?v=3.6.0";
 import { setupHostingPanel } from "./hosting-panel.js?v=3.6.6";
 import { callHost } from "./hosting-rpc.js?v=3.6.0";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
 import { setupTokenLoadout } from "./gm-token-loadout.js?v=3.6.0";
-import { catalogEntries, grantedIds, updateGrant } from "./gm-combat.js?v=3.6.0";
+import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=3.6.13";
 import { setupCharacterAssignment } from "./character-assignment.js?v=3.6.0";
 import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.6.7";
 import { setupPlayerRoster } from "./profile-roster.js?v=3.6.6";
 import OBR from "./obr.js";
 import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.6.0";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.6.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.6.11";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.6.13";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.6.0";
 import { weaponDefinition } from "./melee-damage.js?v=3.6.10";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
@@ -84,6 +85,8 @@ function initialize(obr) {
   const explicitToken = params.has("resume") ? null : tokenInput;
   const stateKey = JSON.stringify([ASSIGNMENT_MODAL, "workspace", 1, obr.room.id, obr.player.id]);
   const search = byId("search");
+  const assignedOnly = byId("assigned-only");
+  const showOtherImports = byId("show-other-imports");
   const filters = [...document.querySelectorAll('input[name="filter"]')];
   const results = byId("results");
   const customize = byId("customize");
@@ -95,6 +98,8 @@ function initialize(obr) {
   const menu = byId("entry-menu");
   const menuEdit = menu.querySelector("button");
   const template = byId("create-template");
+  const deleteDefinition = byId("delete-definition");
+  const confirmDelete = byId("delete-definition-confirm");
   const views = [...document.querySelectorAll("nav button")];
   const tokenTabs = [...byId("token-views").querySelectorAll("button")];
   const createTabs = [...byId("create-views").querySelectorAll("button")];
@@ -284,18 +289,28 @@ function initialize(obr) {
     const notice = byId("missing-grant-definitions");
     notice.hidden = !missing.size;
     notice.textContent = missing.size ? missing.size + " saved grants are missing definitions in the current host’s catalog. Check Data for recovery." : "";
+    const settings = { assignedOnly: assignedOnly.checked, showOtherImports: showOtherImports.checked };
+    const assignedByKind = new Map([...new Set(catalog.map(entry => entry.kind))].map(kind =>
+      [kind, new Set(grantedIds(config, kind, token.value))]));
     const entries = catalog
-      .filter(({ id, kind, category = kind, name }) => (!filter || filter === category || filter === "skill" && kind === "ability") &&
-        words.every((word) => [name, labels[category], id].join(" ").toLowerCase().includes(word)))
+      .map(entry => ({
+        ...entry,
+        assigned: Boolean(token.value && (entry.always || assignedByKind.get(entry.kind).has(entry.id))),
+        importLabel: chronicleTokenLabel(entry.chronicleToken, id => tokens.get(id)),
+      }))
+      .filter(({ id, kind, category = kind, name, assigned, chronicleToken, importLabel }) =>
+        matchesGrantFilters(chronicleToken, token.value, assigned, settings) &&
+        (!filter || filter === category || filter === "skill" && kind === "ability") &&
+        words.every(word => [name, labels[category], id, importLabel].join(" ").toLowerCase().includes(word)))
       .sort((left, right) => left.name.localeCompare(right.name) || left.kind.localeCompare(right.kind));
     byId("empty").hidden = entries.length > 0;
     const focused = document.activeElement?.closest?.("li[data-entry]");
     const target = focused && { id: focused.dataset.entry, control: document.activeElement.dataset.control };
     const rows = entries.map((entry) => {
-      const { id, kind, name, category = kind } = entry;
+      const { id, kind, name, category = kind, assigned, importLabel } = entry;
       const row = make("li");
       row.dataset.entry = kind + ":" + id;
-      const assigned = entry.always || grantedIds(config, kind, token.value).includes(id);
+      const custom = CUSTOM_ID.test(id);
       const fixed = entry.always || id === DEFAULT_WEAPON;
       const saved = config.spellParametersByToken?.[token.value]?.[id];
       const styled = Boolean(entry.fields?.length && assigned &&
@@ -304,7 +319,7 @@ function initialize(obr) {
       const check = make("input");
       check.type = "checkbox";
       check.dataset.control = "grant";
-      check.checked = Boolean(token.value && assigned);
+      check.checked = assigned;
       check.disabled = saving || !allowed || !token.value || fixed;
       check.setAttribute("aria-label", (fixed ? "Always available: " : "Grant ") + name);
       check.addEventListener("change", () => {
@@ -314,7 +329,9 @@ function initialize(obr) {
       const label = entry.fields?.length
         ? button(name, () => openCustomization(entry), "entry-name")
         : make("div", name, "entry-text");
+      if (custom) label.append(make("span", "Custom", "custom-definition-tag"));
       label.append(make("small", labels[category]));
+      if (importLabel) label.append(make("small", importLabel, "import-token-tag"));
       if (entry.fields?.length) {
         label.dataset.control = "options";
         label.disabled = check.disabled;
@@ -340,6 +357,8 @@ function initialize(obr) {
           event.preventDefault();
           menuEntry = { entry, trigger: edit };
           template.hidden = !isWeapon(kind);
+          deleteDefinition.hidden = !custom || !isHost;
+          deleteDefinition.disabled = !allowed || saving || restoringBackup;
           menu.hidden = false;
           menu.style.left = Math.max(0, Math.min(event.clientX || edit.getBoundingClientRect().left, innerWidth - menu.offsetWidth - 4)) + "px";
           menu.style.top = Math.max(0, Math.min(event.clientY || edit.getBoundingClientRect().bottom, innerHeight - menu.offsetHeight - 4)) + "px";
@@ -534,6 +553,36 @@ function initialize(obr) {
         message: entry.name + " sounds saved." });
   });
   menuEdit.addEventListener("click", () => { if (menuEntry) editDefinition(menuEntry.entry); });
+  let pendingDeletion;
+  deleteDefinition.addEventListener("click", () => {
+    if (!isHost || !allowed || saving || restoringBackup || !CUSTOM_ID.test(menuEntry?.entry.id)) return;
+    const { entry, trigger } = menuEntry;
+    const definition = config.catalog?.[entry.id];
+    if (!definition) return;
+    pendingDeletion = { entry, trigger, expected: JSON.stringify(definition) };
+    closeMenu();
+    byId("delete-definition-title").textContent = "Delete " + definition.name + "?";
+    confirmDelete.returnValue = "";
+    confirmDelete.showModal();
+  });
+  confirmDelete.addEventListener("close", () => {
+    const deletion = pendingDeletion;
+    pendingDeletion = undefined;
+    if (!deletion) return;
+    const { entry, trigger, expected } = deletion;
+    if (confirmDelete.returnValue !== "delete") {
+      trigger.focus();
+      return;
+    }
+    void save(next => deleteCustomDefinition(next, entry.id, expected), {
+      after: () => {
+        if (editing?.id === entry.id || templateEntry?.id === entry.id) exitEdit();
+        if (customEntry?.id === entry.id) hideCustomization();
+        results.focus();
+      },
+      message: entry.name + " deleted.",
+    });
+  });
   template.addEventListener("click", () => {
     const entry = menuEntry?.entry;
     if (!isWeapon(entry?.kind)) return;
@@ -566,6 +615,8 @@ function initialize(obr) {
       const weapon = isWeapon(kind);
       const dice = parseDamageDice(fields.dice.value, !weapon);
       definition = { name, kind, dice, damageType: fields.damageType.value };
+      const source = entry && config.catalog?.[entry.id]?.chronicleToken;
+      if (source) definition.chronicleToken = source;
       if (weapon) {
         const modifier = fields.modifier.value;
         const damageBonus = fields.damageBonus.valueAsNumber;
@@ -691,6 +742,7 @@ function initialize(obr) {
 
   const showConditions = setupConditionControls(obr, document.querySelector("[data-condition-controls]"));
   const gmConditions = setupGMConditionPanel(obr, {
+    findToken: id => tokens.get(id),
     onCreate: (name) => { showEditNavigation(name); showCreatePane("create-effect"); showView("create"); },
     current: () => {
       const version = scene;
@@ -757,6 +809,8 @@ function initialize(obr) {
       pane: activePane,
       search: search.value,
       filter: filters.find((input) => input.checked)?.value,
+      assignedOnly: assignedOnly.checked,
+      showOtherImports: showOtherImports.checked,
       entry: entryKey(editingSpell ?? editing),
       template: entryKey(templateEntry),
       draft: templateEntry ? formValues(editor) : formDraft(currentEditor, editorBaseline),
@@ -788,6 +842,8 @@ function initialize(obr) {
     if (typeof state.search === "string") search.value = state.search;
     const filter = filters.find((input) => input.value === state.filter);
     if (filter) filter.checked = true;
+    assignedOnly.checked = state.assignedOnly === true;
+    showOtherImports.checked = state.showOtherImports === true;
     renderResults();
     if (entry) editDefinition(entry, false);
     else if (template && isWeapon(template.kind)) startDefinition(template, true);
@@ -897,6 +953,8 @@ function initialize(obr) {
   const reload = () => void refresh();
   token.addEventListener("change", () => { hideCustomization(); feedback.textContent = ""; render(); });
   search.addEventListener("input", renderResults);
+  assignedOnly.addEventListener("change", renderResults);
+  showOtherImports.addEventListener("change", renderResults);
   document.querySelector(".filters").addEventListener("change", renderResults);
   obr.player.onChange(({ role }) => { if (role !== "GM" || !allowed) reload(); });
   obr.party.onChange(reload);

@@ -1,7 +1,7 @@
-import { CONDITION_MARKERS, conditionCatalog } from "./conditions.js?v=3.6.11";
-import { setupEffectAdjustments } from "./condition-panel.js?v=3.6.11";
+import { CONDITION_MARKERS, conditionCatalog } from "./conditions.js?v=3.6.13";
+import { setupEffectAdjustments } from "./condition-panel.js?v=3.6.13";
 import { suggestedEffectDraft } from "./chronicle-effects.js?v=3.6.11";
-import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=3.6.11";
+import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=3.6.13";
 import { DAMAGE_TYPES, isWeapon } from "./combat-catalog.js?v=3.6.0";
 import { TOKEN_STATS } from "./stats.js?v=3.6.0";
 
@@ -193,7 +193,8 @@ export function setupChronicleImport({ active, selected, scene, entries, roomMet
       ]);
       if (version !== readVersion || !active() || selection !== scene() || selected()?.id !== item.id) return;
       const options = [...entries(), ...Object.entries(conditionCatalog(metadata)).map(([id, definition]) =>
-        ({ id, name: definition.name, kind: definition.kind, definition }))];
+        ({ id, name: definition.name, kind: definition.kind, chronicleToken: definition.chronicleToken, definition }))]
+        .filter(entry => !entry.chronicleToken || entry.chronicleToken.id === item.id);
       const readRows = sheet.actions.map((action, i) => actionRow(actionList, action, ids[i], options));
       const statText = [...Object.entries(sheet.scores).map(([key, value]) => key.toUpperCase() + " " + value),
         ...Object.entries(sheet.saves).map(([key, value]) => key.toUpperCase() + " save " + (value >= 0 ? "+" : "") + value),

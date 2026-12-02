@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=3.6.11">
-  <script type="module" src="./assignment.js?v=3.6.11"></script>
+  <link rel="stylesheet" href="./assignment.css?v=3.6.13">
+  <script type="module" src="./assignment.js?v=3.6.13"></script>
 </head>
 <body>
 <main>
@@ -42,6 +42,10 @@
               <label title="Skills and special abilities"><input type="radio" name="filter" value="skill" aria-label="Skills and special abilities"><span aria-hidden="true">◇</span></label>
             </fieldset>
           </div>
+          <fieldset class="assignment-filters" aria-label="Filter assignments">
+            <label class="check"><input type="checkbox" id="assigned-only"> Assigned only</label>
+            <label class="check"><input type="checkbox" id="show-other-imports"> Show imports for other tokens</label>
+          </fieldset>
           <p id="empty" hidden>No matching entries.</p>
           <p id="missing-grant-definitions" class="campaign-note" role="status" hidden></p>
           <ul id="results" aria-label="Available grants" tabindex="0"></ul>
@@ -68,6 +72,11 @@
         </section>
       </section>
       <section id="condition-grants" aria-label="Buff and debuff grants" hidden>
+        <fieldset class="assignment-filters" aria-label="Filter effect assignments">
+          <label class="check"><input type="checkbox" id="assigned-effects-only"> Assigned only</label>
+          <label class="check"><input type="checkbox" id="show-other-effect-imports"> Show imports for other tokens</label>
+        </fieldset>
+        <p id="empty-condition-grants" hidden>No matching effects.</p>
         <div class="condition-layout">
           <ul id="condition-results" aria-label="Available buffs and debuffs"></ul>
           <aside id="condition-options" aria-label="Effect grant options" hidden></aside>
@@ -419,7 +428,21 @@
     </section>
     <p id="feedback" role="status"></p>
   </div>
-  <div id="entry-menu" hidden><button type="button">Edit</button><button type="button" id="create-template" hidden>Create from template</button></div>
+  <div id="entry-menu" hidden>
+    <button type="button">Edit</button>
+    <button type="button" id="create-template" hidden>Create from template</button>
+    <button type="button" id="delete-definition" hidden>Delete</button>
+  </div>
+  <dialog id="delete-definition-confirm" aria-labelledby="delete-definition-title" aria-describedby="delete-definition-details">
+    <form method="dialog">
+      <h2 id="delete-definition-title"></h2>
+      <p id="delete-definition-details">This removes the definition from the combat catalog. Tokens using it will lose access to the action until its definition is restored.</p>
+      <div class="form-actions">
+        <button value="cancel" autofocus>Cancel</button>
+        <button value="delete">Delete custom definition</button>
+      </div>
+    </form>
+  </dialog>
 </main>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import { readChronicleToken } from "./chronicle-source.js";
 import { DAMAGE_TYPES, diceGroups } from "./combat-catalog.js?v=3.6.0";
 import { canSpeak } from "./rules.js";
 import { ABILITIES } from "./stats.js?v=3.6.0";
@@ -69,7 +70,9 @@ export function normalizeCondition(value) {
   if (type !== "" && !DAMAGE_TYPES.includes(type)) throw Error("Choose a valid damage type.");
   const saves = Object.fromEntries(["all", ...abilityKeys].flatMap(ability =>
     value.saves?.[ability] ? [[ability, adjustment(value.saves[ability])]] : []));
+  const chronicleToken = readChronicleToken(value.chronicleToken);
   return { name, kind: value.kind, duration: value.duration, marker: value.marker,
+    ...(chronicleToken ? { chronicleToken } : {}),
     attack: adjustment(value.attack), damage: { ...adjustment(damage), scope, consume, ...(type ? { type } : {}) }, saves };
 }
 
