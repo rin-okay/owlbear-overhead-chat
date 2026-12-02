@@ -21,7 +21,7 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupDiscordPanel } from "./discord-panel.js?v=3.3.3";
-import { damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.16";
+import { damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.17";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, turnToHeading, writeSkills } from "./skills.js?v=3.6.16";
 import { ABILITIES, readTokenStats } from "./stats.js?v=3.6.0";
 import { setupAvatarPanel } from "./avatar-panel.js?v=3.6.15";
@@ -62,9 +62,9 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
   const stylesheet = document.createElement("link");
   stylesheet.rel = "stylesheet";
-  stylesheet.href = new URL("./combat-log.css?v=3.6.12", import.meta.url).href;
+  stylesheet.href = new URL("./combat-log.css?v=3.6.17", import.meta.url).href;
   document.head.append(stylesheet);
-  void import("./combat-log-panel.js?v=3.6.16")
+  void import("./combat-log-panel.js?v=3.6.17")
     .then(({ setCombatRollers }) => setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack)).catch(console.error);
 }
 

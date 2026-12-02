@@ -185,7 +185,7 @@ test("typed buff damage stays separate in automatic damage and combat-log rolls"
     [["slashing", 5], ["fire", 4], ["cold", 2]]);
   const manual = damageFromRoll(formula, { notation: "1d8+1d6+9", breakdown: [1, 1, 9], total: 11 });
   assert.deepEqual(manual.components, roll.components);
-  assert.match(formatCombatDamage(combatDamage([roll, roll])), /10 slashing damage.*8 fire damage.*4 cold damage/);
+  assert.match(formatCombatDamage(combatDamage([roll, roll])), /10 slashing\n[^\n]*8 fire\n4 cold$/);
   const spell = applyConditionDamage(attack, conditionAdjustment(token, "damage", {}));
   assert.equal(spell, attack);
 });

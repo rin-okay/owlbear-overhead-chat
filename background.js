@@ -26,7 +26,7 @@ import { chatParts, isRollCommand, rollSpans } from "./dice.js";
 import { queueDiscord } from "./discord.js?v=2.3.9";
 import { parseTray } from "./dice-replay.js";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=3.2.15";
-import { setupSkillHost } from "./skill-host.js?v=3.6.16";
+import { setupSkillHost } from "./skill-host.js?v=3.6.17";
 import { setupProjectilePlayback } from "./projectile-playback.js?v=3.6.16";
 import { setupHotbar } from "./hotbar.js?v=3.6.16";
 import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.16";

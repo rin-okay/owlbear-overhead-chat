@@ -57,7 +57,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=3.6.16&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=3.6.17&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -96,16 +96,16 @@ export function combatDamage(rolls) {
 
 export function formatCombatDamage(damage) {
   if (damage.blocked) return "blocked by shield · 0 " + damage.type + " damage";
-  if (damage.components) return damage.components.map(formatCombatDamage).join(" · ");
-  const signed = damage.modifier > 0 ? "+" + damage.modifier
-    : damage.modifier < 0 ? String(damage.modifier) : "";
-  const terms = damage.dice.map((value, index) => index ? (value < 0 ? " - " : " + ") + Math.abs(value) : value).join("") +
-    (signed ? " " + signed[0] + " " + Math.abs(damage.modifier) : "");
-  const total = damage.amount + " " + damage.type + " damage";
-  const rolled = damage.dice.reduce((sum, die) => sum + die, damage.modifier);
-  const result = rolled < 0 ? " → " : " = ";
-  return damage.dice.length
-    ? damageNotation({ ...damage, count: damage.dice.length }) + " = " + terms + result + total : total;
+  if (damage.components) return damage.components.map(formatCombatDamage).join("\n");
+  const { amount, dice, modifier = 0, type } = damage;
+  const total = amount + " " + type;
+  if (!dice.length) return total;
+  const notation = damageNotation({ ...damage, count: dice.length });
+  if (dice.length === 1 && !modifier && dice[0] === amount) return notation + " = " + total;
+  const terms = dice.map((value, index) => index ? (value < 0 ? " - " : " + ") + Math.abs(value) : value).join("") +
+    (modifier ? (modifier < 0 ? " - " : " + ") + Math.abs(modifier) : "");
+  const rolled = dice.reduce((sum, die) => sum + die, modifier);
+  return notation + " = " + terms + (rolled < 0 ? " → " : " = ") + total;
 }
 
 export function damageNotation(formula, spaced = false) {

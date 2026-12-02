@@ -27,7 +27,7 @@ test("mixed weapon and skill dice retain separate groups in the combat log", () 
   const formula = attackDamageFormula(dagger, customSkill(trip), actor);
   assert.equal(damageNotation(formula), "1d4+1d8+6");
   const roll = rollAttackDamage(formula, () => .999);
-  assert.equal(formatCombatDamage(combatDamage([roll])), "1d4+1d8+6 = 4 + 8 + 6 = 18 piercing damage");
+  assert.equal(formatCombatDamage(combatDamage([roll])), "1d4+1d8+6 = 4 + 8 + 6 = 18 piercing");
 });
 
 test("only a grant on the active token makes a custom skill or weapon available", () => {
@@ -69,4 +69,13 @@ test("weapon formulas resolve exactly once and leave typed damage separate in a 
 test("legacy flat hit and automatic ability damage translate without changing their result", () => {
   const legacy = { kind: "weapon", dice: { count: 1, sides: 8 }, damageType: "piercing", modifier: "dex", damageBonus: 2, hitBonus: 7 };
   assert.equal(damageNotation(attackDamageFormula(legacy, {}, actor)), "1d8+6");
+});
+
+test("mixed damage uses one line per type and a single die skips the intermediate math", () => {
+  const roll = { components: [
+    { groups: [{ count: 1, sides: 12 }], dice: [10], modifier: 5, amount: 15, type: "slashing" },
+    { groups: [{ count: 1, sides: 6 }], dice: [5], modifier: 0, amount: 5, type: "lightning" },
+    { groups: [], dice: [], modifier: 2, amount: 2, type: "psychic" },
+  ] };
+  assert.equal(formatCombatDamage(roll), "1d12+5 = 10 + 5 = 15 slashing\n1d6 = 5 lightning\n2 psychic");
 });
