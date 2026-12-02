@@ -83,6 +83,8 @@ nav button[aria-pressed="true"], nav button:hover { background: #c7b6f8; color: 
 .settings-group + .settings-group, #open-keyboard + .settings-group { margin-top: 10px; }
 .settings-group h2 { margin: 0; font-size: 1em; color: #f5efff; }
 .settings-group label { margin: 0; white-space: normal; }
+.settings-group label:has([data-directional-setting]:disabled) { opacity: .55; }
+.settings-group [data-forward-setting][inert] { visibility: hidden; }
 .settings-group input:not([type="checkbox"]), .settings-group select {
   display: block;
   width: 100%;

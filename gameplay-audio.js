@@ -1,4 +1,4 @@
-import { acceptGameplayCast, gameplayConnections } from "./gameplay.js?v=3.6.26";
+import { acceptGameplayCast, gameplayConnections } from "./gameplay.js?v=3.6.27";
 import { MOTIF_EFFECTS } from "./motif-cues.js?v=3.6.8";
 import { GAMEPLAY, GAMEPLAY_CUES } from "./gameplay-format.js?v=3.6.8";
 

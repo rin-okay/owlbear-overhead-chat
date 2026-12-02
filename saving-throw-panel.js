@@ -6,7 +6,7 @@ import { openSessionChannel, savedAppearance, savedAvatar } from "./session.js?v
 import { ABILITIES } from "./stats.js?v=3.6.25";
 import { bindSaveOptions, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=3.6.25";
 import { resolveRoll } from "./roll-resolution.js?v=3.6.26";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=3.6.26";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=3.6.27";
 
 OBR.onReady(() => {
   const choice = document.querySelector("#save-ability");
