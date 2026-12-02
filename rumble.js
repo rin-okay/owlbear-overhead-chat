@@ -5,6 +5,8 @@ const ACTIVE = "com.battle-system.rumble/rumble_active";
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let lastCompleted = 0;
 
+// Rumble's separate dice window does not report when its animation settles.
+const ANIMATION_ESTIMATE_MS = 3200;
 const DICE_WINDOW = "com.battle-system.dicewindow";
 let graphicTimer;
 
@@ -40,6 +42,7 @@ async function showOwnDice(roll) {
   });
   clearTimeout(graphicTimer);
   graphicTimer = setTimeout(() => OBR.popover.close(DICE_WINDOW).catch(() => {}), 6500);
+  await wait(ANIMATION_ESTIMATE_MS);
 }
 
 function damageBreakdown(notation, roll, total) {
@@ -91,10 +94,14 @@ export async function rollWithRumble(notation, requireBreakdown = false) {
       const total = match ? Number(match[1]) : /\bno success/i.test(detail) ? 0 : NaN;
       if (!Number.isFinite(total)) finish(new Error("Rumble! returned a roll without a numeric total. Check its log."));
       else {
-        showOwnDice(data.rollResult).catch((error) => console.warn("Rumble! dice window couldn’t open", error));
         try {
           const breakdown = requireBreakdown ? damageBreakdown(notation, data.rollResult, total) : undefined;
-          finish(null, { total, detail: detail.slice(0, 1200), ...(breakdown ? { breakdown } : {}) });
+          const result = { total, detail: detail.slice(0, 1200), ...(breakdown ? { breakdown } : {}) };
+          const animation = showOwnDice(data.rollResult).catch(async error => {
+            console.warn("Rumble! dice window couldn’t open", error);
+            await wait(ANIMATION_ESTIMATE_MS);
+          });
+          finish(null, animation.then(() => result));
         } catch (error) {
           finish(error);
         }

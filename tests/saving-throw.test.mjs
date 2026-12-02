@@ -84,3 +84,72 @@ test("saving throw popup starts at a compact size and fits smaller viewports", a
   const small = await openSavingThrow(obr);
   assert.deepEqual([small.width, small.height], [176, 76]);
 });
+
+test("the sender keeps a native roll pending until its local result is revealed", async () => {
+  const { publishRollResult } = await import("../roll-presentation.js");
+  let sent;
+  let closed = false;
+  const channel = { close: () => { closed = true; } };
+  const obr = { broadcast: { sendMessage: async (_topic, message) => { sent = message; } } };
+  const result = publishRollResult(obr, "speech", { rollId: "right" }, { rollPhase: "resolved", tray: {} }, async () => channel);
+  let revealed = false;
+  void result.then(() => { revealed = true; });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(sent.rollPhase, "resolved");
+  const announce = entry => channel.onmessage({ data: { entry } });
+  announce({ own: true, id: "connection:right", rollPhase: "pending" });
+  announce({ own: true, id: "connection:wrong", rollPhase: "resolved" });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(revealed, false);
+  announce({ own: true, id: "connection:right", rollPhase: "resolved" });
+  assert.equal(await result, true);
+  assert.equal(closed, true);
+});
+
+test("a remote combat update waits for that client’s dice tray", async context => {
+  const original = globalThis.BroadcastChannel;
+  const sent = [];
+  globalThis.BroadcastChannel = class {
+    postMessage(message) { sent.push(message); }
+  };
+  context.after(() => { globalThis.BroadcastChannel = original; });
+  let receive, finish;
+  const tray = new Promise(resolve => { finish = resolve; });
+  const gm = { id: "gm", connectionId: "gm", role: "GM" };
+  const obr = {
+    room: { id: "room", getMetadata: async () => ({}) },
+    player: { id: "player", getRole: async () => "PLAYER", getConnectionId: async () => "player" },
+    party: { getPlayers: async () => [gm] },
+    scene: { onReadyChange() {}, isReady: async () => true },
+    broadcast: { onMessage(_topic, handler) { receive = handler; } },
+  };
+  setupCombatLog(obr, id => {
+    assert.equal(id, "player:roll");
+    return tray;
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  const id = crypto.randomUUID();
+  const offer = data => receive({ connectionId: gm.connectionId, data });
+  await offer({ id, skill: "spear", hits: [], damageFormula: { count: 1, sides: 6, type: "piercing" } });
+  await offer({ id, type: "roll", chatId: "player:roll", damage: { amount: 5, type: "piercing" } });
+  assert.equal(sent.at(-1).entries[0].damage, undefined);
+  finish();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(sent.at(-1).entries[0].damage.amount, 5);
+});
+
+
+test("leaving the scene releases the sender’s wait for a tray that was closed", async () => {
+  const { publishRollResult } = await import("../roll-presentation.js");
+  let scene, unsubscribed = false;
+  const obr = {
+    scene: { onReadyChange(callback) { scene = callback; return () => { unsubscribed = true; }; } },
+    broadcast: { sendMessage: async () => {} },
+  };
+  const result = publishRollResult(obr, "speech", { rollId: "roll" }, { rollPhase: "resolved", tray: {} },
+    async () => ({ close() {} }));
+  await new Promise(resolve => setImmediate(resolve));
+  scene(false);
+  assert.equal(await result, false);
+  assert.equal(unsubscribed, true);
+});

@@ -57,7 +57,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=3.6.17&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=3.6.18&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -145,7 +145,7 @@ export function validSavingThrowResult(expectedNotation, roll) {
   return roll.total >= minimum && roll.total <= maximum;
 }
 
-export function setupCombatLog(obr) {
+export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
   const log = new Map();
   const damageClaims = new Map();
   let channel;
@@ -207,8 +207,11 @@ export function setupCombatLog(obr) {
     if (update ? !combatId(data.id) : !entry) return;
     incoming = incoming.then(async () => {
       if (!await obr.scene.isReady() || !await acceptGameplayCast(obr, connectionId, data) || version !== sceneVersion) return;
-      if (update) receiveResult(data);
-      else receive(data);
+      if (!update) receive(data);
+      else if (typeof data.chatId !== "string") receiveResult(data);
+      else void waitForRollReveal(data.chatId).then(() => {
+        if (version === sceneVersion) receiveResult(data);
+      }).catch(console.error);
     }).catch((error) => console.error("Overhead Chat combat log", error));
     return incoming;
   });
@@ -247,7 +250,7 @@ export function setupCombatLog(obr) {
       sender !== self.connectionId || !await acceptGameplayCast(obr, sender, envelope, authority)) return;
     if (version !== sceneVersion) return;
     const entries = entriesForCast(id);
-    const result = { id, type: "roll", ...envelope };
+    const result = { id, type: "roll", chatId, ...envelope };
     if (kind === "damage") {
       const entry = entries[0];
       if (!entry?.damageFormula || entry.damage || tokenId !== entry.casterId ||

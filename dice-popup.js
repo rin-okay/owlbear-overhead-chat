@@ -6,29 +6,34 @@ const queue = [];
 let active;
 
 export function queueDicePopup(entry, tray, { border, fill, color } = normalizeAppearance()) {
-  if (queue.length >= 8) queue.shift();
-  queue.push({
-    ...tray,
-    name: entry.name,
-    colors: { edge: border, fill, ink: color },
-    rolls: entry.parts.filter((part) => typeof part === "object")
-      .map(({ notation, total, breakdown }) => ({ notation, total, breakdown })),
+  return new Promise(resolve => {
+    if (queue.length >= 8) queue.shift().reveal();
+    queue.push({
+      reveal: resolve,
+      payload: {
+        ...tray,
+        name: entry.name,
+        colors: { edge: border, fill, ink: color },
+        rolls: entry.parts.filter((part) => typeof part === "object")
+          .map(({ notation, total, breakdown }) => ({ notation, total, breakdown })),
+      },
+    });
+    openNext();
   });
-  openNext();
 }
 
 function openNext() {
   if (active || !queue.length) return;
-  const payload = queue.shift();
+  const { payload, reveal } = queue.shift();
   const nonce = crypto.randomUUID();
   const channel = new BroadcastChannel(`${POPOVER_ID}:${nonce}`);
-  const popup = { channel };
+  const popup = { channel, reveal };
   active = popup;
 
   popup.done = Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()])
     .then(([width, height]) => {
       if (popup.closing) return;
-      const url = new URL("./dice-tray.html", import.meta.url);
+      const url = new URL("./dice-tray.html?v=3.6.18", import.meta.url);
       url.hash = nonce;
       return OBR.popover.open({
         id: POPOVER_ID,
@@ -51,8 +56,11 @@ function openNext() {
   channel.onmessage = ({ data }) => {
     if (popup.closing) return;
     if (data === "ready") {
+      if (popup.sent) return;
+      popup.sent = true;
       channel.postMessage(payload);
     } else if (data === "settled") {
+      popup.reveal();
       clearTimeout(popup.timer);
       popup.timer = setTimeout(() => closePopup(popup), 1900);
     } else if (data === "close") {
@@ -64,6 +72,7 @@ function openNext() {
 async function closePopup(popup) {
   if (popup.closing) return;
   popup.closing = true;
+  popup.reveal();
   clearTimeout(popup.timer);
   popup.channel.close();
   await popup.done;
@@ -73,6 +82,6 @@ async function closePopup(popup) {
 }
 
 export function resetDicePopups() {
-  queue.length = 0;
+  for (const { reveal } of queue.splice(0)) reveal();
   if (active) void closePopup(active);
 }

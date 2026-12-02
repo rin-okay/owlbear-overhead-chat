@@ -1,11 +1,12 @@
+import { publishRollResult } from "./roll-presentation.js";
 import OBR from "./obr.js";
 import { GENERAL_CHAT_ROOM, SPEECH } from "./rules.js";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
-import { savedAppearance, savedAvatar } from "./session.js?v=3.2.15";
+import { openSessionChannel, savedAppearance, savedAvatar } from "./session.js?v=3.2.15";
 import { ABILITIES } from "./stats.js?v=3.6.0";
 import { bindSaveOptions, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=3.6.16";
-import { resolveRoll } from "./roll-resolution.js?v=3.6.4";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=3.6.16";
+import { resolveRoll } from "./roll-resolution.js?v=3.6.18";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=3.6.18";
 
 OBR.onReady(() => {
   const choice = document.querySelector("#save-ability");
@@ -64,9 +65,10 @@ OBR.onReady(() => {
       };
       await OBR.broadcast.sendMessage(SPEECH, { ...message, rollPhase: "pending" }, { destination: "ALL" });
       const result = await resolveRoll(OBR, message, [{ notation }]);
-      await OBR.broadcast.sendMessage(SPEECH, { ...message, ...result }, { destination: "ALL" });
+      const revealed = await publishRollResult(OBR, SPEECH, message, result, openSessionChannel);
       if (result.rollPhase !== "resolved") throw Error(result.rollError);
-      status.textContent = (current.name || "Your avatar") + " rolled " + result.rolls[0].total + ".";
+      status.textContent = revealed ? (current.name || "Your avatar") + " rolled " + result.rolls[0].total + "."
+        : "Roll sent to chat and the combat log.";
     } catch (error) {
       status.textContent = error.message || "Couldn’t roll the saving throw.";
     } finally {

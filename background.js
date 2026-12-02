@@ -4,7 +4,7 @@ import { setupFallbackAudio } from "./gameplay-audio.js?v=3.6.16";
 import { setupCloudBackup } from "./cloud-backup.js?v=3.6.16";
 import { CONDITION_MODES } from "./conditions.js?v=3.6.16";
 import { savingThrowNotation } from "./saving-throws.js?v=3.6.16";
-import { registerSavingThrowTool } from "./saving-throw-window.js?v=3.6.16";
+import { registerSavingThrowTool } from "./saving-throw-window.js?v=3.6.18";
 import { setupConditionVisuals } from "./condition-visuals.js?v=3.6.16";
 import { setupGMActions } from "./gm-actions.js?v=3.6.16";
 import { setupHosting } from "./hosting.js?v=3.6.16";
@@ -25,11 +25,11 @@ import { openSessionChannel, savedAvatar, saveAvatar } from "./session.js?v=3.2.
 import { chatParts, isRollCommand, rollSpans } from "./dice.js";
 import { queueDiscord } from "./discord.js?v=2.3.9";
 import { parseTray } from "./dice-replay.js";
-import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=3.2.15";
-import { setupSkillHost } from "./skill-host.js?v=3.6.17";
+import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=3.6.18";
+import { setupSkillHost } from "./skill-host.js?v=3.6.18";
 import { setupProjectilePlayback } from "./projectile-playback.js?v=3.6.16";
-import { setupHotbar } from "./hotbar.js?v=3.6.16";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.16";
+import { setupHotbar } from "./hotbar.js?v=3.6.18";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.18";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=3.6.16";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=2.7.22";
 import { setupHeartProjectiles } from "./heart-spells.js?v=2.11.12";
@@ -46,6 +46,18 @@ const ROLL_TIMEOUT_MS = 70_000;
 const transcript = new Map();
 const rollingEntries = new Map();
 const settledRolls = new Map();
+const rollBarriers = new Map();
+const animatingRolls = new Set();
+
+function releaseRollBarrier(id) {
+  rollBarriers.get(id)?.release();
+  rollBarriers.delete(id);
+}
+
+async function waitForRollReveal(id) {
+  await pendingSpeech;
+  await rollBarriers.get(id)?.promise;
+}
 let sequence = 0;
 let transcriptChannel;
 
@@ -190,6 +202,7 @@ function storeEntry(entry, type) {
     const oldest = transcript.keys().next().value;
     clearTimeout(rollingEntries.get(oldest));
     rollingEntries.delete(oldest);
+    releaseRollBarrier(oldest);
     transcript.delete(oldest);
   }
   transcriptChannel?.postMessage({
@@ -214,9 +227,10 @@ function mergeRecoveredEntries(entries) {
   let changed = false;
   for (const entry of entries) {
     const previous = transcript.get(entry.id);
-    if (previous && !previous.rolling) continue;
+    if (animatingRolls.has(entry.id) || previous && !previous.rolling) continue;
     clearTimeout(rollingEntries.get(entry.id));
     rollingEntries.delete(entry.id);
+    releaseRollBarrier(entry.id);
     transcript.set(entry.id, previous ? { ...entry, receivedAt: previous.receivedAt } : entry);
     if (entry.rollPhase) settledRolls.set(entry.id, Date.now() + ROLL_TIMEOUT_MS);
     changed = true;
@@ -265,7 +279,7 @@ async function acceptSpeech(event, speech, version, receivedAt) {
   while (settledRolls.size && settledRolls.values().next().value <= receivedAt) {
     settledRolls.delete(settledRolls.keys().next().value);
   }
-  if (settledRolls.has(id) || (previousRoll &&
+  if (settledRolls.has(id) || animatingRolls.has(id) || (previousRoll &&
       (phase === "pending" || previousRoll.rollPhase !== "pending" ||
        previousRoll.tokenId !== tokenId || previousRoll.roomId !== roomId))) return;
   const parts = chatParts(speech.text, event.data.rolls);
@@ -299,40 +313,59 @@ async function acceptSpeech(event, speech, version, receivedAt) {
     receivedAt: previousRoll?.receivedAt ?? receivedAt,
     own: event.connectionId === connectionId,
   };
+  const reveal = async () => {
+    if (version !== sceneVersion || !sceneReady) return;
+    clearTimeout(rollingEntries.get(id));
+    rollingEntries.delete(id);
+    storeEntry(entry, previousRoll ? "replace" : "line");
+    if (entry.rolling) {
+      if (combatRoll) {
+        let release;
+        const promise = new Promise(resolve => { release = resolve; });
+        rollBarriers.set(id, { promise, release });
+      }
+      const timer = setTimeout(() => {
+        rollingEntries.delete(id);
+        releaseRollBarrier(id);
+        if (transcript.get(id) !== entry) return;
+        const expired = { ...entry, rolling: false, rollError: "The roll timed out." };
+        storeEntry(expired, "replace");
+      }, ROLL_TIMEOUT_MS);
+      rollingEntries.set(id, timer);
+    } else if (phase) {
+      releaseRollBarrier(id);
+      settledRolls.set(id, receivedAt + ROLL_TIMEOUT_MS);
+      if (settledRolls.size > HISTORY_LIMIT) settledRolls.delete(settledRolls.keys().next().value);
+    }
+    if (standaloneSave && phase === "resolved") {
+      combatLog?.recordSave({ id, token, ability: saveAbility, expectedNotation: saveNotation, roll: parts[0] });
+    }
+    if (combatRoll) {
+      await combatLog?.acceptRoll({
+        id: combatRoll.id, kind: combatRoll.kind, tokenId, notation: rollSpans(speech.text)[0]?.notation,
+        roll: parts[0], phase, chatId: id, saveAbility, expectedNotation: saveNotation, sender: event.connectionId,
+      }).catch(report);
+      if (version !== sceneVersion) return;
+    }
+    if (entry.rolling || entry.rollError) return;
+    const discordStatus = (message) => transcriptChannel?.postMessage({ type: "discord-status", message });
+    if (role === "PLAYER") relayPublicChat(entry, discordStatus);
+    else queueDiscord(entry, role, discordStatus);
+    queueBubble({ tokenId, text, appearance, itemsAtValidation: sceneItems });
+  };
+  const tray = phase === "resolved" && parts.some(part => typeof part === "object") && parseTray(event.data.tray);
+  if (!tray) return reveal();
+
   clearTimeout(rollingEntries.get(id));
   rollingEntries.delete(id);
-  storeEntry(entry, previousRoll ? "replace" : "line");
-  if (entry.rolling) {
-    const timer = setTimeout(() => {
-      rollingEntries.delete(id);
-      if (transcript.get(id) !== entry) return;
-      const expired = { ...entry, rolling: false, rollError: "The roll timed out." };
-      storeEntry(expired, "replace");
-    }, ROLL_TIMEOUT_MS);
-    rollingEntries.set(id, timer);
-  } else if (phase) {
-    settledRolls.set(id, receivedAt + ROLL_TIMEOUT_MS);
-    if (settledRolls.size > HISTORY_LIMIT) settledRolls.delete(settledRolls.keys().next().value);
-  }
-  if (standaloneSave && phase === "resolved") {
-    combatLog?.recordSave({ id, token, ability: saveAbility, expectedNotation: saveNotation, roll: parts[0] });
-  }
-  if (combatRoll) {
-    await combatLog?.acceptRoll({
-      id: combatRoll.id, kind: combatRoll.kind, tokenId, notation: rollSpans(speech.text)[0]?.notation,
-      roll: parts[0], phase, chatId: id, saveAbility, expectedNotation: saveNotation, sender: event.connectionId,
-    }).catch(report);
+  animatingRolls.add(id);
+  void queueDicePopup(entry, tray, appearance).then(() => {
     if (version !== sceneVersion) return;
-  }
-  if (entry.rolling || entry.rollError) return;
-  if (phase === "resolved" && parts.some((part) => typeof part === "object")) {
-    const tray = parseTray(event.data.tray);
-    if (tray) queueDicePopup(entry, tray, appearance);
-  }
-  const discordStatus = (message) => transcriptChannel?.postMessage({ type: "discord-status", message });
-  if (role === "PLAYER") relayPublicChat(entry, discordStatus);
-  else queueDiscord(entry, role, discordStatus);
-  queueBubble({ tokenId, text, appearance, itemsAtValidation: sceneItems });
+    pendingSpeech = pendingSpeech.then(async () => {
+      animatingRolls.delete(id);
+      await reveal();
+    }).catch(report);
+  }).catch(report);
 }
 
 function queueBubble(message) {
@@ -445,7 +478,7 @@ OBR.onReady(() => {
       },
     }).catch(report);
   }
-  combatLog = setupCombatLog(OBR);
+  combatLog = setupCombatLog(OBR, waitForRollReveal);
   setupConditionVisuals(OBR, buildImage);
   setupSkillHost(OBR, buildImage, combatLog.record);
   setupAssignmentMenu(OBR);
@@ -472,6 +505,8 @@ OBR.onReady(() => {
     sceneReady = ready;
     if (ready) return;
     ++sceneVersion;
+    animatingRolls.clear();
+    for (const id of rollBarriers.keys()) releaseRollBarrier(id);
     resetDicePopups();
     for (const bubble of active.values()) clearTimeout(bubble.timer);
     active.clear();

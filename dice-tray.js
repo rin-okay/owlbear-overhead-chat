@@ -12,6 +12,7 @@ channel.onmessage = async ({ data: { name, rolls, dice, count, frames, duration,
   channel.onmessage = null;
   speaker.textContent = `${name} is rolling…`;
 
+  const started = performance.now();
   let animated = false;
   if (frames.length) {
     try {
@@ -23,6 +24,11 @@ channel.onmessage = async ({ data: { name, rolls, dice, count, frames, duration,
       console.warn("Overhead Chat dice rendering unavailable", error);
       canvas.hidden = true;
     }
+  }
+
+  if (!animated && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const remaining = duration - (performance.now() - started);
+    if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
   }
 
   speaker.textContent = `${name} rolled`;
