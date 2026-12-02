@@ -1,6 +1,19 @@
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import test from "node:test";
-import { movementFacing } from "../avatar-mirroring.js";
+import { applyAvatarStep, movementFacing } from "../avatar-mirroring.js";
+import { forwardMovementAction, turnAvatar, turnGridHeading } from "../movement.js";
+
+const hook = registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier.startsWith("./session.js?")) {
+      return { url: "data:text/javascript,export function savedAvatar() {}", shortCircuit: true };
+    }
+    return next(specifier, context);
+  },
+});
+const { prepareKeyboardPan } = await import("../avatar-viewport.js");
+hook.deregister();
 
 test("X mirrors left and right with its existing first-press turn behavior", () => {
   const preferences = { x: true, y: false };
@@ -21,4 +34,77 @@ test("Y mirrors up and down independently and retains rotated art facing", () =>
   assert.equal(movementFacing(token, [-1, 0], 90, preferences), undefined);
   assert.deepEqual(movementFacing(token, [0, 1], 0, preferences),
     { rotation: 90, scale: { x: 2, y: 3 }, mirrored: false });
+});
+
+const grid = { dpi: 100, origin: { x: 0, y: 0 } };
+const both = { x: true, y: true };
+
+test("the first directional press only turns even when switching axes without a flip", () => {
+  for (const [offset, rotation, destination] of [
+    [[0, -1], 270, { x: 0, y: -100 }],
+    [[0, 1], 90, { x: 0, y: 100 }],
+  ]) {
+    const token = { rotation: 180, scale: { x: 1, y: 1 }, position: { x: 0, y: 0 } };
+    assert.equal(applyAvatarStep(token, { offset }, grid, 0, both), undefined);
+    assert.equal(token.rotation, rotation);
+    assert.deepEqual(token.position, { x: 0, y: 0 });
+    assert.deepEqual(applyAvatarStep(token, { offset }, grid, 0, both), destination);
+    assert.deepEqual(token.position, destination);
+  }
+});
+
+test("directional movement steps immediately when already facing its destination", () => {
+  const token = { rotation: -90, scale: { x: 1, y: 1 }, position: { x: 0, y: 0 } };
+  assert.deepEqual(applyAvatarStep(token, { offset: [0, -1] }, grid, 0, both), { x: 0, y: -100 });
+  assert.equal(token.rotation, -90);
+});
+
+test("forward follows the mirrored artwork and steps diagonally without changing the fine heading", () => {
+  const token = { rotation: 30, scale: { x: -1, y: 1 }, position: { x: 100, y: 100 } };
+  assert.deepEqual(applyAvatarStep(token, { forward: 1 }, grid, 0, both), { x: -100, y: -100 });
+  assert.deepEqual(token.position, { x: 0, y: 0 });
+  assert.equal(token.rotation, 30);
+  assert.deepEqual(token.scale, { x: -1, y: 1 });
+  token.rotation = 165;
+  token.scale.y = -1;
+  assert.deepEqual(applyAvatarStep(token, { forward: .5 }, grid, 90, both), { x: 0, y: 50 });
+});
+
+test("forward mode maps movement keys to forward and 45-degree turns, leaving fine turns intact", () => {
+  assert.deepEqual(forwardMovementAction({ offset: [0, -1] }), { forward: 1 });
+  assert.deepEqual(forwardMovementAction({ offset: [0, -.5] }), { forward: .5 });
+  assert.deepEqual(forwardMovementAction({ offset: [-1, 0] }), { gridRotation: -45 });
+  assert.deepEqual(forwardMovementAction({ offset: [.5, 0] }), { gridRotation: 45 });
+  assert.equal(forwardMovementAction({ offset: [0, 1] }), undefined);
+  assert.deepEqual(forwardMovementAction({ rotation: 15 }), { rotation: 15 });
+  assert.equal(turnGridHeading(turnAvatar(45, 15), 45), 90);
+  assert.equal(turnGridHeading(15, -45), 315);
+});
+
+test("camera follow pans only when the token actually steps", async context => {
+  const data = new Map();
+  for (const [key, value] of Object.entries({
+    localStorage: { getItem: () => "true" },
+    sessionStorage: { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value), removeItem: key => data.delete(key) },
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true });
+    context.after(() => previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]);
+  }
+  const positions = [];
+  const obr = {
+    player: { id: "player" }, room: { id: "room" },
+    scene: { items: { getItemBounds: async () => ({ center: { x: 0, y: 0 } }) } },
+    viewport: {
+      getWidth: async () => 800, getHeight: async () => 600, getScale: async () => 1,
+      getPosition: async () => ({ x: 400, y: 300 }), setPosition: async position => positions.push(position),
+    },
+  };
+  const pan = await prepareKeyboardPan(obr, "token");
+  const token = { rotation: 180, scale: { x: 1, y: 1 }, position: { x: 0, y: 0 } };
+  const up = async () => applyAvatarStep(token, { offset: [0, -1] }, grid, 0, both);
+  await pan(up);
+  assert.deepEqual(positions, []);
+  await pan(up);
+  assert.deepEqual(positions, [{ x: 400, y: 400 }]);
 });

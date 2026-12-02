@@ -67,6 +67,8 @@ Drag an action from **Unassigned** onto the keyboard, or double-click its name a
 
 Within extension panels, the shortcuts use physical key positions. For example, the hotbar toggle is the second key to the right of 0 on a standard number row, even if the keycap isn't marked `=`. Auto uses the browser’s reported keyboard labels when available. If the labels do not match, choose your layout under **Keyboard labels**. Changing these labels keeps your existing shortcuts. On traditional AZERTY, use the unshifted number row for default quickbar slots. F1 and F2 also work from the map. Use the first key to the right of 0 (minus on US keyboards) to open or close the quickbar. The two buttons under **avatar → bindings** open or close their respective bars with the mouse.
 
+Under **Settings → Movement and targeting**, choose **Directional** or **Forward** move mode. In Directional mode, pressing a movement key on an auto-mirrored axis turns the token first if needed. The next press moves it. In Forward mode, W steps in the nearest of eight directions, including diagonals. A and D snap to the nearest 45° heading and turn one step left or right. Q and E still turn in 15° increments. Walking preserves that finer facing for aiming. Shift+W takes a half step with default bindings.
+
 ## Combat log
 
 Click **combat log** in Overhead Chat to open the bottom-right panel. It stays open while you use the map. The avatar has the same move-mode controls while the log has focus. Press Space to focus chat, or use it to confirm a map target while targeting. The log shows recent casts, targets, misses, blocks, and the dice behind rolled damage. Combat history starts when you join the scene and clears on a scene change.

@@ -86,9 +86,8 @@ export async function prepareKeyboardPan(obr, tokenId) {
   ]);
   if (![center?.x, center?.y, view.scale].every(Number.isFinite) || view.scale <= 0) return;
 
-  return async (delta, moveToken) => {
+  return async (moveToken) => {
     if (!cameraFollowEnabled(obr)) return moveToken();
-    resumeCameraFollow(obr);
     const key = keyboardPanKey(obr);
     const lease = JSON.stringify({ tokenId, until: Date.now() + 350 });
     try {
@@ -99,12 +98,24 @@ export async function prepareKeyboardPan(obr, tokenId) {
     function release() {
       if (sessionStorage.getItem(key) === lease) sessionStorage.removeItem(key);
     }
-    const move = moveToken();
-    const pan = centerViewport(obr.viewport, { x: center.x + delta.x, y: center.y + delta.y }, view);
-    const [movement, camera] = await Promise.allSettled([move, pan]);
-    if (camera.status === "rejected" || movement.status === "rejected") release();
-    if (camera.status === "rejected") console.error("Overhead Chat keyboard camera pan", camera.reason);
-    if (movement.status === "rejected") throw movement.reason;
+    let delta;
+    try {
+      delta = await moveToken();
+    } catch (error) {
+      release();
+      throw error;
+    }
+    if (!delta || !cameraFollowEnabled(obr)) {
+      release();
+      return;
+    }
+    resumeCameraFollow(obr);
+    try {
+      await centerViewport(obr.viewport, { x: center.x + delta.x, y: center.y + delta.y }, view);
+    } catch (error) {
+      release();
+      console.error("Overhead Chat keyboard camera pan", error);
+    }
   };
 }
 

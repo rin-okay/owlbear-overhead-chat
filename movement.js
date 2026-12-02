@@ -11,6 +11,23 @@ export function turnAvatar(rotation, delta) {
   return ((next % 360) + 360) % 360;
 }
 
+export function turnGridHeading(heading, delta = 0) {
+  const next = Math.round(heading / 45) * 45 + delta;
+  return ((next % 360) + 360) % 360;
+}
+
+export function forwardOffset(heading, distance) {
+  const radians = turnGridHeading(heading) * Math.PI / 180;
+  return [Math.round(Math.cos(radians)) * distance, Math.round(Math.sin(radians)) * distance];
+}
+
+export function forwardMovementAction(action) {
+  if (!action.offset) return action;
+  const [x, y] = action.offset;
+  if (x) return { gridRotation: Math.sign(x) * 45 };
+  if (y < 0) return { forward: -y };
+}
+
 export function stepAvatar(position, offset, grid) {
   const [x, y] = offset;
   const { dpi, origin } = grid;

@@ -1,4 +1,4 @@
-import { movementFacing } from "./avatar-mirroring.js";
+import { applyAvatarStep } from "./avatar-mirroring.js?v=3.6.24";
 import { publishRollResult } from "./roll-presentation.js";
 import { quickbarAttack } from "./quickbar-actions.js";
 import { savingThrowNotation } from "./saving-throws.js?v=3.6.23";
@@ -7,8 +7,8 @@ import { openSavingThrow } from "./saving-throw-window.js?v=3.6.23";
 import { setupConditionControls } from "./condition-panel.js?v=3.6.23";
 import { callHost } from "./hosting-rpc.js?v=3.6.23";
 import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.6.23";
-import { preferenceKeys } from "./player-profiles.js?v=3.6.23";
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.6.23";
+import { preferenceKeys } from "./player-profiles.js?v=3.6.24";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.6.24";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, SPEECH,
@@ -22,23 +22,23 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupDiscordPanel } from "./discord-panel.js?v=3.3.3";
-import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.23";
+import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.24";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, writeSkills } from "./skills.js?v=3.6.23";
 import { ABILITIES, readTokenStats } from "./stats.js?v=3.6.0";
 import { setupAvatarPanel } from "./avatar-panel.js?v=3.6.15";
-import { setupSkillPanel } from "./skill-panel.js?v=3.6.23";
+import { setupSkillPanel } from "./skill-panel.js?v=3.6.24";
 import { setupStatsEditor } from "./stats-panel.js?v=3.6.23";
 import { EMOTE } from "./emotes.js?v=2.7.21";
-import { setupTargeting } from "./targeting.js?v=3.6.23";
+import { setupTargeting } from "./targeting.js?v=3.6.24";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
-import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=3.2.15";
+import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=3.6.24";
 
-import { readMovementGrid, stepAvatar, turnAvatar } from "./movement.js?v=2.7.5";
+import { forwardMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=3.6.24";
 import { rollSpans, validateRollSpans } from "./dice.js";
 import { hotbarHorizontalPosition, hotbarOrientation, hotbarShowsLabels, hotbarVerticalPosition, hotbarVerticalRange, sendHotbarCommand,
-  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.6.23";
+  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.6.24";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.6.23";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.23";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.24";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -65,7 +65,7 @@ if (combatWindow) {
   stylesheet.rel = "stylesheet";
   stylesheet.href = new URL("./combat-log.css?v=3.6.23", import.meta.url).href;
   document.head.append(stylesheet);
-  void import("./combat-log-panel.js?v=3.6.23")
+  void import("./combat-log-panel.js?v=3.6.24")
     .then(({ setCombatRollers }) => setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack)).catch(console.error);
 }
 
@@ -95,6 +95,7 @@ let showPlayerStats;
 let targeting;
 let quickcastEnabled = true;
 const autoMirror = { x: true, y: false };
+let movementMode = "directional";
 let showSkillsForRole;
 let moveWarningTimer;
 let moveWarningFade;
@@ -471,18 +472,21 @@ async function moveAvatar(mode) {
   try {
     while (mode === tokenControl && !mode.switching && mode.actions.length) {
       const tokenId = mode.tokenId;
-      const { offset, cameraOffset, rotation, mirror, artwork, onApplied, skill, targetLocation, spellLevel, weapon, emote } = mode.actions.shift();
+      const action = mode.actions.shift();
+      const { offset, forward, cameraOffset, rotation, gridRotation, mirror, artwork, onApplied,
+        skill, targetLocation, spellLevel, weapon, emote } = action;
+      const step = offset || forward !== undefined;
       if (cameraOffset) {
         await panCameraStep(OBR, tokenId, cameraOffset, () => mode === tokenControl && !mode.switching);
         continue;
       }
       const [{ token }, grid] = await Promise.all([
         getAvatar(),
-        offset ? (mode.movementGrid ??= readMovementGrid(OBR.scene.grid)) : undefined,
+        step ? (mode.movementGrid ??= readMovementGrid(OBR.scene.grid)) : undefined,
       ]);
       if (mode !== tokenControl || mode.switching || tokenId !== mode.tokenId) return;
       if (token?.id !== tokenId || token.locked) throw new Error("Avatar is unavailable or locked.");
-      if (offset && (!Number.isFinite(grid.dpi) || grid.dpi <= 0)) throw new Error("Scene grid size unavailable.");
+      if (step && (!Number.isFinite(grid.dpi) || grid.dpi <= 0)) throw new Error("Scene grid size unavailable.");
       if (skill) {
         await skillPanel.cast(skill, token, targetLocation, spellLevel, {
           weapon,
@@ -503,45 +507,34 @@ async function moveAvatar(mode) {
 
       const current = () => mode === tokenControl && !mode.switching && tokenId === mode.tokenId;
       const canUpdate = (item) => current() && isPublicToken(item) && !item.locked;
-      const faceFor = item => movementFacing(item, offset, skillPanel?.facingFor(item) ?? 0, autoMirror);
-      if (offset && faceFor(token)) {
-        let mirrored = false;
-        await OBR.scene.items.updateItems([tokenId], ([item]) => {
-          if (!canUpdate(item)) return;
-          const facing = faceFor(item);
-          if (!facing) return;
-          item.rotation = facing.rotation;
-          item.scale = facing.scale;
-          mirrored = facing.mirrored;
-        });
-        if (!current()) return;
-        if (mirrored) continue;
-      }
-
-      const pan = offset ? await prepareKeyboardPan(OBR, tokenId).catch(() => undefined) : undefined;
+      const pan = step ? await prepareKeyboardPan(OBR, tokenId).catch(() => undefined) : undefined;
       if (!current()) return;
       let applied = false;
+      let delta;
       const changeToken = ([item]) => {
         if (!canUpdate(item)) return;
         if (artwork) {
           item.image = artwork.image;
           item.grid = artwork.grid;
-        } else if (offset) {
-          item.position = stepAvatar(item.position, offset, grid);
+        } else if (step) {
+          delta = applyAvatarStep(item, action, grid, skillPanel?.facingFor(item) ?? 0, autoMirror);
         } else if (mirror) {
           item.scale.x = -item.scale.x;
+        } else if (gridRotation) {
+          const art = artworkFacingAngle(item, skillPanel?.facingFor(item) ?? 0);
+          const heading = turnGridHeading(item.rotation + art, gridRotation);
+          item.rotation = ((heading - art) % 360 + 360) % 360;
         } else {
           item.rotation = turnAvatar(item.rotation, rotation);
         }
         applied = true;
       };
-      if (pan) {
-        const next = stepAvatar(token.position, offset, grid);
-        await pan({ x: next.x - token.position.x, y: next.y - token.position.y },
-          () => OBR.scene.items.updateItems([tokenId], changeToken));
-      } else {
+      const update = async () => {
         await OBR.scene.items.updateItems([tokenId], changeToken);
-      }
+        return current() ? delta : undefined;
+      };
+      if (pan) await pan(update);
+      else await update();
       if (mode !== tokenControl || mode.switching || tokenId !== mode.tokenId) return;
       if (!applied) throw new Error("Avatar changed before the update.");
       onApplied?.();
@@ -709,12 +702,13 @@ function updateMoveModeLabel() {
   }
   const spell = SKILLS[tokenControl?.upcast?.skill];
   const aimedSpell = SKILLS[targeting?.pendingCast()?.skill];
+  const moveMode = movementMode === "forward" ? "forward move mode" : "move mode";
   moveModeLabel.textContent = controlsInactive ? "controls inactive · press F1 to chat or F2 to move"
     : tokenControl?.looking ? "look mode · movement keys pan · esc to return"
     : question || targeting?.feedback() || (spell ? `${spell.name} level · choices ${spell.spellLevel}–${spell.maxCastLevel ?? MAX_CAST_LEVEL} · ${cancel} to cancel`
     : aimedSpell ? `${aimedSpell.name} · move marker · ${confirm} to cast`
     : targeting?.editing() ? `target · move marker · ${confirm} to set${quickcastEnabled ? " or press a skill key" : ""}`
-    : targeting?.location() ? "move mode · target set" : "move mode enabled");
+    : targeting?.location() ? moveMode + " · target set" : moveMode + " enabled");
 }
 
 function handleSpellLevelKey(event) {
@@ -884,10 +878,13 @@ function handleControlKeyDown(event) {
       if (!event.repeat) useAvatarSlot(tokenControl, action.digit);
     } else if (action?.offset || action?.rotation || action?.mirror) {
       event.preventDefault();
+      const motion = movementMode === "forward" ? forwardMovementAction(action) : action;
+      const turns = motion?.rotation || motion?.gridRotation;
+      if (!motion) return;
       if (tokenControl.switching || event.repeat &&
-          (action.rotation || action.mirror || tokenControl.actions.length >= 4)) return;
-      queueAvatarAction(tokenControl, action);
-      if (action.rotation) holdRotation(tokenControl, physicalKey, action);
+          (turns || motion.mirror || tokenControl.actions.length >= 4)) return;
+      queueAvatarAction(tokenControl, motion);
+      if (turns) holdRotation(tokenControl, physicalKey, motion);
     } else if (action?.condition) {
       if (tokenControl.switching) return;
       event.preventDefault();
@@ -1288,6 +1285,21 @@ function setupSettings() {
   const cameraFollow = cameraFollowPreference(OBR, (enabled) => { followCamera.checked = enabled; });
   followCamera.addEventListener("change", () => cameraFollow.set(followCamera.checked));
   const playerKeys = preferenceKeys(OBR);
+  const moveMode = settingsPanel.querySelector("#movement-mode");
+  const setMoveMode = (value) => {
+    const next = value === "forward" ? "forward" : "directional";
+    if (next !== movementMode) stopRotation(tokenControl);
+    moveMode.value = movementMode = next;
+    updateMoveModeLabel();
+  };
+  try { setMoveMode(localStorage.getItem(playerKeys.movement)); } catch {}
+  moveMode.addEventListener("change", () => {
+    setMoveMode(moveMode.value);
+    try { localStorage.setItem(playerKeys.movement, movementMode); } catch {}
+  });
+  window.addEventListener("storage", (event) => {
+    if (event.storageArea === localStorage && (event.key === playerKeys.movement || event.key === null)) setMoveMode(event.newValue);
+  });
   for (const [axis, key] of [["x", playerKeys.mirror], ["y", playerKeys.mirrorY]]) {
     const checkbox = settingsPanel.querySelector("#auto-mirror-token-" + axis);
     if (!checkbox) continue;

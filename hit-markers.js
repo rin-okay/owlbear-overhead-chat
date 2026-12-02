@@ -1,4 +1,4 @@
-import { acceptGameplayCast, gameplayConnections } from "./gameplay.js?v=3.6.23";
+import { acceptGameplayCast, gameplayConnections } from "./gameplay.js?v=3.6.24";
 import { hitSoundCues, playCombatSounds } from "./motif-cues.js?v=3.2.9";
 import { isProjectileToken } from "./projectile-collision.js?v=2.6.13";
 import { validMeleeDamage } from "./melee-damage.js?v=3.6.23";

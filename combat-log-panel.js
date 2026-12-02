@@ -2,7 +2,7 @@ import { ABILITIES } from "./stats.js?v=3.6.0";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.6.23";
 import OBR from "./obr.js";
-import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.23";
+import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.24";
 import { appliedCombatDamage, applyForgeDamage, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=3.6.12";
 import { combatConditionActive, mayControlConditions, setCombatCondition } from "./conditions.js?v=3.6.23";
 import { validAppliedEffect } from "./combat-catalog.js?v=3.6.23";

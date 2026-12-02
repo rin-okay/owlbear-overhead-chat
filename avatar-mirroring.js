@@ -1,4 +1,5 @@
 import { artworkFacingAngle, turnToHeading } from "./skills.js?v=3.6.23";
+import { forwardOffset, stepAvatar } from "./movement.js?v=3.6.24";
 
 export function movementFacing(token, offset, facing, { x, y }) {
   const [dx, dy] = offset ?? [];
@@ -14,5 +15,23 @@ export function movementFacing(token, offset, facing, { x, y }) {
     next.rotation = ((heading - artworkFacingAngle(next, facing)) % 360 + 360) % 360;
   }
   const mirrored = next.scale[axis] !== token.scale[axis];
-  if (mirrored || next.rotation !== token.rotation) return { rotation: next.rotation, scale: next.scale, mirrored };
+  const delta = ((next.rotation - token.rotation) % 360 + 360) % 360;
+  if (mirrored || Math.min(delta, 360 - delta) > 1e-7) return { rotation: next.rotation, scale: next.scale, mirrored };
+}
+
+export function applyAvatarStep(token, { offset, forward }, grid, facing, mirrors) {
+  if (forward !== undefined) {
+    const heading = token.rotation + artworkFacingAngle(token, facing);
+    offset = forwardOffset(heading, forward);
+  } else {
+    const turn = movementFacing(token, offset, facing, mirrors);
+    if (turn) {
+      token.rotation = turn.rotation;
+      token.scale = turn.scale;
+      return;
+    }
+  }
+  const before = token.position;
+  token.position = stepAvatar(before, offset, grid);
+  return { x: token.position.x - before.x, y: token.position.y - before.y };
 }
