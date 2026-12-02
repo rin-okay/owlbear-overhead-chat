@@ -1,7 +1,9 @@
+import { conditionCatalog } from "./conditions.js?v=3.6.13";
+import { gmQuickbarActions, QUICKBAR_TYPES, quickbarActionKey, quickbarActionName } from "./quickbar-actions.js";
 import { BUILTIN_EMOTES } from "./emotes.js?v=2.7.21";
 import { catalogEntries, grantedIds } from "./gm-combat.js?v=3.6.0";
 import { DEFAULT_WEAPON } from "./skills.js?v=3.6.0";
-import { quickbarSlots, tokenEquipment, tokenProfile } from "./token-profile.js?v=3.2.15";
+import { quickbarSlots, tokenEquipment, tokenProfile } from "./token-profile.js?v=3.6.15";
 
 export function setupTokenLoadout(obr, byId, send) {
   const melee = byId("gm-melee"), ranged = byId("gm-ranged"), slot = byId("gm-quickbar-slot");
@@ -9,6 +11,8 @@ export function setupTokenLoadout(obr, byId, send) {
   const status = byId("gm-loadout-status");
   const controls = [melee, ranged, slot, action, artwork, image];
   let item, config, enabled, pending = false;
+  let effects = conditionCatalog();
+  let availableActions = [];
   const options = (select, entries, value) => {
     select.replaceChildren(...entries.map(([id, label]) => new Option(label, id)));
     select.value = value;
@@ -28,11 +32,13 @@ export function setupTokenLoadout(obr, byId, send) {
     options(melee, [["", "Default melee"], ...weapons("weapon")], equipment.weapon ?? "");
     options(ranged, [["", "None"], ...weapons("ranged-weapon")], equipment.rangedWeapon ?? "");
     const chosen = quickbarSlots(tokenProfile(item).quickbar)[Number(slot.value)];
-    const actions = [["", "Empty"], ...entries.filter(entry => entry.always || ["spell", "skill", "ability"].includes(entry.kind) &&
-      grantedIds(config, entry.kind, item.id).includes(entry.id)).map(({ id, name }) => ["spell/" + id, name]),
+    availableActions = gmQuickbarActions(config, item, effects);
+    const actions = [["", "Empty"], ...availableActions.map(({ key, name, type }) => [key, QUICKBAR_TYPES[type] + " · " + name]),
       ...Object.keys(BUILTIN_EMOTES).map(id => ["emote/" + id, "Emote · " + id])];
-    const key = chosen?.kind === "spell" ? "spell/" + chosen.skill : chosen?.emote?.id ? "emote/" + chosen.emote.id : chosen ? "image" : "";
-    if (key && !actions.some(([id]) => id === key)) actions.push([key, chosen?.name || chosen?.artwork?.name || "Current action"]);
+    const key = quickbarActionKey(chosen) || (chosen?.emote?.id ? "emote/" + chosen.emote.id : chosen ? "image" : "");
+    if (key && !actions.some(([id]) => id === key)) {
+      actions.push([key, chosen.name || chosen.artwork?.name || quickbarActionName(chosen) || "Current action"]);
+    }
     options(action, actions, key);
   }
 
@@ -60,10 +66,15 @@ export function setupTokenLoadout(obr, byId, send) {
   action.addEventListener("change", () => {
     if (action.value === "image") return;
     const [kind, id] = action.value.split("/");
-    const value = kind === "spell" ? { kind, skill: id } : kind === "emote" ? { kind, emote: { id } } : null;
+    const selection = availableActions.find(entry => entry.key === action.value);
+    const value = selection?.slot ?? (kind === "emote" ? { kind, emote: { id } } : null);
+    if (!value && action.value) return;
     void save("quickbar", { index: Number(slot.value), value });
   });
   artwork.addEventListener("click", () => void save("quickbar", { index: Number(slot.value) }, "avatar"));
   image.addEventListener("click", () => void save("quickbar", { index: Number(slot.value) }, "emote"));
+  const updateEffects = metadata => { effects = conditionCatalog(metadata); render(); };
+  obr.room.onMetadataChange(updateEffects);
+  void obr.room.getMetadata().then(updateEffects).catch(console.error);
   return render;
 }

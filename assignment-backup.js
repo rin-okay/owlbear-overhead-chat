@@ -1,4 +1,4 @@
-import { normalizeEquipment, normalizeQuickbar, quickbarSlots, tokenEquipment, tokenProfile, withTokenGrants } from "./token-profile.js?v=3.2.15";
+import { normalizeEquipment, normalizeQuickbar, quickbarSlots, tokenEquipment, tokenProfile, withTokenGrants } from "./token-profile.js?v=3.6.15";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isWeapon, validDice } from "./combat-catalog.js?v=3.6.0";
 import {
   DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, RANGED_WEAPONS, SPELLS, TEAMS, WEAPONS,
@@ -123,7 +123,7 @@ export function tokenSnapshot(config, token) {
 }
 
 function setupReferences({ equipment = {}, quickbar = [] } = {}) {
-  return [equipment.weapon, equipment.rangedWeapon, ...quickbar.map((slot) => slot?.kind === "spell" && slot.skill)]
+  return [equipment.weapon, equipment.rangedWeapon, ...quickbar.map(slot => slot?.skill ?? slot?.weapon)]
     .filter((id) => typeof id === "string");
 }
 
@@ -141,7 +141,7 @@ function readTokenSetup(setup) {
   const quickbar = setup.quickbar.map((value) => {
     if (value === null) return null;
     const slot = normalizeQuickbar(value);
-    requireValid(slot && (slot.kind !== "spell" || SPELLS.includes(slot.skill) || CUSTOM_ID.test(slot.skill)),
+    requireValid(slot && (slot.kind !== "spell" || ["spear", "ranged"].includes(slot.skill) || SPELLS.includes(slot.skill) || CUSTOM_ID.test(slot.skill)),
       "This token backup has an invalid quickbar slot.");
     return slot;
   });
@@ -196,7 +196,8 @@ export function importToken(config, tokenId, data) {
       if (mapped) setup.equipment[field] = mapped;
     }
     for (const slot of setup.quickbar) {
-      if (slot?.kind === "spell" && remap.has(slot.skill)) slot.skill = remap.get(slot.skill);
+      if (slot?.skill && remap.has(slot.skill)) slot.skill = remap.get(slot.skill);
+      if (slot?.weapon && remap.has(slot.weapon)) slot.weapon = remap.get(slot.weapon);
     }
   }
   const restoredStats = {

@@ -1,12 +1,13 @@
+import { quickbarAttack } from "./quickbar-actions.js";
 import { savingThrowNotation } from "./saving-throws.js?v=3.6.4";
 import { resolveRoll } from "./roll-resolution.js?v=3.6.4";
 import { openSavingThrow } from "./saving-throw-window.js?v=3.6.6";
 import { conditionAdjustment, d20Notation } from "./conditions.js?v=3.6.4";
 import { setupConditionControls } from "./condition-panel.js?v=3.6.4";
 import { callHost } from "./hosting-rpc.js?v=3.6.0";
-import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.6.14";
+import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.6.15";
 import { preferenceKeys } from "./player-profiles.js?v=3.6.6";
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.6.14";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.6.15";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, SPEECH,
@@ -16,15 +17,15 @@ import {
 import {
   openSessionChannel, savedAvatar, saveAvatar, savedAvatarSlots, savedAvatarMode, savedQuickbarSlots,
   savedAppearance, saveAppearance,
-} from "./session.js?v=3.2.15";
+} from "./session.js?v=3.6.15";
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupDiscordPanel } from "./discord-panel.js?v=3.3.3";
-import { damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.14";
+import { damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.15";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, turnToHeading, writeSkills } from "./skills.js?v=3.6.0";
 import { ABILITIES, readTokenStats } from "./stats.js?v=3.6.0";
-import { setupAvatarPanel } from "./avatar-panel.js?v=3.6.0";
-import { setupSkillPanel } from "./skill-panel.js?v=3.6.14";
+import { setupAvatarPanel } from "./avatar-panel.js?v=3.6.15";
+import { setupSkillPanel } from "./skill-panel.js?v=3.6.15";
 import { setupStatsEditor } from "./stats-panel.js?v=3.6.4";
 import { EMOTE } from "./emotes.js?v=2.7.21";
 import { setupTargeting } from "./targeting.js?v=3.6.8";
@@ -34,7 +35,7 @@ import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan
 import { readMovementGrid, stepAvatar, turnAvatar } from "./movement.js?v=2.7.5";
 import { rollSpans, validateRollSpans } from "./dice.js";
 import { hotbarHorizontalPosition, hotbarOrientation, hotbarShowsLabels, hotbarVerticalPosition, hotbarVerticalRange, sendHotbarCommand,
-  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.6.14";
+  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.6.15";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.6.14";
 import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.14";
 
@@ -63,7 +64,7 @@ if (combatWindow) {
   stylesheet.rel = "stylesheet";
   stylesheet.href = new URL("./combat-log.css?v=3.6.12", import.meta.url).href;
   document.head.append(stylesheet);
-  void import("./combat-log-panel.js?v=3.6.14")
+  void import("./combat-log-panel.js?v=3.6.15")
     .then(({ setCombatRollers }) => setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack)).catch(console.error);
 }
 
@@ -602,11 +603,13 @@ function useAvatarSlot(mode, key) {
   const index = slotIndex(key);
   const talking = usesTalkSlots(key);
   const quickbar = talking ? undefined : savedQuickbarSlots(avatar)[index];
-  if (quickbar?.kind === "spell" || quickbar?.kind === "emote") {
+  const attack = quickbarAttack(quickbar);
+  if (attack || quickbar?.kind === "emote" || quickbar?.kind === "effect") {
     mode.slotTap = undefined;
     if (!mode.switching && mode.actions.length < 4) {
       status.textContent = "";
-      if (quickbar.kind === "spell") queueSkill(mode, quickbar.skill);
+      if (attack) queueSkill(mode, attack.skill, undefined, attack.weapon);
+      else if (quickbar.kind === "effect") void skillPanel?.toggleCondition(quickbar.effect, avatar);
       else queueAvatarAction(mode, { emote: quickbar.emote });
     }
     return;
@@ -1375,10 +1378,10 @@ function setupSettings() {
   const tutorialPanel = document.querySelector("#tutorial-panel");
   const tutorialButton = document.querySelector("#open-tutorial");
   const doneButton = document.querySelector("#tutorial-done");
-  const { refresh: updateAvatarPanel, showSpells, setQuickbarToken } = setupAvatarPanel(avatarPanel, openPanelDialog);
+  const { refresh: updateAvatarPanel, showActions, setQuickbarToken } = setupAvatarPanel(avatarPanel, openPanelDialog);
   updateQuickbarToken = setQuickbarToken;
   refreshAvatarPanel = (items) => updateAvatarPanel(items, playerRole);
-  skillPanel = setupSkillPanel(OBR, () => avatar, showSpells, (text) => sendChatNotice?.(text), updateMoveModeLabel);
+  skillPanel = setupSkillPanel(OBR, () => avatar, showActions, (text) => sendChatNotice?.(text), updateMoveModeLabel);
   const loadoutTab = document.querySelector("#skill-loadout-tab");
   const statsTab = document.querySelector("#skill-stats-tab");
   const grantsTab = document.querySelector("#skill-grants-tab");

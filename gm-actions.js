@@ -1,12 +1,14 @@
+import { conditionCatalog } from "./conditions.js?v=3.6.13";
+import { gmQuickbarActions, quickbarActionKey } from "./quickbar-actions.js";
 import { ABOVE_FOG, HABBO_MODE, HABBO_SCALE, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, normalizeHabboScale } from "./rules.js?v=2.9.4";
-import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=3.6.14";
+import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=3.6.15";
 import { catalogEntries, updateGrant } from "./gm-combat.js?v=3.6.14";
-import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=3.6.14";
+import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=3.6.15";
 import { DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, readSkills, skillConnections, SKILL_CHANGED, TEAMS, validSpellParameter,
   writeSkills } from "./skills.js?v=3.6.0";
 import { writeTokenStats } from "./stats.js?v=3.6.0";
 import { isCharacter, normalizeQuickbar, quickbarSlots, roomCombatSettings, tokenEquipment, tokenGrants, tokenProfile,
-  updateTokenProfile, withTokenGrants } from "./token-profile.js?v=3.2.15";
+  updateTokenProfile, withTokenGrants } from "./token-profile.js?v=3.6.15";
 
 const checked = (ok, message = "That GM action is unavailable.") => { if (!ok) throw Error(message); };
 const record = (value) => value && typeof value === "object" && !Array.isArray(value);
@@ -140,12 +142,12 @@ export function setupGMActions(obr, buildImage) {
     } else {
       checked(Number.isInteger(data.index) && data.index >= 0 && data.index < 10, "Choose a quickbar slot.");
       const slot = normalizeQuickbar(data.value);
-      checked(data.value === null || slot &&
-        (slot.kind !== "spell" || slot.skill === "sleep" || catalogEntries(next).some(entry => entry.id === slot.skill)),
-      "This quickbar action is unavailable.");
-      if (slot?.kind === "spell" && slot.skill !== "sleep") {
-        const grants = tokenGrants(next, item.id);
-        checked(grants.spells?.includes(slot.skill) || grants.skills?.includes(slot.skill), "This skill isn’t granted to the token.");
+      checked(data.value === null || slot, "This quickbar action is unavailable.");
+      const actionKey = quickbarActionKey(slot);
+      if (actionKey) {
+        const effects = slot.kind === "effect" ? conditionCatalog(await obr.room.getMetadata()) : {};
+        checked(gmQuickbarActions(next, item, effects).some(entry => entry.key === actionKey),
+          "This action isn’t granted to the token.");
       }
       const quickbar = quickbarSlots(before.quickbar);
       quickbar[data.index] = slot;

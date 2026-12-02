@@ -1,6 +1,6 @@
 import OBR from "./obr.js";
 import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=3.2.15";
-import { normalizeQuickbar, quickbarSlots, tokenProfile, updateTokenProfile } from "./token-profile.js?v=3.2.15";
+import { normalizeQuickbar, quickbarSlots, tokenProfile, updateTokenProfile } from "./token-profile.js?v=3.6.15";
 import { AVATAR } from "./rules.js";
 
 function avatarKey() {
@@ -67,7 +67,7 @@ export function savedQuickbarSlots(token) {
 
 export function saveQuickbarSlot(token, index, value, current) {
   const slot = normalizeQuickbar(value);
-  if (value && !slot) throw Error("This image couldn’t be saved. Choose another asset.");
+  if (value && !slot) throw Error("This quickbar action couldn’t be saved. Choose another action.");
   return updateTokenProfile(OBR, token.id, { current }, (profile, item) => {
     const slots = savedQuickbarSlots(item);
     slots[index] = slot;

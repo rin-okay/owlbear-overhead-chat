@@ -1,3 +1,4 @@
+import { quickbarActions } from "./quickbar-actions.js";
 import { groupedActions, setActionLabel } from "./action-groups.js";
 import { gameplayConnections, skillExecutor } from "./gameplay.js?v=3.6.8";
 import { GAMEPLAY } from "./gameplay-format.js?v=3.6.8";
@@ -24,7 +25,7 @@ function facingFor(token) {
   return FACINGS.some(([angle]) => angle === facing) ? facing : 0;
 }
 
-export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBindingsChanged) {
+export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onBindingsChanged) {
   const playerPanel = document.querySelector("#player-skills");
   const playerStatus = document.querySelector("#skill-settings-status");
   const castStatus = document.querySelector("#skill-cast-status");
@@ -69,7 +70,6 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
   }
 
   function render() {
-    showSpells(available);
     facing.disabled = !avatar;
     facing.value = String(facingFor(avatar));
     arrow.style.transform = `rotate(${facing.value}deg)`;
@@ -99,6 +99,7 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
   }
 
   function renderBindings() {
+    showActions(quickbarActions({ skills: available, weapons, rangedWeapons, weaponLabels }, avatar, effectCatalog));
     if (!bindingsList) return;
     const focusedSkill = document.activeElement?.dataset?.skillBinding;
     stopCapture();
@@ -369,7 +370,11 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
   });
 
   async function cast(id, token, location, spellLevel, options) {
-    if (pending.has("cast") || options?.weapon && (token.id !== avatar?.id || !hasWeapon(id, options.weapon))) return;
+    if (pending.has("cast")) return;
+    if (options?.weapon && (token.id !== avatar?.id || !hasWeapon(id, options.weapon))) {
+      setCastStatus("This avatar hasn’t been granted that weapon.");
+      return;
+    }
     try {
       await request("cast", token, id, undefined, location, spellLevel, options);
     } catch {
@@ -396,7 +401,10 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
 
   async function toggleCondition(id, token) {
     if (!token || token.id !== avatar?.id || effectInFlight) return;
-    if (!conditionGrants(avatar, effectCatalog).some(grant => grant.id === id)) return;
+    if (!conditionGrants(avatar, effectCatalog).some(grant => grant.id === id)) {
+      setCastStatus("This avatar hasn’t been granted that effect.");
+      return;
+    }
     effectInFlight = true;
     try {
       const result = await toggleGrantedCondition(obr, token.id, id, () => getAvatar()?.id === token.id);

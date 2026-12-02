@@ -1,16 +1,18 @@
+import { conditionCatalog } from "./conditions.js?v=3.6.13";
+import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js";
 import { gameplayConnections, skillExecutor } from "./gameplay.js?v=3.6.8";
 import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=3.6.8";
 import { openSavingThrow } from "./saving-throw-window.js?v=3.6.6";
-import { tokenProfile } from "./token-profile.js?v=3.2.15";
+import { tokenProfile } from "./token-profile.js?v=3.6.15";
 import OBR from "./obr.js";
 import { AVATAR, canSpeak, isPublicToken } from "./rules.js";
-import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=3.2.15";
+import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=3.6.15";
 import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills } from "./skills.js?v=3.6.0";
-import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=3.6.14";
+import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=3.6.15";
 import { BUILTIN_EMOTES } from "./emotes.js?v=2.7.21";
 
 import { bindingLabel, keyboardProfile } from "./key-bindings.js?v=3.6.14";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=3.6.14";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=3.6.15";
 import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.14";
 
 const PRIORITY = "fghjklxcvbnmtyuiop";
@@ -43,7 +45,7 @@ function skillSlots(available, label) {
   return slots;
 }
 
-function quickbarSlots(available, talkIds, tokens, label, activeAvatar) {
+function quickbarSlots(actions, talkIds, tokens, label, activeAvatar) {
   return savedQuickbarSlots(activeAvatar).map((slot, index) => {
     const key = label("slot-" + (index + 1) % 10);
     if (talkIds && index < 9) {
@@ -51,8 +53,13 @@ function quickbarSlots(available, talkIds, tokens, label, activeAvatar) {
       const token = tokens.get(id);
       return id ? { key, name: token?.name || "avatar", icon: "♙", image: token?.image?.url, unavailable: !token } : { key };
     }
-    if (slot?.kind === "spell" && Object.hasOwn(SKILLS, slot.skill)) {
-      return skillSlot(key, slot.skill, !available.includes(slot.skill));
+    const actionKey = quickbarActionKey(slot);
+    if (actionKey) {
+      const unavailable = !actions.some(entry => entry.key === actionKey);
+      const icon = slot.kind === "effect" ? "✧" : slot.kind === "weapon" ? ICONS.spear
+        : slot.kind === "ranged-weapon" ? ICONS.ranged : ICONS[slot.skill] ?? "✦";
+      const name = SHORT_NAMES[slot.skill] ?? quickbarActionName(slot, actions);
+      return { key, name, icon, unavailable };
     }
     if (slot?.kind === "emote") {
       return { key, name: slot.name || slot.emote.id || "emote", icon: BUILTIN_EMOTES[slot.emote.id] || "☺",
@@ -65,12 +72,13 @@ function quickbarSlots(available, talkIds, tokens, label, activeAvatar) {
   });
 }
 
-function render(available, role, tokens, activeAvatar) {
+function render(loadout, role, tokens, activeAvatar, effects) {
   const quickbar = hotbarMode(OBR) === "quickbar";
   const talkIds = role === "GM" && savedAvatarMode() === "talk" ? savedAvatarSlots() : null;
-  const { bindings, layout } = keyboardProfile(OBR);
+  const { bindings, layout } = keyboardProfile(OBR, activeAvatar);
   const label = (id) => bindings[id] ? bindingLabel(bindings[id], layout) : "";
-  const slots = quickbar ? quickbarSlots(available, talkIds, tokens, label, activeAvatar) : skillSlots(available, label);
+  const slots = quickbar ? quickbarSlots(quickbarActions(loadout, activeAvatar, effects), talkIds, tokens, label, activeAvatar)
+    : skillSlots(loadout.skills, label);
   list.style.setProperty("--slot-count", slots.length);
   list.setAttribute("aria-label", quickbar ? "Quickbar slots" : "Skill hotbar");
   list.replaceChildren(...slots.map(({ key, name, icon, image, unavailable }) => {
@@ -103,7 +111,8 @@ function render(available, role, tokens, activeAvatar) {
 }
 
 OBR.onReady(() => {
-  let available = [];
+  let loadout = { skills: [] };
+  let effects = conditionCatalog();
   let role;
   let tokens = new Map();
   let expected;
@@ -116,7 +125,7 @@ OBR.onReady(() => {
   let resizing = Promise.resolve();
   let closed = false;
   const redraw = () => {
-    const length = render(available, role, tokens, tokens.get(avatarId));
+    const length = render(loadout, role, tokens, tokens.get(avatarId), effects);
     resizing = resizing.then(async () => {
       if (closed || initialLoadout || appliedLength === length) return;
       await sendHotbarCommand(OBR, "resize", { left, compact, slots: length });
@@ -133,7 +142,7 @@ OBR.onReady(() => {
       initialLoadout = false;
       avatarId = undefined;
       activeGM = undefined;
-      available = [];
+      loadout = { skills: [] };
       tokens.clear();
       redraw();
       return;
@@ -150,7 +159,7 @@ OBR.onReady(() => {
     tokens = new Map(items.map((token) => [token.id, token]));
     const candidate = tokens.get(metadata[AVATAR]?.tokenId ?? savedAvatar());
     const avatar = canSpeak(self, candidate, permissions) && !candidate.locked ? candidate : undefined;
-    if (avatarId !== avatar?.id || !gm) available = [];
+    if (avatarId !== avatar?.id || !gm) loadout = { skills: [] };
     avatarId = avatar?.id;
     if (!avatar || !gm) initialLoadout = false;
     redraw();
@@ -169,7 +178,7 @@ OBR.onReady(() => {
     expected = undefined;
     initialLoadout = false;
     rememberCustomSkills(OBR, data.customSkills);
-    available = data.skills.filter((id) => Object.hasOwn(SKILLS, id));
+    loadout = { ...data, skills: data.skills.filter((id) => Object.hasOwn(SKILLS, id)) };
     redraw();
   });
   OBR.broadcast.onMessage(SKILL_CHANGED, ({ connectionId }) => { if (connectionId === activeGM) reload(); });
@@ -187,11 +196,15 @@ OBR.onReady(() => {
     reload();
   });
   let gameplayRevision;
-  OBR.room.onMetadataChange(metadata => {
+  function readRoom(metadata) {
+    effects = conditionCatalog(metadata);
+    redraw();
     const state = metadata[GAMEPLAY];
     const revision = state?.revision + "/" + metadata["chat.overhead.hosting.v1"]?.term;
     if (revision !== gameplayRevision) { gameplayRevision = revision; reload(); }
-  });
+  }
+  OBR.room.onMetadataChange(readRoom);
+  void OBR.room.getMetadata().then(readRoom).catch(console.error);
   OBR.scene.onReadyChange(reload);
   OBR.room.onPermissionsChange(reload);
   OBR.scene.items.onChange((items) => {
@@ -201,7 +214,9 @@ OBR.onReady(() => {
     const previous = tokens;
     tokens = next;
     if (before?.locked !== after?.locked || Boolean(before) !== Boolean(after)) reload();
-    else if (JSON.stringify(tokenProfile(before).quickbar) !== JSON.stringify(tokenProfile(after).quickbar)) redraw();
+    else if (JSON.stringify(tokenProfile(before).grants) !== JSON.stringify(tokenProfile(after).grants)) reload();
+    else if (JSON.stringify([tokenProfile(before).quickbar, quickbarActions(loadout, before, effects)]) !==
+        JSON.stringify([tokenProfile(after).quickbar, quickbarActions(loadout, after, effects)])) redraw();
     else if (role === "GM" && hotbarMode(OBR) === "quickbar" && savedAvatarMode() === "talk" &&
       savedAvatarSlots().some((id) => previous.get(id)?.name !== next.get(id)?.name ||
         previous.get(id)?.image?.url !== next.get(id)?.image?.url)) redraw();

@@ -87,6 +87,12 @@ export function normalizeQuickbar(slot) {
     if (emote) return { kind: "emote", emote, name: typeof slot.name === "string" ? slot.name.slice(0, 100) : "" };
   }
   if (slot?.kind === "spell" && typeof slot.skill === "string") return { kind: "spell", skill: slot.skill };
+  if (["weapon", "ranged-weapon"].includes(slot?.kind) && typeof slot.weapon === "string" && /^[a-z0-9_.-]{1,80}$/.test(slot.weapon)) {
+    return { kind: slot.kind, weapon: slot.weapon };
+  }
+  if (slot?.kind === "effect" && typeof slot.effect === "string" && /^[a-z0-9][a-z0-9-]{0,79}$/.test(slot.effect)) {
+    return { kind: "effect", effect: slot.effect };
+  }
   return null;
 }
 

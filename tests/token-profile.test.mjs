@@ -1,3 +1,5 @@
+import { gmQuickbarActions, quickbarActionKey, quickbarAttack } from "../quickbar-actions.js";
+import { conditionCatalog, TOKEN_CONDITIONS } from "../conditions.js";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
@@ -208,7 +210,8 @@ test("token backup v2 restores image references, facing and remapped custom setu
   const a = token("a");
   a.metadata[TOKEN_PROFILE] = {
     grants: { weapons: [weaponId], skills: [skillId] }, equipment: { weapon: weaponId, facing: 180 },
-    quickbar: [emote, { kind: "spell", skill: skillId }, ...Array(8).fill(null)],
+    quickbar: [emote, { kind: "spell", skill: skillId }, { kind: "weapon", weapon: weaponId },
+      { kind: "effect", effect: "rage" }, ...Array(6).fill(null)],
   };
   const snapshot = tokenSnapshot({ catalog: { [weaponId]: weapon, [skillId]: skill } }, a);
   assert.deepEqual(snapshot.setup.quickbar[0], emote);
@@ -222,6 +225,8 @@ test("token backup v2 restores image references, facing and remapped custom setu
   assert.notEqual(setup.quickbar[1].skill, skillId);
   assert.equal(setup.equipment.weapon, grants.weapons[0]);
   assert.equal(setup.quickbar[1].skill, grants.skills[0]);
+  assert.deepEqual(setup.quickbar[2], { kind: "weapon", weapon: grants.weapons[0] });
+  assert.deepEqual(setup.quickbar[3], { kind: "effect", effect: "rage" });
   assert.equal(setup.equipment.facing, 180);
   assert.deepEqual(setup.quickbar[0], emote);
   assert.equal(setup.quickbar[9], null);
@@ -241,4 +246,27 @@ test("targeting recognizes migrated teams with no browser grants", () => {
   const geometry = { source: { x: 0, y: 0 }, dpi: 100, items: [caster, ally, enemy] };
   assert.deepEqual(reachableTargets(geometry, caster.id, "fire-bolt", { friendlyFire: "disabled" })
     .map(({ id }) => id), ["enemy"]);
+});
+
+test("the quickbar offers granted skills, weapons and effects alongside equipped attacks", () => {
+  const custom = "custom-00000000-0000-4000-8000-000000000010";
+  const tokenItem = token("selected");
+  tokenItem.metadata[TOKEN_CONDITIONS] = { grants: { rage: {} } };
+  const config = {
+    spellsByToken: { selected: ["missile"] },
+    weaponsByToken: { selected: ["bite"] },
+    rangedWeaponsByToken: { selected: ["dagger.throw"] },
+    customSkillsByToken: { selected: [custom] },
+    catalog: { [custom]: { name: "Trip", kind: "skill", uses: "weapon", damageType: "bludgeoning" } },
+  };
+  const actions = new Map(gmQuickbarActions(config, tokenItem, conditionCatalog()).map(action => [action.key, action]));
+  assert.equal(actions.get("spell/missile").type, "spell");
+  assert.equal(actions.get("spell/" + custom).type, "skill");
+  assert.equal(actions.get("spell/" + custom).name, "Trip");
+  assert.deepEqual(quickbarAttack(actions.get("spell/spear").slot), { skill: "spear" });
+  assert.deepEqual(quickbarAttack(actions.get("weapon/bite").slot), { skill: "spear", weapon: "bite" });
+  assert.deepEqual(quickbarAttack(actions.get("ranged-weapon/dagger.throw").slot), { skill: "ranged", weapon: "dagger.throw" });
+  assert.equal(quickbarActionKey(actions.get("effect/rage").slot), "effect/rage");
+  assert.equal(actions.has("weapon/longsword"), false);
+  assert.equal(actions.has("effect/bless"), false);
 });

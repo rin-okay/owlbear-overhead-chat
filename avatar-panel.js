@@ -1,13 +1,13 @@
-import { tokenProfile } from "./token-profile.js?v=3.2.15";
+import { tokenProfile } from "./token-profile.js?v=3.6.15";
 import OBR from "./obr.js";
 import { setupAvatarCreator } from "./avatar-creator.js?v=3.2.15";
 import { BUILTIN_EMOTES } from "./emotes.js?v=2.7.21";
-import { SKILLS } from "./skills.js?v=3.6.0";
+import { QUICKBAR_TYPES, quickbarActionKey, quickbarActionName, quickbarActionType } from "./quickbar-actions.js";
 import { isPublicToken } from "./rules.js";
 import {
   savedAvatarSlots, saveAvatarSlot, savedAvatarMode, saveAvatarMode,
   savedQuickbarSlots, saveQuickbarSlot,
-} from "./session.js?v=3.2.15";
+} from "./session.js?v=3.6.15";
 
 export function setupAvatarPanel(panel, openDialog = (open) => open()) {
   const list = panel.querySelector("#avatar-slots");
@@ -48,7 +48,7 @@ export function setupAvatarPanel(panel, openDialog = (open) => open()) {
   let revision = 0;
   let lastChoices;
 
-  const { setToken: setQuickbarToken, showSpells } = setupQuickbar(changePanel, openDialog);
+  const { setToken: setQuickbarToken, showActions } = setupQuickbar(changePanel, openDialog);
 
   let activeView = "change";
   function selectView(mode) {
@@ -77,7 +77,7 @@ export function setupAvatarPanel(panel, openDialog = (open) => open()) {
     }
     return loadTokens(items);
   };
-  return { refresh, showSpells, setQuickbarToken };
+  return { refresh, showActions, setQuickbarToken };
 
   async function loadTokens(items) {
     if (!canTalk || panel.hidden || talkPanel.hidden) return;
@@ -118,7 +118,7 @@ function setupQuickbar(panel, openDialog) {
   const cancel = panel.querySelector("#avatar-art-cancel");
   let token;
   let revision = 0;
-  let spells = [];
+  let actions = [];
   let slots = savedQuickbarSlots();
   let pending;
   let opening = false;
@@ -245,15 +245,15 @@ function setupQuickbar(panel, openDialog) {
     row.className = "avatar-art-slot";
     const type = document.createElement("select");
     type.setAttribute("aria-label", "slot " + key + " type");
-    for (const [id, name] of [["", "empty"], ["avatar", "avatar"], ["emote", "emote"], ["spell", "spell"]]) {
+    for (const [id, name] of [["", "empty"], ["avatar", "avatar"], ["emote", "emote"], ...Object.entries(QUICKBAR_TYPES)]) {
       type.add(new Option(name, id));
     }
     const art = document.createElement("button");
     art.type = "button";
     const emote = document.createElement("select");
     emote.setAttribute("aria-label", "slot " + key + " emote");
-    const spell = document.createElement("select");
-    spell.setAttribute("aria-label", "slot " + key + " spell");
+    const action = document.createElement("select");
+    action.setAttribute("aria-label", "slot " + key + " action");
     type.addEventListener("change", () => {
       if (pending?.index === index) closePicker();
       if (type.value) {
@@ -274,14 +274,15 @@ function setupQuickbar(panel, openDialog) {
         void saveSlot(index, { kind: "emote", emote: { id: emote.value } });
       }
     });
-    spell.addEventListener("change", () => {
-      if (!spells.includes(spell.value)) return;
+    action.addEventListener("change", () => {
+      const selection = actions.find(entry => entry.key === action.value && entry.type === type.value);
+      if (!selection) return;
       drafts.delete(index);
-      void saveSlot(index, { kind: "spell", skill: spell.value });
+      void saveSlot(index, selection.slot);
     });
-    row.append(number, type, art, emote, spell);
+    row.append(number, type, art, emote, action);
     list.append(row);
-    return { type, art, emote, spell };
+    return { type, art, emote, action };
   });
 
   function render() {
@@ -289,13 +290,13 @@ function setupQuickbar(panel, openDialog) {
     const disabled = !token || token.locked || saving || opening;
     if (!token) status.textContent = "Choose an avatar to edit its quickbar.";
     if (token?.locked) status.textContent = "Unlock this token to edit its quickbar.";
-    rows.forEach(({ type, art, emote, spell }, index) => {
+    rows.forEach(({ type, art, emote, action }, index) => {
       const value = slots[index];
-      type.value = drafts.get(index) ?? value?.kind ?? "";
-      type.disabled = art.disabled = emote.disabled = spell.disabled = disabled;
+      type.value = drafts.get(index) ?? quickbarActionType(value);
+      type.disabled = art.disabled = emote.disabled = action.disabled = disabled;
       art.hidden = type.value !== "avatar";
       emote.hidden = type.value !== "emote";
-      spell.hidden = type.value !== "spell";
+      action.hidden = !Object.hasOwn(QUICKBAR_TYPES, type.value);
       art.textContent = value?.artwork?.name ?? "choose art";
       art.title = art.textContent;
       emote.replaceChildren(new Option("choose emote", ""),
@@ -303,21 +304,21 @@ function setupQuickbar(panel, openDialog) {
         new Option("choose asset…", "custom"));
       if (value?.emote?.image) emote.add(new Option(value.name || "custom image", "image"));
       emote.value = value?.emote?.id ?? (value?.emote?.image ? "image" : "");
-      const skill = value?.skill;
-      spell.replaceChildren(new Option(spells.length ? "choose spell" : "no granted spells", ""),
-        ...spells.map((id) => new Option(SKILLS[id].name, id)));
-      if (skill && !spells.includes(skill)) {
-        spell.add(new Option((SKILLS[skill]?.name ?? skill) + " (unavailable)", skill));
+      const choices = actions.filter(entry => entry.type === type.value);
+      const key = quickbarActionType(value) === type.value ? quickbarActionKey(value) : "";
+      action.replaceChildren(new Option(choices.length ? "choose action" : "no granted actions", ""),
+        ...choices.map(entry => new Option(entry.name, entry.key)));
+      if (key && !choices.some(entry => entry.key === key)) {
+        action.add(new Option(quickbarActionName(value) + " (unavailable)", key));
       }
-      spell.value = skill || "";
+      action.value = key;
     });
   }
 
   render();
-  return { setToken, showSpells(available) {
-    const next = available.filter((id) => id !== "spear" && id !== "ranged" && Object.hasOwn(SKILLS, id));
-    if (next.join() === spells.join()) return;
-    spells = next;
+  return { setToken, showActions(next) {
+    if (JSON.stringify(next) === JSON.stringify(actions)) return;
+    actions = next;
     render();
   } };
 }
