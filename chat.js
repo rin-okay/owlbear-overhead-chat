@@ -22,7 +22,7 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupDiscordPanel } from "./discord-panel.js?v=3.3.3";
-import { damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.18";
+import { damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.19";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, turnToHeading, writeSkills } from "./skills.js?v=3.6.16";
 import { ABILITIES, readTokenStats } from "./stats.js?v=3.6.0";
 import { setupAvatarPanel } from "./avatar-panel.js?v=3.6.15";
@@ -36,7 +36,7 @@ import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan
 import { readMovementGrid, stepAvatar, turnAvatar } from "./movement.js?v=2.7.5";
 import { rollSpans, validateRollSpans } from "./dice.js";
 import { hotbarHorizontalPosition, hotbarOrientation, hotbarShowsLabels, hotbarVerticalPosition, hotbarVerticalRange, sendHotbarCommand,
-  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.6.18";
+  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.6.19";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.6.16";
 import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.16";
 
@@ -65,7 +65,7 @@ if (combatWindow) {
   stylesheet.rel = "stylesheet";
   stylesheet.href = new URL("./combat-log.css?v=3.6.17", import.meta.url).href;
   document.head.append(stylesheet);
-  void import("./combat-log-panel.js?v=3.6.18")
+  void import("./combat-log-panel.js?v=3.6.19")
     .then(({ setCombatRollers }) => setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack)).catch(console.error);
 }
 

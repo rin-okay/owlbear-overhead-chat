@@ -1,4 +1,5 @@
-import { conditionCatalog } from "./conditions.js?v=3.6.16";
+import { activeHotbarEffects, boundEffectSlots } from "./hotbar-effects.js";
+import { conditionCatalog, mayControlConditions } from "./conditions.js?v=3.6.16";
 import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js";
 import { gameplayConnections, skillExecutor } from "./gameplay.js?v=3.6.16";
 import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=3.6.8";
@@ -8,10 +9,10 @@ import OBR from "./obr.js";
 import { AVATAR, canSpeak, isPublicToken } from "./rules.js";
 import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=3.6.15";
 import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills } from "./skills.js?v=3.6.16";
-import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=3.6.18";
+import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=3.6.19";
 import { BUILTIN_EMOTES } from "./emotes.js?v=2.7.21";
 
-import { bindingLabel, keyboardProfile } from "./key-bindings.js?v=3.6.16";
+import { bindingLabel, keyboardProfile, syncConditionActions } from "./key-bindings.js?v=3.6.16";
 import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=3.6.16";
 import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.16";
 
@@ -33,7 +34,7 @@ function skillSlot(key, id, unavailable = false) {
   return { key, name: SHORT_NAMES[id] ?? SKILLS[id].name, icon: ICONS[id] ?? "✦", unavailable };
 }
 
-function skillSlots(available, label) {
+function skillSlots(available, label, effects) {
   const slots = [{ key: label("target"), name: "target", icon: "⊕" }];
   const order = (id) => SKILLS[id].key ? PRIORITY.indexOf(SKILLS[id].key) : PRIORITY.length;
   const ordered = Object.keys(SKILLS).sort((leftId, rightId) => order(leftId) - order(rightId));
@@ -41,11 +42,12 @@ function skillSlots(available, label) {
     const key = label("skill-" + id);
     if (key && available.includes(id)) slots.push(skillSlot(key, id));
   }
+  slots.push(...effects);
   while (slots.length < MIN_HOTBAR_SLOTS) slots.push({});
   return slots;
 }
 
-function quickbarSlots(actions, talkIds, tokens, label, activeAvatar) {
+function quickbarSlots(actions, talkIds, tokens, label, activeAvatar, active) {
   return savedQuickbarSlots(activeAvatar).map((slot, index) => {
     const key = label("slot-" + (index + 1) % 10);
     if (talkIds && index < 9) {
@@ -59,7 +61,7 @@ function quickbarSlots(actions, talkIds, tokens, label, activeAvatar) {
       const icon = slot.kind === "effect" ? "✧" : slot.kind === "weapon" ? ICONS.spear
         : slot.kind === "ranged-weapon" ? ICONS.ranged : ICONS[slot.skill] ?? "✦";
       const name = SHORT_NAMES[slot.skill] ?? quickbarActionName(slot, actions);
-      return { key, name, icon, unavailable };
+      return { key, name, icon, unavailable, activeEffect: slot.kind === "effect" ? active.get(slot.effect) : undefined };
     }
     if (slot?.kind === "emote") {
       return { key, name: slot.name || slot.emote.id || "emote", icon: BUILTIN_EMOTES[slot.emote.id] || "☺",
@@ -72,19 +74,24 @@ function quickbarSlots(actions, talkIds, tokens, label, activeAvatar) {
   });
 }
 
-function render(loadout, role, tokens, activeAvatar, effects) {
+function render(loadout, role, tokens, activeAvatar, effects, permissions) {
   const quickbar = hotbarMode(OBR) === "quickbar";
   const talkIds = role === "GM" && savedAvatarMode() === "talk" ? savedAvatarSlots() : null;
   const { bindings, layout } = keyboardProfile(OBR, activeAvatar);
   const label = (id) => bindings[id] ? bindingLabel(bindings[id], layout) : "";
-  const slots = quickbar ? quickbarSlots(quickbarActions(loadout, activeAvatar, effects), talkIds, tokens, label, activeAvatar)
-    : skillSlots(loadout.skills, label);
+  const active = activeHotbarEffects(activeAvatar);
+  const boundEffects = !quickbar && mayControlConditions({ id: OBR.player.id, role }, activeAvatar, permissions)
+    ? boundEffectSlots(activeAvatar, effects, label, active) : [];
+  const slots = quickbar ? quickbarSlots(quickbarActions(loadout, activeAvatar, effects), talkIds, tokens, label, activeAvatar, active)
+    : skillSlots(loadout.skills, label, boundEffects);
   list.style.setProperty("--slot-count", slots.length);
   list.setAttribute("aria-label", quickbar ? "Quickbar slots" : "Skill hotbar");
-  list.replaceChildren(...slots.map(({ key, name, icon, image, unavailable }) => {
+  list.replaceChildren(...slots.map(({ key, name, icon, image, unavailable, activeEffect }) => {
     const slot = document.createElement("li");
     slot.className = "slot" + (!name ? " empty" : unavailable ? " unavailable" : "");
-    slot.setAttribute("aria-label", name ? (key ? key + " " : "") + name + (unavailable ? ", unavailable" : "")
+    if (activeEffect) slot.dataset.activeEffect = activeEffect;
+    slot.setAttribute("aria-label", name ? (key ? key + " " : "") + name + (activeEffect ? ", active " + activeEffect : "") +
+      (unavailable ? ", unavailable" : "")
       : key ? key + " empty" : "empty");
     if (key) {
       const label = document.createElement("kbd");
@@ -114,6 +121,7 @@ OBR.onReady(() => {
   let loadout = { skills: [] };
   let effects = conditionCatalog();
   let role;
+  let permissions = [];
   let tokens = new Map();
   let expected;
   let avatarId;
@@ -125,7 +133,7 @@ OBR.onReady(() => {
   let resizing = Promise.resolve();
   let closed = false;
   const redraw = () => {
-    const length = render(loadout, role, tokens, tokens.get(avatarId), effects);
+    const length = render(loadout, role, tokens, tokens.get(avatarId), effects, permissions);
     resizing = resizing.then(async () => {
       if (closed || initialLoadout || appliedLength === length) return;
       await sendHotbarCommand(OBR, "resize", { left, compact, slots: length });
@@ -147,7 +155,7 @@ OBR.onReady(() => {
       redraw();
       return;
     }
-    const [metadata, permissions, authority, items] = await Promise.all([
+    const [metadata, nextPermissions, authority, items] = await Promise.all([
       OBR.player.getMetadata(), OBR.room.getPermissions(), gameplayConnections(OBR),
       OBR.scene.items.getItems(isPublicToken),
     ]);
@@ -155,6 +163,7 @@ OBR.onReady(() => {
     const { self } = authority;
     const gm = skillExecutor(authority, self, "list");
     role = self.role;
+    permissions = nextPermissions;
     activeGM = gm?.connectionId;
     tokens = new Map(items.map((token) => [token.id, token]));
     const candidate = tokens.get(metadata[AVATAR]?.tokenId ?? savedAvatar());
@@ -198,6 +207,7 @@ OBR.onReady(() => {
   let gameplayRevision;
   function readRoom(metadata) {
     effects = conditionCatalog(metadata);
+    syncConditionActions(OBR, effects);
     redraw();
     const state = metadata[GAMEPLAY];
     const revision = state?.revision + "/" + metadata["chat.overhead.hosting.v1"]?.term;
@@ -215,8 +225,8 @@ OBR.onReady(() => {
     tokens = next;
     if (before?.locked !== after?.locked || Boolean(before) !== Boolean(after)) reload();
     else if (JSON.stringify(tokenProfile(before).grants) !== JSON.stringify(tokenProfile(after).grants)) reload();
-    else if (JSON.stringify([tokenProfile(before).quickbar, quickbarActions(loadout, before, effects)]) !==
-        JSON.stringify([tokenProfile(after).quickbar, quickbarActions(loadout, after, effects)])) redraw();
+    else if (JSON.stringify([tokenProfile(before).quickbar, quickbarActions(loadout, before, effects), [...activeHotbarEffects(before)]]) !==
+        JSON.stringify([tokenProfile(after).quickbar, quickbarActions(loadout, after, effects), [...activeHotbarEffects(after)]])) redraw();
     else if (role === "GM" && hotbarMode(OBR) === "quickbar" && savedAvatarMode() === "talk" &&
       savedAvatarSlots().some((id) => previous.get(id)?.name !== next.get(id)?.name ||
         previous.get(id)?.image?.url !== next.get(id)?.image?.url)) redraw();

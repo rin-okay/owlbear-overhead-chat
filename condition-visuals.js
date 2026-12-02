@@ -43,7 +43,7 @@ export function setupConditionVisuals(obr, buildImage) {
             const art = appearance(effect.definition.marker);
             if (!art) continue;
             if (effect.visualAt > now) { next = Math.min(next, effect.visualAt); continue; }
-            visuals.set(effect.instance, { art, token, marker: effect.definition.marker });
+            visuals.set(effect.instance, { art, token });
           }
         }
         clearTimeout(timer);
@@ -53,24 +53,21 @@ export function setupConditionVisuals(obr, buildImage) {
           const marker = item.metadata[CONDITION_ANIMATION];
           if (!marker) continue;
           const visual = visuals.get(marker);
-          if (visual?.token.id === item.attachedTo && item.visible === (visual.token.visible !== false)) visuals.delete(marker);
+          if (visual?.token.id === item.attachedTo && item.visible === (visual.token.visible !== false) &&
+              item.grid?.dpi === visual.art.size && item.scale?.x === 1 && item.scale?.y === 1 &&
+              item.disableAttachmentBehavior?.includes("SCALE")) visuals.delete(marker);
           else remove.push(item.id);
         }
         if (!visuals.size && !remove.length) continue;
-        const dpi = await obr.scene.grid.getDpi();
-        if (version !== scene) continue;
-        if (!Number.isFinite(dpi) || dpi <= 0) continue;
-        const add = (await Promise.all([...visuals].map(async ([id, { art, token, marker }]) => {
+        const add = (await Promise.all([...visuals].map(async ([id, { art, token }]) => {
           const bounds = await obr.scene.items.getItemBounds([token.id]).catch(() => null);
           if (![bounds?.center?.x, bounds?.center?.y].every(Number.isFinite)) return;
-          const width = Math.max(bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y);
-          const scale = (Number.isFinite(width) && width > 0 ? width / dpi : 1) * (marker === "bless" ? 0.5 : 1);
           const built = buildImage({ url: ASSETS + art.path, mime: "video/webm", width: art.size, height: art.size },
-            { dpi: 200, offset: { x: art.size / 2, y: art.size / 2 } })
-            .position(bounds.center).scale({ x: scale, y: scale }).layer("ATTACHMENT")
+            { dpi: art.size, offset: { x: art.size / 2, y: art.size / 2 } })
+            .position(bounds.center).scale({ x: 1, y: 1 }).layer("ATTACHMENT")
             .attachedTo(token.id).locked(true).disableHit(true).visible(token.visible !== false)
             .metadata({ [CONDITION_ANIMATION]: id }).build();
-          built.disableAttachmentBehavior = ["COPY", "ROTATION"];
+          built.disableAttachmentBehavior = ["COPY", "ROTATION", "SCALE"];
           return built;
         }))).filter(Boolean);
         if (version !== scene) continue;

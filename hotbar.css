@@ -33,6 +33,22 @@ body { margin: 0; pointer-events: none; }
   border-color: #59493c;
   color: #baaa98;
 }
+.slot[data-active-effect] {
+  --effect-border: #8bf3ad;
+  --effect-glow: #54ca7d;
+  border-color: var(--effect-border);
+  box-shadow: inset 0 0 0 1px var(--effect-border), 0 0 4px var(--effect-glow);
+}
+.slot[data-active-effect="debuff"] {
+  --effect-border: #ffce81;
+  --effect-glow: #e9983e;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .slot[data-active-effect] { animation: active-effect-glow 1.6s ease-in-out infinite alternate; }
+}
+@keyframes active-effect-glow {
+  to { box-shadow: inset 0 0 0 1px var(--effect-border), 0 0 8px var(--effect-glow); }
+}
 kbd {
   position: absolute;
   z-index: 1;

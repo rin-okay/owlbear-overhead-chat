@@ -1,8 +1,9 @@
+import { activeHotbarEffects, boundEffectSlots } from "../hotbar-effects.js";
 import { combatDamage, damageFromRoll, damageNotation, formatCombatDamage } from "../combat-log.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  activeConditions, activateCondition, applyConditionDamage, applySpellCondition, conditionAdjustment, conditionCatalog,
+  activeConditions, activateCondition, applyConditionDamage, applySpellCondition, conditionAdjustment, conditionCatalog, CONDITION_ANIMATION,
   conditionGrants, d20Notation, decrementCondition, grantCondition, linkedSpellCondition, resolveHitDamageConditions,
   normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition, toggleGrantedCondition, TOKEN_CONDITIONS,
 } from "../conditions.js";
@@ -34,8 +35,12 @@ test("token owners activate grants and expire the effect at zero; other players 
   await grantCondition(obr, token.id, "sneak-attack", { duration: 2, damage: { dice: parseConditionDice("4d6") } });
   assert.equal(conditionGrants(token, conditionCatalog(metadata))[0].definition.damage.dice[0].count, 4);
   assert.equal(base.damage.dice[0].count, 2);
+  const label = id => id === "effect-sneak-attack" ? "X" : "";
+  const slots = () => boundEffectSlots(token, conditionCatalog(metadata), label, activeHotbarEffects(token));
+  assert.equal(slots()[0].activeEffect, undefined);
   player();
   await activateCondition(obr, token.id, "sneak-attack");
+  assert.equal(slots()[0].activeEffect, "buff");
   const [effect] = activeConditions(token);
   assert.equal(effect.remaining, 2);
   player("guest");
@@ -43,8 +48,11 @@ test("token owners activate grants and expire the effect at zero; other players 
   player();
   await decrementCondition(obr, token.id, effect.instance);
   assert.equal(activeConditions(token)[0].remaining, 1);
+  assert.equal(slots()[0].activeEffect, "buff");
   await decrementCondition(obr, token.id, effect.instance);
   assert.deepEqual(activeConditions(token), []);
+  assert.equal(slots()[0].activeEffect, undefined);
+  assert.equal(activeHotbarEffects().size, 0);
 });
 
 test("Bless is a linked effect, and later edits leave active rolls and durations intact", async () => {
@@ -131,17 +139,16 @@ test("the local marker is created once and removed when the effect reaches zero"
   let onChange;
   const markers = [];
   obr.scene.onReadyChange = () => {};
-  obr.scene.grid = { getDpi: async () => 150 };
   obr.scene.items.onChange = handler => { onChange = handler; };
   obr.scene.items.getItems = async filter => [token].filter(filter);
-  obr.scene.items.getItemBounds = async () => ({ center: { x: 20, y: 30 }, min: { x: 0, y: 0 }, max: { x: 30, y: 40 } });
+  obr.scene.items.getItemBounds = async () => ({ center: { x: 20, y: 30 }, min: { x: -130, y: -120 }, max: { x: 170, y: 180 } });
   obr.scene.local = {
     getItems: async filter => markers.filter(filter),
     addItems: async items => markers.push(...items),
     deleteItems: async ids => { markers.splice(0, markers.length, ...markers.filter(item => !ids.includes(item.id))); },
   };
-  function chainImage(image) {
-    const item = { id: crypto.randomUUID(), image };
+  function chainImage(image, grid) {
+    const item = { id: crypto.randomUUID(), image, grid };
     const chain = { build: () => item };
     for (const key of ["position", "scale", "layer", "attachedTo", "locked", "disableHit", "visible", "metadata"]) {
       chain[key] = value => { item[key] = value; return chain; };
@@ -152,11 +159,18 @@ test("the local marker is created once and removed when the effect reaches zero"
   setupConditionVisuals(obr, chainImage);
   await grantCondition(obr, token.id, "rage", { duration: 1 });
   await activateCondition(obr, token.id, "rage");
+  const [rage] = activeConditions(token);
+  markers.push({ id: "old", attachedTo: token.id, visible: true, grid: { dpi: 200 }, scale: { x: 2, y: 2 },
+    metadata: { [CONDITION_ANIMATION]: rage.instance } });
   onChange([token]);
   await settled();
   assert.equal(markers.length, 1);
   assert.match(markers[0].image.url, /Red_600x600\.webm$/);
   assert.equal(markers[0].attachedTo, token.id);
+  assert.notEqual(markers[0].id, "old");
+  assert.equal(markers[0].grid.dpi, markers[0].image.width);
+  assert.deepEqual(markers[0].scale, { x: 1, y: 1 });
+  assert.ok(markers[0].disableAttachmentBehavior.includes("SCALE"));
   await decrementCondition(obr, token.id, activeConditions(token)[0].instance);
   onChange([token]);
   await settled();
