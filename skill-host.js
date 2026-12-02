@@ -13,7 +13,7 @@ import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
 } from "./projectile-collision.js?v=2.10.2";
 import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=3.6.4";
-import { attackDamageFormula, weaponDefinition } from "./melee-damage.js?v=3.6.0";
+import { attackDamageFormula, weaponDefinition } from "./melee-damage.js?v=3.6.10";
 import { CUSTOM_ID, rollAttackDamage } from "./combat-catalog.js?v=3.6.0";
 import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=3.6.8";
 import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=3.6.0";
@@ -546,6 +546,12 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
             const impact = projectileImpact(source, end, targets, token.id, dpi);
             hitTokenIds = impact.hitTokenIds;
             doorId = impact.doorId;
+            if (instruction.id === "generic.creature.bite") {
+              // The bite clip is centered on the target square. Collision starts at the caster.
+              instruction.effectProperties.source = {
+                x: source.x + dpi * Math.cos(angle), y: source.y + dpi * Math.sin(angle),
+              };
+            }
           }
         }
         hitTokens = items.filter((item) => hitTokenIds.includes(item.id) && isProjectileToken(item));

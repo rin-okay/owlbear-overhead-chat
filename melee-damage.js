@@ -13,6 +13,7 @@ const longsword = { count: 1, sides: 8, type: slashing };
 // Versatile weapons use their one-handed dice. Embers-only skins use the closest profile.
 export const MELEE_WEAPON_DAMAGE = {
   generic_slash: improvisedSlash,
+  bite: { count: 1, sides: 4, type: piercing },
   club: { count: 1, sides: 4, type: bludgeoning },
   dagger: { count: 1, sides: 4, type: piercing, finesse: true },
   falchion: longsword,

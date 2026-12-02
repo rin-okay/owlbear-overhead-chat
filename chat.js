@@ -6,7 +6,7 @@ import { setupConditionControls } from "./condition-panel.js?v=3.6.4";
 import { callHost } from "./hosting-rpc.js?v=3.6.0";
 import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.6.0";
 import { preferenceKeys } from "./player-profiles.js?v=3.6.6";
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.6.8";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.6.10";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, SPEECH,

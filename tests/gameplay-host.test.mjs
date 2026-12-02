@@ -6,7 +6,7 @@ import { setupSkillHost } from "../skill-host.js";
 import { TOKEN_PROFILE } from "../token-profile.js?v=3.2.15";
 import { TOKEN_STATS } from "../stats.js?v=3.6.0";
 import { HOSTING } from "../hosting-state.js?v=3.5.0";
-import { SKILL_REQUEST, SKILL_RESULT } from "../skills.js?v=3.6.0";
+import { EMBERS_EFFECTS, SKILL_REQUEST, SKILL_RESULT } from "../skills.js?v=3.6.0";
 
 const revision = "01234567-89ab-4cde-8fab-0123456789ab";
 const combat = { enabled: true, friendlyFire: "disabled", catalog: {}, spellSounds: {} };
@@ -39,7 +39,7 @@ function harness(self, share) {
       async updateItems(ids, update) { update(items.filter(item => ids.includes(item.id))); } } },
     broadcast: { onMessage(type, handler) { handlers.set(type, handler); }, async sendMessage(type, data) { sends.push({ type, data }); } },
   };
-  return { obr, sends, handlers, token };
+  return { obr, sends, handlers, token, other };
 }
 
 async function shareFixture() {
@@ -92,4 +92,26 @@ test("the elected player serves loadout and the token owner casts Magic Missile 
   assert.equal(flight.data.gameplayRevision, revision);
   await caster.handlers.get(SKILL_REQUEST)({ connectionId: "b", data: cast });
   assert.equal(records.length, 1);
+});
+
+test("Bite centers its effect one square ahead while checking melee hits from the caster", async () => {
+  const share = await shareFixture();
+  const caster = harness(share.party[1], share);
+  const records = [];
+  setupSkillHost(caster.obr, undefined, entry => records.push(entry));
+  caster.token.metadata[TOKEN_PROFILE].grants.weapons = ["bite"];
+  caster.token.scale = { x: -1, y: 1 };
+  caster.other.position = { x: 0, y: 100 };
+  await caster.handlers.get(SKILL_REQUEST)({ connectionId: "b", data: {
+    requestId: crypto.randomUUID(), type: "cast", skill: "spear", weapon: "bite",
+    facing: 90, tokenId: "caster", executor: "b", gameplayRevision: revision,
+  } });
+  const cast = caster.sends.find(entry => entry.type === EMBERS_EFFECTS);
+  const [effect, hitCue] = cast.data.instructions;
+  assert.equal(effect.id, "generic.creature.bite");
+  assert.ok(Math.abs(effect.effectProperties.source.x) < 0.0001);
+  assert.equal(effect.effectProperties.source.y, 100);
+  assert.equal(hitCue.delay, 464);
+  assert.equal(records[0].action, "bite");
+  assert.deepEqual(records[0].hits.map(token => token.id), ["protected"]);
 });

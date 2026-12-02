@@ -10,10 +10,10 @@ export const DEFAULT_WEAPON = "generic_slash";
 export const TEAMS = ["red", "blue", "green", "mob 1", "mob 2", "mob 3"];
 export const FRIENDLY_FIRE_MODES = ["enabled", "disabled", "aoe"];
 
-// These IDs match Embers' Melee Weapon Attack variants.
+// Stock melee choices, including Embers' creature Bite effect.
 export const WEAPONS = {
   generic_slash: "generic slash",
-  club: "club", dagger: "dagger", falchion: "falchion", generic_whirlwind: "generic whirlwind",
+  bite: "bite", club: "club", dagger: "dagger", falchion: "falchion", generic_whirlwind: "generic whirlwind",
   glaive: "glaive", great_axe: "greataxe", great_club: "greatclub", great_sword: "greatsword",
   halberd: "halberd", hammer: "hammer", hand_axe: "handaxe", laser_sword: "laser sword",
   mace: "mace", maul: "maul", quarterstaff: "quarterstaff", rapier: "rapier",
@@ -53,9 +53,10 @@ export const RANGED_WEAPONS = {
   "throw.flask": "thrown flask",
 };
 
-// Embers effect_record.json, generic.weapon_attacks.melee.single.
-// Melee uses the first clip of each weapon at the 600px resolution.
+// Durations from the Embers effect catalog.
+// Standard melee uses the first 600px clip. Bite has the same duration at both sizes.
 export const MELEE_DURATION_MS = {
+  bite: 1030,
   club: 2200,
   dagger: 1600,
   falchion: 2200,
@@ -320,7 +321,9 @@ export function skillEffect(skillId, token, center, dpi, facing, weapon = DEFAUL
   if (!skill || !FACINGS.some(([angle]) => angle === facing) ||
       ![center?.x, center?.y, token.rotation, dpi].every(Number.isFinite) || dpi <= 0) return;
   let effect = skill.effect;
-  if (skill.meleeReach && Object.hasOwn(WEAPONS, weapon)) effect = "generic.weapon_attacks.melee.single." + weapon;
+  if (skill.meleeReach && Object.hasOwn(WEAPONS, weapon)) {
+    effect = weapon === "bite" ? "generic.creature.bite" : "generic.weapon_attacks.melee.single." + weapon;
+  }
   if ((skillId === "ranged" || skill.uses === "ranged-weapon") && Object.hasOwn(RANGED_WEAPONS, weapon)) effect = "generic.weapon_attacks.ranged." + weapon;
   if (!effect && !skill.custom) return;
   if (skillId === "heart") {
