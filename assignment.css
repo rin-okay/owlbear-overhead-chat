@@ -189,10 +189,10 @@ nav { flex-wrap: wrap; }
 .active-effects [data-effect-controls]:not([hidden]) { display: flex; flex-wrap: wrap; align-items: stretch; gap: .5rem; }
 .active-effects [data-effect-controls] > :is(select, button) { box-sizing: border-box; block-size: 32px; min-block-size: 32px; padding-block: 0; }
 
-.condition-effects > legend, #effect-save-options > legend { font-weight: 650; margin-bottom: .4rem; }
+.condition-effects > legend, .condition-save-options > legend { font-weight: 650; margin-bottom: .4rem; }
 .condition-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr)); gap: .45rem .8rem; }
-#effect-save-options > .check { margin-top: .7rem; }
-#effect-save-options:not([hidden]) { margin-block: .65rem; }
+.condition-save-options > .check { margin-top: .7rem; }
+.condition-save-options:not([hidden]) { margin-block: .65rem; }
 .condition-damage-trigger { grid-column: 1 / -1; display: flex; align-items: end; flex-wrap: wrap; gap: .6rem 1rem; }
 .condition-damage-trigger .check { display: flex; padding-block: .45rem; }
 #effect-definition .form-actions { margin-top: .75rem; }

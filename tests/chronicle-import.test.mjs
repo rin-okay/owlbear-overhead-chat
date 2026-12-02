@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyChronicle, chronicleDefinitionId, readChronicle, suggestChronicleMapping } from "../chronicle-import.js";
+import { applyChronicle, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "../chronicle-import.js";
 import { importToken, tokenSnapshot } from "../assignment-backup.js";
 import { catalogEntries, updateGrant } from "../gm-combat.js";
 import { spellParameter } from "../skills.js";
 import { TOKEN_STATS } from "../stats.js";
 import { TOKEN_PROFILE, tokenGrants } from "../token-profile.js";
+
+import { suggestedEffectDraft } from "../chronicle-effects.js";
+import { applyConditionImport, conditionCatalog, conditionGrants, TOKEN_CONDITIONS, writeConditionImport } from "../conditions.js";
 
 const sheet = readChronicle(JSON.stringify({
   System: "DND5E", 2: "7", 3: "15", 9: "16", 10: "14",
@@ -20,7 +23,7 @@ const token = { name: "Test", id: "character", metadata: { [TOKEN_STATS]: { scor
 test("Chronicle suggests a matching attack, skips incomplete damage types and parses the sheet stats", () => {
   assert.deepEqual(sheet.scores, { str: 16, dex: 14 });
   assert.deepEqual(sheet.details, { level: 7, ac: 15, proficiency: 3 });
-  assert.deepEqual(sheet.actions.map((action) => suggestChronicleMapping(action, catalogEntries({}))), ["weapon:great_axe", "skip", "skip"]);
+  assert.deepEqual(sheet.actions.map((action) => suggestChronicleMapping(action, catalogEntries({}))), ["weapon:great_axe", "skip", "buff"]);
   assert.equal(sheet.actions[0].damageBonus, 4);
   assert.equal(sheet.actions[1].kind, "ranged-weapon");
   assert.throws(() => readChronicle('{"System":"OTHER","Action":[]}'), /D&D 5e/);
@@ -60,4 +63,53 @@ test("a token-specific spell damage override survives backup, import and radius 
   assert.deepEqual(restored.spellParametersByToken.restored.fireball, { parameter: 5, damage, hitBonus: 0 });
   updateGrant(config, token.id, fireball, false);
   assert.equal(spellParameter(config, token.id, fireball.id, "damage"), undefined);
+});
+
+test("Chronicle suggests effect creation and grants it alongside existing effects", async () => {
+  const imported = readChronicle(JSON.stringify({ System: "DND5E", Action: [
+    { Name: "Infused Weapon", A8: "Self", O5: "1d6", O6: "fire" },
+    { Name: "Change Weapon Infusion", A8: "Self" },
+    { Name: "Rage", A8: "Self" },
+    { Name: "Rage Damage", A8: "Self", O5: "0d6+2" },
+    { Name: "Slow Reflexes", O1: "The target subtracts 1d4 from Dexterity saving throws for 3 rounds." },
+    { Name: "Bless", A8: "Self" },
+  ] }));
+  const [infusion, change, rage, rageDamage, slow, bless] = imported.actions;
+  const entries = [...catalogEntries({}), { id: "rage", name: "Rage", kind: "buff" }];
+  assert.deepEqual(imported.actions.map(action => suggestChronicleMapping(action, entries)),
+    ["buff", "skip", "buff:rage", "skip", "debuff", "spell:bless"]);
+  assert.equal(rageDamage.includedWith, "Rage");
+  assert.equal(rage.effect.damage.flat, 2);
+  assert.equal(infusion.effect.damage.type, "fire");
+  assert.equal(slow.effect.saves.dex.dice[0].factor, -1);
+  assert.equal(slow.effect.duration, 3);
+  assert.equal(change.effect, undefined);
+  assert.equal(bless.effect.kind, "buff");
+
+  const active = [{ instance: "untouched" }];
+  const item = { ...token, metadata: { [TOKEN_CONDITIONS]: { grants: { bless: {} }, active } } };
+  const rows = [
+    { action: infusion, id: await chronicleDefinitionId(item.id, infusion.id), mapping: "buff", definition: suggestedEffectDraft(infusion, "buff") },
+    { action: rage, mapping: "buff:rage", effectOverride: true },
+    { action: slow, id: await chronicleDefinitionId(item.id, slow.id), mapping: "debuff", definition: suggestedEffectDraft(slow, "debuff") },
+  ];
+  const plan = planChronicleEffects({}, item, rows);
+  const importedCatalog = conditionCatalog(plan.definitions);
+  assert.equal(Object.keys(plan.definitions).length, 2);
+  assert.throws(() => planChronicleEffects({}, item, [rows[1], rows[1]]), /different effect/);
+  let metadata = {};
+  const obr = { player: { getRole: async () => "GM" }, room: {
+    getMetadata: async () => metadata,
+    setMetadata: async patch => { metadata = { ...metadata, ...patch }; },
+  } };
+  const rollback = await writeConditionImport(obr, plan, () => true);
+  assert.deepEqual(metadata, plan.definitions);
+  await rollback();
+  assert.ok(Object.values(metadata).every(value => value === undefined));
+  applyConditionImport(item, plan);
+  assert.throws(() => applyConditionImport(item, plan), /grants changed/);
+  assert.equal(item.metadata[TOKEN_CONDITIONS].active, active);
+  const grants = conditionGrants(item, importedCatalog).map(({ definition }) => definition);
+  assert.deepEqual(grants.map(definition => definition.name), ["Bless", "Infused Weapon", "Rage", "Slow Reflexes"]);
+  assert.equal(grants[1].damage.type, "fire");
 });

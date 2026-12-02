@@ -1,3 +1,4 @@
+import { DAMAGE_TYPES, diceGroups } from "./combat-catalog.js?v=3.6.0";
 import { canSpeak } from "./rules.js";
 import { ABILITIES } from "./stats.js?v=3.6.0";
 
@@ -63,12 +64,13 @@ export function normalizeCondition(value) {
       !(value.marker === "" || value.marker === "bless" || Object.hasOwn(CONDITION_MARKERS, value.marker))) {
     throw Error("Enter a name, effect type, and duration from 1 to 999.");
   }
-  const { scope = "any", consume = false, ...damage } = value.damage ?? {};
+  const { scope = "any", consume = false, type = "", ...damage } = value.damage ?? {};
   if (!Object.hasOwn(CONDITION_SCOPES, scope) || typeof consume !== "boolean") throw Error("Choose a valid damage trigger.");
+  if (type !== "" && !DAMAGE_TYPES.includes(type)) throw Error("Choose a valid damage type.");
   const saves = Object.fromEntries(["all", ...abilityKeys].flatMap(ability =>
     value.saves?.[ability] ? [[ability, adjustment(value.saves[ability])]] : []));
   return { name, kind: value.kind, duration: value.duration, marker: value.marker,
-    attack: adjustment(value.attack), damage: { ...adjustment(damage), scope, consume }, saves };
+    attack: adjustment(value.attack), damage: { ...adjustment(damage), scope, consume, ...(type ? { type } : {}) }, saves };
 }
 
 export function conditionCatalog(metadata) {
@@ -118,6 +120,65 @@ export async function saveCondition(obr, id, value, { current = () => true } = {
 
 function readGrants(token) {
   return (token?.metadata?.[TOKEN_CONDITIONS]?.grants ?? {});
+}
+
+export function planConditionImport(metadata, token, entries) {
+  const catalog = conditionCatalog(metadata);
+  const beforeGrants = readGrants(token);
+  const grants = { ...beforeGrants };
+  const definitions = {};
+  const previous = {};
+  const used = new Set();
+  for (const { id, kind, definition, settings, name } of entries) {
+    try {
+      if (!textId.test(id) || used.has(id)) throw Error("Choose a different effect for this row.");
+      const effect = definition ?? catalog[id];
+      if (effect?.kind !== kind) throw Error("The mapped effect is unavailable.");
+      if (definition) {
+        if (!id.startsWith("condition-")) throw Error("Invalid custom effect ID.");
+        const key = CONDITION_KEY + id;
+        previous[key] = metadata[key];
+        definitions[key] = normalizeCondition(definition);
+      }
+      const options = { ...grants[id], ...settings };
+      if (settings?.damage) options.damage = { ...effect.damage, ...grants[id]?.damage, ...settings.damage };
+      normalizeCondition({ ...effect, ...options });
+      grants[id] = options;
+      used.add(id);
+    } catch (error) {
+      throw Error(name + ": " + error.message);
+    }
+  }
+  if (Object.keys(grants).length > maxGranted) throw Error("This token has too many effect grants.");
+  return { beforeGrants, grants, definitions, previous };
+}
+
+export function applyConditionImport(token, { beforeGrants, grants }) {
+  if (JSON.stringify(readGrants(token)) !== JSON.stringify(beforeGrants)) {
+    throw Error("The token’s effect grants changed. Review its assignments and try again.");
+  }
+  replaceState(token, { grants });
+}
+
+export async function writeConditionImport(obr, { definitions, previous }, current) {
+  const keys = Object.keys(definitions);
+  if (!keys.length) return;
+  if (await obr.player.getRole() !== "GM" || !current()) throw Error("GM access is required.");
+  const metadata = await obr.room.getMetadata();
+  if (keys.some(key => JSON.stringify(metadata[key]) !== JSON.stringify(previous[key])) || !current()) {
+    throw Error("The room’s effects changed. Review the assignments and try again.");
+  }
+  if (Object.keys({ ...metadata, ...definitions }).filter(key => key.startsWith(CONDITION_KEY)).length > 100) {
+    throw Error("This import would exceed the room’s limit of 100 custom or edited effects.");
+  }
+  await obr.room.setMetadata(definitions);
+  return async () => {
+    if (!current()) return;
+    const latest = await obr.room.getMetadata();
+    if (!current()) return;
+    const owned = keys.filter(key => JSON.stringify(latest[key]) === JSON.stringify(definitions[key]));
+    if (owned.length) await obr.room.setMetadata(Object.fromEntries(owned.map(key => [key, previous[key]])));
+  };
 }
 
 export function conditionGrants(token, catalog) {
@@ -274,12 +335,15 @@ export function conditionAdjustment(token, type, context, choice = "normal", exc
     if (type === "damage" && !matchesScope(effect.scope, context)) return [];
     return [{ ...effect, instance }];
   });
+  const typed = type === "damage" ? effects.filter(effect => effect.type && (effect.flat || effect.dice.length)) : [];
+  const base = typed.length ? effects.filter(effect => !effect.type) : effects;
   const mode = new Set([choice, ...effects.map(effect => effect.mode)]);
   const advantage = mode.has("advantage");
   const disadvantage = mode.has("disadvantage");
-  return { flat: effects.reduce((sum, effect) => sum + effect.flat, 0),
+  return { flat: base.reduce((sum, effect) => sum + effect.flat, 0),
     mode: advantage === disadvantage ? "normal" : advantage ? "advantage" : "disadvantage",
-    dice: combineDice(effects.flatMap(effect => effect.dice)),
+    dice: combineDice(base.flatMap(effect => effect.dice)),
+    ...(typed.length ? { typed } : {}),
     consumed: effects.filter(effect => effect.consume).map(effect => effect.instance) };
 }
 
@@ -294,10 +358,19 @@ export function d20Notation(base, { mode, flat, dice }) {
 }
 
 export function applyConditionDamage(formula, effect) {
-  if (!formula || (!effect.flat && !effect.dice.length)) return formula;
-  const groups = formula.groups ?? [{ count: formula.count, sides: formula.sides }];
-  return { ...formula, groups: combineDice([...groups.map(group => ({ ...group, factor: group.factor ?? 1 })), ...effect.dice]),
-    modifier: (formula.modifier ?? 0) + effect.flat };
+  if (!formula || (!effect.flat && !effect.dice.length && !effect.typed?.length)) return formula;
+  const components = new Map([[formula.type, {
+    type: formula.type, groups: diceGroups(formula).map(group => ({ ...group, factor: group.factor ?? 1 })),
+    modifier: formula.modifier ?? 0,
+  }]]);
+  for (const { type = formula.type, flat, dice } of [effect, ...effect.typed ?? []]) {
+    const component = components.get(type) ?? { type, groups: [], modifier: 0 };
+    component.groups = combineDice([...component.groups, ...dice]);
+    component.modifier += flat;
+    components.set(type, component);
+  }
+  const [base, ...bonus] = components.values();
+  return bonus.length ? { ...base, bonus } : { ...formula, ...base };
 }
 
 export async function resolveHitDamageConditions(obr, tokenId, context, current) {

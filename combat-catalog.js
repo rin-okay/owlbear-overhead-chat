@@ -41,8 +41,30 @@ export function customSkill(definition) {
   };
 }
 
-export function diceGroups({ count, sides, groups }) {
-  return groups ?? [{ count, sides }];
+export function diceGroups({ count, sides, groups, bonus = [] }) {
+  return [...groups ?? [{ count, sides }], ...bonus.flatMap(diceGroups)];
+}
+
+export function damageModifier({ modifier = 0, bonus = [] }) {
+  return modifier + bonus.reduce((sum, component) => sum + component.modifier, 0);
+}
+
+export function damageFromDice(formula, dice) {
+  const { type, sides, modifier = 0, bonus } = formula;
+  const groups = diceGroups(formula);
+  const sum = dice.reduce((total, value) => total + value, 0);
+  const result = { amount: Math.max(0, sum + modifier), type, dice, modifier,
+    ...(formula.groups ? { groups } : { sides }) };
+  if (!bonus?.length) return result;
+  let offset = 0;
+  const components = [{ ...formula, bonus: undefined }, ...bonus].map(component => {
+    const count = diceGroups(component).reduce((total, group) => total + group.count, 0);
+    const rolled = damageFromDice(component, dice.slice(offset, offset + count));
+    offset += count;
+    return rolled;
+  });
+  return { ...result, modifier: damageModifier(formula), components,
+    amount: components.reduce((total, component) => total + component.amount, 0) };
 }
 
 export function combineDamage(base, dice) {
@@ -57,10 +79,6 @@ export function rollAttackDamage(formula, random = Math.random) {
   const dice = groups.flatMap(({ count, sides, factor = 1 }) =>
     Array.from({ length: count }, () => factor * (1 + Math.floor(random() * sides))));
   const sum = dice.reduce((total, value) => total + value, 0);
-  const modifier = formula.modifier ?? 0;
-  return {
-    amount: Math.max(0, sum + modifier), type: formula.type,
-    maxRoll: sum === groups.reduce((total, { count, sides, factor = 1 }) => total + count * (factor < 0 ? -1 : sides), 0),
-    dice, modifier, ...(formula.groups ? { groups } : { sides: formula.sides }),
-  };
+  return { ...damageFromDice(formula, dice),
+    maxRoll: sum === groups.reduce((total, { count, sides, factor = 1 }) => total + count * (factor < 0 ? -1 : sides), 0) };
 }

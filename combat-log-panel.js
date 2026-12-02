@@ -2,7 +2,7 @@ import { ABILITIES } from "./stats.js?v=3.6.0";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.6.4";
 import OBR from "./obr.js";
-import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.6";
+import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.11";
 import { appliedCombatDamage, applyForgeDamage, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=2.9.7";
 
 const combatWindow = document.querySelector("#combat-window");
@@ -222,7 +222,8 @@ function damageLine(entry) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "damage-roll";
-  button.textContent = "(" + damageNotation(entry.damageFormula, true) + " " + entry.damageFormula.type + ")";
+  const { bonus = [], ...base } = entry.damageFormula;
+  button.textContent = "(" + [base, ...bonus].map(formula => damageNotation(formula, true) + " " + formula.type).join(" · ") + ")";
   button.setAttribute("aria-label", "roll " + button.textContent);
   button.addEventListener("click", async () => {
     if (!rollDamage || button.disabled) return;

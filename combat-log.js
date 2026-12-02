@@ -1,6 +1,6 @@
 import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=3.6.8";
 import { parseDice } from "./dice.js";
-import { CUSTOM_ID, diceGroups } from "./combat-catalog.js?v=3.6.0";
+import { CUSTOM_ID, damageFromDice, damageModifier, diceGroups } from "./combat-catalog.js?v=3.6.11";
 import { SKILLS } from "./skills.js?v=3.6.0";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
@@ -57,7 +57,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=3.6.6&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=3.6.11&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -72,7 +72,18 @@ export function combatDamage(rolls) {
   if (!rolls?.length) return;
   const first = rolls[0];
   if (first.blocked) return { amount: 0, type: first.type, blocked: true };
+  const components = new Map();
+  if (rolls.some(roll => roll.components)) {
+    for (const roll of rolls) {
+      for (const component of roll.components ?? [roll]) {
+        const group = components.get(component.type) ?? [];
+        group.push(component);
+        components.set(component.type, group);
+      }
+    }
+  }
   return {
+    ...(components.size ? { components: [...components.values()].map(combatDamage) } : {}),
     amount: rolls.reduce((sum, roll) => sum + roll.amount, 0),
     type: first.type,
     dice: rolls.flatMap((roll) => roll.dice ?? []),
@@ -85,6 +96,7 @@ export function combatDamage(rolls) {
 
 export function formatCombatDamage(damage) {
   if (damage.blocked) return "blocked by shield · 0 " + damage.type + " damage";
+  if (damage.components) return damage.components.map(formatCombatDamage).join(" · ");
   const signed = damage.modifier > 0 ? "+" + damage.modifier
     : damage.modifier < 0 ? String(damage.modifier) : "";
   const terms = damage.dice.map((value, index) => index ? (value < 0 ? " - " : " + ") + Math.abs(value) : value).join("") +
@@ -99,15 +111,16 @@ export function formatCombatDamage(damage) {
 export function damageNotation(formula, spaced = false) {
   const plus = spaced ? " + " : "+";
   const minus = spaced ? " - " : "-";
-  const { modifier } = formula;
-  return diceGroups(formula).map(({ count, sides, factor = 1 }, index) =>
-    (factor < 0 ? (index ? minus : "-") : index ? plus : "") + count + "d" + sides).join("") +
-    (modifier ? (modifier < 0 ? minus : plus) + Math.abs(modifier) : "");
+  const modifier = damageModifier(formula);
+  const dice = diceGroups(formula).map(({ count, sides, factor = 1 }, index) =>
+    (factor < 0 ? (index ? minus : "-") : index ? plus : "") + count + "d" + sides).join("");
+  if (!dice) return String(modifier);
+  return dice + (modifier ? (modifier < 0 ? minus : plus) + Math.abs(modifier) : "");
 }
 
-function damageFromRoll(formula, roll) {
+export function damageFromRoll(formula, roll) {
   if (roll?.notation !== damageNotation(formula) || !Array.isArray(roll.breakdown)) return;
-  const { sides, type, groups, modifier = 0 } = formula;
+  const modifier = damageModifier(formula);
   let count = 0;
   for (const group of diceGroups(formula)) {
     for (let i = 0; i < group.count; i++) {
@@ -119,7 +132,7 @@ function damageFromRoll(formula, roll) {
   if (roll.breakdown.length !== count + Number(modifier !== 0) ||
       (modifier !== 0 && roll.breakdown[count] !== modifier) ||
       dice.reduce((sum, die) => sum + die, modifier) !== roll.total) return;
-  return { amount: Math.max(0, roll.total), type, dice, sides, groups, modifier };
+  return damageFromDice(formula, dice);
 }
 
 export function validSavingThrowResult(expectedNotation, roll) {

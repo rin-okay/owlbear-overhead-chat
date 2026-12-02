@@ -1,6 +1,7 @@
+import { applyConditionImport, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=3.6.11";
 import { setupGameplayPanel } from "./gameplay-panel.js?v=3.6.8";
-import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=3.6.4";
-import { setupChronicleImport } from "./chronicle-panel.js?v=3.6.0";
+import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=3.6.11";
+import { setupChronicleImport } from "./chronicle-panel.js?v=3.6.11";
 import { gmScene } from "./gm-actions.js?v=3.6.0";
 import { setupHostingPanel } from "./hosting-panel.js?v=3.6.6";
 import { callHost } from "./hosting-rpc.js?v=3.6.0";
@@ -13,7 +14,7 @@ import { setupPlayerRoster } from "./profile-roster.js?v=3.6.6";
 import OBR from "./obr.js";
 import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.6.0";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.6.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.6.10";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.6.11";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.6.0";
 import { weaponDefinition } from "./melee-damage.js?v=3.6.10";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
@@ -632,26 +633,35 @@ function initialize(obr) {
       if (!current()) throw Error("The scene or your GM access changed.");
       const room = roomCombatSettings(readSkills(obr, "gm"));
       const next = withTokenGrants(room, item ? [item] : []);
-      const grant = change(next, id, item);
+      const changeResult = change(next, id, item);
+      const grant = changeResult instanceof Promise ? await changeResult : changeResult;
+      if (!current()) throw Error("The scene or your GM access changed.");
       if (item) {
         const grants = tokenGrants(next, id);
         const expected = tokenProfile(item);
-        const { stats, setup } = restoredToken?.() ?? {};
+        const { stats, setup, conditions } = restoredToken?.() ?? {};
         const patch = { grants, ...setup };
         const expectedStats = JSON.stringify(item.metadata[TOKEN_STATS]);
         const catalogChanged = next.catalog !== room.catalog;
         const global = catalogChanged ? { ...room, catalog: next.catalog } : room;
         if (catalogChanged) writeSkills(obr, "gm", global);
+        let rollbackEffects, conditionState;
         try {
+          if (conditions) rollbackEffects = await writeConditionImport(obr, conditions, () => allowed && version === scene);
           await updateTokenProfile(obr, id, { gm: true, current }, (profile, latest) => {
             if (Object.keys(patch).some((key) => JSON.stringify(profile[key]) !== JSON.stringify(expected[key])) ||
                 stats && JSON.stringify(latest.metadata[TOKEN_STATS]) !== expectedStats) {
               throw Error("The token changed. Review its current assignments and try again.");
             }
+            if (conditions) {
+              applyConditionImport(latest, conditions);
+              conditionState = latest.metadata[TOKEN_CONDITIONS];
+            }
             if (stats) latest.metadata[TOKEN_STATS] = stats;
             return { ...profile, ...patch };
           });
         } catch (error) {
+          if (rollbackEffects) await rollbackEffects().catch(console.error);
           if (catalogChanged && JSON.stringify(readSkills(obr, "gm")) === JSON.stringify(global)) {
             writeSkills(obr, "gm", room);
           }
@@ -661,6 +671,7 @@ function initialize(obr) {
         tokens.set(id, { ...latest, metadata: {
           ...latest.metadata, [TOKEN_PROFILE]: { ...tokenProfile(latest), ...patch },
           ...(stats ? { [TOKEN_STATS]: stats } : {}),
+          ...(conditionState ? { [TOKEN_CONDITIONS]: conditionState } : {}),
         } });
       } else {
         if (!current()) throw Error("The scene or your GM access changed.");
@@ -692,6 +703,7 @@ function initialize(obr) {
     selected: () => tokens.get(token.value),
     scene: () => scene,
     entries: () => catalogEntries(config),
+    roomMetadata: () => obr.room.getMetadata(),
     report: (message) => { feedback.textContent = message; },
     save,
   });

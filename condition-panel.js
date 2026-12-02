@@ -1,8 +1,9 @@
+import { DAMAGE_TYPES } from "./combat-catalog.js?v=3.6.11";
 import {
   activeConditions, activateCondition, linkedSpellCondition, CONDITION_MARKERS, CONDITION_MODES, CONDITION_SCOPES,
   conditionCatalog, conditionGrants, decrementCondition, formatConditionDice, grantCondition, mayControlConditions,
   normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition,
-} from "./conditions.js?v=3.6.4";
+} from "./conditions.js?v=3.6.11";
 import { SKILLS, SPELLS } from "./skills.js?v=3.6.0";
 import { ABILITIES } from "./stats.js?v=3.6.0";
 
@@ -151,22 +152,28 @@ function adjustmentFields(parent, title, hasMode = true) {
 
 const hasAdjustment = value => Boolean(value && (value.flat || value.dice.length || value.mode !== "normal"));
 
-export function setupEffectAdjustments(editor) {
-  const fields = editor.elements;
+function damageType(parent) {
+  return labeled(parent, "Damage type", select([["", "Match attack"], ...DAMAGE_TYPES.map(type => [type, capitalize(type)])]));
+}
+
+export function setupEffectAdjustments(editor, prefix = "effect") {
+  const field = name => editor.querySelector('[name="' + name + '"]');
   const props = editor.querySelector(".condition-adjustments");
-  const trigger = editor.querySelector("#effect-damage-trigger");
-  const enabled = Object.fromEntries(["attack", "damage", "saves"].map(kind => [kind, fields.namedItem("has-" + kind)]));
-  const scope = fields.namedItem("scope");
-  const consume = fields.namedItem("consume");
+  const trigger = editor.querySelector(".condition-damage-trigger");
+  const enabled = Object.fromEntries(["attack", "damage", "saves"].map(kind => [kind, field("has-" + kind)]));
+  const scope = field("scope");
+  const consume = field("consume");
   scope.append(...Object.entries(CONDITION_SCOPES).map(([id, name]) => new Option(name, id)));
   const attack = adjustmentFields(props, "Attack rolls");
-  attack.row.id = "effect-attack-options";
+  attack.row.id = prefix + "-attack-options";
   const damage = adjustmentFields(props, "Damage rolls", false);
-  damage.row.id = "effect-damage-options";
+  damage.row.id = prefix + "-damage-options";
+  const type = damageType(damage.row);
   damage.row.append(trigger);
 
   const saves = element("fieldset");
-  saves.id = "effect-save-options";
+  saves.id = prefix + "-save-options";
+  saves.className = "condition-save-options";
   saves.append(element("legend", "Saving throws"));
   const choices = element("div");
   choices.className = "condition-checks";
@@ -220,6 +227,7 @@ export function setupEffectAdjustments(editor) {
       attack.fill(def?.attack);
       damage.fill(def?.damage);
       scope.value = def?.damage.scope ?? "any";
+      type.value = def?.damage.type ?? "";
       consume.checked = def?.damage.consume ?? false;
       const existing = Object.entries(def?.saves ?? {}).filter(([, value]) => hasAdjustment(value));
       const byKey = new Map(existing);
@@ -244,7 +252,7 @@ export function setupEffectAdjustments(editor) {
       }
       return {
         attack: enabled.attack.checked ? attack.read() : undefined,
-        damage: enabled.damage.checked ? { ...damage.read(), scope: scope.value, consume: consume.checked } : undefined,
+        damage: enabled.damage.checked ? { ...damage.read(), scope: scope.value, type: type.value, consume: consume.checked } : undefined,
         saves: saveValues,
       };
     },
@@ -302,13 +310,15 @@ export function setupGMConditionPanel(obr, { onCreate, current, report }) {
     duration.value = def.duration;
     const dose = adjustmentFields(panel, "Damage", false);
     dose.fill(def.damage);
+    const type = damageType(dose.row);
+    type.value = def.damage.type ?? "";
     const apply = commitButton("Save grant");
     panel.append(apply, button("Cancel", () => face(undefined)));
     panel.onsubmit = event => {
       event.preventDefault();
       void change(async () => {
         const idAtStart = token.id;
-        await grantCondition(obr, idAtStart, id, { duration: duration.valueAsNumber, damage: dose.read() },
+        await grantCondition(obr, idAtStart, id, { duration: duration.valueAsNumber, damage: { ...dose.read(), type: type.value } },
           () => enabled && token?.id === idAtStart);
         face(undefined);
       });

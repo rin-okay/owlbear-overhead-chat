@@ -24,14 +24,22 @@ test("save checkboxes share one adjustment and keep individual options available
   const props = field("div");
   const trigger = field("div");
   const editor = {
-    elements: { namedItem: key => controls[key] },
-    querySelector: selector => selector === ".condition-adjustments" ? props : trigger,
+    querySelector(selector) {
+      if (selector === ".condition-adjustments") return props;
+      if (selector === ".condition-damage-trigger") return trigger;
+      return controls[selector.split('"')[1]];
+    },
   };
   const options = setupEffectAdjustments(editor);
   options.fill();
   const [attack, damage, saves] = props.children;
   assert.equal(attack.hidden && damage.hidden && saves.hidden, true);
   assert.equal(damage.children.at(-1), trigger);
+  const typed = normalizeCondition({ ...conditionCatalog().rage, damage: { flat: 2, type: "fire" } });
+  options.fill(typed);
+  assert.equal(damage.hidden, false);
+  assert.equal(options.read().damage.type, "fire");
+  options.fill();
   const [, checkboxes, individual, shared, all, ...rows] = saves.children;
   const [allCheck, strCheck, dexCheck] = checkboxes.children.map(label => label.children[0]);
   controls["has-saves"].change(true);

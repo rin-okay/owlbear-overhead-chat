@@ -1,6 +1,8 @@
+import { planConditionImport } from "./conditions.js?v=3.6.11";
+import { detectChronicleEffect } from "./chronicle-effects.js?v=3.6.11";
 import { DAMAGE_TYPES, parseDamageDice } from "./combat-catalog.js?v=3.6.0";
 import { catalogEntries, updateGrant } from "./gm-combat.js?v=3.6.0";
-import { weaponDefinition } from "./melee-damage.js?v=3.6.0";
+import { weaponDefinition } from "./melee-damage.js?v=3.6.10";
 import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=3.6.0";
 import { ABILITIES, abilityModifier, readTokenStats, validAbilityScore, validAbilitySave } from "./stats.js?v=3.6.0";
 
@@ -53,17 +55,30 @@ export function readChronicle(text) {
       try { parseDamageDice(formula[1]); dice = formula[1]; } catch { /* Leave unsupported dice for review. */ }
     }
     const attack = (ranged || mode.includes("melee")) && Boolean(dice) && bounded(hitBonus) && bounded(damageBonus);
-    return { id, name, kind, attack, dice, source, damageType, damageBonus, attribute, hitBonus: bounded(hitBonus) ? hitBonus : undefined,
+    const parsed = { id, name, kind, attack, dice, source, damageType, damageBonus, attribute, hitBonus: bounded(hitBonus) ? hitBonus : undefined,
       description: typeof action.O1 === "string" ? action.O1.slice(0, 2000) : "" };
+    return { ...parsed, effect: detectChronicleEffect(parsed, action) };
   });
+  const rage = actions.find(action => normalized(action.name) === "rage" && action.effect?.kind === "buff");
+  const rageDamage = actions.find(action => normalized(action.name) === "ragedamage" && action.effect?.damage);
+  if (rage && rageDamage && !rage.effect.damage) {
+    rage.effect.damage = rageDamage.effect.damage;
+    rageDamage.includedWith = rage.name;
+  }
   return { scores, details, saves, actions };
 }
 
 export function suggestChronicleMapping(action, entries) {
+  if (action.includedWith) return "skip";
   const name = normalized(action.name);
+  const effect = entries.find(entry => (entry.kind === "buff" || entry.kind === "debuff") && normalized(entry.name) === name);
+  if (action.effect?.explicit) return effect?.kind === action.effect.kind ? effect.kind + ":" + effect.id : action.effect.kind;
   const spell = entries.find((entry) => entry.kind === "spell" && normalized(entry.name) === name);
   if (spell) return "spell:" + spell.id;
-  if (!action.attack || !action.damageType) return "skip";
+  if (!action.attack || !action.damageType) {
+    if (effect) return effect.kind + ":" + effect.id;
+    return action.effect?.kind ?? "skip";
+  }
   const weapon = entries.find((entry) => entry.kind === action.kind && normalized(entry.name) === name);
   return weapon ? weapon.kind + ":" + weapon.id : action.kind;
 }
@@ -72,13 +87,17 @@ export function chronicleDamageForSpell(id) {
   return Boolean(SKILLS[id]?.damage);
 }
 
+export function isEffectMapping(mapping) {
+  return /^(?:buff|debuff)(?::|$)/.test(mapping);
+}
+
 export function applyChronicle(config, token, sheet, mappings, stats) {
   const targets = new Map(catalogEntries(config).map(entry => [entry.kind + ":" + entry.id, entry]));
   const used = new Set();
   for (const row of mappings) {
     const { action, mapping, override, id } = row;
     const target = targets.get(mapping);
-    if (mapping === "skip") continue;
+    if (mapping === "skip" || isEffectMapping(mapping)) continue;
     try {
       if (!target && !["weapon", "ranged-weapon"].includes(mapping)) throw Error("The mapped action is unavailable.");
       if (target && (!override || target.kind === "spell")) {
@@ -122,6 +141,19 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
   const saves = { ...previous.saves, ...sheet.saves };
   return { stats: { ...(Object.keys(saves).length ? { saves } : {}), scores: { ...previous.scores, ...sheet.scores }, details: { ...previous.details, ...sheet.details },
     editable: previous.editable } };
+}
+
+export function planChronicleEffects(metadata, token, mappings) {
+  const entries = mappings.filter(row => isEffectMapping(row.mapping)).map(({ action, id, mapping, definition, effectOverride }) => {
+    const [kind, target] = mapping.split(":");
+    const { duration, hasDuration, damage } = action.effect ?? {};
+    return {
+      id: target ?? "condition-" + id.slice("custom-".length), kind, name: action.name,
+      definition: target ? undefined : definition,
+      settings: target && effectOverride ? { ...(hasDuration ? { duration } : {}), ...(damage ? { damage } : {}) } : undefined,
+    };
+  });
+  return entries.length ? planConditionImport(metadata, token, entries) : undefined;
 }
 
 function readDamage(row) {

@@ -1,5 +1,5 @@
-import { rollAttackDamage } from "./combat-catalog.js?v=3.6.0";
-import { applyConditionDamage } from "./conditions.js?v=3.6.4";
+import { rollAttackDamage } from "./combat-catalog.js?v=3.6.11";
+import { applyConditionDamage } from "./conditions.js?v=3.6.11";
 import { readTokenStats } from "./stats.js?v=3.6.0";
 
 export const MAGIC_MISSILE_INTERVAL = 200;
@@ -12,7 +12,7 @@ export function rollMagicMissileDart(random = Math.random) {
 }
 
 export function rollAdjustedMagicMissile(effect, random = Math.random) {
-  if (!effect.flat && !effect.dice.length) return rollMagicMissileDart(random);
+  if (!effect.flat && !effect.dice.length && !effect.typed?.length) return rollMagicMissileDart(random);
   return { ...rollAttackDamage(applyConditionDamage({ count: 1, sides: 4, type: "force", modifier: 1 }, effect), random),
     conditionAdjusted: true };
 }

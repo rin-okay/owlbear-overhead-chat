@@ -1,3 +1,4 @@
+import { combatDamage, damageFromRoll, damageNotation, formatCombatDamage } from "../combat-log.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -6,7 +7,6 @@ import {
   normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition, toggleGrantedCondition, TOKEN_CONDITIONS,
 } from "../conditions.js";
 import { rollAttackDamage } from "../combat-catalog.js";
-import { damageNotation } from "../combat-log.js";
 import { parseDice, scoreDice } from "../dice.js";
 import { rollAdjustedMagicMissile, validMagicMissileDamage } from "../spell-damage.js";
 import { abilitySaveModifier, readTokenStats, TOKEN_STATS } from "../stats.js";
@@ -161,4 +161,31 @@ test("the local marker is created once and removed when the effect reaches zero"
   onChange([token]);
   await settled();
   assert.equal(markers.length, 0);
+});
+
+test("typed buff damage stays separate in automatic damage and combat-log rolls", () => {
+  const def = conditionCatalog().rage;
+  const damage = def.damage;
+  const effects = [
+    { ...def, name: "Infusion", damage: { ...damage, scope: "weapon", type: "fire", flat: 3,
+      dice: [{ count: 1, sides: 6, factor: 1 }] } },
+    { ...def, name: "Cold edge", damage: { ...damage, scope: "weapon", type: "cold", flat: 2 } },
+    { ...def, name: "Focused strike", damage: { ...damage, scope: "weapon", type: "slashing", flat: 1 } },
+    def,
+  ];
+  const token = { metadata: { [TOKEN_CONDITIONS]: { active: effects.map((definition, i) => ({
+    definition, id: String(i), instance: String(i), source: "token", remaining: 2,
+  })) } } };
+  const attack = { count: 1, sides: 8, modifier: 1, type: "slashing" };
+  const adjustment = conditionAdjustment(token, "damage", { weapon: "weapon", ability: "str" });
+  const formula = applyConditionDamage(attack, adjustment);
+  assert.equal(damageNotation(formula), "1d8+1d6+9");
+  const roll = rollAttackDamage(formula, () => 0);
+  assert.deepEqual(roll.components.map(({ type, amount }) => [type, amount]),
+    [["slashing", 5], ["fire", 4], ["cold", 2]]);
+  const manual = damageFromRoll(formula, { notation: "1d8+1d6+9", breakdown: [1, 1, 9], total: 11 });
+  assert.deepEqual(manual.components, roll.components);
+  assert.match(formatCombatDamage(combatDamage([roll, roll])), /10 slashing damage.*8 fire damage.*4 cold damage/);
+  const spell = applyConditionDamage(attack, conditionAdjustment(token, "damage", {}));
+  assert.equal(spell, attack);
 });
