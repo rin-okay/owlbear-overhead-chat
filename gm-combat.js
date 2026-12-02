@@ -1,7 +1,7 @@
 import { readChronicleToken } from "./chronicle-source.js";
-import { CUSTOM_ID, customSkill } from "./combat-catalog.js?v=3.6.0";
+import { CUSTOM_ID, customSkill } from "./combat-catalog.js?v=3.6.16";
 import { DEFAULT_WEAPON, SKILLS, SPELLS, availableCustomSkills, availableRangedWeapons, availableSpells,
-  availableWeapons, weaponNames } from "./skills.js?v=3.6.0";
+  availableWeapons, weaponNames } from "./skills.js?v=3.6.16";
 
 const parameterFields = ["parameter", "targetLimit"];
 const catalogFields = { spell: "spellsByToken", weapon: "weaponsByToken", "ranged-weapon": "rangedWeaponsByToken",
@@ -21,7 +21,8 @@ export function catalogEntries(config) {
     ...["weapon", "ranged-weapon"].flatMap((kind) => Object.entries(weaponNames(config, kind))
       .map(([id, name]) => ({ id, kind, name, ...tag(id) }))),
     ...Object.entries(config.catalog ?? {}).flatMap(([id, definition]) => CUSTOM_ID.test(id) && customSkill(definition)
-      ? [{ id, kind: definition.kind, name: definition.name, ...tag(id) }] : []),
+      ? [{ id, kind: definition.kind, name: definition.name,
+        ...(Number.isInteger(definition.spellLevel) ? { category: "spell" } : {}), ...tag(id) }] : []),
   ];
 }
 

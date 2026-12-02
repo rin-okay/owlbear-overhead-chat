@@ -1,13 +1,13 @@
 import { normalizeEquipment, normalizeQuickbar, quickbarSlots, tokenEquipment, tokenProfile, withTokenGrants } from "./token-profile.js?v=3.6.15";
-import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isWeapon, validDice } from "./combat-catalog.js?v=3.6.0";
+import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, defaultSpellFormulas, isWeapon, validCombatFormulas, validDice } from "./combat-catalog.js?v=3.6.16";
 import {
-  DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, RANGED_WEAPONS, SPELLS, TEAMS, WEAPONS,
+  DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, RANGED_WEAPONS, SKILLS, SPELLS, TEAMS, WEAPONS,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons,
   friendlyFireMode, tokenTeams, validSpellParameter,
-} from "./skills.js?v=3.6.0";
+} from "./skills.js?v=3.6.16";
 import { ABILITIES, COMBAT_STATS, readTokenStats, validAbilityScore, validAbilitySaves } from "./stats.js?v=3.6.0";
-import { weaponDefinition } from "./melee-damage.js?v=3.6.0";
-import { validWeaponDelay } from "./weapon-timing.js?v=3.6.0";
+import { weaponDefinition } from "./melee-damage.js?v=3.6.16";
+import { validWeaponDelay } from "./weapon-timing.js?v=3.6.16";
 
 export const CATALOG_BACKUP = "overhead-chat-catalog";
 export const TOKEN_BACKUP = "overhead-chat-token";
@@ -50,9 +50,11 @@ function checkCatalog(catalog) {
     if (isWeapon(definition.kind)) {
       const stock = definition.kind === "weapon" ? WEAPONS : RANGED_WEAPONS;
       requireValid((CUSTOM_ID.test(id) || Object.hasOwn(stock, id)) &&
-        Object.hasOwn(stock, definition.animation) && validDice(definition.dice) &&
-        DAMAGE_TYPES.includes(definition.damageType) && Object.hasOwn(DAMAGE_MODIFIERS, definition.modifier) &&
-        bounded(definition.damageBonus, -99, 99) && bounded(definition.hitBonus, -99, 99) &&
+        Object.hasOwn(stock, definition.animation) &&
+        (definition.damageRows === undefined ? validDice(definition.dice) &&
+          DAMAGE_TYPES.includes(definition.damageType) && Object.hasOwn(DAMAGE_MODIFIERS, definition.modifier) &&
+          bounded(definition.damageBonus, -99, 99) && bounded(definition.hitBonus, -99, 99)
+          : validCombatFormulas(definition, { required: true })) &&
         ["sound", "swingSound", "hitSound", "missSound"].every(key => definition[key] === undefined || sound(definition[key])) &&
         ["hitDelay", "soundDelay", "swingDelay", "hitSoundDelay", "missDelay"].every(key =>
           definition[key] === undefined || validWeaponDelay(definition[key])),
@@ -80,7 +82,9 @@ export function importCatalog(config, data) {
     requireValid(SPELLS.includes(id) && record(cue) &&
       ["castSound", "hitSound", "loopSound"].every(key => sound(cue[key])) &&
       bounded(cue.castDelay, 0, 10000) && (cue.missSound === undefined || sound(cue.missSound)) &&
-      ["hitDelay", "missDelay"].every(key => cue[key] === undefined || bounded(cue[key], 0, 10000)), "Invalid spell sounds: " + id);
+      ["hitDelay", "missDelay"].every(key => cue[key] === undefined || bounded(cue[key], 0, 10000)) &&
+      (cue.combat === undefined || defaultSpellFormulas(id, SKILLS[id]) && validCombatFormulas(cue.combat, { required: true })),
+      "Invalid spell settings: " + id);
   }
   config.catalog = { ...config.catalog, ...catalog };
   config.spellSounds = { ...config.spellSounds, ...data.spellSounds };

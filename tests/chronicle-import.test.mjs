@@ -43,9 +43,9 @@ test("mapped attack overrides grant a custom copy without changing the original 
   assert.deepEqual(config.weaponsByToken[token.id], ["dagger", id]);
   assert.deepEqual(Object.keys(config.catalog), [id]);
   assert.equal(config.catalog[id].animation, "great_axe");
-  assert.equal(config.catalog[id].hitBonus, 7);
+  assert.equal(config.catalog[id].toHit, "7");
   assert.deepEqual(config.catalog[id].chronicleToken, { id: token.id, name: token.name });
-  assert.equal(config.catalog[id].damageBonus, 4);
+  assert.deepEqual(config.catalog[id].damageRows, [{ expression: "1d12+4", type: "slashing" }]);
   assert.equal(applied.stats.scores.wis, 17);
   assert.equal(applied.stats.editable, true);
 });

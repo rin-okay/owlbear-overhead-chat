@@ -117,3 +117,25 @@ test("Bite centers its effect one square ahead while checking melee hits from th
   assert.equal(caster.token.metadata[TOKEN_PROFILE].equipment.weapon, "sword");
   assert.deepEqual(records[0].hits.map(token => token.id), ["protected"]);
 });
+
+test("edited Magic Missile damage applies to each dart without changing projectile count", async () => {
+  const share = await shareFixture();
+  share.metadata[GAMEPLAY].data = await encodeGameplay({
+    ...dataset, combat: { ...combat, spellSounds: {
+      missile: { castSound: "", hitSound: "", loopSound: "", castDelay: 0, combat: {
+        toHit: "", damageRows: [{ expression: "1d4+PROF", type: "force" }, { expression: "1", type: "psychic" }],
+      } },
+    } },
+  });
+  const caster = harness(share.party[1], share);
+  const records = [];
+  caster.other.position = { x: 100, y: 0 };
+  setupSkillHost(caster.obr, undefined, entry => records.push(entry));
+  await caster.handlers.get(SKILL_REQUEST)({ connectionId: "b", data: {
+    requestId: crypto.randomUUID(), type: "cast", skill: "missile", spellLevel: 2,
+    facing: 0, tokenId: "caster", executor: "b", gameplayRevision: revision,
+  } });
+  assert.equal(caster.sends.find(entry => entry.data.shots).data.shots.length, 4);
+  assert.equal(records[0].damage.components.find(part => part.type === "psychic").amount, 4);
+  assert.equal(records[0].damage.components.find(part => part.type === "force").modifier, 8);
+});

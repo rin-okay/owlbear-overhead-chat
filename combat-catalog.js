@@ -1,4 +1,4 @@
-import { ABILITIES } from "./stats.js?v=3.6.0";
+import { ABILITIES, readTokenStats } from "./stats.js?v=3.6.0";
 
 export const CUSTOM_ID = /^custom-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const DAMAGE_TYPES = [
@@ -25,18 +25,142 @@ export function validDice(dice) {
     Number.isInteger(dice.sides) && dice.sides >= 2 && dice.sides <= 99;
 }
 
+const variables = [...Object.keys(ABILITIES).map(key => key.toUpperCase()), "PROF", "FINESSE"];
+export const MAX_DAMAGE_ROWS = 4;
+
+export function parseCombatFormula(value, allowDice = true) {
+  if (typeof value !== "string" || value.length > 80) throw Error("Enter a formula of up to 80 characters.");
+  const text = value.replace(/\s/g, "").replaceAll("−", "-").toUpperCase();
+  const term = /([+-]?)(?:(\d{0,2})D(\d{1,2})|([A-Z]+)|(\d{1,3}))/y;
+  const terms = [];
+  let index = 0;
+  let count = 0;
+  while (index < text.length) {
+    term.lastIndex = index;
+    const match = term.exec(text);
+    if (!match || index && !match[1]) break;
+    const [, sign, amount, sides, variable, flat] = match;
+    const factor = sign === "-" ? -1 : 1;
+    if (sides !== undefined) {
+      const dice = { count: Number(amount || 1), sides: Number(sides), factor };
+      if (!allowDice || !validDice(dice) || (count += dice.count) > 20) break;
+      terms.push(dice);
+    } else if (variable && !variables.includes(variable)) break;
+    else terms.push({ factor, ...(variable ? { variable } : { flat: Number(flat) }) });
+    index = term.lastIndex;
+  }
+  if (!terms.length || index !== text.length) {
+    throw Error(allowDice ? "Use a formula like 2d6+STR or 1d8+INT+2 (up to 20 dice)."
+      : "Use a to-hit modifier like +STR+PROF, +INT, or +5.");
+  }
+  return terms;
+}
+
+export function validCombatFormulas({ damageRows, toHit } = {}, { matchWeapon = false, required = false } = {}) {
+  if (!Array.isArray(damageRows) || damageRows.length > MAX_DAMAGE_ROWS || required && !damageRows.length ||
+      typeof toHit !== "string") return false;
+  try {
+    if (toHit.trim()) parseCombatFormula(toHit, false);
+    return damageRows.every(row => (DAMAGE_TYPES.includes(row?.type) || matchWeapon && row?.type === "") &&
+      parseCombatFormula(row.expression).length);
+  } catch { return false; }
+}
+
+function formulaValues(terms, stats) {
+  const { str, dex } = stats.modifiers;
+  let modifier = 0;
+  const groups = [];
+  for (const term of terms) {
+    if (term.count) groups.push(term);
+    else {
+      const value = term.variable === "PROF" ? stats.details.proficiency
+        : term.variable === "FINESSE" ? Math.max(str, dex)
+        : term.variable ? stats.modifiers[term.variable.toLowerCase()] : term.flat;
+      modifier += value * term.factor;
+    }
+  }
+  return { groups, modifier: Math.max(-9999, Math.min(9999, modifier)) };
+}
+
+export function evaluateToHit(expression, token) {
+  if (!expression?.trim()) return;
+  return formulaValues(parseCombatFormula(expression, false), readTokenStats(token)).modifier;
+}
+
+export function formulaAbility(expression, token, allowDice = false) {
+  if (!expression?.trim()) return;
+  const ability = parseCombatFormula(expression, allowDice).find(term => term.factor > 0 &&
+    term.variable && term.variable !== "PROF")?.variable;
+  if (ability === "FINESSE") {
+    const { str, dex } = readTokenStats(token).modifiers;
+    return str > dex ? "str" : "dex";
+  }
+  return ability?.toLowerCase();
+}
+
+export function damageComponents(formula) {
+  if (!formula) return [];
+  const { bonus = [], ...base } = formula;
+  return [base, ...bonus];
+}
+
+export function mergeDamage(formulas) {
+  const byType = new Map();
+  for (const formula of formulas.flatMap(damageComponents)) {
+    const groups = byType.get(formula.type)?.groups ?? [];
+    const modifier = (byType.get(formula.type)?.modifier ?? 0) + (formula.modifier ?? 0);
+    for (const { count, sides, factor = 1 } of diceGroups(formula)) {
+      const same = groups.find(group => group.sides === sides && group.factor === factor);
+      if (same) same.count += count;
+      else groups.push({ count, sides, factor });
+    }
+    byType.set(formula.type, { type: formula.type, groups, modifier });
+  }
+  const [base, ...bonus] = byType.values();
+  return bonus.length ? { ...base, bonus } : base;
+}
+
+export function evaluateDamageRows(rows, token, { weaponType, extraDice = 0, copies = 1 } = {}) {
+  const stats = readTokenStats(token);
+  const formulas = (rows ?? []).map(({ expression, type }, index) => {
+    const { groups, modifier } = formulaValues(parseCombatFormula(expression), stats);
+    const first = index === 0 && groups.find(group => group.factor === 1);
+    if (first) first.count += extraDice;
+    return { groups: groups.map(group => ({ ...group, count: group.count * copies })), modifier: modifier * copies,
+      type: type || weaponType };
+  });
+  return mergeDamage(formulas);
+}
+
+export function scaleDamage(formula, copies) {
+  return mergeDamage(damageComponents(formula).map(component => ({
+    type: component.type, modifier: (component.modifier ?? 0) * copies,
+    groups: diceGroups(component).map(group => ({ ...group, count: group.count * copies })),
+  })));
+}
+
+export function defaultSpellFormulas(id, skill) {
+  if (id === "missile") return { toHit: "", damageRows: [{ expression: "1d4+1", type: "force" }] };
+  if (!skill?.damage) return;
+  const { dice, sides, type } = skill.damage;
+  return { toHit: skill.saveAbility ? "" : "0", damageRows: [{ expression: dice + "d" + sides, type }] };
+}
+
 export function customSkill(definition) {
   if (!isAbility(definition?.kind) || typeof definition.name !== "string" || !definition.name.trim() ||
       definition.name.length > 80 || !["weapon", "ranged-weapon", "none"].includes(definition.uses) ||
-      (definition.dice && !validDice(definition.dice)) ||
       (definition.saveAbility && !Object.hasOwn(ABILITIES, definition.saveAbility)) ||
-      !DAMAGE_TYPES.includes(definition.damageType)) return;
+      (definition.spellLevel !== undefined && (definition.kind !== "skill" || definition.uses !== "none" ||
+        !Number.isInteger(definition.spellLevel) || definition.spellLevel < 0 || definition.spellLevel > 9))) return;
+  if (definition.damageRows !== undefined
+    ? !validCombatFormulas(definition, { matchWeapon: definition.uses !== "none" })
+    : (definition.dice && !validDice(definition.dice)) || !DAMAGE_TYPES.includes(definition.damageType)) return;
   if (definition.uses === "none" &&
       (!Number.isInteger(definition.range) || definition.range < 1 || definition.range > 120 ||
-       (!definition.dice && !definition.saveAbility && definition.kind !== "ability"))) return;
-  const { name, uses, dice, saveAbility, damageType } = definition;
+       (!definition.dice && !definition.damageRows?.length && !definition.saveAbility && definition.kind !== "ability"))) return;
+  const { name, uses, dice, saveAbility, damageType, damageRows, toHit, spellLevel } = definition;
   return {
-    name, uses, dice, saveAbility, damageType, custom: true, key: "",
+    name, uses, dice, saveAbility, damageType, damageRows, toHit, spellLevel, custom: true, key: "",
     ...(uses === "weapon" ? { meleeReach: 1 } : { range: uses === "ranged-weapon" ? 30 : definition.range, hitDelay: 800 }),
   };
 }
@@ -65,13 +189,6 @@ export function damageFromDice(formula, dice) {
   });
   return { ...result, modifier: damageModifier(formula), components,
     amount: components.reduce((total, component) => total + component.amount, 0) };
-}
-
-export function combineDamage(base, dice) {
-  if (!dice) return base;
-  const { count, sides, ...formula } = base;
-  if (dice.sides === sides) return { ...formula, count: count + dice.count, sides };
-  return { ...formula, groups: [{ count, sides }, dice] };
 }
 
 export function rollAttackDamage(formula, random = Math.random) {

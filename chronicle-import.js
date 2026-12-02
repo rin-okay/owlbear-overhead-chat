@@ -1,10 +1,10 @@
 import { chronicleTokenTag } from "./chronicle-source.js";
-import { conditionCatalog, planConditionImport } from "./conditions.js?v=3.6.13";
-import { detectChronicleEffect } from "./chronicle-effects.js?v=3.6.11";
-import { CUSTOM_ID, DAMAGE_TYPES, parseDamageDice } from "./combat-catalog.js?v=3.6.0";
-import { catalogEntries, updateGrant } from "./gm-combat.js?v=3.6.14";
-import { weaponDefinition } from "./melee-damage.js?v=3.6.10";
-import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=3.6.0";
+import { conditionCatalog, planConditionImport } from "./conditions.js?v=3.6.16";
+import { detectChronicleEffect } from "./chronicle-effects.js?v=3.6.16";
+import { CUSTOM_ID, DAMAGE_TYPES, parseDamageDice } from "./combat-catalog.js?v=3.6.16";
+import { catalogEntries, updateGrant } from "./gm-combat.js?v=3.6.16";
+import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=3.6.16";
+import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=3.6.16";
 import { ABILITIES, abilityModifier, readTokenStats, validAbilityScore, validAbilitySave } from "./stats.js?v=3.6.0";
 
 const abilities = Object.keys(ABILITIES);
@@ -128,12 +128,15 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
       const matched = Object.entries(visuals).find(([, name]) => normalized(name) === normalized(action.name));
       const fallback = kind === "weapon" ? "generic_slash" : /revolver|pistol|gun/i.test(action.name) ? "bullet.orange" : "dagger.throw";
       const base = target && weaponDefinition(config, kind, target.id);
-      const definition = { ...base, kind, name: action.name, animation: base?.animation ?? matched?.[0] ?? fallback };
+      const { dice: _dice, damageType: _type, modifier: _modifier, damageBonus: _damage, hitBonus: _hit, ...existing } = base ?? {};
+      const definition = { ...existing, ...(base && definitionFormulas(base)),
+        kind, name: action.name, animation: base?.animation ?? matched?.[0] ?? fallback };
       if (!base || row.dice.trim()) {
-        const { modifier, type, ...dice } = readDamage(row);
-        Object.assign(definition, { dice, damageType: type, modifier: "none", damageBonus: modifier });
+        const { modifier, type, count, sides } = readDamage(row);
+        definition.damageRows = [{ expression: count + "d" + sides +
+          (modifier ? (modifier > 0 ? "+" : "") + modifier : ""), type }];
       }
-      if (!base || row.hitBonus.trim()) definition.hitBonus = readHitBonus(row.hitBonus);
+      if (!base || row.hitBonus.trim()) definition.toHit = String(readHitBonus(row.hitBonus));
       if (action.attribute) definition.attackAbility = action.attribute;
       definition.chronicleToken = chronicleTokenTag(token);
       config.catalog = { ...config.catalog, [id]: definition };

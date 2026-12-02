@@ -1,5 +1,5 @@
-import { conditionGrants } from "./conditions.js?v=3.6.13";
-import { availableSkills, availableWeapons, availableRangedWeapons, SKILLS, weaponNames } from "./skills.js?v=3.6.0";
+import { conditionGrants } from "./conditions.js?v=3.6.16";
+import { availableSkills, availableWeapons, availableRangedWeapons, SKILLS, weaponNames } from "./skills.js?v=3.6.16";
 
 export const QUICKBAR_TYPES = {
   spell: "Spell", skill: "Skill", weapon: "Melee weapon", "ranged-weapon": "Ranged weapon", effect: "Buff or debuff",
@@ -32,12 +32,15 @@ export function quickbarActionName(slot, options = []) {
     (slot.kind === "spell" ? SKILLS[slot.skill]?.name ?? "Skill" : QUICKBAR_TYPES[slot.kind]);
 }
 
-export function quickbarActions({ skills = [], skillLabels = {}, weapons = [], rangedWeapons = [], weaponLabels = {} }, token, catalog) {
+export function quickbarActions({ skills = [], skillLabels = {}, spellIds = [], weapons = [], rangedWeapons = [], weaponLabels = {} }, token, catalog) {
   const options = [];
   const add = (slot, name) => options.push({ slot, name, key: quickbarActionKey(slot), type: quickbarActionType(slot) });
   for (const skill of skills) {
     const name = skillLabels[skill] ?? SKILLS[skill]?.name;
-    if (name) add({ kind: "spell", skill }, name);
+    if (name) {
+      add({ kind: "spell", skill }, name);
+      if (spellIds.includes(skill)) options.at(-1).type = "spell";
+    }
   }
   for (const [kind, ids] of [["weapon", weapons], ["ranged-weapon", rangedWeapons]]) {
     for (const weapon of ids) if (weaponLabels[weapon]) add({ kind, weapon }, weaponLabels[weapon]);
@@ -49,6 +52,7 @@ export function quickbarActions({ skills = [], skillLabels = {}, weapons = [], r
 export function gmQuickbarActions(config, token, catalog) {
   return quickbarActions({
     skills: availableSkills({ ...config, enabled: true }, token.id),
+    spellIds: Object.keys(config.catalog ?? {}).filter(id => Number.isInteger(config.catalog[id].spellLevel)),
     skillLabels: Object.fromEntries(Object.entries(config.catalog ?? {}).map(([id, definition]) => [id, definition.name])),
     weapons: availableWeapons(config.weaponsByToken?.[token.id], config),
     rangedWeapons: availableRangedWeapons(config.rangedWeaponsByToken?.[token.id], config),

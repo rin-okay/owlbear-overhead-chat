@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=3.6.13">
-  <script type="module" src="./assignment.js?v=3.6.15"></script>
+  <link rel="stylesheet" href="./assignment.css?v=3.6.16">
+  <script type="module" src="./assignment.js?v=3.6.16"></script>
 </head>
 <body>
 <main>
@@ -150,21 +150,20 @@
           </div>
           <section id="definition-stats" aria-label="Stats">
             <div class="editor">
-              <label>Type <select name="kind" id="definition-kind"><option value="weapon">Weapon</option><option value="ranged-weapon">Ranged weapon</option><option value="skill">Skill</option><option value="ability">Special ability</option></select></label>
+              <label>Type <select name="kind" id="definition-kind"><option value="weapon">Weapon</option><option value="ranged-weapon">Ranged weapon</option><option value="custom-spell">Spell</option><option value="skill">Skill</option><option value="ability">Special ability</option></select></label>
               <label>Name <input name="name" required maxlength="80"></label>
-              <label>Damage dice <input name="dice" placeholder="1d8" maxlength="8"></label>
-              <label id="damage-type">Damage type <select name="damageType"></select></label>
             </div>
-            <fieldset id="weapon-fields" class="editor" aria-label="Weapon settings">
-              <label>Ability modifier <select name="modifier"></select></label>
-              <label>Bonus damage <input name="damageBonus" type="number" min="-99" max="99" value="0" required></label>
-              <label>Bonus to hit <input name="hitBonus" type="number" min="-99" max="99" value="0" required><small>Saved for future attack rolls.</small></label>
+            <fieldset id="definition-formulas" class="formula-editor" aria-label="Combat formulas">
+              <label>To hit <input data-to-hit maxlength="80" placeholder="+STR+PROF"></label>
+              <div data-damage-rows></div>
+              <button type="button" data-add-damage>Add another damage type (+)</button>
+              <p class="campaign-note">Use STR, DEX, CON, INT, WIS, CHA, PROF, or FINESSE. To hit adds to the d20.</p>
             </fieldset>
             <fieldset id="skill-fields" class="editor" aria-label="Skill settings" hidden>
               <label>Attack used <select name="uses"><option value="none">Standalone</option><option value="weapon">Current melee weapon</option><option value="ranged-weapon">Current ranged weapon</option></select></label>
               <label>Saving throw <select name="saveAbility"><option value="">None</option></select></label>
+              <label id="custom-spell-level" hidden>Spell level <input name="spellLevel" type="number" min="0" max="9" value="0"></label>
               <label id="cast-range">Range (cells) <input name="range" type="number" min="1" max="120" value="6"></label>
-              <p id="additional-damage" hidden>Bonus dice use the equipped weapon’s damage type.</p>
             </fieldset>
           </section>
           <section id="definition-effects" aria-label="Animation and sound" hidden>
@@ -191,6 +190,13 @@
         <section id="spell-editor" aria-label="Edit spell" hidden>
           <form id="spell-sounds">
             <div class="editor-heading"><h2 id="spell-sound-title"></h2></div>
+            <fieldset id="spell-formulas" class="formula-editor" aria-label="Combat formulas">
+              <label>To hit <input data-to-hit maxlength="80" placeholder="+STR+PROF"></label>
+              <div data-damage-rows></div>
+              <button type="button" data-add-damage>Add another damage type (+)</button>
+              <p class="campaign-note">Use STR, DEX, CON, INT, WIS, CHA, PROF, or FINESSE. To hit adds to the d20.</p>
+            </fieldset>
+            <p id="spell-damage-unit" class="campaign-note"></p>
             <h3>Animation + sound</h3>
             <fieldset class="editor" aria-label="Animation and sound">
               <label>Cast sound effect <select name="castSound"></select></label>

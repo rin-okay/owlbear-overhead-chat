@@ -1,7 +1,7 @@
 import { tokenProfile } from "./token-profile.js?v=3.2.15";
-import { conditionCatalog } from "./conditions.js?v=3.6.4";
-import { CUSTOM_ID } from "./combat-catalog.js?v=3.6.0";
-import { DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, WEAPONS, aimsAtLocation, readSkills, syncClientSkills } from "./skills.js?v=3.6.0";
+import { conditionCatalog } from "./conditions.js?v=3.6.16";
+import { CUSTOM_ID } from "./combat-catalog.js?v=3.6.16";
+import { DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, WEAPONS, aimsAtLocation, readSkills, syncClientSkills } from "./skills.js?v=3.6.16";
 
 const SHIFT = 1;
 const CTRL = 2;
@@ -247,9 +247,9 @@ function refreshCustomActions(obr) {
   customGeneration = generation;
   for (const action of commands.slice(builtInCommands.length)) delete KEY_ACTIONS[action.id];
   const customActions = Object.entries(SKILLS).flatMap(([id, skill]) => skill.custom ? [
-    { id: "skill-" + id, label: skill.name, defaultKey: null, group: skill.dice || skill.uses !== "none" ? "Attacks" : "Other", skill: id },
+    { id: "skill-" + id, label: skill.name, defaultKey: null, group: Number.isInteger(skill.spellLevel) ? "Spells" : skill.damageRows?.length || skill.dice || skill.uses !== "none" ? "Attacks" : "Other", skill: id },
     { id: "aim-" + id, label: "Aim " + skill.name, base: "skill-" + id, modifiers: CTRL,
-      group: skill.dice || skill.uses !== "none" ? "Attacks" : "Other", skill: id, aim: true },
+      group: Number.isInteger(skill.spellLevel) ? "Spells" : skill.damageRows?.length || skill.dice || skill.uses !== "none" ? "Attacks" : "Other", skill: id, aim: true },
   ] : []);
   for (const command of builtInCommands) {
     if (command.condition) command.label = conditions?.find(([id]) => id === command.condition)?.[1] ?? baseConditions[command.condition].name;

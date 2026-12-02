@@ -1,5 +1,5 @@
 import { readChronicleToken } from "./chronicle-source.js";
-import { DAMAGE_TYPES, diceGroups } from "./combat-catalog.js?v=3.6.0";
+import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=3.6.16";
 import { canSpeak } from "./rules.js";
 import { ABILITIES } from "./stats.js?v=3.6.0";
 
@@ -362,18 +362,8 @@ export function d20Notation(base, { mode, flat, dice }) {
 
 export function applyConditionDamage(formula, effect) {
   if (!formula || (!effect.flat && !effect.dice.length && !effect.typed?.length)) return formula;
-  const components = new Map([[formula.type, {
-    type: formula.type, groups: diceGroups(formula).map(group => ({ ...group, factor: group.factor ?? 1 })),
-    modifier: formula.modifier ?? 0,
-  }]]);
-  for (const { type = formula.type, flat, dice } of [effect, ...effect.typed ?? []]) {
-    const component = components.get(type) ?? { type, groups: [], modifier: 0 };
-    component.groups = combineDice([...component.groups, ...dice]);
-    component.modifier += flat;
-    components.set(type, component);
-  }
-  const [base, ...bonus] = components.values();
-  return bonus.length ? { ...base, bonus } : { ...formula, ...base };
+  return mergeDamage([formula, ...[effect, ...effect.typed ?? []].map(({ type = formula.type, flat, dice }) =>
+    ({ type, groups: dice, modifier: flat }))]);
 }
 
 export async function resolveHitDamageConditions(obr, tokenId, context, current) {

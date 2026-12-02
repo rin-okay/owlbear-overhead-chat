@@ -3,9 +3,9 @@ import { GENERAL_CHAT_ROOM, SPEECH } from "./rules.js";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { savedAppearance, savedAvatar } from "./session.js?v=3.2.15";
 import { ABILITIES } from "./stats.js?v=3.6.0";
-import { bindSaveOptions, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=3.6.5";
+import { bindSaveOptions, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=3.6.16";
 import { resolveRoll } from "./roll-resolution.js?v=3.6.4";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=3.6.6";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=3.6.16";
 
 OBR.onReady(() => {
   const choice = document.querySelector("#save-ability");

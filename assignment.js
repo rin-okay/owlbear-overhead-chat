@@ -1,32 +1,33 @@
+import { setupFormulaEditor } from "./formula-editor.js";
 import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js";
-import { applyConditionImport, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=3.6.13";
-import { setupGameplayPanel } from "./gameplay-panel.js?v=3.6.8";
-import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=3.6.13";
-import { setupChronicleImport } from "./chronicle-panel.js?v=3.6.14";
-import { gmScene } from "./gm-actions.js?v=3.6.15";
-import { setupHostingPanel } from "./hosting-panel.js?v=3.6.15";
-import { callHost } from "./hosting-rpc.js?v=3.6.0";
+import { applyConditionImport, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=3.6.16";
+import { setupGameplayPanel } from "./gameplay-panel.js?v=3.6.16";
+import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=3.6.16";
+import { setupChronicleImport } from "./chronicle-panel.js?v=3.6.16";
+import { gmScene } from "./gm-actions.js?v=3.6.16";
+import { setupHostingPanel } from "./hosting-panel.js?v=3.6.16";
+import { callHost } from "./hosting-rpc.js?v=3.6.16";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
-import { setupTokenLoadout } from "./gm-token-loadout.js?v=3.6.15";
-import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=3.6.14";
-import { setupCharacterAssignment } from "./character-assignment.js?v=3.6.15";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.6.15";
-import { setupPlayerRoster } from "./profile-roster.js?v=3.6.6";
+import { setupTokenLoadout } from "./gm-token-loadout.js?v=3.6.16";
+import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=3.6.16";
+import { setupCharacterAssignment } from "./character-assignment.js?v=3.6.16";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.6.16";
+import { setupPlayerRoster } from "./profile-roster.js?v=3.6.16";
 import OBR from "./obr.js";
-import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.6.15";
-import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.6.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.6.15";
-import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.6.0";
-import { weaponDefinition } from "./melee-damage.js?v=3.6.10";
+import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.6.16";
+import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.6.16";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.6.16";
+import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=3.6.16";
+import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=3.6.16";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
 import {
   DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SPELLS, TEAMS, WEAPONS,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons,
   readSkills, skillConnections, spellParameter, tokenTeams, validSpellParameter, weaponNames, writeSkills,
-} from "./skills.js?v=3.6.0";
+} from "./skills.js?v=3.6.16";
 import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=3.6.0";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=3.2.15";
-import { setupStatsEditor } from "./stats-panel.js?v=3.6.4";
+import { setupStatsEditor } from "./stats-panel.js?v=3.6.16";
 
 const labels = { spell: "Spell", weapon: "Weapon", "ranged-weapon": "Ranged weapon", skill: "Skill", ability: "Special ability" };
 const byId = (id) => document.getElementById(id);
@@ -94,6 +95,8 @@ function initialize(obr) {
   const spellEditor = byId("spell-sounds");
   const editSpellPane = byId("spell-editor");
   const fields = editor.elements;
+  const definitionFormulaEditor = setupFormulaEditor(byId("definition-formulas"));
+  const spellFormulaEditor = setupFormulaEditor(byId("spell-formulas"));
   const feedback = byId("feedback");
   const menu = byId("entry-menu");
   const menuEdit = menu.querySelector("button");
@@ -232,8 +235,6 @@ function initialize(obr) {
     showView(view);
   });
 
-  choices(fields.damageType, DAMAGE_TYPES.map((type) => [type, type]));
-  choices(fields.modifier, Object.entries(DAMAGE_MODIFIERS));
   choices(fields.saveAbility, [["", "None"], ...Object.entries(ABILITIES)]);
   const teamControls = new Map(TEAMS.map((name) => {
     const label = make("label", undefined, "check");
@@ -450,17 +451,19 @@ function initialize(obr) {
   function editorType(animation) {
     const kind = fields.kind.value;
     const weapon = isWeapon(kind);
+    const customSpell = kind === "custom-spell";
+    fields.uses.closest("label").hidden = customSpell;
+    fields.uses.disabled = customSpell;
+    if (customSpell) fields.uses.value = "none";
+    byId("custom-spell-level").hidden = fields.spellLevel.disabled = !customSpell;
     const usesWeapon = !weapon && fields.uses.value !== "none";
-    byId("weapon-fields").hidden = byId("weapon-fields").disabled = !weapon;
     byId("weapon-timing-help").hidden = !weapon;
     byId("weapon-effects").hidden = byId("weapon-effects").disabled = !weapon;
     byId("skill-effects").hidden = byId("skill-effects").disabled = weapon;
     byId("skill-fields").hidden = byId("skill-fields").disabled = weapon;
     byId("cast-range").hidden = usesWeapon;
     fields.range.disabled = usesWeapon;
-    byId("damage-type").hidden = usesWeapon;
-    byId("additional-damage").hidden = !usesWeapon;
-    fields.dice.required = weapon;
+    definitionFormulaEditor.matchWeapon(usesWeapon);
     if (!weapon) return;
     const options = Object.entries(kind === "weapon" ? WEAPONS : RANGED_WEAPONS);
     choices(fields.animation, options);
@@ -479,15 +482,13 @@ function initialize(obr) {
     selectEditorPane("definition-stats");
     const definition = entry && (isWeapon(entry.kind) ? weaponDefinition(config, entry.kind, entry.id) : config.catalog?.[entry.id]);
     fields.kind.disabled = Boolean(editing);
-    fields.kind.value = definition?.kind ?? "weapon";
+    fields.kind.value = Number.isInteger(definition?.spellLevel) ? "custom-spell" : definition?.kind ?? "weapon";
+    fields.spellLevel.value = definition?.spellLevel ?? 0;
     byId("editor-title").textContent = fromTemplate ? "Create from " + definition.name :
       definition ? "Edit " + definition.name : "Create a definition";
     fields.name.value = fromTemplate ? definition.name.slice(0, 75) + " copy" : definition?.name ?? "";
-    fields.dice.value = definition?.dice ? definition.dice.count + "d" + definition.dice.sides : "";
-    fields.damageType.value = definition?.damageType ?? "slashing";
-    fields.modifier.value = definition?.modifier ?? "str";
-    fields.damageBonus.value = definition?.damageBonus ?? 0;
-    fields.hitBonus.value = definition?.hitBonus ?? 0;
+    definitionFormulaEditor.matchWeapon(Boolean(definition?.uses && definition.uses !== "none"));
+    definitionFormulaEditor.fill(definition && definitionFormulas(definition));
     fields.hitDelay.value = definition?.hitDelay ?? DEFAULT_WEAPON_DELAY;
     fields.swingDelay.value = definition?.swingDelay ?? definition?.soundDelay ?? DEFAULT_WEAPON_DELAY;
     fields.missDelay.value = definition?.missDelay ?? DEFAULT_WEAPON_DELAY;
@@ -514,6 +515,11 @@ function initialize(obr) {
       editSpellPane.hidden = false;
       gmConditions.showSpell(entry.id);
       const saved = config.spellSounds?.[entry.id];
+      const formulas = saved?.combat ?? defaultSpellFormulas(entry.id, SKILLS[entry.id]);
+      byId("spell-formulas").hidden = !formulas;
+      spellFormulaEditor.fill(formulas);
+      byId("spell-damage-unit").textContent = entry.id === "missile" ? "Damage is per dart."
+        : entry.id === "eldritch-blast" ? "Damage is per beam." : "";
       for (const key of ["castSound", "hitSound", "missSound", "loopSound"]) soundChoices(spellEditor.elements[key], saved?.[key]);
       spellEditor.elements.castDelay.value = saved?.castDelay ?? 0;
       spellEditor.elements.missDelay.value = saved?.missDelay ?? 0;
@@ -546,11 +552,15 @@ function initialize(obr) {
     const delays = [castDelay.valueAsNumber, missDelay.valueAsNumber];
     if (!delays.every((value) => Number.isInteger(value) && value >= 0 && value <= 10000)) return;
     const submitted = formValues(spellEditor);
-    const sounds = { castSound: castSound.value, castDelay: delays[0],
+    let combat;
+    try {
+      if (!byId("spell-formulas").hidden) combat = spellFormulaEditor.read(true);
+    } catch (error) { feedback.textContent = error.message; return; }
+    const sounds = { ...(combat ? { combat } : {}), castSound: castSound.value, castDelay: delays[0],
       hitSound: hitSound.value, missSound: missSound.value, missDelay: delays[1], loopSound: loopSound.value };
     void save((next) => { next.spellSounds = { ...next.spellSounds, [entry.id]: sounds }; },
       { request: ["spell-sounds", { id: entry.id, sounds }], after: () => { if (editingSpell === entry) editorBaseline = submitted; },
-        message: entry.name + " sounds saved." });
+        message: entry.name + " settings saved." });
   });
   menuEdit.addEventListener("click", () => { if (menuEntry) editDefinition(menuEntry.entry); });
   let pendingDeletion;
@@ -594,12 +604,9 @@ function initialize(obr) {
   });
   byId("new-definition").addEventListener("click", () => { startDefinition(); fields.name.focus(); });
   fields.kind.addEventListener("change", () => {
-    if (fields.kind.value === "ranged-weapon") {
-      fields.modifier.value = "dex";
-      fields.damageType.value = "piercing";
-    } else if (fields.kind.value === "weapon") {
-      fields.modifier.value = "str";
-      fields.damageType.value = "slashing";
+    const draft = definitionFormulaEditor.draft();
+    if (fields.kind.value === "ranged-weapon" && !draft.damageRows.some(row => row.expression)) {
+      definitionFormulaEditor.fill({ toHit: draft.toHit }, "piercing");
     }
     editorType();
   });
@@ -607,35 +614,30 @@ function initialize(obr) {
   editor.addEventListener("submit", (event) => {
     event.preventDefault();
     const entry = editing;
-    const kind = fields.kind.value;
+    const spell = fields.kind.value === "custom-spell";
+    const kind = spell ? "skill" : fields.kind.value;
     const name = fields.name.value.trim();
     let definition;
     try {
       if (!name || !Object.hasOwn(labels, kind) || kind === "spell") throw Error("Enter a name and choose a definition type.");
       const weapon = isWeapon(kind);
-      const dice = parseDamageDice(fields.dice.value, !weapon);
-      definition = { name, kind, dice, damageType: fields.damageType.value };
+      definition = { name, kind, ...definitionFormulaEditor.read(weapon) };
       const source = entry && config.catalog?.[entry.id]?.chronicleToken;
       if (source) definition.chronicleToken = source;
       if (weapon) {
-        const modifier = fields.modifier.value;
-        const damageBonus = fields.damageBonus.valueAsNumber;
-        const hitBonus = fields.hitBonus.valueAsNumber;
         const animation = fields.animation.value;
-        if (![damageBonus, hitBonus].every((value) => Number.isInteger(value) && Math.abs(value) <= 99) ||
-            !Object.hasOwn(DAMAGE_MODIFIERS, modifier) || !Object.hasOwn(kind === "weapon" ? WEAPONS : RANGED_WEAPONS, animation)) {
-          throw Error("Choose an animation and enter whole-number bonuses from −99 to 99.");
-        }
+        if (!Object.hasOwn(kind === "weapon" ? WEAPONS : RANGED_WEAPONS, animation)) throw Error("Choose an animation.");
         const hitDelay = fields.hitDelay.valueAsNumber;
         const swingDelay = fields.swingDelay.valueAsNumber;
         const missDelay = fields.missDelay.valueAsNumber;
         if (![hitDelay, swingDelay, missDelay].every(validWeaponDelay)) throw Error("Enter whole percentages from 0 to 100 for attack delays.");
-        Object.assign(definition, { modifier, damageBonus, hitBonus, animation, hitDelay,
+        Object.assign(definition, { animation, hitDelay,
           swingDelay, missDelay, swingSound: fields.swingSound.value, hitSound: fields.hitSound.value, missSound: fields.missSound.value });
       } else {
         Object.assign(definition, {
           castSound: fields.castSound.value, castDelay: fields.castDelay.valueAsNumber,
           hitSound: fields.skillHitSound.value, missSound: fields.skillMissSound.value, missDelay: fields.skillMissDelay.valueAsNumber,
+          ...(spell ? { spellLevel: fields.spellLevel.valueAsNumber } : {}),
           uses: fields.uses.value, saveAbility: fields.saveAbility.value || undefined,
           ...(fields.uses.value === "none" ? { range: fields.range.valueAsNumber } : {}),
         });
@@ -814,6 +816,7 @@ function initialize(obr) {
       entry: entryKey(editingSpell ?? editing),
       template: entryKey(templateEntry),
       draft: templateEntry ? formValues(editor) : formDraft(currentEditor, editorBaseline),
+      formulas: (editingSpell ? spellFormulaEditor : definitionFormulaEditor).draft(),
       grant: entryKey(customEntry),
       grantDraft: customEntry && formValues(customize),
       statsVersion: item && JSON.stringify(readTokenStats(item)),
@@ -848,10 +851,14 @@ function initialize(obr) {
     if (entry) editDefinition(entry, false);
     else if (template && isWeapon(template.kind)) startDefinition(template, true);
     if (!state.entry || entry) {
-      if (editingSpell) restoreForm(spellEditor, state.draft, soundChoices);
+      if (editingSpell) {
+        restoreForm(spellEditor, state.draft, soundChoices);
+        if (state.formulas) spellFormulaEditor.fill(state.formulas);
+      }
       else {
         restoreForm(editor, state.draft, soundChoices);
         editorType(state.draft?.animation ?? fields.animation.value);
+        if (state.formulas) definitionFormulaEditor.fill(state.formulas);
         if (editorTabs.some((tab) => tab.getAttribute("aria-controls") === state.pane)) selectEditorPane(state.pane);
       }
     }

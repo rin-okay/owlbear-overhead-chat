@@ -6,7 +6,7 @@ export async function openSavingThrow(obr) {
   const panelHeight = Math.max(1, Math.min(104, height - 24));
   return obr.popover.open({
     id: SAVING_THROW_POPOVER,
-    url: new URL("./saving-throw.html?v=3.6.6", import.meta.url).href,
+    url: new URL("./saving-throw.html?v=3.6.16", import.meta.url).href,
     width: panelWidth,
     height: panelHeight,
     anchorPosition: { left: width / 2, top: height / 2 },

@@ -1,7 +1,9 @@
+import { evaluateToHit, parseCombatFormula, evaluateDamageRows } from "../combat-catalog.js";
+import { applyConditionDamage } from "../conditions.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { customSkill, parseDamageDice, rollAttackDamage } from "../combat-catalog.js?v=3.1.0";
-import { combatDamage, damageNotation, formatCombatDamage } from "../combat-log.js?v=3.2.15";
+import { combatDamage, damageFromRoll, damageNotation, formatCombatDamage } from "../combat-log.js?v=3.2.15";
 import { attackDamageFormula, weaponDefinition } from "../melee-damage.js?v=3.2.15";
 import { availableSkills, availableWeapons, configuredSkill } from "../skills.js?v=3.2.15";
 import { TOKEN_STATS } from "../stats.js?v=3.1.0";
@@ -11,7 +13,7 @@ const trip = { kind: "skill", name: "Trip Attack", uses: "weapon", dice: parseDa
   damageType: "slashing", saveAbility: "dex" };
 
 test("Trip Attack combines like dice with the equipped weapon’s bonus and ability modifier", () => {
-  const sword = { ...weaponDefinition({}, "weapon", "sword"), damageBonus: 1 };
+  const sword = { ...weaponDefinition({}, "weapon", "sword"), damageRows: [{ expression: "1d8+STR+1", type: "slashing" }] };
   const formula = attackDamageFormula(sword, customSkill(trip), actor);
   assert.equal(damageNotation(formula), "2d8+4");
   const roll = rollAttackDamage(formula, () => .999);
@@ -21,7 +23,7 @@ test("Trip Attack combines like dice with the equipped weapon’s bonus and abil
 });
 
 test("mixed weapon and skill dice retain separate groups in the combat log", () => {
-  const dagger = { ...weaponDefinition({}, "weapon", "dagger"), damageBonus: 2, modifier: "dex" };
+  const dagger = { ...weaponDefinition({}, "weapon", "dagger"), damageRows: [{ expression: "1d4+DEX+2", type: "piercing" }] };
   const formula = attackDamageFormula(dagger, customSkill(trip), actor);
   assert.equal(damageNotation(formula), "1d4+1d8+6");
   const roll = rollAttackDamage(formula, () => .999);
@@ -41,4 +43,30 @@ test("only a grant on the active token makes a custom skill or weapon available"
   assert.ok(!availableSkills({ ...config, enabled: false }, "actor").includes(id));
   assert.ok(availableWeapons(config.weaponsByToken.actor, config).includes(weapon));
   assert.ok(!availableWeapons(undefined, config).includes(weapon));
+});
+
+test("weapon formulas resolve exactly once and leave typed damage separate in a manual combat roll", () => {
+  const maul = weaponDefinition({}, "weapon", "maul");
+  assert.equal(evaluateToHit(maul.toHit, actor), 5);
+  assert.equal(damageNotation(attackDamageFormula(maul, {}, actor)), "2d6+3");
+  const weapon = { ...maul, toHit: "+INT+PROF", damageRows: [
+    { expression: "2d6+STR", type: "bludgeoning" }, { expression: "1d4+INT", type: "psychic" },
+  ], modifier: "dex", damageBonus: 99, hitBonus: 99 };
+  assert.equal(evaluateToHit(weapon.toHit, actor), 2);
+  const formula = applyConditionDamage(attackDamageFormula(weapon, {}, actor), {
+    flat: 1, dice: [], typed: [{ type: "psychic", flat: 2, dice: [] }],
+  });
+  assert.equal(damageNotation(formula), "2d6+1d4+6");
+  const roll = rollAttackDamage(formula, () => 0);
+  assert.deepEqual(roll.components.map(({ type, amount }) => [type, amount]), [["bludgeoning", 6], ["psychic", 3]]);
+  const manual = damageFromRoll(formula, { notation: "2d6+1d4+6", total: 9, breakdown: [1, 1, 1, 6] });
+  assert.deepEqual(manual.components, roll.components);
+  assert.throws(() => parseCombatFormula("2d6+UNKNOWN"), /formula/);
+  assert.throws(() => parseCombatFormula("1d20+STR", false), /to-hit/);
+  assert.equal(damageNotation(evaluateDamageRows([{ expression: "1d8+PROF", type: "fire" }], actor, { extraDice: 2 })), "3d8+2");
+});
+
+test("legacy flat hit and automatic ability damage translate without changing their result", () => {
+  const legacy = { kind: "weapon", dice: { count: 1, sides: 8 }, damageType: "piercing", modifier: "dex", damageBonus: 2, hitBonus: 7 };
+  assert.equal(damageNotation(attackDamageFormula(legacy, {}, actor)), "1d8+6");
 });

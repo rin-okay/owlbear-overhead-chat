@@ -212,3 +212,9 @@ nav { flex-wrap: wrap; }
 #stats > .assignment-card + .assignment-card { margin-top: .75rem; }
 .editing-definition-label { margin-bottom: .6rem; font-weight: 650; }
 #create-edit-actions { justify-content: flex-end; margin-top: .75rem; }
+
+.formula-editor { margin-block: 12px; }
+.formula-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.15fr); align-items: end; gap: 8px; margin-bottom: 8px; }
+.formula-row:not(:first-child) > label:first-child { grid-column: 2; }
+.formula-row button { grid-column: 2 / -1; justify-self: start; font-size: .85rem; }
+.formula-row :is(input, select) { width: 100%; min-width: 0; }

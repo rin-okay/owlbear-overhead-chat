@@ -1,6 +1,5 @@
-import { DAMAGE_TYPES, combineDamage, rollAttackDamage } from "./combat-catalog.js?v=3.6.0";
-import { RANGED_WEAPONS, WEAPONS } from "./skills.js?v=3.6.0";
-import { readTokenStats } from "./stats.js?v=3.6.0";
+import { DAMAGE_TYPES, evaluateDamageRows, mergeDamage } from "./combat-catalog.js?v=3.6.16";
+import { RANGED_WEAPONS, WEAPONS } from "./skills.js?v=3.6.16";
 
 const bludgeoning = "bludgeoning";
 const piercing = "piercing";
@@ -37,45 +36,40 @@ export const MELEE_WEAPON_DAMAGE = {
   warhammer: { count: 1, sides: 8, type: bludgeoning },
   wrench: improvisedBlunt,
 };
+function signed(value) {
+  return value === 0 || value === undefined ? "" : value < 0 ? String(value) : "+" + value;
+}
+
+export function definitionFormulas(definition) {
+  if (definition.damageRows !== undefined) return { damageRows: definition.damageRows, toHit: definition.toHit };
+  const weapon = definition.kind === "weapon" || definition.kind === "ranged-weapon";
+  const mod = weapon && definition.modifier !== "none" ? definition.modifier?.toUpperCase() : "";
+  const dice = definition.dice;
+  const damageRows = dice ? [{
+    expression: dice.count + "d" + dice.sides + (mod ? "+" + mod : "") + (weapon ? signed(definition.damageBonus) : ""),
+    type: !weapon && definition.uses && definition.uses !== "none" ? "" : definition.damageType,
+  }] : [];
+  return { damageRows, toHit: weapon ? String(definition.hitBonus ?? 0) : "" };
+}
+
 export function weaponDefinition(config, kind, id) {
   const stock = kind === "weapon" ? WEAPONS : RANGED_WEAPONS;
   const edited = config.catalog?.[id];
   if (edited?.kind === kind) return edited;
   if (!Object.hasOwn(stock, id)) return;
   const damage = kind === "weapon" ? MELEE_WEAPON_DAMAGE[id] : { count: 1, sides: 8, type: piercing };
+  const modifier = kind === "ranged-weapon" ? "DEX" : damage.finesse ? "FINESSE" : "STR";
   return {
-    kind, name: stock[id], animation: id, dice: { count: damage.count, sides: damage.sides },
-    damageType: damage.type, damageBonus: 0, hitBonus: 0,
-    modifier: kind === "ranged-weapon" ? "dex" : damage.finesse ? "finesse" : "str",
+    kind, name: stock[id], animation: id, toHit: "+" + modifier + "+PROF",
+    damageRows: [{ expression: damage.count + "d" + damage.sides + "+" + modifier, type: damage.type }],
     sound: "",
   };
 }
 
 export function attackDamageFormula(weapon, skill, token) {
-  if (!weapon) return skill.dice ? { ...skill.dice, type: skill.damageType, modifier: 0 } : undefined;
-  const { str, dex } = readTokenStats(token).modifiers;
-  const stat = { str, dex, finesse: Math.max(str, dex), none: 0 }[weapon.modifier];
-  const formula = { ...weapon.dice, type: weapon.damageType, modifier: stat + weapon.damageBonus };
-  return combineDamage(formula, skill.dice);
-}
-
-export function meleeDamageFormula(weapon, token) {
-  const { count, sides, type, finesse } = MELEE_WEAPON_DAMAGE[weapon];
-  const { str, dex } = readTokenStats(token).modifiers;
-  const modifier = finesse ? Math.max(str, dex) : str;
-  return { count, sides, type, modifier };
-}
-
-export function rangedDamageFormula(token) {
-  return { count: 1, sides: 8, type: piercing, modifier: readTokenStats(token).modifiers.dex };
-}
-
-export function rollMeleeDamage(weapon, token, random = Math.random) {
-  return rollAttackDamage(meleeDamageFormula(weapon, token), random);
-}
-
-export function rollRangedDamage(token, random = Math.random) {
-  return rollAttackDamage(rangedDamageFormula(token), random);
+  const base = weapon && evaluateDamageRows(definitionFormulas(weapon).damageRows, token);
+  const extra = evaluateDamageRows(definitionFormulas(skill).damageRows, token, { weaponType: base?.type });
+  return mergeDamage([base, extra]);
 }
 
 export function validMeleeDamage(damage) {

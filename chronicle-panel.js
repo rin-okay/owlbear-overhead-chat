@@ -1,8 +1,8 @@
-import { CONDITION_MARKERS, conditionCatalog } from "./conditions.js?v=3.6.13";
-import { setupEffectAdjustments } from "./condition-panel.js?v=3.6.13";
-import { suggestedEffectDraft } from "./chronicle-effects.js?v=3.6.11";
-import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=3.6.14";
-import { DAMAGE_TYPES, isWeapon } from "./combat-catalog.js?v=3.6.0";
+import { CONDITION_MARKERS, conditionCatalog } from "./conditions.js?v=3.6.16";
+import { setupEffectAdjustments } from "./condition-panel.js?v=3.6.16";
+import { suggestedEffectDraft } from "./chronicle-effects.js?v=3.6.16";
+import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=3.6.16";
+import { DAMAGE_TYPES, isWeapon } from "./combat-catalog.js?v=3.6.16";
 import { TOKEN_STATS } from "./stats.js?v=3.6.0";
 
 const byId = (id) => document.getElementById(id);

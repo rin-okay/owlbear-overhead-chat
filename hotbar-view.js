@@ -1,19 +1,19 @@
-import { conditionCatalog } from "./conditions.js?v=3.6.13";
+import { conditionCatalog } from "./conditions.js?v=3.6.16";
 import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=3.6.8";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=3.6.16";
 import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=3.6.8";
-import { openSavingThrow } from "./saving-throw-window.js?v=3.6.6";
+import { openSavingThrow } from "./saving-throw-window.js?v=3.6.16";
 import { tokenProfile } from "./token-profile.js?v=3.6.15";
 import OBR from "./obr.js";
 import { AVATAR, canSpeak, isPublicToken } from "./rules.js";
 import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=3.6.15";
-import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills } from "./skills.js?v=3.6.0";
-import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=3.6.15";
+import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills } from "./skills.js?v=3.6.16";
+import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=3.6.16";
 import { BUILTIN_EMOTES } from "./emotes.js?v=2.7.21";
 
-import { bindingLabel, keyboardProfile } from "./key-bindings.js?v=3.6.14";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=3.6.15";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.14";
+import { bindingLabel, keyboardProfile } from "./key-bindings.js?v=3.6.16";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=3.6.16";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.16";
 
 const PRIORITY = "fghjklxcvbnmtyuiop";
 const ICONS = {

@@ -1,7 +1,7 @@
-import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=3.6.15";
-import { catalogSnapshot, importCatalog, importToken, tokenSnapshot } from "./assignment-backup.js?v=3.6.15";
-import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=3.6.6";
-import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=3.6.0";
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=3.6.16";
+import { catalogSnapshot, importCatalog, importToken, tokenSnapshot } from "./assignment-backup.js?v=3.6.16";
+import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=3.6.16";
+import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=3.6.16";
 import { TOKEN_STATS } from "./stats.js?v=3.6.0";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile } from "./token-profile.js?v=3.2.15";
 
@@ -198,7 +198,7 @@ function chatPlan(obr, incoming, snapshot, sourceRoom, parts) {
   const rows = [];
   if (take("catalog")) rows.push(
     compareRecords("Room combat definitions", incoming.catalog.catalog, current.catalog.catalog),
-    compareRecords("Spell sound settings", incoming.catalog.spellSounds, current.catalog.spellSounds),
+    compareRecords("Spell settings", incoming.catalog.spellSounds, current.catalog.spellSounds),
     setting("Skill hotkeys", incoming.catalog.enabled ? "Enabled" : "Disabled", current.catalog.enabled ? "Enabled" : "Disabled"),
     setting("Friendly fire", incoming.catalog.friendlyFire, current.catalog.friendlyFire),
   );
