@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { HIDE_MONSTER_ROLLS, PLAYER_CHARACTER_MARKER } from "../rules.js";
-import { MONSTER_ROLL } from "../monster-rolls.js";
+import { blankDiceLayout, hiddenRollPacket, MONSTER_ROLL, publicCombatRoll } from "../monster-rolls.js";
 import { beginRoll, publishRollResult } from "../roll-presentation.js";
 import { formatCombatDamage, setupCombatLog } from "../combat-log.js";
+import { animateTray } from "../dice-render.js";
 
 test("monster speech and saving throws send only totals and routing fields to other clients", async () => {
   const sends = [];
@@ -23,7 +24,8 @@ test("monster speech and saving throws send only totals and routing fields to ot
   assert.deepEqual(sends.map(x => [x.topic, x.destination]), [["speech", "LOCAL"], [MONSTER_ROLL, "REMOTE"], ["speech", "LOCAL"]]);
   const packet = JSON.parse(JSON.stringify(sends[1].data));
   assert.deepEqual(packet, {
-    tokenId: "goblin", roomId: "general", rollId: speech.rollId, totals: [19], saveAbility: "dex", saveCastId: speech.combatRoll.id,
+    tokenId: "goblin", roomId: "general", rollId: speech.rollId, totals: [19], diceSizes: [[20, 1]],
+    saveAbility: "dex", saveCastId: speech.combatRoll.id,
   });
   assert.equal(sends[2].data.tray.replay, "private replay");
   sends.length = 0;
@@ -35,6 +37,58 @@ test("monster speech and saving throws send only totals and routing fields to ot
     { metadata: { [PLAYER_CHARACTER_MARKER]: { id: "registered" } } }, "GM");
   await publishRollResult(obr, "speech", registered, roll, skipTray);
   assert.deepEqual(sends.map(x => [x.topic, x.destination]), [["speech", "ALL"], ["speech", "ALL"]]);
+});
+
+test("hidden dice sizes preserve mixed and percentile dice without exposing values, modifiers, or keep rules", () => {
+  const message = { text: "/r 2d20kh1+2d6-1d4+d%+7" };
+  const result = { rollPhase: "resolved", rolls: [{ total: 60, detail: "private", breakdown: [20, 5, 4, 3] }],
+    tray: { dice: [{ value: 20 }], replay: "private poses" } };
+  const packet = hiddenRollPacket(message, result);
+  assert.deepEqual(packet.diceSizes, [[20, 2], [6, 2], [4, 1], [100, 1]]);
+  assert.deepEqual(packet.totals, [60]);
+  assert.equal(packet.text, undefined);
+  assert.equal(packet.tray, undefined);
+  const { dice, extras } = blankDiceLayout([...packet.diceSizes, [8, 3], [3, 2]]);
+  assert.deepEqual(dice.map(({ sides }) => sides), [20, 20, 6, 6, 4, 10, 10, 8]);
+  assert.ok(dice.every(die => die.kept && !Object.hasOwn(die, "value")));
+  assert.deepEqual(extras, [[8, 2], [3, 2]]);
+});
+
+test("automatic mixed damage publishes die sizes separately from the result", () => {
+  const damage = { amount: 20, type: "slashing", components: [
+    { amount: 15, type: "slashing", sides: 12, dice: [10], modifier: 5 },
+    { amount: 5, type: "lightning", groups: [{ sides: 6, count: 1, factor: 1 }], dice: [5] },
+  ] };
+  const entry = publicCombatRoll({ damage, hitBonus: 4 });
+  assert.deepEqual(entry.diceSizes, [[12, 1], [6, 1]]);
+  assert.deepEqual(entry.damage.components, [{ amount: 15, type: "slashing" }, { amount: 5, type: "lightning" }]);
+  assert.equal(entry.hitBonus, undefined);
+});
+
+test("the tray draws the same dice geometry with and without face numerals", async context => {
+  for (const [key, value] of Object.entries({
+    window: { devicePixelRatio: 1 }, matchMedia: () => ({ matches: true }),
+    requestAnimationFrame: callback => setImmediate(() => callback(1)),
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true });
+    context.after(() => previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]);
+  }
+  let facesDrawn = 0;
+  let numerals = 0;
+  const ctx = new Proxy({
+    stroke() { facesDrawn++; }, fillText() { numerals++; },
+  }, { get: (target, property) => target[property] ?? (() => {}) });
+  const canvas = { clientWidth: 440, clientHeight: 240, getContext: () => ctx };
+  const dice = [{ sides: 6, kept: true }, { sides: 20, kept: true }];
+  const pose = [[-1, 1, 0, 0, 0, 0, 1], [1, 1, 0, 0, 0, 0, 1]];
+  await animateTray(canvas, dice, [pose, pose], 100);
+  const numberedFaces = facesDrawn;
+  assert.ok(numberedFaces > 0 && numerals > 0);
+  facesDrawn = numerals = 0;
+  await animateTray(canvas, dice, [pose, pose], 100, undefined, { blank: true });
+  assert.equal(facesDrawn, numberedFaces);
+  assert.equal(numerals, 0);
 });
 
 test("combat log keeps raw monster formulas and results on the host and shares result-only updates", async context => {

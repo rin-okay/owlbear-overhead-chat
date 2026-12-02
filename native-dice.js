@@ -1,7 +1,6 @@
 import { parseDice, randomFace, scoreDice } from "./dice.js";
-import { MAX_DICE_SHOWN } from "./dice-replay.js";
+import { isPhysicalDie, MAX_DICE_SHOWN } from "./dice-replay.js?v=3.6.26";
 
-const physicalSides = new Set([4, 6, 8, 10, 12, 20]);
 const workerUrl = new URL("./dice-worker.js", import.meta.url);
 
 function simulateDice(sides) {
@@ -22,6 +21,15 @@ function simulateDice(sides) {
   });
 }
 
+export async function simulateTray(sizes) {
+  try {
+    return await simulateDice(sizes);
+  } catch {
+    const { simulate } = await import("./dice-physics.js");
+    return simulate(sizes);
+  }
+}
+
 export async function rollWithNativeDice(spans) {
   const expressions = spans.map(({ notation }) => parseDice(notation));
   const dice = [];
@@ -34,7 +42,7 @@ export async function rollWithNativeDice(spans) {
       for (let index = 0; index < amount && dice.length + slots <= MAX_DICE_SHOWN; index++) {
         const faces = slots === 2
           ? ["tens", "ones"].map((percentile) => ({ sides: 10, percentile, physical: true }))
-          : [{ sides, physical: physicalSides.has(sides) }];
+          : [{ sides, physical: isPhysicalDie(sides) }];
         dice.push(...faces);
         shown.push(faces);
       }
@@ -47,12 +55,7 @@ export async function rollWithNativeDice(spans) {
   if (physical.length) {
     try {
       const sizes = physical.map((die) => die.percentile === "tens" ? "10tens" : die.sides);
-      try {
-        simulation = await simulateDice(sizes);
-      } catch {
-        const { simulate } = await import("./dice-physics.js");
-        simulation = await simulate(sizes);
-      }
+      simulation = await simulateTray(sizes);
       physical.forEach((die, index) => { die.value = simulation.values[index]; });
     } catch (error) {
       console.warn("Overhead Chat dice physics unavailable", error);

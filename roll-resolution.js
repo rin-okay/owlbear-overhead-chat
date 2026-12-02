@@ -1,4 +1,4 @@
-import { rollWithNativeDice } from "./native-dice.js";
+import { rollWithNativeDice } from "./native-dice.js?v=3.6.26";
 import { rollWithRumble } from "./rumble.js?v=3.6.18";
 import { RUMBLE_DICE } from "./rules.js";
 

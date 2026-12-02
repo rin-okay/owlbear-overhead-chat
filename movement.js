@@ -27,9 +27,9 @@ export function avatarMovementAction(action, mode) {
   }
   if (!action.offset) return action;
   const [x, y] = action.offset;
-  if (mode === "directional") return y > 0 ? { forward: -y } : action;
+  if (mode === "directional") return action;
   if (x) return { gridRotation: Math.sign(x) * 45 };
-  if (y < 0) return { forward: -y };
+  if (y) return { forward: -y };
 }
 
 export function stepAvatar(position, offset, grid) {

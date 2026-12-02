@@ -76,19 +76,21 @@ test("forward mode maps movement keys to forward and 45-degree turns, leaving fi
   assert.deepEqual(forward({ offset: [0, -.5] }), { forward: .5 });
   assert.deepEqual(forward({ offset: [-1, 0] }), { gridRotation: -45 });
   assert.deepEqual(forward({ offset: [.5, 0] }), { gridRotation: 45 });
-  assert.equal(forward({ offset: [0, 1] }), undefined);
+  assert.deepEqual(forward({ offset: [0, 1] }), { forward: -1 });
   assert.deepEqual(forward({ rotation: 15 }), { rotation: 15 });
   assert.equal(turnGridHeading(turnAvatar(45, 15), 45), 90);
   assert.equal(turnGridHeading(15, -45), 315);
 });
 
-test("directional S steps opposite the mirrored heading without turning", () => {
+test("forward S backs away from the mirrored heading and directional S keeps its down action", () => {
   const token = { rotation: 45, scale: { x: -1, y: 1 }, position: { x: 0, y: 0 } };
-  const back = avatarMovementAction({ offset: [0, 1] }, "directional");
+  const down = { offset: [0, 1] };
+  const back = avatarMovementAction(down, "forward");
   assert.deepEqual(applyAvatarStep(token, back, grid, 0, both), { x: 100, y: 100 });
   assert.equal(token.rotation, 45);
   assert.deepEqual(token.scale, { x: -1, y: 1 });
-  assert.deepEqual(avatarMovementAction({ offset: [0, .5] }, "directional"), { forward: -.5 });
+  assert.deepEqual(avatarMovementAction({ offset: [0, .5] }, "forward"), { forward: -.5 });
+  assert.equal(avatarMovementAction(down, "directional"), down);
 });
 
 test("shifted turns use 45 degrees in directional mode and 90 degrees in forward mode", () => {

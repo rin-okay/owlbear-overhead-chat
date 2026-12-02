@@ -1,4 +1,4 @@
-import { hideMonsterRoll, hiddenRollPacket, MONSTER_ROLL } from "./monster-rolls.js?v=3.6.25";
+import { hideMonsterRoll, hiddenRollPacket, MONSTER_ROLL } from "./monster-rolls.js?v=3.6.26";
 
 export async function beginRoll(obr, topic, message, token, role, forceHidden) {
   const privateRoll = forceHidden || hideMonsterRoll(await obr.room.getMetadata(), token);

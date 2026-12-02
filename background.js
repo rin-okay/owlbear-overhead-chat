@@ -1,16 +1,16 @@
-import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=3.6.25";
-import { setupGameplayHosting } from "./gameplay.js?v=3.6.25";
-import { setupFallbackAudio } from "./gameplay-audio.js?v=3.6.25";
-import { setupCloudBackup } from "./cloud-backup.js?v=3.6.25";
+import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=3.6.26";
+import { setupGameplayHosting } from "./gameplay.js?v=3.6.26";
+import { setupFallbackAudio } from "./gameplay-audio.js?v=3.6.26";
+import { setupCloudBackup } from "./cloud-backup.js?v=3.6.26";
 import { CONDITION_MODES } from "./conditions.js?v=3.6.25";
 import { savingThrowNotation } from "./saving-throws.js?v=3.6.25";
-import { registerSavingThrowTool } from "./saving-throw-window.js?v=3.6.25";
+import { registerSavingThrowTool } from "./saving-throw-window.js?v=3.6.26";
 import { setupConditionVisuals } from "./condition-visuals.js?v=3.6.25";
 import { setupGMActions } from "./gm-actions.js?v=3.6.25";
-import { setupHosting } from "./hosting.js?v=3.6.25";
+import { setupHosting } from "./hosting.js?v=3.6.26";
 import { setupCharacterPlacement } from "./player-characters.js?v=3.6.25";
-import { setupPlayerProfiles } from "./player-profiles.js?v=3.6.25";
-import { openAssignment, setupAssignmentMenu } from "./assignment-window.js?v=3.6.25";
+import { setupPlayerProfiles } from "./player-profiles.js?v=3.6.26";
+import { openAssignment, setupAssignmentMenu } from "./assignment-window.js?v=3.6.26";
 import OBR, { buildImage, buildLabel, buildPath, Command } from "./obr.js?v=2.5.1";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
@@ -25,21 +25,21 @@ import { openSessionChannel, savedAvatar, saveAvatar } from "./session.js?v=3.2.
 import { chatParts, isRollCommand, rollSpans } from "./dice.js";
 import { queueDiscord } from "./discord.js?v=2.3.9";
 import { parseTray } from "./dice-replay.js";
-import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=3.6.25";
-import { setupSkillHost } from "./skill-host.js?v=3.6.25";
-import { setupProjectilePlayback } from "./projectile-playback.js?v=3.6.25";
-import { setupHotbar } from "./hotbar.js?v=3.6.25";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.25";
+import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=3.6.26";
+import { setupSkillHost } from "./skill-host.js?v=3.6.26";
+import { setupProjectilePlayback } from "./projectile-playback.js?v=3.6.26";
+import { setupHotbar } from "./hotbar.js?v=3.6.26";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.26";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=3.6.25";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=2.7.22";
 import { setupHeartProjectiles } from "./heart-spells.js?v=2.11.12";
-import { setupHitMarkers } from "./hit-markers.js?v=3.6.25";
+import { setupHitMarkers } from "./hit-markers.js?v=3.6.26";
 import { syncKeyboardLayout } from "./key-bindings.js?v=3.6.25";
-import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=3.6.25";
+import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=3.6.26";
 import { requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { setupChatRecovery } from "./chat-recovery.js?v=2.6.6";
 import { setupCameraFollow } from "./avatar-viewport.js?v=3.6.24";
-import { hiddenRollText, MONSTER_ROLL, validRollTotal } from "./monster-rolls.js?v=3.6.25";
+import { hiddenRollText, MONSTER_ROLL, readDiceSizes, validRollTotal } from "./monster-rolls.js?v=3.6.26";
 
 const HISTORY_LIMIT = 1000;
 const HISTORY_PAGE_SIZE = 100;
@@ -395,7 +395,7 @@ function acceptHiddenRoll(event, speech, sender, token, version, receivedAt) {
   animatingRolls.add(id);
   startRollBarrier(id);
   storeEntry({ ...entry, rollPhase: "pending", rolling: true }, "line");
-  void queueDicePopup(entry, { hidden: true, totals }, appearance).then(() => {
+  void queueDicePopup(entry, { hidden: true, totals, diceSizes: readDiceSizes(event.data.diceSizes) }, appearance).then(() => {
     pendingSpeech = pendingSpeech.then(() => {
       if (version !== sceneVersion || !sceneReady) return;
       animatingRolls.delete(id);
@@ -535,7 +535,7 @@ OBR.onReady(() => {
     }).catch(report);
   }
   combatLog = setupCombatLog(OBR, waitForRollReveal, (entry) => role !== "GM" &&
-    queueDicePopup({ name: entry.actor }, { hidden: true, totals: [entry.damage.amount] }));
+    queueDicePopup({ name: entry.actor }, { hidden: true, totals: [entry.damage.amount], diceSizes: readDiceSizes(entry.diceSizes) }));
   setupConditionVisuals(OBR, buildImage);
   setupSkillHost(OBR, buildImage, combatLog.record);
   setupAssignmentMenu(OBR);
@@ -685,7 +685,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=3.6.25&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=3.6.26&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

@@ -129,13 +129,13 @@ function printNumeral(ctx, project, glyph, rotation, position, scale, ink) {
   ctx.restore();
 }
 
-export function animateTray(canvas, dice, frames, duration, colors = defaultColors) {
+export function animateTray(canvas, dice, frames, duration, colors = defaultColors, { blank = false } = {}) {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Dice canvas unavailable.");
   const models = new Map();
   for (const { sides, percentile } of dice) {
     const shape = percentile ?? sides;
-    if (!models.has(shape)) models.set(shape, numberedMesh(sides, percentile));
+    if (!models.has(shape)) models.set(shape, blank ? meshFaces(sides) : numberedMesh(sides, percentile));
   }
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -217,10 +217,12 @@ export function animateTray(canvas, dice, frames, duration, colors = defaultColo
       ctx.lineWidth = 3;
       ctx.lineJoin = "round";
       ctx.stroke();
-      ctx.save();
-      ctx.clip();
-      for (const glyph of glyphs) printNumeral(ctx, project, glyph, rotation, position, scale, ink);
-      ctx.restore();
+      if (glyphs?.length) {
+        ctx.save();
+        ctx.clip();
+        for (const glyph of glyphs) printNumeral(ctx, project, glyph, rotation, position, scale, ink);
+        ctx.restore();
+      }
     }
     return true;
   }

@@ -86,25 +86,10 @@ output {
 output strong { font-size: 16px; color: #f49dae; }
 output s { text-decoration-thickness: 2px; }
 
-#blank-roll { flex: 1; display: grid; place-items: center; perspective: 360px; overflow: hidden; }
-.blank-die {
-  position: relative; width: 54px; height: 54px; transform-style: preserve-3d;
-  transform: rotateX(-25deg) rotateY(35deg);
-  animation: blank-tumble var(--roll-duration) cubic-bezier(.18,.62,.35,1) both;
-}
-.blank-die i {
-  position: absolute; inset: 0; border-radius: 6px; border: 1px solid #e1c6ff;
-  background: #8264aa; backface-visibility: hidden;
-  transform: var(--face, rotateY(0deg)) translateZ(27px);
-}
-.blank-die i:nth-child(2) { --face: rotateY(90deg); background: #5c437e; }
-.blank-die i:nth-child(3) { --face: rotateY(180deg); }
-.blank-die i:nth-child(4) { --face: rotateY(270deg); background: #5c437e; }
-.blank-die i:nth-child(5) { --face: rotateX(90deg); background: #a889ca; }
-.blank-die i:nth-child(6) { --face: rotateX(-90deg); background: #a889ca; }
+#faces .blank-chip { animation: blank-tumble var(--roll-duration) ease-out both; }
 @keyframes blank-tumble {
-  from { transform: translate(-85px, -23px) rotateX(-525deg) rotateY(-610deg) rotateZ(-250deg); }
-  68% { transform: translate(24px, 9px) rotateX(-88deg) rotateY(-82deg) rotateZ(-30deg); }
-  to { transform: rotateX(-25deg) rotateY(35deg); }
+  from { transform: translate(-22px, -10px) rotate(-35deg); opacity: .4; }
+  65% { transform: translate(5px, 2px) rotate(9deg); opacity: 1; }
+  to { transform: none; opacity: 1; }
 }
-@media (prefers-reduced-motion: reduce) { .blank-die { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #faces .blank-chip { animation: none; } }

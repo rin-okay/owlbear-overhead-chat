@@ -1,13 +1,13 @@
 import OBR from "./obr.js";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
-import { BLANK_ROLL_DURATION } from "./monster-rolls.js?v=3.6.25";
+import { BLANK_ROLL_DURATION } from "./monster-rolls.js?v=3.6.26";
 
 const POPOVER_ID = "chat.overhead.dice-tray";
 const queue = [];
 let active;
 
 export function queueDicePopup(entry, tray, { border, fill, color } = normalizeAppearance()) {
-  const payload = tray.hidden ? { hidden: true, duration: BLANK_ROLL_DURATION, totals: tray.totals } : {
+  const payload = tray.hidden ? { hidden: true, duration: BLANK_ROLL_DURATION, totals: tray.totals, diceSizes: tray.diceSizes } : {
     ...tray,
     rolls: entry.parts.filter((part) => typeof part === "object")
       .map(({ notation, total, breakdown }) => ({ notation, total, breakdown })),
@@ -37,7 +37,7 @@ function openNext() {
   popup.done = Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()])
     .then(([width, height]) => {
       if (popup.closing) return;
-      const url = new URL("./dice-tray.html?v=3.6.25", import.meta.url);
+      const url = new URL("./dice-tray.html?v=3.6.26", import.meta.url);
       url.hash = nonce;
       return OBR.popover.open({
         id: POPOVER_ID,

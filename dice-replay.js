@@ -1,4 +1,5 @@
 export const MAX_DICE_SHOWN = 8;
+export const isPhysicalDie = (sides) => [4, 6, 8, 10, 12, 20].includes(sides);
 const MAX_FRAMES = 40;
 const COMPONENTS = 7;
 const SCALE = 2048;

@@ -1,5 +1,7 @@
 import { appendCalculation } from "./roll-display.js";
 import { percentileLabel } from "./percentile.js";
+import { blankDiceLayout, readDiceSizes } from "./monster-rolls.js?v=3.6.26";
+import { decodeReplay } from "./dice-replay.js?v=3.6.26";
 
 const channel = new BroadcastChannel(`chat.overhead.dice-tray:${location.hash.slice(1)}`);
 const canvas = document.querySelector("canvas");
@@ -8,17 +10,53 @@ const output = document.querySelector("output");
 const faces = document.querySelector("#faces");
 
 document.querySelector("button").addEventListener("click", () => channel.postMessage("close"));
-channel.onmessage = async ({ data: { name, rolls, dice, count, frames, duration, colors, hidden, totals } }) => {
+
+function showBlankChips(groups, overlay, duration) {
+  faces.replaceChildren();
+  faces.hidden = !groups.length;
+  faces.toggleAttribute("data-overlay", overlay);
+  faces.style.setProperty("--roll-duration", duration + "ms");
+  for (const [sides, count] of groups) {
+    const chip = document.createElement("span");
+    chip.className = "blank-chip";
+    chip.textContent = count === 1 ? "d" + sides : count + " × d" + sides;
+    faces.append(chip);
+  }
+}
+
+async function playBlankDice(sizes, duration, colors) {
+  const { dice, extras } = blankDiceLayout(sizes);
+  if (dice.length) {
+    try {
+      const [{ simulateTray }, { animateTray }] = await Promise.all([
+        import("./native-dice.js?v=3.6.26"), import("./dice-render.js?v=3.6.26"),
+      ]);
+      // Generate a cosmetic throw locally. A real replay’s final poses can reveal its face values.
+      const { replay } = await simulateTray(dice.map(({ sides }) => sides));
+      const frames = decodeReplay(replay, dice.length);
+      if (!frames.length) throw new Error("Blank dice replay unavailable.");
+      showBlankChips(extras, true, duration);
+      canvas.hidden = false;
+      await animateTray(canvas, dice, frames, duration, colors, { blank: true });
+      return;
+    } catch (error) {
+      console.warn("Overhead Chat blank dice rendering unavailable", error);
+      canvas.hidden = true;
+    }
+  }
+  const groups = readDiceSizes(sizes);
+  showBlankChips(groups, false, duration);
+  if (groups.length && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    await new Promise(resolve => setTimeout(resolve, duration));
+  }
+}
+
+channel.onmessage = async ({ data: { name, rolls, dice, count, frames, duration, colors, hidden, totals, diceSizes } }) => {
   channel.onmessage = null;
   speaker.textContent = `${name} is rolling…`;
 
   if (hidden) {
-    const blank = document.querySelector("#blank-roll");
-    blank.style.setProperty("--roll-duration", duration + "ms");
-    blank.hidden = false;
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      await new Promise(resolve => setTimeout(resolve, duration));
-    }
+    await playBlankDice(diceSizes, duration, colors);
     speaker.textContent = `${name} rolled`;
     for (const total of totals) {
       const value = document.createElement("strong");
@@ -33,7 +71,7 @@ channel.onmessage = async ({ data: { name, rolls, dice, count, frames, duration,
   let animated = false;
   if (frames.length) {
     try {
-      const { animateTray } = await import("./dice-render.js");
+      const { animateTray } = await import("./dice-render.js?v=3.6.26");
       canvas.hidden = false;
       await animateTray(canvas, dice.filter((die) => die.physical), frames, duration, colors);
       animated = true;
