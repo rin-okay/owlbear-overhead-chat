@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GAMEPLAY, GAMEPLAY_MEMBER, decodeGameplay, encodeGameplay } from "../gameplay-format.js?v=3.6.8";
-import { acceptGameplayCast, gameplayConnections, publishGameplay, skillExecutor } from "../gameplay.js?v=3.6.23";
+import { acceptGameplayCast, gameplayConnections, publishGameplay, skillExecutor } from "../gameplay.js?v=3.6.25";
 import { setupSkillHost } from "../skill-host.js";
 import { TOKEN_PROFILE } from "../token-profile.js?v=3.2.15";
-import { TOKEN_STATS } from "../stats.js?v=3.6.0";
+import { TOKEN_STATS } from "../stats.js?v=3.6.25";
 import { activeConditions } from "../conditions.js";
+import { HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG } from "../rules.js";
+import { HIT_MARKERS } from "../hit-markers.js";
 import { HOSTING } from "../hosting-state.js?v=3.5.0";
-import { EMBERS_EFFECTS, SKILL_REQUEST, SKILL_RESULT } from "../skills.js?v=3.6.23";
+import { EMBERS_EFFECTS, SKILL_REQUEST, SKILL_RESULT } from "../skills.js?v=3.6.25";
 
 const revision = "01234567-89ab-4cde-8fab-0123456789ab";
 const combat = { enabled: true, friendlyFire: "disabled", catalog: {}, spellSounds: {} };
@@ -117,6 +119,27 @@ test("Bite centers its effect one square ahead while checking melee hits from th
   assert.equal(records[0].action, "bite");
   assert.equal(caster.token.metadata[TOKEN_PROFILE].equipment.weapon, "sword");
   assert.deepEqual(records[0].hits.map(token => token.id), ["protected"]);
+});
+
+test("player hosting resolves hidden monster damage and only shares the final hit-marker amount", async () => {
+  const share = await shareFixture();
+  share.metadata[HIDE_MONSTER_ROLLS] = true;
+  share.metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] = true;
+  const caster = harness(share.party[1], share);
+  const records = [];
+  setupSkillHost(caster.obr, undefined, entry => records.push(entry));
+  caster.token.metadata[TOKEN_PROFILE].grants.weapons = ["bite"];
+  caster.other.position = { x: 100, y: 0 };
+  await caster.handlers.get(SKILL_REQUEST)({ connectionId: "b", data: {
+    requestId: crypto.randomUUID(), type: "cast", skill: "spear", weapon: "bite", facing: 0,
+    tokenId: "caster", executor: "b", gameplayRevision: revision,
+  } });
+  const marker = caster.sends.find(entry => entry.type === HIT_MARKERS)?.data;
+  assert.ok(marker);
+  assert.equal(marker.hiddenRoll, true);
+  assert.deepEqual(marker.damage, { amount: records[0].damage.amount, type: "piercing" });
+  assert.equal(records[0].hiddenRoll, true);
+  assert.equal(records[0].damageFormula, undefined);
 });
 
 test("custom skill targeting and cloned animations keep separate gameplay and visual behavior", async () => {

@@ -1,12 +1,12 @@
-import { conditionCatalog } from "./conditions.js?v=3.6.23";
+import { conditionCatalog } from "./conditions.js?v=3.6.25";
 import { gmQuickbarActions, quickbarActionKey } from "./quickbar-actions.js";
-import { ABOVE_FOG, HABBO_MODE, HABBO_SCALE, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, normalizeHabboScale } from "./rules.js?v=2.9.4";
-import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=3.6.23";
-import { catalogEntries, updateGrant } from "./gm-combat.js?v=3.6.23";
-import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=3.6.23";
+import { ABOVE_FOG, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, normalizeHabboScale } from "./rules.js?v=3.6.25";
+import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=3.6.25";
+import { catalogEntries, updateGrant } from "./gm-combat.js?v=3.6.25";
+import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=3.6.25";
 import { DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, readSkills, skillConnections, SKILL_CHANGED, TEAMS, validSpellParameter,
-  writeSkills } from "./skills.js?v=3.6.23";
-import { writeTokenStats } from "./stats.js?v=3.6.0";
+  writeSkills } from "./skills.js?v=3.6.25";
+import { writeTokenStats } from "./stats.js?v=3.6.25";
 import { isCharacter, normalizeQuickbar, quickbarSlots, roomCombatSettings, tokenEquipment, tokenGrants, tokenProfile,
   updateTokenProfile, withTokenGrants } from "./token-profile.js?v=3.6.15";
 
@@ -81,7 +81,7 @@ export function setupGMActions(obr, buildImage) {
     }
     if (action === "room-setting") {
       const { key, value } = data;
-      const toggles = [ABOVE_FOG, HABBO_MODE, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE];
+      const toggles = [ABOVE_FOG, HABBO_MODE, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE];
       checked(toggles.includes(key) && typeof value === "boolean" ||
         key === HABBO_SCALE && typeof value === "number" && normalizeHabboScale(value) === value,
       "This room setting is unavailable.");

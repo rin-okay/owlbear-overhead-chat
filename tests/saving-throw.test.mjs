@@ -70,14 +70,14 @@ test("the F6 popup loads the avatar without requiring a map selection", async ()
   assert.deepEqual(await savingThrowCharacter(obr), { role: "PLAYER", token: undefined });
 });
 
-test("saving throw popup starts at a compact size and fits smaller viewports", async () => {
+test("saving throw popup has room for its menu and fits smaller viewports", async () => {
   let viewport = [1024, 768];
   const obr = {
     viewport: { getWidth: async () => viewport[0], getHeight: async () => viewport[1] },
     popover: { open: async options => options },
   };
   const { width, height, anchorPosition, transformOrigin } = await openSavingThrow(obr);
-  assert.deepEqual([width, height], [244, 104]);
+  assert.deepEqual([width, height], [330, 192]);
   assert.deepEqual(anchorPosition, { left: 512, top: 384 });
   assert.deepEqual(transformOrigin, { horizontal: "CENTER", vertical: "CENTER" });
   viewport = [200, 100];

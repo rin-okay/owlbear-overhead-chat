@@ -1,8 +1,9 @@
-import { acceptGameplayCast, gameplayConnections } from "./gameplay.js?v=3.6.24";
+import { acceptGameplayCast, gameplayConnections } from "./gameplay.js?v=3.6.25";
 import { hitSoundCues, playCombatSounds } from "./motif-cues.js?v=3.2.9";
 import { isProjectileToken } from "./projectile-collision.js?v=2.6.13";
-import { validMeleeDamage } from "./melee-damage.js?v=3.6.23";
-import { MAGIC_MISSILE_INTERVAL, MAGIC_MISSILE_MAX_LEVEL, validMagicMissileDamage, validSpellDamage } from "./spell-damage.js?v=3.6.23";
+import { validMeleeDamage } from "./melee-damage.js?v=3.6.25";
+import { DAMAGE_TYPES } from "./combat-catalog.js?v=3.6.25";
+import { MAGIC_MISSILE_INTERVAL, MAGIC_MISSILE_MAX_LEVEL, validMagicMissileDamage, validSpellDamage } from "./spell-damage.js?v=3.6.25";
 
 export const HIT_MARKERS = "chat.overhead.skills/hits.v1";
 export const MELEE_HIT_CUE = "chat.overhead.skills/melee-hit-cue.v1";
@@ -124,9 +125,13 @@ export function setupHitMarkers(obr, buildLabel, buildPath, command) {
         (!Array.isArray(followUps) || followUps.length < 1 || followUps.length > MAGIC_MISSILE_MAX_LEVEL + 1 ||
           data.useAnimationCue === true || data.delay + followUps.length * MAGIC_MISSILE_INTERVAL > 6000 ||
           !validMagicMissileDamage(data.damage) || !followUps.every(validMagicMissileDamage))) return;
-    if (followUps === undefined && data.damage !== undefined &&
-        (data.damage.blocked === true ? !validMagicMissileDamage(data.damage)
-          : !validMeleeDamage(data.damage) && !validSpellDamage(data.damage))) return;
+    if (followUps === undefined && data.damage !== undefined) {
+      const { damage } = data;
+      const valid = data.hiddenRoll === true ? Number.isSafeInteger(damage?.amount) && damage.amount >= 0 &&
+        DAMAGE_TYPES.includes(damage.type) : damage?.blocked === true ? validMagicMissileDamage(damage)
+        : validMeleeDamage(damage) || validSpellDamage(damage);
+      if (!valid) return;
+    }
     const version = sceneVersion;
     const current = () => version === sceneVersion;
     try {

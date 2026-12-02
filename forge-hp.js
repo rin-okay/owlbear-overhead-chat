@@ -1,4 +1,4 @@
-import { isPublicToken } from "./rules.js?v=2.6.16";
+import { isPublicToken } from "./rules.js?v=3.6.25";
 
 const FORGE = "com.battle-system.forge/";
 const APPLICATIONS = "chat.overhead.combat-applied.v1";

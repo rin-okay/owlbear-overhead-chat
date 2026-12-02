@@ -1,44 +1,45 @@
-import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=3.6.24";
-import { setupGameplayHosting } from "./gameplay.js?v=3.6.24";
-import { setupFallbackAudio } from "./gameplay-audio.js?v=3.6.24";
-import { setupCloudBackup } from "./cloud-backup.js?v=3.6.24";
-import { CONDITION_MODES } from "./conditions.js?v=3.6.23";
-import { savingThrowNotation } from "./saving-throws.js?v=3.6.23";
-import { registerSavingThrowTool } from "./saving-throw-window.js?v=3.6.23";
-import { setupConditionVisuals } from "./condition-visuals.js?v=3.6.23";
-import { setupGMActions } from "./gm-actions.js?v=3.6.23";
-import { setupHosting } from "./hosting.js?v=3.6.24";
-import { setupCharacterPlacement } from "./player-characters.js?v=3.6.23";
-import { setupPlayerProfiles } from "./player-profiles.js?v=3.6.24";
-import { openAssignment, setupAssignmentMenu } from "./assignment-window.js?v=3.6.24";
+import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=3.6.25";
+import { setupGameplayHosting } from "./gameplay.js?v=3.6.25";
+import { setupFallbackAudio } from "./gameplay-audio.js?v=3.6.25";
+import { setupCloudBackup } from "./cloud-backup.js?v=3.6.25";
+import { CONDITION_MODES } from "./conditions.js?v=3.6.25";
+import { savingThrowNotation } from "./saving-throws.js?v=3.6.25";
+import { registerSavingThrowTool } from "./saving-throw-window.js?v=3.6.25";
+import { setupConditionVisuals } from "./condition-visuals.js?v=3.6.25";
+import { setupGMActions } from "./gm-actions.js?v=3.6.25";
+import { setupHosting } from "./hosting.js?v=3.6.25";
+import { setupCharacterPlacement } from "./player-characters.js?v=3.6.25";
+import { setupPlayerProfiles } from "./player-profiles.js?v=3.6.25";
+import { openAssignment, setupAssignmentMenu } from "./assignment-window.js?v=3.6.25";
 import OBR, { buildImage, buildLabel, buildPath, Command } from "./obr.js?v=2.5.1";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
   canSpeak, isChatRoom, isPublicToken, normalizeHabboScale, parseSpeech,
-} from "./rules.js?v=2.5.1";
+} from "./rules.js?v=3.6.25";
 
 import { BUBBLE_LINE_HEIGHT, drawBubble, drawFloatingBubble, fonts, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { canvasPaths } from "./bubble-paths.js?v=2.5.1";
 import { FLOAT_LINE, placeFloatingBubbles } from "./floating-layout.js?v=2.5.1";
-import { ABILITIES } from "./stats.js?v=3.6.0";
+import { ABILITIES } from "./stats.js?v=3.6.25";
 import { openSessionChannel, savedAvatar, saveAvatar } from "./session.js?v=3.2.15";
 import { chatParts, isRollCommand, rollSpans } from "./dice.js";
 import { queueDiscord } from "./discord.js?v=2.3.9";
 import { parseTray } from "./dice-replay.js";
-import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=3.6.18";
-import { setupSkillHost } from "./skill-host.js?v=3.6.24";
-import { setupProjectilePlayback } from "./projectile-playback.js?v=3.6.24";
-import { setupHotbar } from "./hotbar.js?v=3.6.24";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.24";
-import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=3.6.23";
+import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=3.6.25";
+import { setupSkillHost } from "./skill-host.js?v=3.6.25";
+import { setupProjectilePlayback } from "./projectile-playback.js?v=3.6.25";
+import { setupHotbar } from "./hotbar.js?v=3.6.25";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.25";
+import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=3.6.25";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=2.7.22";
 import { setupHeartProjectiles } from "./heart-spells.js?v=2.11.12";
-import { setupHitMarkers } from "./hit-markers.js?v=3.6.24";
-import { syncKeyboardLayout } from "./key-bindings.js?v=3.6.23";
-import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=3.6.24";
+import { setupHitMarkers } from "./hit-markers.js?v=3.6.25";
+import { syncKeyboardLayout } from "./key-bindings.js?v=3.6.25";
+import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=3.6.25";
 import { requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { setupChatRecovery } from "./chat-recovery.js?v=2.6.6";
 import { setupCameraFollow } from "./avatar-viewport.js?v=3.6.24";
+import { hiddenRollText, MONSTER_ROLL, validRollTotal } from "./monster-rolls.js?v=3.6.25";
 
 const HISTORY_LIMIT = 1000;
 const HISTORY_PAGE_SIZE = 100;
@@ -52,6 +53,12 @@ const animatingRolls = new Set();
 function releaseRollBarrier(id) {
   rollBarriers.get(id)?.release();
   rollBarriers.delete(id);
+}
+
+function startRollBarrier(id) {
+  let release;
+  const promise = new Promise(resolve => { release = resolve; });
+  rollBarriers.set(id, { promise, release });
 }
 
 async function waitForRollReveal(id) {
@@ -253,7 +260,7 @@ function mergeRecoveredEntries(entries) {
   transcriptChannel?.postMessage({ type: "resync" });
 }
 
-async function acceptSpeech(event, speech, version, receivedAt) {
+async function acceptSpeech(event, speech, version, receivedAt, masked = false) {
   await initialState;
   if (version !== sceneVersion || !sceneReady) return;
 
@@ -264,6 +271,9 @@ async function acceptSpeech(event, speech, version, receivedAt) {
     ? { id: OBR.player.id, role }
     : party?.get(event.connectionId);
   if (version !== sceneVersion || !canSpeak(sender, token, permissions ?? [])) return;
+  if (masked) return acceptHiddenRoll(event, speech, sender, token, version, receivedAt);
+  const privateRoll = event.data.privateRoll === true;
+  if (privateRoll && (sender.role !== "GM" || event.connectionId !== connectionId)) return;
 
   const { tokenId, roomId } = speech;
   const phase = event.data.rollPhase;
@@ -308,6 +318,7 @@ async function acceptSpeech(event, speech, version, receivedAt) {
     saveNotation,
     saveMode,
     standaloneSave,
+    privateRoll,
     rollError: phase === "failed" ? String(event.data.rollError || "Roll failed.").slice(0, 200) : undefined,
     standaloneRoll: isRollCommand(speech.text) && typeof parts[0] === "object",
     receivedAt: previousRoll?.receivedAt ?? receivedAt,
@@ -320,9 +331,7 @@ async function acceptSpeech(event, speech, version, receivedAt) {
     storeEntry(entry, previousRoll ? "replace" : "line");
     if (entry.rolling) {
       if (combatRoll) {
-        let release;
-        const promise = new Promise(resolve => { release = resolve; });
-        rollBarriers.set(id, { promise, release });
+        startRollBarrier(id);
       }
       const timer = setTimeout(() => {
         rollingEntries.delete(id);
@@ -343,14 +352,14 @@ async function acceptSpeech(event, speech, version, receivedAt) {
     if (combatRoll) {
       await combatLog?.acceptRoll({
         id: combatRoll.id, kind: combatRoll.kind, token, tokenId, notation: rollSpans(speech.text)[0]?.notation,
-        roll: parts[0], phase, chatId: id, saveAbility, expectedNotation: saveNotation, sender: event.connectionId,
+        roll: parts[0], phase, chatId: id, saveAbility, expectedNotation: saveNotation, sender: event.connectionId, privateRoll,
       }).catch(report);
       if (version !== sceneVersion) return;
     }
     if (entry.rolling || entry.rollError) return;
     const discordStatus = (message) => transcriptChannel?.postMessage({ type: "discord-status", message });
     if (role === "PLAYER") relayPublicChat(entry, discordStatus);
-    else queueDiscord(entry, role, discordStatus);
+    else queueDiscord(privateRoll ? publicChatResult(entry, parts.filter(part => typeof part === "object").map(part => part.total)) : entry, role, discordStatus);
     queueBubble({ tokenId, text, appearance, itemsAtValidation: sceneItems });
   };
   const tray = phase === "resolved" && parts.some(part => typeof part === "object") && parseTray(event.data.tray);
@@ -364,6 +373,42 @@ async function acceptSpeech(event, speech, version, receivedAt) {
     pendingSpeech = pendingSpeech.then(async () => {
       animatingRolls.delete(id);
       await reveal();
+    }).catch(report);
+  }).catch(report);
+}
+
+function publicChatResult({ id, name, tokenId, senderId, roomId, receivedAt, sequence, own, saveAbility }, totals) {
+  const text = hiddenRollText(totals);
+  return { id, name, tokenId, senderId, roomId, receivedAt, sequence, own, saveAbility, text, parts: [text], rollPhase: "resolved" };
+}
+
+function acceptHiddenRoll(event, speech, sender, token, version, receivedAt) {
+  const { totals, rollId, saveAbility, saveCastId, standaloneSave } = event.data;
+  const id = `${event.connectionId}:${rollId}`;
+  if (transcript.has(id) || animatingRolls.has(id) || settledRolls.has(id)) return;
+  const appearance = normalizeAppearance(event.data.appearance, sender.role ?? null);
+  const ability = Object.hasOwn(ABILITIES, saveAbility) ? saveAbility : undefined;
+  const entry = publicChatResult({
+    id, name: appearance.name || token.name || "Character", tokenId: token.id, senderId: sender.id,
+    roomId: speech.roomId, receivedAt, sequence: ++sequence, own: event.connectionId === connectionId, saveAbility: ability,
+  }, totals);
+  animatingRolls.add(id);
+  startRollBarrier(id);
+  storeEntry({ ...entry, rollPhase: "pending", rolling: true }, "line");
+  void queueDicePopup(entry, { hidden: true, totals }, appearance).then(() => {
+    pendingSpeech = pendingSpeech.then(() => {
+      if (version !== sceneVersion || !sceneReady) return;
+      animatingRolls.delete(id);
+      releaseRollBarrier(id);
+      storeEntry(entry, "replace");
+      if (ability && totals.length === 1) {
+        if (standaloneSave === true) combatLog?.recordPublicSave({ id, token, ability, total: totals[0] });
+        else if (typeof saveCastId === "string") combatLog?.acceptPublicSave({ id: saveCastId, tokenId: token.id, ability, total: totals[0] });
+      }
+      queueBubble({ tokenId: token.id, text: entry.text, appearance, itemsAtValidation: sceneItems });
+      const discordStatus = (message) => transcriptChannel?.postMessage({ type: "discord-status", message });
+      if (role === "PLAYER") relayPublicChat(entry, discordStatus);
+      else queueDiscord(entry, role, discordStatus);
     }).catch(report);
   }).catch(report);
 }
@@ -437,6 +482,17 @@ function queueSpeech(event) {
   pendingSpeech = pendingSpeech.then(() => acceptSpeech(event, speech, version, receivedAt)).catch(report);
 }
 
+function queueHiddenRoll(event) {
+  const { tokenId, roomId, rollId, totals } = event.data ?? {};
+  if (typeof rollId !== "string" || !/^[a-f0-9-]{36}$/i.test(rollId) || !isChatRoom(roomId) ||
+      !Array.isArray(totals) || !totals.length || totals.length > 20 || !totals.every(validRollTotal)) return;
+  const speech = parseSpeech({ tokenId, roomId, text: hiddenRollText(totals) });
+  if (!speech) return;
+  const version = sceneVersion;
+  const receivedAt = Date.now();
+  pendingSpeech = pendingSpeech.then(() => acceptSpeech(event, speech, version, receivedAt, true)).catch(report);
+}
+
 const relayPublicChat = createGameplayRelay(OBR);
 OBR.onReady(() => {
   setupHosting(OBR, setupGMActions(OBR, buildImage), () => openAssignment(OBR, undefined, { reclaim: true }));
@@ -478,13 +534,19 @@ OBR.onReady(() => {
       },
     }).catch(report);
   }
-  combatLog = setupCombatLog(OBR, waitForRollReveal);
+  combatLog = setupCombatLog(OBR, waitForRollReveal, (entry) => role !== "GM" &&
+    queueDicePopup({ name: entry.actor }, { hidden: true, totals: [entry.damage.amount] }));
   setupConditionVisuals(OBR, buildImage);
   setupSkillHost(OBR, buildImage, combatLog.record);
   setupAssignmentMenu(OBR);
   setupChatRecovery(OBR, function* () {
     for (const entry of transcript.values()) {
-      if (!entry.localNotice) yield entry;
+      if (entry.localNotice) continue;
+      if (!entry.privateRoll) yield entry;
+      else if (entry.rollPhase === "resolved") {
+        const totals = entry.parts.filter(part => typeof part === "object").map(part => part.total);
+        if (totals.length) yield publicChatResult(entry, totals);
+      }
     }
   }, mergeRecoveredEntries);
   openSessionChannel().then((channel) => {
@@ -563,6 +625,7 @@ OBR.onReady(() => {
     for (const result of results) if (result.status === "rejected") report(result.reason);
   });
   OBR.broadcast.onMessage(SPEECH, queueSpeech);
+  OBR.broadcast.onMessage(MONSTER_ROLL, queueHiddenRoll);
   OBR.broadcast.onMessage(SKILL_CHANGED, async ({ connectionId: sender, data }) => {
     const grant = data?.grant;
     if (typeof grant?.id !== "string" || !/^[a-f0-9-]{36}$/i.test(grant.id) ||
@@ -622,7 +685,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=3.6.24&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=3.6.25&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

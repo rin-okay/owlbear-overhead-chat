@@ -1,8 +1,9 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=3.6.24";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=3.6.25";
 import { parseDice } from "./dice.js";
-import { CUSTOM_ID, damageFromDice, damageModifier, diceGroups, validAppliedEffect } from "./combat-catalog.js?v=3.6.23";
-import { activeConditions, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=3.6.23";
-import { SKILLS } from "./skills.js?v=3.6.23";
+import { CUSTOM_ID, damageFromDice, damageModifier, diceGroups, validAppliedEffect } from "./combat-catalog.js?v=3.6.25";
+import { activeConditions, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=3.6.25";
+import { SKILLS } from "./skills.js?v=3.6.25";
+import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=3.6.25";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
 const COMBAT_EVENT = "chat.overhead.combat-event.v1";
@@ -58,7 +59,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=3.6.24&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=3.6.25&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -100,7 +101,7 @@ export function formatCombatDamage(damage) {
   if (damage.components) return damage.components.map(formatCombatDamage).join("\n");
   const { amount, dice, modifier = 0, type } = damage;
   const total = amount + " " + type;
-  if (!dice.length) return total;
+  if (!dice?.length) return total;
   const notation = damageNotation({ ...damage, count: dice.length });
   if (dice.length === 1 && !modifier && dice[0] === amount) return notation + " = " + total;
   const terms = dice.map((value, index) => index ? (value < 0 ? " - " : " + ") + Math.abs(value) : value).join("") +
@@ -155,10 +156,11 @@ export function attackCheck(hitBonus, token) {
   return { notation: d20Notation(hitBonus, conditionAdjustment(token, "attack")), effects };
 }
 
-export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
+export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHiddenRoll = async () => {}) {
   const log = new Map();
   const damageClaims = new Map();
   const attackClaims = new Map();
+  const automaticReveals = new Map();
   let channel;
   let sceneVersion = 0;
   let incoming = Promise.resolve();
@@ -167,9 +169,9 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
   function receive(entry) {
     if (log.has(entry.id)) return;
     const siblings = entriesForCast(entry.id.split(".")[0]);
-    if (entry.damageFormula && !entry.damage) {
+    if ((entry.damageFormula || entry.damagePending) && !entry.damage) {
       const previous = siblings.find(({ damage }) => damage);
-      if (previous) entry = { ...entry, damage: previous.damage };
+      if (previous) entry = { ...entry, damage: previous.damage, damagePending: false };
     }
     const rolled = siblings.find(({ attackRoll }) => attackRoll);
     if (rolled) entry = { ...entry, attackRoll: rolled.attackRoll };
@@ -181,6 +183,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
       if (!entriesForCast(cast).length) {
         damageClaims.delete(cast);
         attackClaims.delete(cast);
+        automaticReveals.delete(cast);
       }
     }
     publish();
@@ -190,18 +193,30 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
     return [...log.values()].filter((entry) => entry.id.split(".")[0] === id);
   }
 
+  function receivePublicEntry(entry) {
+    if (!entry.hiddenRoll || !entry.damage || entry.damage.blocked) return receive(entry);
+    const id = entry.id.split(".")[0];
+    receive({ ...entry, damage: undefined, damagePending: true });
+    if (automaticReveals.has(id)) return;
+    const version = sceneVersion;
+    automaticReveals.set(id, true);
+    void Promise.resolve(playHiddenRoll(entry)).catch(console.error).then(() => {
+      if (version === sceneVersion) receiveResult({ id, damage: entry.damage });
+    });
+  }
+
   function receiveResult({ id, casterId, damage, save, attackRoll }) {
     let changed = false;
     for (const entry of entriesForCast(id)) {
-      if (damage && entry.damageFormula && !entry.damage) {
-        log.set(entry.id, { ...entry, damage });
+      if (damage && (entry.damageFormula || entry.damagePending) && !entry.damage) {
+        log.set(entry.id, { ...entry, damage, damagePending: false });
         changed = true;
       }
       if (save && entry.saveAbility && entry.hits.some((hit) => hit.id === save.tokenId)) {
         log.set(entry.id, { ...entry, saves: { ...entry.saves, [save.tokenId]: save.total } });
         changed = true;
       }
-      if (attackRoll && !entry.attackRoll && Number.isSafeInteger(entry.hitBonus) &&
+      if (attackRoll && !entry.attackRoll && (entry.hiddenRoll || Number.isSafeInteger(entry.hitBonus)) &&
           (casterId === undefined || casterId === entry.casterId)) {
         log.set(entry.id, { ...entry, attackRoll });
         changed = true;
@@ -215,6 +230,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
     log.clear();
     damageClaims.clear();
     attackClaims.clear();
+    automaticReveals.clear();
     publish();
   });
   void openCombatChannel(obr).then((result) => {
@@ -231,7 +247,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
     if (update ? !combatId(data.id) : !entry) return;
     incoming = incoming.then(async () => {
       if (!await obr.scene.isReady() || !await acceptGameplayCast(obr, connectionId, data) || version !== sceneVersion) return;
-      if (!update) receive(data);
+      if (!update) receivePublicEntry(data);
       else if (typeof data.chatId !== "string") receiveResult(data);
       else void waitForRollReveal(data.chatId).then(() => {
         if (version === sceneVersion) receiveResult(data);
@@ -241,13 +257,14 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
   });
 
   async function record({ requestId, caster, skill, level, selected, hits = [], damage, damageFormula, action,
-    attack = false, hitBonus, appliedEffect, definition = SKILLS[skill], gameplayRevision }) {
+    attack = false, hitBonus, appliedEffect, hiddenRoll = false, definition = SKILLS[skill], gameplayRevision }) {
     const version = sceneVersion;
     const targets = [...new Map(hits.map((token) => [token.id, { id: token.id, name: name(token.name) }])).values()];
     const groups = [];
     for (let i = 0; i < targets.length; i += 20) groups.push(targets.slice(i, i + 20));
     if (!groups.length) groups.push([]);
     try {
+      const localDetails = !hiddenRoll || await obr.player.getRole() === "GM";
       for (const [index, group] of groups.entries()) {
         if (version !== sceneVersion) break;
         const entry = {
@@ -257,16 +274,18 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
           hits: group, ...(gameplayRevision ? { gameplayRevision } : {}),
           saveAbility: definition.saveAbility,
           appliedEffect: validAppliedEffect(appliedEffect) && (!index || appliedEffect.target === "hit") ? appliedEffect : undefined,
-          hitBonus,
+          hitBonus, hiddenRoll,
           damage, damageFormula,
         };
-        receive(entry);
-        await obr.broadcast.sendMessage(COMBAT_EVENT, entry, { destination: "REMOTE" });
+        const publicEntry = hiddenRoll ? publicCombatRoll(entry) : entry;
+        if (localDetails) receive(entry);
+        else receivePublicEntry(publicEntry);
+        await obr.broadcast.sendMessage(COMBAT_EVENT, publicEntry, { destination: "REMOTE" });
       }
     } catch (error) { console.error("Overhead Chat combat log", error); }
   }
 
-  async function acceptRoll({ id, kind, token, tokenId, notation, roll, phase, chatId, saveAbility, expectedNotation, sender }) {
+  async function acceptRoll({ id, kind, token, tokenId, notation, roll, phase, chatId, saveAbility, expectedNotation, sender, privateRoll }) {
     if (!combatId(id) || !["attack", "damage", "save"].includes(kind)) return;
     const version = sceneVersion;
     const authority = await gameplayConnections(obr);
@@ -315,7 +334,10 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
       result.save = { tokenId, total: roll.total };
     }
     receiveResult(result);
-    await obr.broadcast.sendMessage(COMBAT_EVENT, result, { destination: "REMOTE" });
+    const shared = privateRoll || entries[0]?.hiddenRoll
+      ? { ...result, damage: publicDamage(result.damage), attackRoll: result.attackRoll && { total: result.attackRoll.total } }
+      : result;
+    await obr.broadcast.sendMessage(COMBAT_EVENT, shared, { destination: "REMOTE" });
   }
 
   function recordSave({ id, token, ability, expectedNotation, roll }) {
@@ -325,5 +347,15 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
     } });
   }
 
-  return { record, recordSave, acceptRoll };
+  function recordPublicSave({ id, token, ability, total }) {
+    receive({ id: "save:" + id, actor: name(token.name), saveRoll: { ability, total } });
+  }
+
+  function acceptPublicSave({ id, tokenId, ability, total }) {
+    if (!combatId(id) || !validRollTotal(total) ||
+        !entriesForCast(id).some(entry => entry.saveAbility === ability && entry.hits.some(hit => hit.id === tokenId))) return;
+    receiveResult({ id, save: { tokenId, total } });
+  }
+
+  return { record, recordSave, acceptRoll, recordPublicSave, acceptPublicSave };
 }

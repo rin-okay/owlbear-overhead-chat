@@ -1,8 +1,27 @@
+import { hideMonsterRoll, hiddenRollPacket, MONSTER_ROLL } from "./monster-rolls.js?v=3.6.25";
+
+export async function beginRoll(obr, topic, message, token, role, forceHidden) {
+  const privateRoll = forceHidden || hideMonsterRoll(await obr.room.getMetadata(), token);
+  if (privateRoll) message = { ...message, privateRoll: true, publicOnly: role !== "GM" };
+  if (!message.publicOnly) {
+    await obr.broadcast.sendMessage(topic, { ...message, rollPhase: "pending" }, { destination: privateRoll ? "LOCAL" : "ALL" });
+  }
+  return message;
+}
+
 export async function publishRollResult(obr, topic, message, result, openChannel) {
-  const channel = result.tray && await openChannel().catch(() => undefined);
+  const masked = message.privateRoll && hiddenRollPacket(message, result);
+  const send = async () => {
+    if (masked) await obr.broadcast.sendMessage(MONSTER_ROLL, masked, { destination: message.publicOnly ? "ALL" : "REMOTE" });
+    if (!message.publicOnly) {
+      await obr.broadcast.sendMessage(topic, { ...message, ...result }, { destination: message.privateRoll ? "LOCAL" : "ALL" });
+    }
+  };
+  const waitsForTray = message.publicOnly ? masked : result.tray;
+  const channel = waitsForTray && await openChannel().catch(() => undefined);
   if (!channel) {
-    await obr.broadcast.sendMessage(topic, { ...message, ...result }, { destination: "ALL" });
-    return !result.tray;
+    await send();
+    return !waitsForTray;
   }
   let timeout, unsubscribe;
   try {
@@ -14,7 +33,7 @@ export async function publishRollResult(obr, topic, message, result, openChannel
         if (entry?.own && entry.rollPhase === "resolved" && entry.id?.endsWith(":" + message.rollId)) resolve(true);
       };
     });
-    await obr.broadcast.sendMessage(topic, { ...message, ...result }, { destination: "ALL" });
+    await send();
     return await revealed;
   } finally {
     clearTimeout(timeout);

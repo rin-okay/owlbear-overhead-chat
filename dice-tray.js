@@ -8,9 +8,26 @@ const output = document.querySelector("output");
 const faces = document.querySelector("#faces");
 
 document.querySelector("button").addEventListener("click", () => channel.postMessage("close"));
-channel.onmessage = async ({ data: { name, rolls, dice, count, frames, duration, colors } }) => {
+channel.onmessage = async ({ data: { name, rolls, dice, count, frames, duration, colors, hidden, totals } }) => {
   channel.onmessage = null;
   speaker.textContent = `${name} is rolling…`;
+
+  if (hidden) {
+    const blank = document.querySelector("#blank-roll");
+    blank.style.setProperty("--roll-duration", duration + "ms");
+    blank.hidden = false;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      await new Promise(resolve => setTimeout(resolve, duration));
+    }
+    speaker.textContent = `${name} rolled`;
+    for (const total of totals) {
+      const value = document.createElement("strong");
+      value.textContent = total;
+      output.append(value);
+    }
+    channel.postMessage("settled");
+    return;
+  }
 
   const started = performance.now();
   let animated = false;

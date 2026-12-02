@@ -1,11 +1,11 @@
-import { importToken, tokenSnapshot } from "./assignment-backup.js?v=3.6.23";
-import { canSpeak } from "./rules.js?v=2.9.4";
-import { readSkills, skillConnections, SKILL_CHANGED, writeSkills } from "./skills.js?v=3.6.23";
-import { TOKEN_STATS } from "./stats.js?v=3.6.0";
+import { importToken, tokenSnapshot } from "./assignment-backup.js?v=3.6.25";
+import { canSpeak, PLAYER_CHARACTER_MARKER } from "./rules.js?v=3.6.25";
+import { readSkills, skillConnections, SKILL_CHANGED, writeSkills } from "./skills.js?v=3.6.25";
+import { TOKEN_STATS } from "./stats.js?v=3.6.25";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=3.2.15";
 import { ARRIVAL, linkKey } from "./discord-arrivals/model.mjs";
 
-export const CHARACTER_ID = "chat.overhead.player-character.v1";
+export const CHARACTER_ID = PLAYER_CHARACTER_MARKER;
 export const CHARACTER_ENTRY = CHARACTER_ID + "/entry";
 export const CHARACTER_CHANNEL = CHARACTER_ID + "/placement";
 
@@ -145,6 +145,16 @@ export async function setPlayerCharacter(obr, itemId, { registered, owner, curre
   const previous = characterForItem(library, item);
   const arrivalId = item.metadata?.[ARRIVAL] && uuid(item.id) ? item.id : undefined;
   if (!registered) {
+    const mark = item.metadata?.[CHARACTER_ID];
+    if (mark?.id) {
+      const marked = items.filter(candidate => matches(candidate, mark.id));
+      await obr.scene.items.updateItems(marked.map(({ id }) => id), (latest) => {
+        if (!current() || latest.length !== marked.length || latest.some(candidate => !matches(candidate, mark.id))) {
+          throw Error("The selected token changed. Try again.");
+        }
+        for (const candidate of latest) delete candidate.metadata[CHARACTER_ID];
+      });
+    }
     if (previous) {
       library.characters = library.characters.filter(({ id }) => id !== previous.id);
       if (previous.discord || arrivalId) library.excludedArrivals = [...new Set([...library.excludedArrivals, arrivalId ?? previous.id])];

@@ -2,11 +2,11 @@ export const SAVING_THROW_POPOVER = "chat.overhead.saving-throw.v1";
 
 export async function openSavingThrow(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
-  const panelWidth = Math.max(1, Math.min(244, width - 24));
-  const panelHeight = Math.max(1, Math.min(104, height - 24));
+  const panelWidth = Math.max(1, Math.min(330, width - 24));
+  const panelHeight = Math.max(1, Math.min(192, height - 24));
   return obr.popover.open({
     id: SAVING_THROW_POPOVER,
-    url: new URL("./saving-throw.html?v=3.6.23", import.meta.url).href,
+    url: new URL("./saving-throw.html?v=3.6.25", import.meta.url).href,
     width: panelWidth,
     height: panelHeight,
     anchorPosition: { left: width / 2, top: height / 2 },

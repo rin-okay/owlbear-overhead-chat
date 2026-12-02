@@ -1,34 +1,34 @@
-import { setupFormulaEditor } from "./formula-editor.js?v=3.6.23";
+import { setupFormulaEditor } from "./formula-editor.js?v=3.6.25";
 import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=3.6.20";
-import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=3.6.23";
-import { setupGameplayPanel } from "./gameplay-panel.js?v=3.6.24";
-import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=3.6.23";
-import { setupChronicleImport } from "./chronicle-panel.js?v=3.6.23";
-import { gmScene } from "./gm-actions.js?v=3.6.23";
-import { setupHostingPanel } from "./hosting-panel.js?v=3.6.24";
-import { callHost } from "./hosting-rpc.js?v=3.6.23";
+import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=3.6.25";
+import { setupGameplayPanel } from "./gameplay-panel.js?v=3.6.25";
+import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=3.6.25";
+import { setupChronicleImport } from "./chronicle-panel.js?v=3.6.25";
+import { gmScene } from "./gm-actions.js?v=3.6.25";
+import { setupHostingPanel } from "./hosting-panel.js?v=3.6.25";
+import { callHost } from "./hosting-rpc.js?v=3.6.25";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
-import { setupTokenLoadout } from "./gm-token-loadout.js?v=3.6.23";
-import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=3.6.23";
-import { setupCharacterAssignment } from "./character-assignment.js?v=3.6.23";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.6.24";
-import { setupPlayerRoster } from "./profile-roster.js?v=3.6.24";
+import { setupTokenLoadout } from "./gm-token-loadout.js?v=3.6.25";
+import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=3.6.25";
+import { setupCharacterAssignment } from "./character-assignment.js?v=3.6.25";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.6.25";
+import { setupPlayerRoster } from "./profile-roster.js?v=3.6.25";
 import OBR from "./obr.js";
-import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.6.23";
-import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.6.23";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.6.24";
-import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=3.6.23";
-import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=3.6.23";
-import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=3.6.23";
+import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.6.25";
+import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.6.25";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.6.25";
+import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=3.6.25";
+import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=3.6.25";
+import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=3.6.25";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
 import {
   DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SPELLS, TEAMS, WEAPONS,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons,
   readSkills, skillConnections, spellParameter, tokenTeams, validSpellParameter, weaponNames, writeSkills,
-} from "./skills.js?v=3.6.23";
-import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=3.6.0";
+} from "./skills.js?v=3.6.25";
+import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=3.6.25";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=3.2.15";
-import { setupStatsEditor } from "./stats-panel.js?v=3.6.23";
+import { setupStatsEditor } from "./stats-panel.js?v=3.6.25";
 
 const labels = { spell: "Spell", weapon: "Weapon", "ranged-weapon": "Ranged weapon", skill: "Skill", ability: "Special ability" };
 const byId = (id) => document.getElementById(id);

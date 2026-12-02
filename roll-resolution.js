@@ -5,7 +5,7 @@ import { RUMBLE_DICE } from "./rules.js";
 export async function resolveRoll(obr, message, spans) {
   try {
     const damage = message.combatRoll?.kind === "damage";
-    const useRumble = (await obr.room.getMetadata())[RUMBLE_DICE] === true &&
+    const useRumble = !message.privateRoll && (await obr.room.getMetadata())[RUMBLE_DICE] === true &&
       spans.every(({ notation }) => !/-\s*\d*d\d/i.test(notation)) &&
       (!damage || spans.every(({ notation }) => !/d(?!4\b|6\b|8\b|10\b|12\b|20\b)\d/i.test(notation)));
     if (!useRumble) return { ...await rollWithNativeDice(spans), rollPhase: "resolved" };

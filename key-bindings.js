@@ -1,7 +1,7 @@
 import { tokenProfile } from "./token-profile.js?v=3.2.15";
-import { conditionCatalog } from "./conditions.js?v=3.6.23";
-import { CUSTOM_ID } from "./combat-catalog.js?v=3.6.23";
-import { DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, WEAPONS, aimsAtLocation, readSkills, syncClientSkills } from "./skills.js?v=3.6.23";
+import { conditionCatalog } from "./conditions.js?v=3.6.25";
+import { CUSTOM_ID } from "./combat-catalog.js?v=3.6.25";
+import { DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, WEAPONS, aimsAtLocation, readSkills, syncClientSkills } from "./skills.js?v=3.6.25";
 
 const SHIFT = 1;
 const CTRL = 2;
@@ -133,8 +133,8 @@ add("rotate-left", "Turn left 15°", "KeyQ", { group: "Other", rotation: -15 });
 add("rotate-right", "Turn right 15°", "KeyE", { group: "Other", rotation: 15 });
 add("comma-turn", "Turn left 15° (alternate)", "Comma", { group: "Other", rotation: -15 });
 add("period-turn", "Turn right 15° (alternate)", "Period", { group: "Other", rotation: 15 });
-add("quarter-left", "Turn left 90°", null, { group: "Other", rotation: -90, base: "rotate-left", modifiers: SHIFT });
-add("quarter-right", "Turn right 90°", null, { group: "Other", rotation: 90, base: "rotate-right", modifiers: SHIFT });
+add("quarter-left", "Turn left 45° in Directional or 90° in Forward", null, { group: "Other", rotation: -90, base: "rotate-left", modifiers: SHIFT });
+add("quarter-right", "Turn right 45° in Directional or 90° in Forward", null, { group: "Other", rotation: 90, base: "rotate-right", modifiers: SHIFT });
 add("mirror", "Flip avatar", "KeyR", { group: "Other", mirror: true });
 add("target", "Open / clear targeting", "KeyZ", { group: "Other" });
 add("confirm", "Confirm aim / return to chat", "Space", { group: "Other" });

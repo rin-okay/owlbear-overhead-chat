@@ -21,9 +21,13 @@ export function forwardOffset(heading, distance) {
   return [Math.round(Math.cos(radians)) * distance, Math.round(Math.sin(radians)) * distance];
 }
 
-export function forwardMovementAction(action) {
+export function avatarMovementAction(action, mode) {
+  if (mode === "directional" && (action.id === "quarter-left" || action.id === "quarter-right")) {
+    return { gridRotation: action.id === "quarter-left" ? -45 : 45 };
+  }
   if (!action.offset) return action;
   const [x, y] = action.offset;
+  if (mode === "directional") return y > 0 ? { forward: -y } : action;
   if (x) return { gridRotation: Math.sign(x) * 45 };
   if (y < 0) return { forward: -y };
 }

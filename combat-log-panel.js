@@ -1,11 +1,11 @@
-import { ABILITIES } from "./stats.js?v=3.6.0";
+import { ABILITIES } from "./stats.js?v=3.6.25";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.6.23";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.6.25";
 import OBR from "./obr.js";
-import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.24";
-import { appliedCombatDamage, applyForgeDamage, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=3.6.12";
-import { combatConditionActive, mayControlConditions, setCombatCondition } from "./conditions.js?v=3.6.23";
-import { validAppliedEffect } from "./combat-catalog.js?v=3.6.23";
+import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.25";
+import { appliedCombatDamage, applyForgeDamage, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=3.6.25";
+import { combatConditionActive, mayControlConditions, setCombatCondition } from "./conditions.js?v=3.6.25";
+import { validAppliedEffect } from "./combat-catalog.js?v=3.6.25";
 
 const combatWindow = document.querySelector("#combat-window");
 const entries = document.querySelector("#combat-entries");
@@ -55,7 +55,7 @@ function askCustomDamage(target, type) {
 }
 
 function applyControls(entry, target, parent, { damage = entry.damage, type, visible = () => true, combined = false } = {}) {
-  const pending = Boolean(entry.damageFormula && !entry.damage);
+  const pending = Boolean((entry.damageFormula || entry.damagePending) && !entry.damage);
   const form = document.createElement("form");
   form.className = "apply-row";
   const damageLabel = type ? type + " damage" : combined ? "combined damage" : "damage";
@@ -314,11 +314,14 @@ function damageLine(entry) {
 
 function rollResult(label, { total, notation, detail, effects = [] }) {
   const value = document.createElement("span");
-  value.className = "log-roll-result";
-  value.tabIndex = 0;
   value.textContent = total;
-  value.title = [notation, detail, ...effects].filter(Boolean).join("\n");
-  value.setAttribute("aria-label", label + ": " + total + ". " + value.title);
+  const tooltip = [notation, detail, ...effects].filter(Boolean).join("\n");
+  if (tooltip) {
+    value.className = "log-roll-result";
+    value.tabIndex = 0;
+    value.title = tooltip;
+    value.setAttribute("aria-label", label + ": " + total + ". " + tooltip);
+  }
   return value;
 }
 

@@ -1,32 +1,33 @@
-import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=3.6.24";
-import { activeConditions, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions } from "./conditions.js?v=3.6.23";
-import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=3.6.24";
+import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=3.6.25";
+import { activeConditions, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions } from "./conditions.js?v=3.6.25";
+import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=3.6.25";
 import { withTokenGrants } from "./token-profile.js?v=3.2.15";
-import { reachableTargets, targetGeometry } from "./target-cycle.js?v=3.6.24";
+import { reachableTargets, targetGeometry } from "./target-cycle.js?v=3.6.25";
 import { addHeartEffects } from "./heart-spells.js?v=3.2.8";
-import { setupBless } from "./bless.js?v=3.6.23";
-import { combatDamage, damageNotation } from "./combat-log.js?v=3.6.24";
-import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=3.6.23";
+import { setupBless } from "./bless.js?v=3.6.25";
+import { combatDamage, damageNotation } from "./combat-log.js?v=3.6.25";
+import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=3.6.25";
 import { setupSleep } from "./sleep.js?v=3.2.3";
-import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=2.9.4";
+import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=3.6.25";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
 } from "./projectile-collision.js?v=2.10.2";
-import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=3.6.24";
-import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=3.6.23";
-import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage } from "./combat-catalog.js?v=3.6.23";
+import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=3.6.25";
+import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=3.6.25";
+import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage } from "./combat-catalog.js?v=3.6.25";
 import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=3.6.8";
-import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=3.6.23";
-import { cloneSkillAnimation } from "./skill-animation.js?v=3.6.23";
-import { readTokenStats } from "./stats.js?v=3.6.0";
+import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=3.6.25";
+import { cloneSkillAnimation } from "./skill-animation.js?v=3.6.25";
+import { BLANK_ROLL_DURATION, hideMonsterRoll, publicDamage } from "./monster-rolls.js?v=3.6.25";
+import { readTokenStats } from "./stats.js?v=3.6.25";
 import {
   BLOCKED_MAGIC_MISSILE, MAGIC_MISSILE_INTERVAL, rollAdjustedMagicMissile, rollMagicMissileDart, spellDamageFormula,
-} from "./spell-damage.js?v=3.6.23";
+} from "./spell-damage.js?v=3.6.25";
 import {
   DEFAULT_WEAPON, EMBERS_EFFECTS, MAX_CAST_LEVEL, SKILLS, SKILL_REQUEST, SKILL_RESULT,
   artworkFacingAngle, availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, friendlyFireMode,
   readSkills, skillEffect, spellParameter, tokenTeams, turnToHeading,
-} from "./skills.js?v=3.6.23";
+} from "./skills.js?v=3.6.25";
 
 function aimAtTarget(source, target, range = 0, passThrough = false, maxRange = Infinity) {
   if (![target?.center?.x, target?.center?.y].every(Number.isFinite)) return;
@@ -97,7 +98,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
     }, { destination: "ALL" });
     try {
       const authority = await gameplayConnections(obr);
-      const { gm, self, players, rules } = authority;
+      const { gm, self, players, rules, metadata: roomSettings } = authority;
       const sender = players.find((p) => p.connectionId === connectionId);
       const executor = skillExecutor(authority, sender, data.type);
       const fallback = !gm;
@@ -116,6 +117,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         await answer({ enabled: false, skills: [], error: "You can’t use skills with that token." });
         return;
       }
+      const hiddenRoll = hideMonsterRoll(roomSettings, token);
       const getLoadout = (config) => {
         const enabled = config.enabled === true;
         const skills = availableSkills(config, token.id);
@@ -193,7 +195,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       let appliedEffect;
       const logCast = (details) => version === sceneVersion && recordCombat?.({
         requestId: data.requestId, caster: token, skill: data.skill, level: spellLevel,
-        definition: skill, appliedEffect, ...details, ...envelope,
+        definition: skill, appliedEffect, hiddenRoll, ...details, ...envelope,
       });
       const linkEffect = (hits) => !Number.isInteger(skill.spellLevel) ? undefined :
         applySpellCondition(obr, data.skill, token.id, fallback ? hits.filter(id => id === token.id) : hits,
@@ -607,7 +609,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         const name = conditionCatalog(metadata)[skill.appliedEffect.id]?.name;
         if (name) appliedEffect = { ...skill.appliedEffect, name };
       }
-      const manual = metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] === true;
+      const manual = metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] === true && !(hiddenRoll && fallback);
       const rollManually = formula => Boolean(manual && formula && diceGroups(formula).length &&
         diceGroups(formula).reduce((total, group) => total + group.count, 0) <= 100 && damageNotation(formula).length <= 80);
       const sendMarkers = (delay, damage, {
@@ -616,11 +618,15 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         if (fallback && hitSound && tokenIds.length) {
           playCombatSounds(obr, hitSoundCues(hitSound, tokenIds.length, delay), skill.name, sender.id, envelope);
         }
+        const shown = hiddenRoll && damage ? publicDamage(missileFollowUps ? combatDamage([damage, ...missileFollowUps]) : damage) : damage;
+        const hideCue = hiddenRoll && Boolean(damage);
         return obr.broadcast.sendMessage(HIT_MARKERS, {
-        requestId, tokenIds, delay, useAnimationCue, hitSound: fallback ? undefined : hitSound, ...envelope,
+        requestId, tokenIds, delay: hideCue ? Math.max(delay, BLANK_ROLL_DURATION) : delay,
+        useAnimationCue: useAnimationCue && !hideCue, hitSound: fallback ? undefined : hitSound, ...envelope,
         splat: manual && !missileBlocked && !damage,
-        ...(damage ? { damage } : {}),
-        ...(missileFollowUps ? { missileFollowUps } : {}),
+        ...(shown ? { damage: shown } : {}),
+        ...(hiddenRoll ? { hiddenRoll: true } : {}),
+        ...(!hiddenRoll && missileFollowUps ? { missileFollowUps } : {}),
         ...(dartCount ? { dartCount } : {}),
         }, { destination: "ALL" }).catch((error) => console.error("Overhead Chat hit markers", error));
       };

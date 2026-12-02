@@ -1,4 +1,4 @@
-import { canSpeak, isPublicToken } from "./rules.js?v=2.6.16";
+import { canSpeak, isPublicToken } from "./rules.js?v=3.6.25";
 
 export const TOKEN_STATS = "chat.overhead.token-stats.v1";
 export const ABILITIES = {

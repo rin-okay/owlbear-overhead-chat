@@ -1,11 +1,11 @@
 import { readForge } from "./forge-import.js";
-import { setupFormulaEditor } from "./formula-editor.js?v=3.6.23";
-import { CONDITION_MARKERS, conditionCatalog } from "./conditions.js?v=3.6.23";
-import { setupEffectAdjustments } from "./condition-panel.js?v=3.6.23";
-import { suggestedEffectDraft } from "./chronicle-effects.js?v=3.6.23";
-import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=3.6.23";
-import { isWeapon } from "./combat-catalog.js?v=3.6.23";
-import { ABILITIES, TOKEN_STATS } from "./stats.js?v=3.6.0";
+import { setupFormulaEditor } from "./formula-editor.js?v=3.6.25";
+import { CONDITION_MARKERS, conditionCatalog } from "./conditions.js?v=3.6.25";
+import { setupEffectAdjustments } from "./condition-panel.js?v=3.6.25";
+import { suggestedEffectDraft } from "./chronicle-effects.js?v=3.6.25";
+import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=3.6.25";
+import { isWeapon } from "./combat-catalog.js?v=3.6.25";
+import { ABILITIES, TOKEN_STATS } from "./stats.js?v=3.6.25";
 
 const byId = (id) => document.getElementById(id);
 function element(tag, text) {

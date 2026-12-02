@@ -198,6 +198,7 @@ test("a confirmed Discord arrival is registered when the owner link and item agr
   await gm.run(() => setPlayerCharacter(gm.obr, original.id, { registered: false, owner: "", current: () => true }));
   await h.edited();
   assert.equal(gm.run(() => readCharacterLibrary(gm.obr)).characters.length, 0);
+  assert.equal(original.metadata[CHARACTER_ID], undefined);
 });
 
 test("entry resolution prefers the scene setting, then Discord Arrivals, then the origin", () => {

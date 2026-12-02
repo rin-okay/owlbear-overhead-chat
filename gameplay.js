@@ -1,7 +1,7 @@
-import { catalogSnapshot } from "./assignment-backup.js?v=3.6.23";
-import { validatedCombat, readHostedSounds } from "./hosting-data.js?v=3.6.24";
-import { canSpeak, isPublicToken } from "./rules.js?v=2.9.4";
-import { SKILL_CHANGED, readSkills, skillConnections } from "./skills.js?v=3.6.23";
+import { catalogSnapshot } from "./assignment-backup.js?v=3.6.25";
+import { validatedCombat, readHostedSounds } from "./hosting-data.js?v=3.6.25";
+import { canSpeak, isPublicToken } from "./rules.js?v=3.6.25";
+import { SKILL_CHANGED, readSkills, skillConnections } from "./skills.js?v=3.6.25";
 import { decodeGameplay, electPlayer, encodeGameplay, GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=3.6.8";
 
 const cache = new Map();
