@@ -1,12 +1,12 @@
 import { CONDITION_MODES } from "./conditions.js?v=3.6.4";
 import { savingThrowNotation } from "./saving-throws.js?v=3.6.4";
-import { registerSavingThrowTool } from "./saving-throw-window.js?v=3.6.5";
+import { registerSavingThrowTool } from "./saving-throw-window.js?v=3.6.6";
 import { setupConditionVisuals } from "./condition-visuals.js?v=3.6.4";
 import { setupGMActions } from "./gm-actions.js?v=3.6.0";
-import { setupHosting } from "./hosting.js?v=3.6.5";
+import { setupHosting } from "./hosting.js?v=3.6.6";
 import { setupCharacterPlacement } from "./player-characters.js?v=3.6.0";
-import { setupPlayerProfiles } from "./player-profiles.js?v=3.6.5";
-import { openAssignment, setupAssignmentMenu } from "./assignment-window.js?v=3.6.5";
+import { setupPlayerProfiles } from "./player-profiles.js?v=3.6.6";
+import { openAssignment, setupAssignmentMenu } from "./assignment-window.js?v=3.6.6";
 import OBR, { buildImage, buildLabel, buildPath, Command } from "./obr.js?v=2.5.1";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
@@ -22,10 +22,10 @@ import { chatParts, isRollCommand, rollSpans } from "./dice.js";
 import { queueDiscord } from "./discord.js?v=2.3.9";
 import { parseTray } from "./dice-replay.js";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=3.2.15";
-import { setupSkillHost } from "./skill-host.js?v=3.6.5";
+import { setupSkillHost } from "./skill-host.js?v=3.6.6";
 import { setupProjectilePlayback } from "./projectile-playback.js?v=3.6.0";
-import { setupHotbar } from "./hotbar.js?v=3.6.5";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.5";
+import { setupHotbar } from "./hotbar.js?v=3.6.6";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.6";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=3.6.0";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=2.7.22";
 import { setupHeartProjectiles } from "./heart-spells.js?v=2.11.12";
@@ -576,7 +576,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=3.6.5&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=3.6.6&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

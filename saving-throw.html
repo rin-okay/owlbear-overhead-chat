@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Saving throw · Overhead Chat</title>
   <link rel="stylesheet" href="./chat.css?v=3.6.1">
-  <link rel="stylesheet" href="./saving-throw.css?v=3.6.4">
-  <script type="module" src="./saving-throw-panel.js?v=3.6.5"></script>
+  <link rel="stylesheet" href="./saving-throw.css?v=3.6.6">
+  <script type="module" src="./saving-throw-panel.js?v=3.6.6"></script>
 </head>
 <body>
   <main>
     <header><h1>Saving throw</h1><button id="close-save" type="button" aria-label="Close">×</button></header>
+    <p id="save-status" role="status">Connecting to Owlbear…</p>
     <form>
-      <label>Ability <select id="save-ability" disabled></select></label>
+      <select id="save-ability" aria-label="Saving throw ability" disabled></select>
       <button id="roll-save" type="submit" disabled title="Right-click for advantage or disadvantage" aria-haspopup="true">Roll</button>
     </form>
-    <p id="save-status" role="status">Connecting to Owlbear…</p>
   </main>
   <div class="stats-save-menu" id="save-options" popover="auto" aria-label="Saving throw roll options">
     <button type="button" data-mode="advantage">Roll with advantage</button>

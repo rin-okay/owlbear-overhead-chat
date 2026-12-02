@@ -3,7 +3,7 @@ import test from "node:test";
 import { assignBinding, resolveBindings, actionForEvent } from "../key-bindings.js";
 import { handleRoomKey } from "../keyboard-shortcuts.js";
 import { setupCombatLog, validSavingThrowResult } from "../combat-log.js";
-import { registerSavingThrowTool } from "../saving-throw-window.js";
+import { openSavingThrow, registerSavingThrowTool } from "../saving-throw-window.js";
 import { savingThrowCharacter, savingThrowNotation } from "../saving-throws.js";
 
 test("F6 opens the save popup and the player can bind a second shortcut", async () => {
@@ -68,4 +68,19 @@ test("the F6 popup loads the avatar without requiring a map selection", async ()
   assert.deepEqual(await savingThrowCharacter(obr), { role: "PLAYER", token: avatar });
   obr.player.getSelection = async () => { throw Error("Selection unavailable"); };
   assert.deepEqual(await savingThrowCharacter(obr), { role: "PLAYER", token: undefined });
+});
+
+test("saving throw popup starts at a compact size and fits smaller viewports", async () => {
+  let viewport = [1024, 768];
+  const obr = {
+    viewport: { getWidth: async () => viewport[0], getHeight: async () => viewport[1] },
+    popover: { open: async options => options },
+  };
+  const { width, height, anchorPosition, transformOrigin } = await openSavingThrow(obr);
+  assert.deepEqual([width, height], [244, 104]);
+  assert.deepEqual(anchorPosition, { left: 512, top: 384 });
+  assert.deepEqual(transformOrigin, { horizontal: "CENTER", vertical: "CENTER" });
+  viewport = [200, 100];
+  const small = await openSavingThrow(obr);
+  assert.deepEqual([small.width, small.height], [176, 76]);
 });

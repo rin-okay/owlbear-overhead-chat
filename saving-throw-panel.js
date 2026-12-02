@@ -5,13 +5,24 @@ import { savedAppearance, savedAvatar } from "./session.js?v=3.2.15";
 import { ABILITIES } from "./stats.js?v=3.6.0";
 import { bindSaveOptions, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=3.6.5";
 import { resolveRoll } from "./roll-resolution.js?v=3.6.4";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=3.6.5";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=3.6.6";
 
 OBR.onReady(() => {
   const choice = document.querySelector("#save-ability");
   const button = document.querySelector("#roll-save");
   const status = document.querySelector("#save-status");
   const menu = document.querySelector("#save-options");
+  const content = document.querySelector("main");
+  let height;
+  new ResizeObserver(() => {
+    const next = Math.ceil(content.getBoundingClientRect().height);
+    if (next <= 0 || next === height) return;
+    height = next;
+    void OBR.popover.setHeight(SAVING_THROW_POPOVER, next).catch(error => {
+      if (height === next) height = undefined;
+      console.error("Couldn’t fit the saving throw popup", error);
+    });
+  }).observe(content);
   choice.append(...Object.entries(ABILITIES).map(([id, name]) => new Option(name, id)));
   let busy = false;
   let token;

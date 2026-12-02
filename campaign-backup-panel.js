@@ -1,4 +1,4 @@
-import { applyChatPlan, availableRestoreParts, captureCampaign, makeRestorePlan, MAX_BACKUP_BYTES, readCampaignBackup, RESTORE_PARTS, samePreview, SECTIONS } from "./campaign-backup.js?v=3.6.5";
+import { applyChatPlan, availableRestoreParts, captureCampaign, makeRestorePlan, MAX_BACKUP_BYTES, readCampaignBackup, RESTORE_PARTS, samePreview, SECTIONS } from "./campaign-backup.js?v=3.6.6";
 
 const byId = (id) => document.getElementById(id);
 const checks = (id) => [...byId(id).querySelectorAll("input[type=checkbox]")];
