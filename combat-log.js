@@ -1,8 +1,8 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=3.6.21";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=3.6.23";
 import { parseDice } from "./dice.js";
-import { CUSTOM_ID, damageFromDice, damageModifier, diceGroups } from "./combat-catalog.js?v=3.6.20";
-import { activeConditions, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=3.6.20";
-import { SKILLS } from "./skills.js?v=3.6.20";
+import { CUSTOM_ID, damageFromDice, damageModifier, diceGroups, validAppliedEffect } from "./combat-catalog.js?v=3.6.23";
+import { activeConditions, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=3.6.23";
+import { SKILLS } from "./skills.js?v=3.6.23";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
 const COMBAT_EVENT = "chat.overhead.combat-event.v1";
@@ -58,7 +58,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=3.6.22&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=3.6.23&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -240,7 +240,8 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
     return incoming;
   });
 
-  async function record({ requestId, caster, skill, level, selected, hits = [], damage, damageFormula, action, attack = false, hitBonus, definition = SKILLS[skill], gameplayRevision }) {
+  async function record({ requestId, caster, skill, level, selected, hits = [], damage, damageFormula, action,
+    attack = false, hitBonus, appliedEffect, definition = SKILLS[skill], gameplayRevision }) {
     const version = sceneVersion;
     const targets = [...new Map(hits.map((token) => [token.id, { id: token.id, name: name(token.name) }])).values()];
     const groups = [];
@@ -255,6 +256,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
           selected: selected ? { id: selected.id, name: name(selected.name) } : undefined,
           hits: group, ...(gameplayRevision ? { gameplayRevision } : {}),
           saveAbility: definition.saveAbility,
+          appliedEffect: validAppliedEffect(appliedEffect) && (!index || appliedEffect.target === "hit") ? appliedEffect : undefined,
           hitBonus,
           damage, damageFormula,
         };

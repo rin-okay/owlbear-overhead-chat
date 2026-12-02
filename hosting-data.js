@@ -1,7 +1,7 @@
-import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=3.6.20";
-import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=3.6.20";
-import { parseProfileBackup, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=3.6.21";
-import { readSkills, skillsStorageKey } from "./skills.js?v=3.6.20";
+import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=3.6.23";
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=3.6.23";
+import { parseProfileBackup, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=3.6.23";
+import { readSkills, skillsStorageKey } from "./skills.js?v=3.6.23";
 
 const motifPrefix = "io.github.rin-okay.motif-v2";
 const libraryKey = motifPrefix + "/spell-list";

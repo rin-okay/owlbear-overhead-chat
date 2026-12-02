@@ -8,6 +8,12 @@ export const DAMAGE_TYPES = [
 export const DAMAGE_MODIFIERS = { str: "Strength", dex: "Dexterity", finesse: "Higher of STR or DEX", none: "None" };
 export const isWeapon = (kind) => kind === "weapon" || kind === "ranged-weapon";
 export const isAbility = (kind) => kind === "skill" || kind === "ability";
+const validReach = (value) => Number.isInteger(value) && value >= 1 && value <= 120;
+
+export function validAppliedEffect(effect) {
+  return typeof effect?.id === "string" && /^[a-z0-9][a-z0-9-]{0,79}$/.test(effect.id) &&
+    ["caster", "hit"].includes(effect.target);
+}
 
 export function parseDamageDice(text, optional = false) {
   if (!text.trim() && optional) return null;
@@ -150,6 +156,13 @@ export function customSkill(definition) {
   if (!isAbility(definition?.kind) || typeof definition.name !== "string" || !definition.name.trim() ||
       definition.name.length > 80 || !["weapon", "ranged-weapon", "none"].includes(definition.uses) ||
       (definition.saveAbility && !Object.hasOwn(ABILITIES, definition.saveAbility)) ||
+      (definition.targeting !== undefined && (!["melee", "projectile", "area"].includes(definition.targeting) ||
+        (!validReach(definition.range) && !(definition.targeting === "area" && definition.areaOrigin === "caster")) ||
+        (definition.targeting === "area" &&
+          (!validReach(definition.radius) || !["caster", "target"].includes(definition.areaOrigin))))) ||
+      (definition.appliedEffect !== undefined && !validAppliedEffect(definition.appliedEffect)) ||
+      (definition.animationClone !== undefined && (!["weapon", "ranged-weapon", "spell"].includes(definition.animationClone?.kind) ||
+        typeof definition.animationClone.id !== "string" || !/^[a-z0-9_.-]{1,80}$/.test(definition.animationClone.id))) ||
       (definition.attackKind !== undefined && (!isWeapon(definition.attackKind) || definition.uses !== "none")) ||
       (definition.spellLevel !== undefined && (definition.kind !== "skill" || definition.uses !== "none" ||
         !Number.isInteger(definition.spellLevel) || definition.spellLevel < 0 || definition.spellLevel > 9))) return;
@@ -157,12 +170,18 @@ export function customSkill(definition) {
     ? !validCombatFormulas(definition, { matchWeapon: definition.uses !== "none" })
     : (definition.dice && !validDice(definition.dice)) || !DAMAGE_TYPES.includes(definition.damageType)) return;
   if (definition.uses === "none" &&
-      (!Number.isInteger(definition.range) || definition.range < 1 || definition.range > 120 ||
-       (!definition.dice && !definition.damageRows?.length && !definition.saveAbility && definition.kind !== "ability"))) return;
+      ((definition.targeting === undefined && !validReach(definition.range)) ||
+       (!definition.dice && !definition.damageRows?.length && !definition.saveAbility && !definition.appliedEffect &&
+        definition.kind !== "ability"))) return;
   const { name, uses, dice, saveAbility, damageType, damageRows, toHit, spellLevel, attackKind } = definition;
+  const { targeting, range, radius, areaOrigin, appliedEffect, animationClone } = definition;
+  const geometry = targeting === "melee" ? { meleeReach: range } :
+    targeting === "area" ? { range: areaOrigin === "caster" ? radius : range, location: "area", radius, areaOrigin, hitDelay: 800 } :
+    targeting === "projectile" ? { range, hitDelay: 800 } :
+    uses === "weapon" ? { meleeReach: 1 } : { range: uses === "ranged-weapon" ? 30 : range, hitDelay: 800 };
   return {
     name, uses, dice, saveAbility, damageType, damageRows, toHit, spellLevel, attackKind, custom: true, key: "",
-    ...(uses === "weapon" ? { meleeReach: 1 } : { range: uses === "ranged-weapon" ? 30 : definition.range, hitDelay: 800 }),
+    appliedEffect, animationClone, ...geometry,
   };
 }
 

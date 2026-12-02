@@ -1,8 +1,8 @@
-import { activeConditions, applySpellCondition, clearSpellConditions, TOKEN_CONDITIONS } from "./conditions.js?v=3.6.20";
+import { activeConditions, applySpellCondition, clearSpellConditions, TOKEN_CONDITIONS } from "./conditions.js?v=3.6.23";
 import { updateSpellLoop } from "./motif-cues.js?v=3.2.9";
 import { withTokenGrants } from "./token-profile.js?v=3.2.15";
 import { isProjectileToken } from "./projectile-collision.js?v=2.7.3";
-import { skillConnections, spellParameter, tokenTeams } from "./skills.js?v=3.6.20";
+import { skillConnections, spellParameter, tokenTeams } from "./skills.js?v=3.6.23";
 
 const BLESS_CASTER = "chat.overhead.bless.caster.v1";
 const BLESS_INTRO_END = "chat.overhead.bless.intro-end.v1";

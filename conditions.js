@@ -1,5 +1,5 @@
 import { readChronicleToken } from "./chronicle-source.js?v=3.6.20";
-import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=3.6.20";
+import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=3.6.23";
 import { canSpeak } from "./rules.js";
 import { ABILITIES } from "./stats.js?v=3.6.0";
 
@@ -287,6 +287,28 @@ export function decrementCondition(obr, tokenId, instance, current) {
     const active = activeConditions(token).flatMap(entry => entry.instance !== instance ? [entry]
       : entry.remaining > 1 ? [{ ...entry, remaining: entry.remaining - 1 }] : []);
     replaceState(token, { active });
+  }, current);
+}
+
+export function combatConditionActive(token, entryId, id) {
+  return activeConditions(token).some(entry => entry.id === id && entry.instance === "combat:" + entryId + ":" + token.id);
+}
+
+export async function setCombatCondition(obr, { tokenId, casterId, entryId, id, apply }, current) {
+  const instance = "combat:" + entryId + ":" + tokenId;
+  const catalog = apply ? conditionCatalog(await obr.room.getMetadata()) : undefined;
+  await editToken(obr, tokenId, token => {
+    const active = activeConditions(token);
+    if (!apply) {
+      replaceState(token, { active: active.filter(entry => entry.id !== id || entry.instance !== instance) });
+      return;
+    }
+    if (!Object.hasOwn(catalog, id)) throw Error("This effect is unavailable.");
+    if (combatConditionActive(token, entryId, id)) return;
+    if (active.some(entry => entry.id === id)) throw Error("This effect is already active on this token.");
+    const next = makeActive(token, id, catalog[id], casterId, 0);
+    next.at(-1).instance = instance;
+    replaceState(token, { active: next });
   }, current);
 }
 

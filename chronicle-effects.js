@@ -1,5 +1,5 @@
-import { DAMAGE_TYPES } from "./combat-catalog.js?v=3.6.20";
-import { CONDITION_MARKERS, normalizeCondition, parseConditionDice } from "./conditions.js?v=3.6.20";
+import { DAMAGE_TYPES } from "./combat-catalog.js?v=3.6.23";
+import { CONDITION_MARKERS, normalizeCondition, parseConditionDice } from "./conditions.js?v=3.6.23";
 import { ABILITIES } from "./stats.js?v=3.6.0";
 
 const cleanName = name => name.toLowerCase().trim();

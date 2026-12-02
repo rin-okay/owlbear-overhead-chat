@@ -1,7 +1,7 @@
 import { tokenProfile } from "./token-profile.js?v=3.2.15";
-import { conditionCatalog } from "./conditions.js?v=3.6.20";
-import { CUSTOM_ID } from "./combat-catalog.js?v=3.6.20";
-import { DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, WEAPONS, aimsAtLocation, readSkills, syncClientSkills } from "./skills.js?v=3.6.20";
+import { conditionCatalog } from "./conditions.js?v=3.6.23";
+import { CUSTOM_ID } from "./combat-catalog.js?v=3.6.23";
+import { DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, WEAPONS, aimsAtLocation, readSkills, syncClientSkills } from "./skills.js?v=3.6.23";
 
 const SHIFT = 1;
 const CTRL = 2;

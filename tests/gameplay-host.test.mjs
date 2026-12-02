@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GAMEPLAY, GAMEPLAY_MEMBER, decodeGameplay, encodeGameplay } from "../gameplay-format.js?v=3.6.8";
-import { acceptGameplayCast, gameplayConnections, publishGameplay, skillExecutor } from "../gameplay.js?v=3.6.8";
+import { acceptGameplayCast, gameplayConnections, publishGameplay, skillExecutor } from "../gameplay.js?v=3.6.23";
 import { setupSkillHost } from "../skill-host.js";
 import { TOKEN_PROFILE } from "../token-profile.js?v=3.2.15";
 import { TOKEN_STATS } from "../stats.js?v=3.6.0";
+import { activeConditions } from "../conditions.js";
 import { HOSTING } from "../hosting-state.js?v=3.5.0";
-import { EMBERS_EFFECTS, SKILL_REQUEST, SKILL_RESULT } from "../skills.js?v=3.6.0";
+import { EMBERS_EFFECTS, SKILL_REQUEST, SKILL_RESULT } from "../skills.js?v=3.6.23";
 
 const revision = "01234567-89ab-4cde-8fab-0123456789ab";
 const combat = { enabled: true, friendlyFire: "disabled", catalog: {}, spellSounds: {} };
@@ -116,6 +117,48 @@ test("Bite centers its effect one square ahead while checking melee hits from th
   assert.equal(records[0].action, "bite");
   assert.equal(caster.token.metadata[TOKEN_PROFILE].equipment.weapon, "sword");
   assert.deepEqual(records[0].hits.map(token => token.id), ["protected"]);
+});
+
+test("custom skill targeting and cloned animations keep separate gameplay and visual behavior", async () => {
+  const id = "custom-00000000-0000-4000-8000-000000000001";
+  const base = { kind: "skill", name: "Custom attack", uses: "none", toHit: "",
+    damageRows: [{ expression: "4", type: "fire" }], saveAbility: "dex",
+    appliedEffect: { id: "rage", target: "hit" } };
+  for (const { shape, targetLocation, otherPosition, effects, expectedHits, impact } of [
+    { shape: { targeting: "area", radius: 2, areaOrigin: "caster", animationClone: { kind: "spell", id: "fireball" } },
+      targetLocation: { x: 600, y: 0 }, otherPosition: { x: 150, y: 0 },
+      effects: ["fireball.explosion"], expectedHits: ["protected"], impact: { x: 0, y: 0 } },
+    { shape: { targeting: "area", range: 6, radius: 1, areaOrigin: "target", animationClone: { kind: "spell", id: "shatter" } },
+      targetLocation: { x: 500, y: 0 }, otherPosition: { x: 450, y: 0 },
+      effects: ["shatter"], expectedHits: ["protected"], impact: { x: 500, y: 0 } },
+    { shape: { targeting: "melee", range: 2, animationClone: { kind: "ranged-weapon", id: "arrow.green" } },
+      otherPosition: { x: 150, y: 0 }, effects: ["generic.weapon_attacks.ranged.arrow.green"], expectedHits: ["protected"] },
+    { shape: { targeting: "projectile", range: 2, animationClone: { kind: "weapon", id: "bite" } },
+      otherPosition: { x: 400, y: 0 }, effects: ["generic.creature.bite"], expectedHits: [], impact: { x: 100, y: 0 } },
+  ]) {
+    const share = await shareFixture();
+    share.metadata[GAMEPLAY].data = await encodeGameplay({ ...dataset,
+      combat: { ...combat, catalog: { [id]: { ...base, ...shape } } } });
+    const caster = harness(share.party[1], share);
+    caster.token.metadata[TOKEN_PROFILE].grants.skills = [id];
+    caster.other.position = otherPosition;
+    const records = [];
+    setupSkillHost(caster.obr, undefined, entry => records.push(entry));
+    await caster.handlers.get(SKILL_REQUEST)({ connectionId: "b", data: {
+      requestId: crypto.randomUUID(), type: "cast", skill: id, facing: 0, targetLocation,
+      tokenId: "caster", executor: "b", gameplayRevision: revision,
+    } });
+    const visual = caster.sends.find(entry => entry.type === EMBERS_EFFECTS);
+    assert.ok(visual, caster.sends.find(entry => entry.type === SKILL_RESULT)?.data.error);
+    const { instructions } = visual.data;
+    assert.deepEqual(instructions.map(entry => entry.id), effects);
+    if (impact) assert.deepEqual(instructions[0].effectProperties.source, impact);
+    assert.deepEqual(records[0].hits.map(token => token.id), expectedHits);
+    assert.equal(records[0].definition.saveAbility, "dex");
+    assert.deepEqual(records[0].appliedEffect, { id: "rage", name: "Rage", target: "hit" });
+    assert.deepEqual(activeConditions(caster.other), []);
+    if (expectedHits.length) assert.equal(records[0].damage.amount, 4);
+  }
 });
 
 test("edited Magic Missile damage applies to each dart without changing projectile count", async () => {

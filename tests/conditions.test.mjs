@@ -6,6 +6,7 @@ import {
   activeConditions, activateCondition, applyConditionDamage, applySpellCondition, conditionAdjustment, conditionCatalog, CONDITION_ANIMATION,
   conditionGrants, d20Notation, decrementCondition, grantCondition, linkedSpellCondition, resolveHitDamageConditions,
   normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition, toggleGrantedCondition, TOKEN_CONDITIONS,
+  combatConditionActive, setCombatCondition,
 } from "../conditions.js";
 import { rollAttackDamage } from "../combat-catalog.js";
 import { parseDice, scoreDice } from "../dice.js";
@@ -27,6 +28,24 @@ function fixture() {
   };
   return { obr, token, metadata, player(id = "owner") { role = "PLAYER"; obr.player.id = id; } };
 }
+
+test("combat log effects apply and unapply only the instance owned by that entry", async () => {
+  const { obr, token, player } = fixture();
+  const request = { tokenId: token.id, casterId: "caster", entryId: "entry", id: "bless" };
+  await setCombatCondition(obr, { ...request, apply: true });
+  await setCombatCondition(obr, { ...request, apply: true });
+  assert.equal(activeConditions(token).length, 1);
+  assert.equal(combatConditionActive(token, "entry", "bless"), true);
+  assert.equal(activeConditions(token)[0].remaining, 10);
+  await setCombatCondition(obr, { ...request, entryId: "different", apply: false });
+  assert.equal(combatConditionActive(token, "entry", "bless"), true);
+  await assert.rejects(() => setCombatCondition(obr, { ...request, entryId: "different", apply: true }), /already active/);
+  player("guest");
+  await assert.rejects(() => setCombatCondition(obr, { ...request, apply: false }), /only manage/);
+  player();
+  await setCombatCondition(obr, { ...request, apply: false });
+  assert.deepEqual(activeConditions(token), []);
+});
 
 test("token owners activate grants and expire the effect at zero; other players cannot decrement", async () => {
   const { obr, token, player, metadata } = fixture();

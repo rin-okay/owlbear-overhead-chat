@@ -1,20 +1,20 @@
 import { quickbarActions } from "./quickbar-actions.js";
 import { groupedActions, setActionLabel } from "./action-groups.js";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=3.6.21";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=3.6.23";
 import { GAMEPLAY } from "./gameplay-format.js?v=3.6.8";
-import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=3.6.20";
+import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=3.6.23";
 import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=3.2.15";
 import {
   KEY_ACTIONS, actionForChord, assignBinding, bindingLabel, bindingStorageKey,
   eventChord, keyboardProfile, keyIdentity, syncConditionActions, syncWeaponActions, weaponActionId, writeKeyboard,
-} from "./key-bindings.js?v=3.6.20";
+} from "./key-bindings.js?v=3.6.23";
 import { isProjectileToken } from "./projectile-collision.js?v=2.9.10";
-import { spellDamageFormula } from "./spell-damage.js?v=3.6.20";
+import { spellDamageFormula } from "./spell-damage.js?v=3.6.23";
 import { readTokenStats } from "./stats.js?v=3.6.0";
 import {
   DEFAULT_WEAPON, FACINGS, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, WEAPONS,
   aimsAtLocation, rememberCustomSkills, skillConnections, syncClientSkills,
-} from "./skills.js?v=3.6.20";
+} from "./skills.js?v=3.6.23";
 
 function characterLabel(token) {
   return token.name || "unnamed character";

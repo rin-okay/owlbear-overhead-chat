@@ -1,4 +1,4 @@
-import { artworkFacingAngle, turnToHeading } from "./skills.js?v=3.6.20";
+import { artworkFacingAngle, turnToHeading } from "./skills.js?v=3.6.23";
 
 export function movementFacing(token, offset, facing, { x, y }) {
   const [dx, dy] = offset ?? [];

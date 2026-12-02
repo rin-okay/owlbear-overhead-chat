@@ -1,9 +1,9 @@
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=3.6.21";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=3.6.23";
 import { withTokenGrants } from "./token-profile.js?v=3.2.15";
 import {
-  clearSpellPath, coneHits, isProjectileToken, isProjectileWall, projectileImpact, projectileTokenContainsPoint, tokenCircle,
+  areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, projectileImpact, projectileTokenContainsPoint, tokenCircle,
 } from "./projectile-collision.js?v=2.11.15";
-import { SKILLS, SKILL_REQUEST, SKILL_RESULT, friendlyFireMode, spellParameter, tokenTeams } from "./skills.js?v=3.6.20";
+import { SKILLS, SKILL_REQUEST, SKILL_RESULT, friendlyFireMode, spellParameter, tokenTeams } from "./skills.js?v=3.6.23";
 
 export async function targetGeometry(obr, tokenId) {
   const [bounds, dpi, shared, local] = await Promise.all([
@@ -25,11 +25,13 @@ export function reachableTargets({ source, dpi, items }, tokenId, skillId, confi
   const targets = items.filter((item) => !skill || mode === "enabled" || mode === "aoe" && affectedByArea ||
     !isProjectileToken(item) || !tokenTeams(grants, item.id).some((team) => teams.includes(team)));
   const range = skill?.range ?? skill?.meleeReach ?? (skill?.cone ? spellParameter(config, tokenId, skillId) : Infinity);
+  const centeredHits = skill?.areaOrigin === "caster" ? new Set(areaHits(source, skill.radius * dpi, targets, dpi)) : undefined;
 
   return targets.flatMap((item) => {
     if (item.id === tokenId || !isProjectileToken(item)) return [];
     const center = tokenCircle(item, dpi)?.center;
     if (!center) return [];
+    if (centeredHits) return centeredHits.has(item.id) ? [{ id: item.id, center }] : [];
     const dx = center.x - source.x;
     const dy = center.y - source.y;
     if (Math.hypot(dx, dy) > range * dpi + 1e-7 || !clearSpellPath(source, center, items)) return [];

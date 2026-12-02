@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
   <link rel="stylesheet" href="./assignment.css?v=3.6.16">
-  <script type="module" src="./assignment.js?v=3.6.21"></script>
+  <script type="module" src="./assignment.js?v=3.6.23"></script>
 </head>
 <body>
 <main>
@@ -165,7 +165,12 @@
               <label>Attack used <select name="uses"><option value="none">Standalone</option><option value="weapon">Current melee weapon</option><option value="ranged-weapon">Current ranged weapon</option></select></label>
               <label>Saving throw <select name="saveAbility"><option value="">None</option></select></label>
               <label id="custom-spell-level" hidden>Spell level <input name="spellLevel" type="number" min="0" max="9" value="0"></label>
-              <label id="cast-range">Range (cells) <input name="range" type="number" min="1" max="120" value="6"></label>
+              <label>Targeting <select name="targeting"><option value="">Default for attack used</option><option value="melee">Melee attack</option><option value="projectile">Projectile</option><option value="area">Area of effect</option></select></label>
+              <label id="cast-range"><span>Range (cells)</span> <input name="range" type="number" min="1" max="120" value="6" required></label>
+              <label id="area-origin" hidden>Area centered on <select name="areaOrigin"><option value="caster">Caster</option><option value="target" selected>Target</option></select></label>
+              <label id="area-radius" hidden>Area radius (cells) <input name="radius" type="number" min="1" max="120" value="2" required></label>
+              <label>Applies buff or debuff <select name="appliedEffect"></select></label>
+              <label id="skill-effect-target" hidden>Apply to <select name="effectTarget"><option value="hit">Tokens hit</option><option value="caster">Caster</option></select></label>
             </fieldset>
           </section>
           <section id="definition-effects" aria-label="Animation and sound" hidden>
@@ -178,7 +183,8 @@
               <label>On miss <select name="missSound"></select></label>
               <label>On miss delay (%) <input name="missDelay" type="number" min="0" max="100" step="1" value="45" required></label>
             </fieldset>
-            <fieldset id="skill-effects" class="editor" aria-label="Skill sounds" hidden>
+            <fieldset id="skill-effects" class="editor" aria-label="Skill animation and sounds" hidden>
+              <label>Clone animation <select name="animationClone"></select></label>
               <label>Cast sound effect <select name="castSound"></select></label>
               <label>Cast sound delay (ms) <input name="castDelay" type="number" min="0" max="10000" value="0" required></label>
               <label>On hit <select name="skillHitSound"></select></label>

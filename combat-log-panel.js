@@ -1,15 +1,18 @@
 import { ABILITIES } from "./stats.js?v=3.6.0";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.6.20";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.6.23";
 import OBR from "./obr.js";
-import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.22";
+import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.23";
 import { appliedCombatDamage, applyForgeDamage, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=3.6.12";
+import { combatConditionActive, mayControlConditions, setCombatCondition } from "./conditions.js?v=3.6.23";
+import { validAppliedEffect } from "./combat-catalog.js?v=3.6.23";
 
 const combatWindow = document.querySelector("#combat-window");
 const entries = document.querySelector("#combat-entries");
 const empty = document.querySelector("#combat-empty");
 const displayed = new Map();
 let role;
+let permissions;
 let hpKey;
 let tokens = new Map();
 let sceneVersion = 0;
@@ -240,6 +243,51 @@ function saveControl(entry, hit) {
   return { button, update };
 }
 
+function effectControl(entry, target, parent) {
+  const { id, name } = entry.appliedEffect;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "compact-button effect-button";
+  parent.append(button);
+  let busy = false;
+  let local;
+  const active = token => local?.token === token ? local?.active : combatConditionActive(token, entry.id, id);
+
+  function update() {
+    const token = tokens.get(target.id);
+    if (local && local.token !== token) local = undefined;
+    button.hidden = !mayControlConditions({ role, id: OBR.player.id }, token, permissions);
+    if (button.hidden) restoreMovementFocus(button);
+    const applied = active(token);
+    button.disabled = busy;
+    button.textContent = applied ? "Unapply" : "Apply effect";
+    button.title = (applied ? "Unapply " : "Apply ") + name;
+    button.setAttribute("aria-label", button.title + " · " + target.name);
+  }
+
+  button.addEventListener("click", async () => {
+    if (button.hidden || busy) return;
+    const token = tokens.get(target.id);
+    const apply = !active(token);
+    const version = sceneVersion;
+    const current = () => version === sceneVersion && displayed.has(entry.id);
+    restoreMovementFocus(button);
+    busy = true;
+    update();
+    try {
+      await setCombatCondition(OBR, { tokenId: target.id, casterId: entry.casterId, entryId: entry.id, id, apply }, current);
+      if (current() && tokens.get(target.id) === token) local = { token, active: apply };
+    } catch (error) {
+      showRollError(error, "Couldn’t change the effect.");
+    } finally {
+      busy = false;
+      if (current()) update();
+    }
+  });
+  update();
+  return update;
+}
+
 function damageLine(entry) {
   if (entry.damage) return paragraph(formatCombatDamage(entry.damage), "damage");
   const button = document.createElement("button");
@@ -292,6 +340,13 @@ function createEntry(entry) {
     : entry.actor + " uses " + entry.action + level;
   item.append(paragraph(heading, "action"));
   const controls = [];
+  const effect = validAppliedEffect(entry.appliedEffect) && typeof entry.appliedEffect.name === "string" &&
+    entry.appliedEffect.name.length <= 60 ? entry.appliedEffect : undefined;
+  if (effect?.target === "caster") {
+    const line = paragraph("", "outcome");
+    controls.push(effectControl(entry, { id: entry.casterId, name: entry.actor }, line));
+    item.append(line);
+  }
   if (entry.attackRoll) {
     const line = paragraph("Roll to hit: ", "attack-result");
     const value = rollResult("Roll to hit", entry.attackRoll);
@@ -328,7 +383,7 @@ function createEntry(entry) {
   for (const hit of entry.hits) {
     const hitSection = document.createElement("section");
     if (multiple) hitSection.className = "target-line";
-    if (multiple || hit.id !== entry.selected?.id || !entry.attack || entry.saveAbility) {
+    if (multiple || hit.id !== entry.selected?.id || !entry.attack || entry.saveAbility || effect?.target === "hit") {
       const text = "it hits " + hit.name + "!";
       const line = paragraph(multiple ? "" : text, "outcome");
       if (multiple) {
@@ -343,6 +398,7 @@ function createEntry(entry) {
         saves.set(hit.id, update);
         line.append(button);
       }
+      if (effect?.target === "hit" && !entry.damage?.blocked) controls.push(effectControl(entry, hit, line));
       hitSection.append(line);
     }
     if (!multiple && hasDamageLine) hitSection.append(damageLine(entry));
@@ -421,6 +477,7 @@ OBR.onReady(() => {
     if (ready) void loadItems().catch(console.error);
   });
   void OBR.player.getRole().then((value) => { role = value; refreshControls(); }).catch(console.error);
+  void OBR.room.getPermissions().then((value) => { permissions = value; refreshControls(); }).catch(console.error);
   void OBR.room.getMetadata().then((metadata) => { if (!roomChanged) updateRoom(metadata); }).catch(console.error);
   void loadItems().catch(console.error);
   void openCombatChannel(OBR).then((channel) => {

@@ -34,6 +34,7 @@ p { margin: 0; }
 }
 #combat-window .log-attack-roll[hidden] { display: none; }
 #combat-window .save-button { margin-left: 6px; }
+#combat-window .effect-button { inline-size: auto; margin-left: 6px; flex-shrink: 0; }
 .save-menu {
   position: fixed; margin: 0; padding: 3px;
   color: inherit; background: #211c2b; border: 1px solid #645775; border-radius: 6px;

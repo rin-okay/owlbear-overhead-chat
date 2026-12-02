@@ -1,5 +1,5 @@
 import { connectedHost, readHosting } from "./hosting-state.js?v=3.5.0";
-import { CUSTOM_ID, DAMAGE_TYPES, customSkill, validCombatFormulas, validDice } from "./combat-catalog.js?v=3.6.20";
+import { CUSTOM_ID, DAMAGE_TYPES, customSkill, validCombatFormulas, validDice } from "./combat-catalog.js?v=3.6.23";
 
 export const SKILL_REQUEST = "chat.overhead.skills/request.v1";
 export const SKILL_RESULT = "chat.overhead.skills/result.v1";
@@ -303,7 +303,7 @@ export function artworkFacingAngle(token, facing) {
 
 export function aimsAtLocation(skillId) {
   const skill = Object.hasOwn(SKILLS, skillId) ? SKILLS[skillId] : undefined;
-  return Boolean(skill?.range || skill?.meleeReach || skill?.cone);
+  return skill?.areaOrigin !== "caster" && Boolean(skill?.range || skill?.meleeReach || skill?.cone);
 }
 
 export function turnToHeading(token, facing, heading) {
@@ -317,15 +317,20 @@ export function turnToHeading(token, facing, heading) {
   token.rotation = ((angle % 360) + 360) % 360;
 }
 
+export function weaponEffect(kind, id) {
+  if (kind === "weapon" && Object.hasOwn(WEAPONS, id)) {
+    return id === "bite" ? "generic.creature.bite" : "generic.weapon_attacks.melee.single." + id;
+  }
+  if (kind === "ranged-weapon" && Object.hasOwn(RANGED_WEAPONS, id)) return "generic.weapon_attacks.ranged." + id;
+}
+
 export function skillEffect(skillId, token, center, dpi, facing, weapon = DEFAULT_WEAPON,
   parameter = SKILLS[skillId]?.parameter?.defaultValue, skill = SKILLS[skillId]) {
   if (!skill || !FACINGS.some(([angle]) => angle === facing) ||
       ![center?.x, center?.y, token.rotation, dpi].every(Number.isFinite) || dpi <= 0) return;
   let effect = skill.effect;
-  if (skill.meleeReach && Object.hasOwn(WEAPONS, weapon)) {
-    effect = weapon === "bite" ? "generic.creature.bite" : "generic.weapon_attacks.melee.single." + weapon;
-  }
-  if ((skillId === "ranged" || skill.uses === "ranged-weapon") && Object.hasOwn(RANGED_WEAPONS, weapon)) effect = "generic.weapon_attacks.ranged." + weapon;
+  if (skill.meleeReach) effect = weaponEffect("weapon", weapon) ?? effect;
+  if (skillId === "ranged" || skill.uses === "ranged-weapon") effect = weaponEffect("ranged-weapon", weapon) ?? effect;
   if (!effect && !skill.custom) return;
   if (skillId === "heart") {
     // The heart travels vertically around the center of the clip over one loop.

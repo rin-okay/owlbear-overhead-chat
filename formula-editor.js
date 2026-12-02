@@ -1,4 +1,4 @@
-import { DAMAGE_TYPES, MAX_DAMAGE_ROWS, parseCombatFormula } from "./combat-catalog.js?v=3.6.20";
+import { DAMAGE_TYPES, MAX_DAMAGE_ROWS, parseCombatFormula } from "./combat-catalog.js?v=3.6.23";
 
 export function setupFormulaEditor(root, { chooseType = false } = {}) {
   const hit = root.querySelector("[data-to-hit]");
