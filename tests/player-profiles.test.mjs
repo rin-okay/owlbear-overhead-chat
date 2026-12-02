@@ -19,13 +19,14 @@ test("restore keeps device keyboard detection and applies the named profile's sa
   storage.setItem(keys.mirror, "on");
   applyPlayerPreferences(obr, {
     appearance: { name: "   Lantern   Fox " }, keyboard: { overrides: {}, layoutMode: "fr" },
-    motif: { music: .4, effect: .6 }, "bottom-height": "20", sessionCookie: "ignored",
+    motif: { music: .4, effect: .6 }, "bottom-height": "20", mirrorY: "on", sessionCookie: "ignored",
   }, storage);
   const settings = readPlayerPreferences(obr, storage);
   assert.equal(settings.appearance.name, "Lantern Fox");
   assert.equal(settings.keyboard.layoutMode, "fr");
   assert.deepEqual(JSON.parse(storage.getItem(keys.keyboard)).detectedLayout, { KeyA: "q" });
   assert.equal(settings.mirror, undefined);
+  assert.equal(settings.mirrorY, "on");
   assert.equal(settings["bottom-height"], "20");
   assert.deepEqual(settings.motif, { music: .4, effect: .6 });
   assert.equal(settings.sessionCookie, undefined);

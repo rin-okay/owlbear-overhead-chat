@@ -108,7 +108,7 @@ export function setupHotbar(obr) {
     const left = hotbarOrientation(obr) === "left";
     const compact = !hotbarShowsLabels(obr);
     const size = dimensions(left, compact, slots, viewport);
-    const url = new URL("./hotbar.html?v=3.6.20", import.meta.url);
+    const url = new URL("./hotbar.html?v=3.6.21", import.meta.url);
     if (left) url.searchParams.set("position", "left");
     if (compact) url.searchParams.set("labels", "off");
     if (slots !== MIN_HOTBAR_SLOTS) url.searchParams.set("slots", String(slots));

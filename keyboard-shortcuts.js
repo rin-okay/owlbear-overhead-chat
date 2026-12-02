@@ -54,7 +54,7 @@ export async function openKeyboard(obr, onClose) {
   };
   try {
     const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
-    const url = new URL("./keyboard.html?v=3.6.20", import.meta.url);
+    const url = new URL("./keyboard.html?v=3.6.21", import.meta.url);
     url.searchParams.set(KEYBOARD_SESSION, session);
     await obr.modal.open({
       id: KEYBOARD_MODAL, url: url.href,

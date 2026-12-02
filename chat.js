@@ -1,3 +1,4 @@
+import { movementFacing } from "./avatar-mirroring.js";
 import { publishRollResult } from "./roll-presentation.js";
 import { quickbarAttack } from "./quickbar-actions.js";
 import { savingThrowNotation } from "./saving-throws.js?v=3.6.20";
@@ -7,8 +8,8 @@ import { conditionAdjustment, d20Notation } from "./conditions.js?v=3.6.20";
 import { setupConditionControls } from "./condition-panel.js?v=3.6.20";
 import { callHost } from "./hosting-rpc.js?v=3.6.20";
 import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.6.20";
-import { preferenceKeys } from "./player-profiles.js?v=3.6.20";
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.6.20";
+import { preferenceKeys } from "./player-profiles.js?v=3.6.21";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.6.21";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, SPEECH,
@@ -22,23 +23,23 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupDiscordPanel } from "./discord-panel.js?v=3.3.3";
-import { damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.20";
-import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, turnToHeading, writeSkills } from "./skills.js?v=3.6.20";
+import { damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.21";
+import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, writeSkills } from "./skills.js?v=3.6.20";
 import { ABILITIES, readTokenStats } from "./stats.js?v=3.6.0";
 import { setupAvatarPanel } from "./avatar-panel.js?v=3.6.15";
-import { setupSkillPanel } from "./skill-panel.js?v=3.6.20";
+import { setupSkillPanel } from "./skill-panel.js?v=3.6.21";
 import { setupStatsEditor } from "./stats-panel.js?v=3.6.20";
 import { EMOTE } from "./emotes.js?v=2.7.21";
-import { setupTargeting } from "./targeting.js?v=3.6.20";
+import { setupTargeting } from "./targeting.js?v=3.6.21";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=3.2.15";
 
 import { readMovementGrid, stepAvatar, turnAvatar } from "./movement.js?v=2.7.5";
 import { rollSpans, validateRollSpans } from "./dice.js";
 import { hotbarHorizontalPosition, hotbarOrientation, hotbarShowsLabels, hotbarVerticalPosition, hotbarVerticalRange, sendHotbarCommand,
-  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.6.20";
+  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.6.21";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.6.20";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.20";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.21";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -65,7 +66,7 @@ if (combatWindow) {
   stylesheet.rel = "stylesheet";
   stylesheet.href = new URL("./combat-log.css?v=3.6.17", import.meta.url).href;
   document.head.append(stylesheet);
-  void import("./combat-log-panel.js?v=3.6.20")
+  void import("./combat-log-panel.js?v=3.6.21")
     .then(({ setCombatRollers }) => setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack)).catch(console.error);
 }
 
@@ -94,7 +95,7 @@ let skillPanel;
 let showPlayerStats;
 let targeting;
 let quickcastEnabled = true;
-let autoMirrorToken = true;
+const autoMirror = { x: true, y: false };
 let showSkillsForRole;
 let moveWarningTimer;
 let moveWarningFade;
@@ -503,19 +504,19 @@ async function moveAvatar(mode) {
 
       const current = () => mode === tokenControl && !mode.switching && tokenId === mode.tokenId;
       const canUpdate = (item) => current() && isPublicToken(item) && !item.locked;
-      if (autoMirrorToken && offset?.[0]) {
-        const heading = offset[0] < 0 ? 180 : 0;
-        const face = (item) => turnToHeading(item, skillPanel?.facingFor(item) ?? 0, heading);
-        const next = { ...token, scale: { ...token.scale } };
-        face(next);
-        const mirrored = next.scale.x !== token.scale.x;
-        if (mirrored || next.rotation !== token.rotation) {
-          await OBR.scene.items.updateItems([tokenId], ([item]) => {
-            if (canUpdate(item)) face(item);
-          });
-          if (!current()) return;
-          if (mirrored) continue;
-        }
+      const faceFor = item => movementFacing(item, offset, skillPanel?.facingFor(item) ?? 0, autoMirror);
+      if (offset && faceFor(token)) {
+        let mirrored = false;
+        await OBR.scene.items.updateItems([tokenId], ([item]) => {
+          if (!canUpdate(item)) return;
+          const facing = faceFor(item);
+          if (!facing) return;
+          item.rotation = facing.rotation;
+          item.scale = facing.scale;
+          mirrored = facing.mirrored;
+        });
+        if (!current()) return;
+        if (mirrored) continue;
       }
 
       const pan = offset ? await prepareKeyboardPan(OBR, tokenId).catch(() => undefined) : undefined;
@@ -1289,18 +1290,20 @@ function setupSettings() {
   const followCamera = settingsPanel.querySelector("#follow-camera");
   const cameraFollow = cameraFollowPreference(OBR, (enabled) => { followCamera.checked = enabled; });
   followCamera.addEventListener("change", () => cameraFollow.set(followCamera.checked));
-  const autoMirror = settingsPanel.querySelector("#auto-mirror-token");
-  if (autoMirror) {
-    const key = JSON.stringify(["chat.overhead.auto-mirror-token", OBR.room.id, OBR.player.id]);
-    try { autoMirrorToken = localStorage.getItem(key) !== "off"; } catch {}
-    autoMirror.checked = autoMirrorToken;
-    autoMirror.addEventListener("change", () => {
-      autoMirrorToken = autoMirror.checked;
-      try { localStorage.setItem(key, autoMirrorToken ? "on" : "off"); } catch {}
+  const playerKeys = preferenceKeys(OBR);
+  for (const [axis, key] of [["x", playerKeys.mirror], ["y", playerKeys.mirrorY]]) {
+    const checkbox = settingsPanel.querySelector("#auto-mirror-token-" + axis);
+    if (!checkbox) continue;
+    const read = (value) => axis === "x" ? value !== "off" : value === "on";
+    try { autoMirror[axis] = read(localStorage.getItem(key)); } catch {}
+    checkbox.checked = autoMirror[axis];
+    checkbox.addEventListener("change", () => {
+      autoMirror[axis] = checkbox.checked;
+      try { localStorage.setItem(key, checkbox.checked ? "on" : "off"); } catch {}
     });
     window.addEventListener("storage", (event) => {
       if (event.storageArea === localStorage && (event.key === key || event.key === null)) {
-        autoMirror.checked = autoMirrorToken = event.newValue !== "off";
+        checkbox.checked = autoMirror[axis] = read(event.newValue);
       }
     });
   }
@@ -1447,7 +1450,6 @@ function setupSettings() {
   }
 
   showAppearance(visibleAppearance());
-  const playerKeys = preferenceKeys(OBR);
   const hotbarKeys = new Set(["position", "labels", "left-height", "bottom-height", "left-horizontal", "bottom-horizontal"]
     .map((field) => playerKeys[field]));
   window.addEventListener("storage", ({ key }) => {

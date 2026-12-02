@@ -1,4 +1,4 @@
-import { sendHotbarCommand } from "./hotbar.js?v=3.6.20";
+import { sendHotbarCommand } from "./hotbar.js?v=3.6.21";
 import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=3.2.15";
 import { readSkills, skillConnections } from "./skills.js?v=3.6.20";
 import { KEYBOARD_LAYOUTS, legacyOverrides } from "./key-bindings.js?v=3.6.20";
@@ -12,7 +12,7 @@ const profileId = (value) => typeof value === "string" && /^[a-z0-9-]{1,80}$/i.t
 const userId = (value) => typeof value === "string" && value.length > 0 && value.length <= 128;
 const cleanName = (name) => normalizeAppearance({ name }).name;
 const positionFields = ["left-height", "bottom-height", "left-horizontal", "bottom-horizontal"];
-const flags = { camera: ["true", "false"], quickcast: ["on", "off"], mirror: ["on", "off"], labels: ["on", "off"],
+const flags = { camera: ["true", "false"], quickcast: ["on", "off"], mirror: ["on", "off"], mirrorY: ["on", "off"], labels: ["on", "off"],
   position: ["left", "bottom"] };
 
 export function preferenceKeys(obr) {
@@ -22,6 +22,7 @@ export function preferenceKeys(obr) {
     keyboard: roomKey(obr, "chat.overhead.keyboard.v1"),
     camera: roomKey(obr, "chat.overhead.camera-follow.v1"),
     mirror: roomKey(obr, "chat.overhead.auto-mirror-token"),
+    mirrorY: roomKey(obr, "chat.overhead.auto-mirror-token-y"),
     quickcast: roomKey(obr, "chat.overhead.quickcast"),
     motif: "io.github.rin-okay.motif-v2/audio-settings",
     position: hotbar("position"),
@@ -386,7 +387,7 @@ export function setupPlayerProfiles(obr) {
     } else if (data.kind === "offer" && cleanName(data.name) && (data.automatic !== true || !Object.keys(readPlayerPreferences(obr)).length)) {
       if (activeOffer?.id === data.id) return;
       activeOffer = { id: data.id, host: connectionId };
-      const url = new URL("./profile-restore.html?v=3.6.20", import.meta.url);
+      const url = new URL("./profile-restore.html?v=3.6.21", import.meta.url);
       url.searchParams.set("id", data.id);
       url.searchParams.set("name", cleanName(data.name));
       if (data.automatic === true) url.searchParams.set("missing", "1");
