@@ -92,7 +92,7 @@ let skillPanel;
 let showPlayerStats;
 let targeting;
 let quickcastEnabled = true;
-let autoMirrorToken = false;
+let autoMirrorToken = true;
 let showSkillsForRole;
 let moveWarningTimer;
 let moveWarningFade;
@@ -1283,7 +1283,7 @@ function setupSettings() {
   const autoMirror = settingsPanel.querySelector("#auto-mirror-token");
   if (autoMirror) {
     const key = JSON.stringify(["chat.overhead.auto-mirror-token", OBR.room.id, OBR.player.id]);
-    try { autoMirrorToken = localStorage.getItem(key) === "on"; } catch {}
+    try { autoMirrorToken = localStorage.getItem(key) !== "off"; } catch {}
     autoMirror.checked = autoMirrorToken;
     autoMirror.addEventListener("change", () => {
       autoMirrorToken = autoMirror.checked;
@@ -1291,7 +1291,7 @@ function setupSettings() {
     });
     window.addEventListener("storage", (event) => {
       if (event.storageArea === localStorage && (event.key === key || event.key === null)) {
-        autoMirror.checked = autoMirrorToken = event.newValue === "on";
+        autoMirror.checked = autoMirrorToken = event.newValue !== "off";
       }
     });
   }
