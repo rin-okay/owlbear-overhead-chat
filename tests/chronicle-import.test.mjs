@@ -152,3 +152,29 @@ test("the catalog can delete a custom definition while protecting stock and chan
   assert.equal(catalogEntries(config).some(entry => entry.id === id), false);
   assert.equal(config.catalog.great_axe, stock);
 });
+
+test("Chronicle accepts attribute formulas in source or preview and preserves per-token spell formulas", async () => {
+  const sheet = readChronicle(JSON.stringify({ System: "DND5E", 10: 18, Action: [
+    { Name: "Dagger", A8: "Melee", A4: "Dexterity", A9: "+DEX+PROF", O5: "1d4+DEX", O6: "piercing" },
+  ] }));
+  const [action] = sheet.actions;
+  assert.equal(action.attack, true);
+  assert.deepEqual(action.combat, { toHit: "+DEX+PROF", damageRows: [{ expression: "1d4+DEX", type: "piercing" }] });
+  const config = {};
+  const id = await chronicleDefinitionId(token.id, action.id);
+  const formulas = { toHit: "+DEX+PROF", damageRows: [
+    { expression: "1d4+DEX", type: "piercing" }, { expression: "1d6+INT", type: "lightning" },
+  ] };
+  applyChronicle(config, token, sheet, [{ action, id, mapping: "weapon:dagger", override: true, formulas }], false);
+  assert.deepEqual(config.catalog[id].damageRows, formulas.damageRows);
+  assert.equal(config.catalog[id].toHit, "+DEX+PROF");
+
+  applyChronicle(config, token, sheet, [{ action, mapping: "spell:fireball", override: true, formulas }], false);
+  const spell = catalogEntries(config).find(({ id }) => id === "fireball");
+  updateGrant(config, token.id, spell, true, { parameter: 5 });
+  const exported = tokenSnapshot(config, { ...token, metadata: { [TOKEN_PROFILE]: { grants: tokenGrants(config, token.id) } } });
+  const restored = {};
+  importToken(restored, "restored", exported);
+  assert.deepEqual(spellParameter(restored, "restored", "fireball", "combat"), formulas);
+  assert.equal(spellParameter(restored, "restored", "fireball"), 5);
+});

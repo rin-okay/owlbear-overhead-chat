@@ -1,33 +1,33 @@
-import { setupFormulaEditor } from "./formula-editor.js";
-import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js";
-import { applyConditionImport, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=3.6.16";
-import { setupGameplayPanel } from "./gameplay-panel.js?v=3.6.16";
-import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=3.6.16";
-import { setupChronicleImport } from "./chronicle-panel.js?v=3.6.16";
-import { gmScene } from "./gm-actions.js?v=3.6.16";
-import { setupHostingPanel } from "./hosting-panel.js?v=3.6.16";
-import { callHost } from "./hosting-rpc.js?v=3.6.16";
+import { setupFormulaEditor } from "./formula-editor.js?v=3.6.20";
+import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=3.6.20";
+import { applyConditionImport, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=3.6.20";
+import { setupGameplayPanel } from "./gameplay-panel.js?v=3.6.20";
+import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=3.6.20";
+import { setupChronicleImport } from "./chronicle-panel.js?v=3.6.20";
+import { gmScene } from "./gm-actions.js?v=3.6.20";
+import { setupHostingPanel } from "./hosting-panel.js?v=3.6.20";
+import { callHost } from "./hosting-rpc.js?v=3.6.20";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
-import { setupTokenLoadout } from "./gm-token-loadout.js?v=3.6.16";
-import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=3.6.16";
-import { setupCharacterAssignment } from "./character-assignment.js?v=3.6.16";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.6.16";
-import { setupPlayerRoster } from "./profile-roster.js?v=3.6.16";
+import { setupTokenLoadout } from "./gm-token-loadout.js?v=3.6.20";
+import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=3.6.20";
+import { setupCharacterAssignment } from "./character-assignment.js?v=3.6.20";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.6.20";
+import { setupPlayerRoster } from "./profile-roster.js?v=3.6.20";
 import OBR from "./obr.js";
-import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.6.16";
-import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.6.16";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.6.16";
-import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=3.6.16";
-import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=3.6.16";
+import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.6.20";
+import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.6.20";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.6.20";
+import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=3.6.20";
+import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=3.6.20";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
 import {
   DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SPELLS, TEAMS, WEAPONS,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons,
   readSkills, skillConnections, spellParameter, tokenTeams, validSpellParameter, weaponNames, writeSkills,
-} from "./skills.js?v=3.6.16";
+} from "./skills.js?v=3.6.20";
 import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=3.6.0";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=3.2.15";
-import { setupStatsEditor } from "./stats-panel.js?v=3.6.16";
+import { setupStatsEditor } from "./stats-panel.js?v=3.6.20";
 
 const labels = { spell: "Spell", weapon: "Weapon", "ranged-weapon": "Ranged weapon", skill: "Skill", ability: "Special ability" };
 const byId = (id) => document.getElementById(id);
@@ -622,7 +622,8 @@ function initialize(obr) {
       if (!name || !Object.hasOwn(labels, kind) || kind === "spell") throw Error("Enter a name and choose a definition type.");
       const weapon = isWeapon(kind);
       definition = { name, kind, ...definitionFormulaEditor.read(weapon) };
-      const source = entry && config.catalog?.[entry.id]?.chronicleToken;
+      const previous = entry && config.catalog?.[entry.id];
+      const source = previous?.chronicleToken;
       if (source) definition.chronicleToken = source;
       if (weapon) {
         const animation = fields.animation.value;
@@ -638,6 +639,7 @@ function initialize(obr) {
           castSound: fields.castSound.value, castDelay: fields.castDelay.valueAsNumber,
           hitSound: fields.skillHitSound.value, missSound: fields.skillMissSound.value, missDelay: fields.skillMissDelay.valueAsNumber,
           ...(spell ? { spellLevel: fields.spellLevel.valueAsNumber } : {}),
+          ...(fields.uses.value === "none" && previous?.attackKind ? { attackKind: previous.attackKind } : {}),
           uses: fields.uses.value, saveAbility: fields.saveAbility.value || undefined,
           ...(fields.uses.value === "none" ? { range: fields.range.valueAsNumber } : {}),
         });

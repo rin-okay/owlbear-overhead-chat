@@ -1,5 +1,5 @@
 import { connectedHost, readHosting } from "./hosting-state.js?v=3.5.0";
-import { CUSTOM_ID, DAMAGE_TYPES, customSkill, validDice } from "./combat-catalog.js?v=3.6.16";
+import { CUSTOM_ID, DAMAGE_TYPES, customSkill, validCombatFormulas, validDice } from "./combat-catalog.js?v=3.6.20";
 
 export const SKILL_REQUEST = "chat.overhead.skills/request.v1";
 export const SKILL_RESULT = "chat.overhead.skills/result.v1";
@@ -228,6 +228,7 @@ export function friendlyFireMode(config) {
 
 export function validSpellParameter(skillId, value, field = "parameter") {
   const skill = SKILLS[skillId];
+  if (field === "combat") return Boolean((skill?.damage || skillId === "missile") && validCombatFormulas(value));
   if (field === "damage") {
     return Boolean(skill?.damage && validDice(value) && DAMAGE_TYPES.includes(value.type) &&
       Number.isInteger(value.modifier) && Math.abs(value.modifier) <= 99);

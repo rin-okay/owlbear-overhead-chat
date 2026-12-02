@@ -1,30 +1,30 @@
-import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=3.6.16";
-import { activeConditions, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, resolveHitDamageConditions } from "./conditions.js?v=3.6.16";
-import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=3.6.16";
+import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=3.6.20";
+import { activeConditions, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, resolveHitDamageConditions } from "./conditions.js?v=3.6.20";
+import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=3.6.20";
 import { withTokenGrants } from "./token-profile.js?v=3.2.15";
-import { reachableTargets, targetGeometry } from "./target-cycle.js?v=3.6.16";
+import { reachableTargets, targetGeometry } from "./target-cycle.js?v=3.6.20";
 import { addHeartEffects } from "./heart-spells.js?v=3.2.8";
-import { setupBless } from "./bless.js?v=3.6.16";
-import { combatDamage, damageNotation } from "./combat-log.js?v=3.6.19";
-import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=3.6.16";
+import { setupBless } from "./bless.js?v=3.6.20";
+import { combatDamage, damageNotation } from "./combat-log.js?v=3.6.20";
+import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=3.6.20";
 import { setupSleep } from "./sleep.js?v=3.2.3";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=2.9.4";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
 } from "./projectile-collision.js?v=2.10.2";
-import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=3.6.16";
-import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=3.6.16";
-import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage } from "./combat-catalog.js?v=3.6.16";
+import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=3.6.20";
+import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=3.6.20";
+import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage } from "./combat-catalog.js?v=3.6.20";
 import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=3.6.8";
-import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=3.6.16";
+import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=3.6.20";
 import { readTokenStats } from "./stats.js?v=3.6.0";
 import {
   BLOCKED_MAGIC_MISSILE, MAGIC_MISSILE_INTERVAL, rollAdjustedMagicMissile, rollMagicMissileDart, spellDamageFormula,
-} from "./spell-damage.js?v=3.6.16";
+} from "./spell-damage.js?v=3.6.20";
 import {
   DEFAULT_WEAPON, EMBERS_EFFECTS, MAX_CAST_LEVEL, SKILLS, SKILL_REQUEST, SKILL_RESULT,
   availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, friendlyFireMode, readSkills, skillEffect, spellParameter, tokenTeams, turnToHeading,
-} from "./skills.js?v=3.6.16";
+} from "./skills.js?v=3.6.20";
 
 function aimAtTarget(source, target, range = 0, passThrough = false, maxRange = Infinity) {
   if (![target?.center?.x, target?.center?.y].every(Number.isFinite)) return;
@@ -303,7 +303,9 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       }
       const equipped = ranged || skill.meleeReach ? weaponDefinition(latest, ranged ? "ranged-weapon" : "weapon", weapon) : undefined;
       const parameter = spellParameter(latest, token.id, data.skill);
-      const tokenDamage = spellParameter(latest, token.id, data.skill, "damage");
+      const tokenFormulas = spellParameter(latest, token.id, data.skill, "combat");
+      const tokenDamage = (tokenFormulas?.damageRows.length ? evaluateDamageRows(tokenFormulas.damageRows, latestToken) : undefined) ??
+        spellParameter(latest, token.id, data.skill, "damage");
       const spellFormulas = latest.spellSounds?.[data.skill]?.combat;
       const stats = readTokenStats(latestToken);
       const weaponFormulas = equipped && definitionFormulas(equipped);
@@ -311,10 +313,11 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       const weaponDamageExpression = weaponFormulas?.damageRows[0]?.expression;
       const ability = formulaAbility(weaponHitFormula, latestToken) ?? equipped?.attackAbility ??
         formulaAbility(weaponDamageExpression, latestToken, true);
-      const attackContext = { weapon: equipped?.kind, finesse: /\bFINESSE\b/i.test(weaponHitFormula + " " + weaponDamageExpression), ability };
+      const attackContext = { weapon: equipped?.kind ?? skill.attackKind, finesse: /\bFINESSE\b/i.test(weaponHitFormula + " " + weaponDamageExpression), ability };
       const spellHit = spellFormulas ? evaluateToHit(spellFormulas.toHit, latestToken) :
         skill.damage && !skill.saveAbility ? 0 : undefined;
-      const hitBonus = spellParameter(latest, token.id, data.skill, "hitBonus") ??
+      const hitBonus = evaluateToHit(tokenFormulas?.toHit, latestToken) ??
+        spellParameter(latest, token.id, data.skill, "hitBonus") ??
         (equipped ? evaluateToHit(weaponHitFormula, latestToken) : evaluateToHit(skill.toHit, latestToken) ?? spellHit ??
           (skill.custom && skill.toHit === undefined && skill.dice && !skill.saveAbility ? 0 : undefined));
       const cantripDice = Number(stats.details.level >= 5) + Number(stats.details.level >= 11) + Number(stats.details.level >= 17);

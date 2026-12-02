@@ -1,7 +1,7 @@
-import { readChronicleToken } from "./chronicle-source.js";
-import { CUSTOM_ID, customSkill } from "./combat-catalog.js?v=3.6.16";
+import { readChronicleToken } from "./chronicle-source.js?v=3.6.20";
+import { CUSTOM_ID, customSkill } from "./combat-catalog.js?v=3.6.20";
 import { DEFAULT_WEAPON, SKILLS, SPELLS, availableCustomSkills, availableRangedWeapons, availableSpells,
-  availableWeapons, weaponNames } from "./skills.js?v=3.6.16";
+  availableWeapons, weaponNames } from "./skills.js?v=3.6.20";
 
 const parameterFields = ["parameter", "targetLimit"];
 const catalogFields = { spell: "spellsByToken", weapon: "weaponsByToken", "ranged-weapon": "rangedWeaponsByToken",
@@ -56,9 +56,9 @@ export function updateGrant(config, token, entry, grant, parameters) {
     const tokenParameters = { ...config.spellParametersByToken?.[token] };
     if (!grant) delete tokenParameters[entry.id];
     else {
-      const { damage, hitBonus, unassignedByDefault } = tokenParameters[entry.id] ?? {};
+      const { damage, hitBonus, combat, unassignedByDefault } = tokenParameters[entry.id] ?? {};
       const next = { ...parameters, ...(added || unassignedByDefault === true ? { unassignedByDefault: true } : {}),
-        ...(damage ? { damage } : {}),
+        ...(damage ? { damage } : {}), ...(combat ? { combat } : {}),
         ...(hitBonus !== undefined ? { hitBonus } : {}) };
       if (Object.keys(next).length) tokenParameters[entry.id] = next;
       else delete tokenParameters[entry.id];

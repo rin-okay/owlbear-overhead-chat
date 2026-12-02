@@ -168,7 +168,7 @@ test("the local marker is created once and removed when the effect reaches zero"
   assert.match(markers[0].image.url, /Red_600x600\.webm$/);
   assert.equal(markers[0].attachedTo, token.id);
   assert.notEqual(markers[0].id, "old");
-  assert.equal(markers[0].grid.dpi, markers[0].image.width);
+  assert.equal(markers[0].grid.dpi, markers[0].image.width / 2);
   assert.deepEqual(markers[0].scale, { x: 1, y: 1 });
   assert.ok(markers[0].disableAttachmentBehavior.includes("SCALE"));
   await decrementCondition(obr, token.id, activeConditions(token)[0].instance);

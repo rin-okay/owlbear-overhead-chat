@@ -1,9 +1,11 @@
-import { CONDITION_MARKERS, conditionCatalog } from "./conditions.js?v=3.6.16";
-import { setupEffectAdjustments } from "./condition-panel.js?v=3.6.16";
-import { suggestedEffectDraft } from "./chronicle-effects.js?v=3.6.16";
-import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=3.6.16";
-import { DAMAGE_TYPES, isWeapon } from "./combat-catalog.js?v=3.6.16";
-import { TOKEN_STATS } from "./stats.js?v=3.6.0";
+import { readForge } from "./forge-import.js";
+import { setupFormulaEditor } from "./formula-editor.js?v=3.6.20";
+import { CONDITION_MARKERS, conditionCatalog } from "./conditions.js?v=3.6.20";
+import { setupEffectAdjustments } from "./condition-panel.js?v=3.6.20";
+import { suggestedEffectDraft } from "./chronicle-effects.js?v=3.6.20";
+import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=3.6.20";
+import { isWeapon } from "./combat-catalog.js?v=3.6.20";
+import { ABILITIES, TOKEN_STATS } from "./stats.js?v=3.6.0";
 
 const byId = (id) => document.getElementById(id);
 function element(tag, text) {
@@ -68,19 +70,61 @@ function createEffectEditor(parent, action, id, kind, base) {
   };
 }
 
-function actionRow(parent, action, id, entries) {
+function createImportEditor(parent, action) {
+  const editor = element("fieldset");
+  editor.className = "formula-editor";
+  const toHit = element("input");
+  toHit.setAttribute("data-to-hit", "");
+  toHit.placeholder = "+STR+PROF";
+  toHit.maxLength = 80;
+  field(editor, "To hit", toHit);
+  const list = element("div");
+  list.setAttribute("data-damage-rows", "");
+  const add = element("button", "Add another damage type (+)");
+  add.type = "button";
+  add.setAttribute("data-add-damage", "");
+  editor.append(list, add);
+  const options = element("div");
+  options.className = "editor";
+  const range = element("input");
+  Object.assign(range, { type: "number", min: 1, max: 120, step: 1, required: true, value: action.forge?.range ?? 1 });
+  field(options, "Range (cells)", range);
+  const save = element("select");
+  save.append(new Option("None", ""), ...Object.entries(ABILITIES).map(([key, label]) => new Option(label, key)));
+  if (action.forge?.saves.length === 1) save.value = action.forge.saves[0];
+  field(options, "Saving throw", save);
+  if (action.forge?.saves.length > 1) {
+    options.append(element("p", "Choose a save if you want one in the combat log. Apply the choice in the original notes at the table."));
+  }
+  editor.append(options);
+  const formulas = setupFormulaEditor(editor, { chooseType: true });
+  formulas.fill(action.forge ?? action.combat, "");
+  parent.append(editor);
+  return {
+    show(visible, skill) {
+      editor.hidden = editor.disabled = !visible;
+      options.hidden = range.disabled = save.disabled = !skill;
+    },
+    read(required) {
+      return { formulas: formulas.read(required), forgeRange: range.valueAsNumber, forgeSave: save.value };
+    },
+  };
+}
+
+function actionRow(parent, action, id, entries, source) {
   const group = element("fieldset");
-  const summary = [action.source, action.hitBonus === undefined ? "" : "to hit " + (action.hitBonus >= 0 ? "+" : "") + action.hitBonus].filter(Boolean);
+  const summary = [action.source, (action.forge?.toHit || action.combat?.toHit) ? "to hit " + (action.forge?.toHit || action.combat?.toHit) : ""].filter(Boolean);
   group.append(element("legend", action.name), element("p", action.includedWith ? "Included in " + action.includedWith + "." : action.effect ?
     ["Suggested " + action.effect.kind, ...summary].join(" · ") : summary.length ? summary.join(" · ") : "No attack roll or damage formula found."));
   if (action.description) {
     const details = element("details");
-    details.append(element("summary", "Chronicle notes"), element("p", action.description));
+    details.append(element("summary", source + " notes"), element("p", action.description));
     group.append(details);
   }
   const mapping = element("select");
   mapping.append(new Option("Skip", "skip"), new Option("Create melee attack", "weapon"), new Option("Create ranged attack", "ranged-weapon"),
     new Option("Create buff", "buff"), new Option("Create debuff", "debuff"));
+  if (action.forge) mapping.add(new Option("Create skill", "skill"));
   for (const [kind, title] of [["spell", "Spells"], ["weapon", "Melee attacks"], ["ranged-weapon", "Ranged attacks"], ["skill", "Skills"], ["ability", "Abilities"], ["buff", "Buffs"], ["debuff", "Debuffs"]]) {
     const options = element("optgroup");
     options.label = title;
@@ -92,37 +136,15 @@ function actionRow(parent, action, id, entries) {
   override.type = "checkbox";
   override.checked = action.attack && Boolean(action.damageType);
   field(group, "Map to", mapping);
-  const overrideField = field(group, "Use Chronicle attack values", override);
+  const overrideField = field(group, "Use " + source + " attack values", override);
   const effectOverride = element("input");
   effectOverride.type = "checkbox";
   effectOverride.checked = Boolean(action.effect?.damage || action.effect?.hasDuration);
-  const effectOverrideField = field(group, "Use Chronicle damage and duration where available", effectOverride);
+  const effectOverrideField = field(group, "Use " + source + " damage and duration where available", effectOverride);
   const note = element("p");
   group.append(note);
-  const values = element("div");
-  values.className = "editor";
-  const dice = element("input");
-  dice.value = action.dice;
-  dice.placeholder = "1d8";
-  const flat = element("input");
-  flat.type = "number";
-  flat.min = "-99";
-  flat.max = "99";
-  flat.value = action.damageBonus ?? 0;
-  const hit = element("input");
-  hit.type = "number";
-  hit.min = "-99";
-  hit.max = "99";
-  hit.value = action.hitBonus ?? "";
-  const type = element("select");
-  type.append(new Option("Choose a type", ""), ...DAMAGE_TYPES.map((value) => new Option(value, value)));
-  type.value = action.damageType;
-  field(values, "Damage dice", dice);
-  field(values, "Flat damage bonus", flat);
-  field(values, "Damage type", type);
-  field(values, "To-hit bonus", hit);
-  group.append(values);
   const effectEditors = {};
+  let formulaEditor;
   function refresh() {
     const [kind, target] = mapping.value.split(":");
     const effect = kind === "buff" || kind === "debuff";
@@ -134,35 +156,44 @@ function actionRow(parent, action, id, entries) {
     for (const [key, editor] of Object.entries(effectEditors)) editor.show(createEffect && key === kind);
     effectOverrideField.hidden = !(effect && target && (action.effect?.damage || action.effect?.hasDuration));
     effectOverride.disabled = effectOverrideField.hidden;
-    const create = isWeapon(kind) && !target;
+    const create = !target && (isWeapon(kind) || action.forge && kind === "skill");
     const canOverride = Boolean(target && (isWeapon(kind) || kind === "spell" && chronicleDamageForSpell(target)));
     overrideField.hidden = !canOverride;
-    values.hidden = !create && !(canOverride && override.checked);
-    for (const input of values.querySelectorAll("input, select")) input.disabled = values.hidden;
-    note.textContent = mapping.value === "skip" ? "" :
+    const showFormulas = create || canOverride && override.checked;
+    if (showFormulas && !formulaEditor) formulaEditor = createImportEditor(group, action);
+    formulaEditor?.show(showFormulas, Boolean(action.forge && kind === "skill"));
+    note.textContent = mapping.value === "skip" ? (action.forge ? "Review the notes to map this action manually." : "") :
       createEffect ? "Creates a room effect and grants it to the selected token." :
-      effect ? "Grants the existing effect. Chronicle overrides apply only to this token." :
-      values.hidden && kind === "spell" ? "Grant with the spell’s current settings." :
-      !values.hidden && target && isWeapon(kind) ? "Creates a custom copy for this token. Clear damage dice or to-hit to keep the mapped attack’s value." :
-      !values.hidden && kind === "spell" && target === "eldritch-blast" ? "Damage is per beam. Leave dice blank to keep the current damage." :
-      !values.hidden && kind === "spell" ? "Leave dice blank to keep the spell’s current damage." : "";
+      effect ? "Grants the existing effect. " + source + " overrides apply only to this token." :
+      action.forge && showFormulas && target ? "Creates a custom copy with these formulas for the selected token." :
+      !showFormulas && kind === "spell" ? "Grant with the spell’s current settings." :
+      showFormulas && target && isWeapon(kind) ? "Creates a custom copy for this token. Clear damage or to hit to keep the mapped attack’s value." :
+      showFormulas && kind === "spell" && target === "eldritch-blast" ? "Damage is per beam. Leave damage blank to keep the current damage." :
+      showFormulas && kind === "spell" && target === "missile" ? "Damage is per dart. Leave damage blank to keep the current damage." :
+      showFormulas && kind === "spell" ? "Leave damage blank to keep the spell’s current damage." : "";
     note.hidden = !note.textContent;
   }
   mapping.addEventListener("change", refresh);
   override.addEventListener("change", refresh);
   refresh();
   parent.append(group);
-  return () => ({
-    action, id, mapping: mapping.value, override: !overrideField.hidden && override.checked,
-    dice: dice.value, damageBonus: flat.value, damageType: type.value, hitBonus: hit.value,
-    effectOverride: !effectOverrideField.hidden && effectOverride.checked,
-    definition: effectEditors[mapping.value]?.read(mapping.value),
-  });
+  return () => {
+    const [kind, target] = mapping.value.split(":");
+    const useOverride = !overrideField.hidden && override.checked;
+    const hasFormulas = formulaEditor && (!target && (isWeapon(kind) || kind === "skill") || target && useOverride);
+    return { action, id, mapping: mapping.value, override: useOverride,
+      ...(hasFormulas ? formulaEditor.read(isWeapon(kind) && (!target || Boolean(action.forge))) : {}),
+      effectOverride: !effectOverrideField.hidden && effectOverride.checked,
+      definition: effectEditors[mapping.value]?.read(mapping.value),
+    };
+  };
 }
 
 export function setupChronicleImport({ active, selected, scene, entries, roomMetadata, report, save }) {
-  const open = byId("chronicle-open");
-  const file = byId("chronicle-file");
+  const sources = [
+    { open: byId("chronicle-open"), file: byId("chronicle-file"), read: readChronicle, label: "Chronicle", id: "chronicle" },
+    { open: byId("forge-open"), file: byId("forge-file"), read: readForge, label: "Forge!", id: "forge" },
+  ];
   const form = byId("chronicle-preview");
   const actionList = byId("chronicle-actions");
   const stats = byId("chronicle-stats");
@@ -174,9 +205,13 @@ export function setupChronicleImport({ active, selected, scene, entries, roomMet
     form.hidden = true;
     actionList.replaceChildren();
   };
-  open.addEventListener("click", () => file.click());
   byId("chronicle-cancel").addEventListener("click", clear);
-  file.addEventListener("change", async () => {
+  for (const { open, file, read, label, id } of sources) {
+    open.addEventListener("click", () => file.click());
+    file.addEventListener("change", () => void previewFile(file, read, label, id));
+  }
+
+  async function previewFile(file, read, label, sourceId) {
     const input = file.files[0];
     file.value = "";
     if (!input || !active() || !selected()) return;
@@ -185,54 +220,58 @@ export function setupChronicleImport({ active, selected, scene, entries, roomMet
     const item = selected();
     const selection = scene();
     try {
-      if (input.size > 2 * 1024 * 1024) throw Error("Choose a Chronicle export smaller than 2 MB.");
-      const sheet = readChronicle(await input.text());
+      if (input.size > 2 * 1024 * 1024) throw Error("Choose an export smaller than 2 MB.");
+      const sheet = read(await input.text());
       const [ids, metadata] = await Promise.all([
-        Promise.all(sheet.actions.map(({ id }) => chronicleDefinitionId(item.id, id))),
+        Promise.all(sheet.actions.map(({ id }) => chronicleDefinitionId(item.id, id, sourceId))),
         roomMetadata(),
       ]);
       if (version !== readVersion || !active() || selection !== scene() || selected()?.id !== item.id) return;
       const options = [...entries(), ...Object.entries(conditionCatalog(metadata)).map(([id, definition]) =>
         ({ id, name: definition.name, kind: definition.kind, chronicleToken: definition.chronicleToken, definition }))]
         .filter(entry => !entry.chronicleToken || entry.chronicleToken.id === item.id);
-      const readRows = sheet.actions.map((action, i) => actionRow(actionList, action, ids[i], options));
+      const readRows = sheet.actions.map((action, i) => actionRow(actionList, action, ids[i], options, label));
       const statText = [...Object.entries(sheet.scores).map(([key, value]) => key.toUpperCase() + " " + value),
         ...Object.entries(sheet.saves).map(([key, value]) => key.toUpperCase() + " save " + (value >= 0 ? "+" : "") + value),
         ...Object.entries(sheet.details).map(([key, value]) => ({ ac: "AC", level: "Level", proficiency: "Prof." })[key] + " " + value)];
-      byId("chronicle-target").textContent = "Import to " + (item.name || "the selected token") + ". Review each action and choose what to grant.";
+      byId("chronicle-target").textContent = "Import from " + label + " to " + (item.name || "the selected token") + ". Review each action and choose what to grant.";
       byId("chronicle-stat-label").textContent = statText.length ? "Overwrite token stats · " + statText.join(" · ") : "No supported stats found";
       stats.checked = false;
-      stats.disabled = !statText.length;
-      preview = { readRows, selection, token: item.id, sheet, baselineStats: JSON.stringify(item.metadata[TOKEN_STATS]) };
+      stats.disabled = stats.closest("label").hidden = !statText.length;
+      preview = { readRows, selection, label, token: item.id, sheet, baselineStats: JSON.stringify(item.metadata[TOKEN_STATS]) };
       form.hidden = false;
       report("");
     } catch (error) { if (version === readVersion) report(error.message); }
-  });
+  }
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const item = selected();
     if (!active() || !preview || preview.token !== item?.id || preview.selection !== scene()) return;
-    const { readRows, sheet, baselineStats } = preview;
+    const { readRows, sheet, baselineStats, label } = preview;
     let rows;
     try { rows = readRows.map((read) => read()).filter((row) => row.mapping !== "skip"); }
     catch (error) { report(error.message); return; }
     const importStats = stats.checked;
-    if (!rows.length && !importStats) { report("Choose at least one action or select the token stats."); return; }
+    if (!rows.length && !importStats) {
+      report(sources[0].label === label && !stats.disabled ? "Choose at least one action or select the token stats." : "Choose at least one action to grant.");
+      return;
+    }
     let restored;
     void save(async (config, _id, currentItem) => {
       if (importStats && JSON.stringify(currentItem.metadata[TOKEN_STATS]) !== baselineStats) {
         throw Error("The token’s stats changed after preview. Open the export again.");
       }
       const combat = applyChronicle(config, currentItem, sheet, rows, importStats);
-      const conditions = planChronicleEffects(await roomMetadata(), currentItem, rows);
+      const conditions = planChronicleEffects(await roomMetadata(), currentItem, rows, sheet.source);
       restored = { ...combat, conditions };
-    }, { tokenRequired: true, restoredToken: () => restored, after: clear, message: "Chronicle import applied to " + (item.name || "the selected token") + "." });
+    }, { tokenRequired: true, restoredToken: () => restored, after: clear, message: label + " import applied to " + (item.name || "the selected token") + "." });
   });
   return {
     render() {
-      open.disabled = !active() || !selected();
+      const disabled = !active() || !selected();
+      for (const { open } of sources) open.disabled = disabled;
       if (preview && (preview.token !== selected()?.id || preview.selection !== scene())) clear();
-      form.querySelector('button[type="submit"]').disabled = open.disabled;
+      form.querySelector('button[type="submit"]').disabled = disabled;
     },
   };
 }

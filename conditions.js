@@ -1,5 +1,5 @@
-import { readChronicleToken } from "./chronicle-source.js";
-import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=3.6.16";
+import { readChronicleToken } from "./chronicle-source.js?v=3.6.20";
+import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=3.6.20";
 import { canSpeak } from "./rules.js";
 import { ABILITIES } from "./stats.js?v=3.6.0";
 

@@ -1,5 +1,5 @@
-import { conditionGrants } from "./conditions.js?v=3.6.16";
-import { availableSkills, availableWeapons, availableRangedWeapons, SKILLS, weaponNames } from "./skills.js?v=3.6.16";
+import { conditionGrants } from "./conditions.js?v=3.6.20";
+import { availableSkills, availableWeapons, availableRangedWeapons, SKILLS, weaponNames } from "./skills.js?v=3.6.20";
 
 export const QUICKBAR_TYPES = {
   spell: "Spell", skill: "Skill", weapon: "Melee weapon", "ranged-weapon": "Ranged weapon", effect: "Buff or debuff",

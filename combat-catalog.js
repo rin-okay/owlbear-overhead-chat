@@ -150,6 +150,7 @@ export function customSkill(definition) {
   if (!isAbility(definition?.kind) || typeof definition.name !== "string" || !definition.name.trim() ||
       definition.name.length > 80 || !["weapon", "ranged-weapon", "none"].includes(definition.uses) ||
       (definition.saveAbility && !Object.hasOwn(ABILITIES, definition.saveAbility)) ||
+      (definition.attackKind !== undefined && (!isWeapon(definition.attackKind) || definition.uses !== "none")) ||
       (definition.spellLevel !== undefined && (definition.kind !== "skill" || definition.uses !== "none" ||
         !Number.isInteger(definition.spellLevel) || definition.spellLevel < 0 || definition.spellLevel > 9))) return;
   if (definition.damageRows !== undefined
@@ -158,9 +159,9 @@ export function customSkill(definition) {
   if (definition.uses === "none" &&
       (!Number.isInteger(definition.range) || definition.range < 1 || definition.range > 120 ||
        (!definition.dice && !definition.damageRows?.length && !definition.saveAbility && definition.kind !== "ability"))) return;
-  const { name, uses, dice, saveAbility, damageType, damageRows, toHit, spellLevel } = definition;
+  const { name, uses, dice, saveAbility, damageType, damageRows, toHit, spellLevel, attackKind } = definition;
   return {
-    name, uses, dice, saveAbility, damageType, damageRows, toHit, spellLevel, custom: true, key: "",
+    name, uses, dice, saveAbility, damageType, damageRows, toHit, spellLevel, attackKind, custom: true, key: "",
     ...(uses === "weapon" ? { meleeReach: 1 } : { range: uses === "ranged-weapon" ? 30 : definition.range, hitDelay: 800 }),
   };
 }

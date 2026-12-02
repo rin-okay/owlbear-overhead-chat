@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
   <link rel="stylesheet" href="./assignment.css?v=3.6.16">
-  <script type="module" src="./assignment.js?v=3.6.16"></script>
+  <script type="module" src="./assignment.js?v=3.6.20"></script>
 </head>
 <body>
 <main>
@@ -108,10 +108,12 @@
           <p id="gm-loadout-status" role="status"></p>
         </section>
         <section id="chronicle-import" class="assignment-card" aria-labelledby="chronicle-heading" hidden>
-          <h2 id="chronicle-heading">Import from Chronicle!</h2>
+          <h2 id="chronicle-heading">Import actions</h2>
           <div class="form-actions">
             <button type="button" id="chronicle-open" disabled>Choose Chronicle export</button>
             <input type="file" id="chronicle-file" accept=".json,.txt,application/json,text/plain" hidden>
+            <button type="button" id="forge-open" disabled>Choose Forge! export</button>
+            <input type="file" id="forge-file" accept=".json,.txt,application/json,text/plain" hidden>
           </div>
           <form id="chronicle-preview" hidden>
             <p id="chronicle-target"></p>

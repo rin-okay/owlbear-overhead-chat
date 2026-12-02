@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readForge } from "../forge-import.js";
+import { applyChronicle, chronicleDefinitionId, planChronicleEffects, suggestChronicleMapping } from "../chronicle-import.js";
+import { chronicleTokenLabel } from "../chronicle-source.js";
+import { conditionCatalog, conditionGrants, applyConditionImport } from "../conditions.js";
+import { catalogEntries } from "../gm-combat.js";
+
+const fixture = JSON.stringify({
+  name: "Monster", metadata: {
+    "com.battle-system.forge/Z035": [
+      { id: "attack", name: "Rapier", description: "Melee Weapon Attack: [1d20+9] to hit, reach 5 ft. Hit: [1d8+7] piercing damage plus 5 (1d6+2) lightning damage.\nSneak attack [1d8+7+4d6]" },
+      { id: "trip", name: "Trip", description: "One creature within 5 feet must succeed on a DC 17 Dexterity saving throw or fall prone." },
+      { id: "disarm", name: "Disarming Flourish", description: "Rapier attack: [1d20+9] to hit. Hit: [1d4+7] piercing damage. The target must make a DC 17 Strength or Dexterity saving throw." },
+      { id: "multi", name: "Multiattack", description: "The monster makes two Rapier attacks." },
+    ],
+    "com.battle-system.forge/Z037": [{ id: "evasion", name: "Evasion", description: "When the monster makes a Dexterity saving throw, it takes no damage on a success." }],
+    "com.battle-system.forge/Z039": [{ id: "focus", name: "Keen Focus", description: "For 2 rounds, the monster has advantage on attack rolls." }],
+    "com.battle-system.forge/Z040": [{ id: "gear", name: "Armor", description: "Leather armor." }],
+  },
+});
+
+test("Forge parses mixed weapons, save skills, and separate effects for the selected token", async () => {
+  const sheet = readForge(fixture);
+  const token = { id: "monster", name: "Monster", metadata: {} };
+  const catalog = conditionCatalog();
+  const options = [...catalogEntries({}), { id: "sneak-attack", name: "Sneak Attack", kind: "buff" }];
+  const rows = await Promise.all(sheet.actions.map(async action => ({
+    action, id: await chronicleDefinitionId(token.id, action.id, "forge"),
+    mapping: suggestChronicleMapping(action, options), override: action.attack, effectOverride: Boolean(action.effect?.damage),
+    ...(action.name === "Keen Focus" ? { definition: { ...action.effect, name: action.name, marker: "" } } : {}),
+  })));
+  assert.deepEqual(rows.map(({ mapping }) => mapping),
+    ["weapon:rapier", "skill", "skill", "skip", "skip", "buff", "buff:sneak-attack"]);
+
+  const config = {};
+  applyChronicle(config, token, sheet, rows, false);
+  const [rapier, trip, disarm] = rows.map(row => config.catalog[row.id]);
+  assert.equal(rapier.toHit, "+9");
+  assert.deepEqual(rapier.damageRows, [
+    { expression: "1d8+7", type: "piercing" }, { expression: "1d6+2", type: "lightning" },
+  ]);
+  assert.equal(rapier.animation, "rapier");
+  assert.equal(trip.saveAbility, "dex");
+  assert.equal(trip.range, 1);
+  assert.equal(disarm.saveAbility, undefined);
+  assert.equal(disarm.attackKind, "weapon");
+  assert.equal(chronicleTokenLabel(trip.chronicleToken, () => token), "Forge! · Monster");
+  assert.deepEqual(config.weaponsByToken[token.id], [rows[0].id]);
+  assert.deepEqual(config.customSkillsByToken[token.id], [rows[1].id, rows[2].id]);
+
+  const effects = planChronicleEffects({}, token, rows, sheet.source);
+  applyConditionImport(token, effects);
+  const granted = conditionGrants(token, conditionCatalog(effects.definitions));
+  assert.equal(granted.find(({ id }) => id === "sneak-attack").definition.damage.dice[0].count, 4);
+  assert.equal(granted.find(({ definition }) => definition.name === "Keen Focus").definition.chronicleToken.source, "Forge!");
+  assert.notEqual(rows[0].id, await chronicleDefinitionId(token.id, rows[0].action.id));
+  assert.throws(() => readForge('{"metadata":{}}'), /Forge!/);
+});

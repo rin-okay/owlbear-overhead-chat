@@ -1,11 +1,11 @@
-import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js";
-import { DAMAGE_TYPES } from "./combat-catalog.js?v=3.6.16";
+import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=3.6.20";
+import { DAMAGE_TYPES } from "./combat-catalog.js?v=3.6.20";
 import {
   activeConditions, activateCondition, linkedSpellCondition, CONDITION_MARKERS, CONDITION_MODES, CONDITION_SCOPES,
   conditionCatalog, conditionGrants, decrementCondition, formatConditionDice, grantCondition, mayControlConditions,
   normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition,
-} from "./conditions.js?v=3.6.16";
-import { SKILLS, SPELLS } from "./skills.js?v=3.6.16";
+} from "./conditions.js?v=3.6.20";
+import { SKILLS, SPELLS } from "./skills.js?v=3.6.20";
 import { ABILITIES } from "./stats.js?v=3.6.0";
 
 const capitalize = text => text[0].toUpperCase() + text.slice(1);

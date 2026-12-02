@@ -1,6 +1,6 @@
-import { DAMAGE_TYPES, MAX_DAMAGE_ROWS, parseCombatFormula } from "./combat-catalog.js?v=3.6.16";
+import { DAMAGE_TYPES, MAX_DAMAGE_ROWS, parseCombatFormula } from "./combat-catalog.js?v=3.6.20";
 
-export function setupFormulaEditor(root) {
+export function setupFormulaEditor(root, { chooseType = false } = {}) {
   const hit = root.querySelector("[data-to-hit]");
   const list = root.querySelector("[data-damage-rows]");
   const add = root.querySelector("[data-add-damage]");
@@ -42,9 +42,9 @@ export function setupFormulaEditor(root) {
   }
 
   function types(select, selected) {
-    select.replaceChildren(...(matchWeapon ? [new Option("Equipped weapon", "")] : []),
+    select.replaceChildren(...(matchWeapon ? [new Option("Equipped weapon", "")] : chooseType ? [new Option("Choose a type", "")] : []),
       ...DAMAGE_TYPES.map(type => new Option(type, type)));
-    select.value = DAMAGE_TYPES.includes(selected) || matchWeapon ? selected : "slashing";
+    select.value = DAMAGE_TYPES.includes(selected) || matchWeapon ? selected : chooseType ? "" : "slashing";
   }
 
   add.addEventListener("click", () => append({ type: rows[0].select.value }).focus());

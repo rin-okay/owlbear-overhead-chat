@@ -1,16 +1,24 @@
-import { chronicleTokenTag } from "./chronicle-source.js";
-import { conditionCatalog, planConditionImport } from "./conditions.js?v=3.6.16";
-import { detectChronicleEffect } from "./chronicle-effects.js?v=3.6.16";
-import { CUSTOM_ID, DAMAGE_TYPES, parseDamageDice } from "./combat-catalog.js?v=3.6.16";
-import { catalogEntries, updateGrant } from "./gm-combat.js?v=3.6.16";
-import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=3.6.16";
-import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=3.6.16";
+import { chronicleTokenTag } from "./chronicle-source.js?v=3.6.20";
+import { conditionCatalog, planConditionImport } from "./conditions.js?v=3.6.20";
+import { detectChronicleEffect } from "./chronicle-effects.js?v=3.6.20";
+import { CUSTOM_ID, DAMAGE_TYPES, customSkill, isWeapon, validCombatFormulas, parseCombatFormula, parseDamageDice } from "./combat-catalog.js?v=3.6.20";
+import { catalogEntries, updateGrant } from "./gm-combat.js?v=3.6.20";
+import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=3.6.20";
+import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=3.6.20";
 import { ABILITIES, abilityModifier, readTokenStats, validAbilityScore, validAbilitySave } from "./stats.js?v=3.6.0";
 
 const abilities = Object.keys(ABILITIES);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const bounded = (n) => Number.isInteger(n) && Math.abs(n) <= 99;
 const integer = (value) => /^[-+]?\d+$/.test(String(value).trim()) ? Number(value) : undefined;
+function validExpression(value, allowDice = true) {
+  const expression = typeof value === "string" && value.trim();
+  try { if (expression) { parseCombatFormula(expression, allowDice); return expression; } }
+  catch { /* Unsupported source expressions stay available for review. */ }
+  return "";
+}
+
+const signed = value => value ? (value > 0 ? "+" : "") + value : "";
 const normalized = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 export function readChronicle(text) {
@@ -55,8 +63,12 @@ export function readChronicle(text) {
     if (formula) {
       try { parseDamageDice(formula[1]); dice = formula[1]; } catch { /* Leave unsupported dice for review. */ }
     }
-    const attack = (ranged || mode.includes("melee")) && Boolean(dice) && bounded(hitBonus) && bounded(damageBonus);
-    const parsed = { id, name, kind, attack, dice, source, damageType, damageBonus, attribute, hitBonus: bounded(hitBonus) ? hitBonus : undefined,
+    const toHit = bounded(hitBonus) ? String(hitBonus) : validExpression(action.A9, false);
+    const expression = dice && bounded(damageBonus) ? dice + signed(damageBonus) : validExpression(source);
+    const damageRows = expression ? [{ expression, type: damageType }] : [];
+    const attack = (ranged || mode.includes("melee")) && Boolean(expression && toHit);
+    const combat = { toHit, damageRows };
+    const parsed = { id, name, kind, attack, dice, source, damageType, damageBonus, attribute, combat, hitBonus: bounded(hitBonus) ? hitBonus : undefined,
       description: typeof action.O1 === "string" ? action.O1.slice(0, 2000) : "" };
     return { ...parsed, effect: detectChronicleEffect(parsed, action) };
   });
@@ -76,6 +88,7 @@ export function suggestChronicleMapping(action, entries) {
   if (action.effect?.explicit) return effect?.kind === action.effect.kind ? effect.kind + ":" + effect.id : action.effect.kind;
   const spell = entries.find((entry) => entry.kind === "spell" && normalized(entry.name) === name);
   if (spell) return "spell:" + spell.id;
+  if (action.forge?.suggested === "skill") return "skill";
   if (!action.attack || !action.damageType) {
     if (effect) return effect.kind + ":" + effect.id;
     return action.effect?.kind ?? "skip";
@@ -85,7 +98,7 @@ export function suggestChronicleMapping(action, entries) {
 }
 
 export function chronicleDamageForSpell(id) {
-  return Boolean(SKILLS[id]?.damage);
+  return id === "missile" || Boolean(SKILLS[id]?.damage);
 }
 
 export function isEffectMapping(mapping) {
@@ -94,6 +107,7 @@ export function isEffectMapping(mapping) {
 
 export function applyChronicle(config, token, sheet, mappings, stats) {
   const targets = new Map(catalogEntries(config).map(entry => [entry.kind + ":" + entry.id, entry]));
+  const origin = sheet.source;
   const used = new Set();
   for (const row of mappings) {
     const { action, mapping, override, id } = row;
@@ -101,10 +115,10 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
     if (mapping === "skip" || isEffectMapping(mapping)) continue;
     const imported = config.catalog?.[id];
     if (imported && !imported.chronicleToken && CUSTOM_ID.test(id)) {
-      config.catalog = { ...config.catalog, [id]: { ...imported, chronicleToken: chronicleTokenTag(token) } };
+      config.catalog = { ...config.catalog, [id]: { ...imported, chronicleToken: chronicleTokenTag(token, origin) } };
     }
     try {
-      if (!target && !["weapon", "ranged-weapon"].includes(mapping)) throw Error("The mapped action is unavailable.");
+      if (!target && !isWeapon(mapping) && !(action.forge && mapping === "skill")) throw Error("The mapped action is unavailable.");
       if (target && (!override || target.kind === "spell")) {
         if (used.has(mapping)) throw Error("This action is already mapped on another row.");
         used.add(mapping);
@@ -112,14 +126,44 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
         updateGrant(config, token.id, target, true);
         if (target.kind === "spell" && override) {
           if (!chronicleDamageForSpell(target.id)) throw Error("This spell uses its built-in rules.");
-          const damage = row.dice.trim() ? readDamage(row) : undefined;
           const bySpell = { ...config.spellParametersByToken?.[token.id] };
           const current = bySpell[target.id];
           const settings = typeof current === "number" ? { parameter: current } : { ...current };
-          bySpell[target.id] = { ...settings, ...(damage ? { damage } : {}),
-            ...(row.hitBonus.trim() ? { hitBonus: readHitBonus(row.hitBonus) } : {}) };
+          if (row.formulas) {
+            if (!validCombatFormulas(row.formulas)) throw Error("Enter valid damage and to-hit formulas.");
+            const previous = settings.combat ?? { toHit: "", damageRows: [] };
+            settings.combat = {
+              toHit: row.formulas.toHit || previous.toHit,
+              damageRows: row.formulas.damageRows.length ? row.formulas.damageRows : previous.damageRows,
+            };
+          } else {
+            if (row.dice?.trim()) settings.damage = readDamage(row);
+            if (row.hitBonus?.trim()) settings.hitBonus = readHitBonus(row.hitBonus);
+          }
+          bySpell[target.id] = settings;
           config.spellParametersByToken = { ...config.spellParametersByToken, [token.id]: bySpell };
         }
+        continue;
+      }
+      if (action.forge) {
+        const kind = target?.kind ?? mapping;
+        const { formulas, forgeRange, forgeSave } = row;
+        const base = target && weaponDefinition(config, kind, target.id);
+        const fallback = kind === "weapon" ? "generic_slash" : "arrow.green";
+        const visuals = kind === "weapon" ? WEAPONS : RANGED_WEAPONS;
+        const matched = Object.entries(visuals).find(([, name]) => normalized(name) === normalized(action.name));
+        const { toHit, damageRows } = formulas ?? action.forge;
+        const definition = { name: action.name, kind, toHit, damageRows, chronicleToken: chronicleTokenTag(token, origin) };
+        if (isWeapon(kind)) {
+          if (!validCombatFormulas(definition, { required: true })) throw Error("Enter valid damage and to-hit formulas.");
+          Object.assign(definition, { animation: base?.animation ?? matched?.[0] ?? fallback });
+        } else {
+          Object.assign(definition, { uses: "none", attackKind: action.forge.attackKind, range: forgeRange ?? action.forge.range,
+            saveAbility: (forgeSave ?? (action.forge.saves.length === 1 ? action.forge.saves[0] : "")) || undefined });
+          if (!customSkill(definition)) throw Error("Enter a valid range and include damage or a saving throw.");
+        }
+        config.catalog = { ...config.catalog, [id]: definition };
+        updateGrant(config, token.id, { kind, name: definition.name, id }, true);
         continue;
       }
       const kind = target?.kind ?? mapping;
@@ -131,14 +175,18 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
       const { dice: _dice, damageType: _type, modifier: _modifier, damageBonus: _damage, hitBonus: _hit, ...existing } = base ?? {};
       const definition = { ...existing, ...(base && definitionFormulas(base)),
         kind, name: action.name, animation: base?.animation ?? matched?.[0] ?? fallback };
-      if (!base || row.dice.trim()) {
+      if (row.formulas) {
+        if (!validCombatFormulas(row.formulas, { required: !base })) throw Error("Enter valid damage and to-hit formulas.");
+        if (row.formulas.damageRows.length) definition.damageRows = row.formulas.damageRows;
+        if (!base || row.formulas.toHit) definition.toHit = row.formulas.toHit;
+      } else if (!base || row.dice?.trim()) {
         const { modifier, type, count, sides } = readDamage(row);
         definition.damageRows = [{ expression: count + "d" + sides +
           (modifier ? (modifier > 0 ? "+" : "") + modifier : ""), type }];
       }
-      if (!base || row.hitBonus.trim()) definition.toHit = String(readHitBonus(row.hitBonus));
+      if (!row.formulas && (!base || row.hitBonus?.trim())) definition.toHit = String(readHitBonus(row.hitBonus));
       if (action.attribute) definition.attackAbility = action.attribute;
-      definition.chronicleToken = chronicleTokenTag(token);
+      definition.chronicleToken = chronicleTokenTag(token, origin);
       config.catalog = { ...config.catalog, [id]: definition };
       updateGrant(config, token.id, { kind, name: definition.name, id }, true);
     } catch (error) {
@@ -152,7 +200,7 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
     editable: previous.editable } };
 }
 
-export function planChronicleEffects(metadata, token, mappings) {
+export function planChronicleEffects(metadata, token, mappings, origin) {
   const effectRows = mappings.filter(row => isEffectMapping(row.mapping));
   if (!effectRows.length) return;
   const catalog = conditionCatalog(metadata);
@@ -164,7 +212,7 @@ export function planChronicleEffects(metadata, token, mappings) {
     const tagged = target ? (previous && !previous.chronicleToken ? previous : undefined) : definition;
     return {
       id: target ?? importedId, kind, name: action.name,
-      definition: tagged && { ...tagged, chronicleToken: chronicleTokenTag(token) },
+      definition: tagged && { ...tagged, chronicleToken: chronicleTokenTag(token, origin) },
       settings: target && effectOverride ? { ...(hasDuration ? { duration } : {}), ...(damage ? { damage } : {}) } : undefined,
     };
   });
@@ -186,8 +234,8 @@ function readHitBonus(value) {
   return n;
 }
 
-export async function chronicleDefinitionId(tokenId, actionId) {
-  const input = new TextEncoder().encode(JSON.stringify(["chronicle", tokenId, actionId]));
+export async function chronicleDefinitionId(tokenId, actionId, source = "chronicle") {
+  const input = new TextEncoder().encode(JSON.stringify([source, tokenId, actionId]));
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", input)).slice(0, 16);
   const hex = Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");
   return "custom-" + hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");

@@ -1,5 +1,7 @@
-import { activeConditions, CONDITION_ANIMATION, CONDITION_MARKERS, TOKEN_CONDITIONS } from "./conditions.js?v=3.6.16";
+import { activeConditions, CONDITION_ANIMATION, CONDITION_MARKERS, TOKEN_CONDITIONS } from "./conditions.js?v=3.6.20";
 
+// The artwork is padded. The visible ring occupies about half of the video canvas.
+const LOOP_CELLS = 2;
 const ASSETS = "https://jb2a-free.s3.eu-west-3.amazonaws.com/";
 
 function appearance(marker) {
@@ -54,7 +56,7 @@ export function setupConditionVisuals(obr, buildImage) {
           if (!marker) continue;
           const visual = visuals.get(marker);
           if (visual?.token.id === item.attachedTo && item.visible === (visual.token.visible !== false) &&
-              item.grid?.dpi === visual.art.size && item.scale?.x === 1 && item.scale?.y === 1 &&
+              item.grid?.dpi === visual.art.size / LOOP_CELLS && item.scale?.x === 1 && item.scale?.y === 1 &&
               item.disableAttachmentBehavior?.includes("SCALE")) visuals.delete(marker);
           else remove.push(item.id);
         }
@@ -63,7 +65,7 @@ export function setupConditionVisuals(obr, buildImage) {
           const bounds = await obr.scene.items.getItemBounds([token.id]).catch(() => null);
           if (![bounds?.center?.x, bounds?.center?.y].every(Number.isFinite)) return;
           const built = buildImage({ url: ASSETS + art.path, mime: "video/webm", width: art.size, height: art.size },
-            { dpi: art.size, offset: { x: art.size / 2, y: art.size / 2 } })
+            { dpi: art.size / LOOP_CELLS, offset: { x: art.size / 2, y: art.size / 2 } })
             .position(bounds.center).scale({ x: 1, y: 1 }).layer("ATTACHMENT")
             .attachedTo(token.id).locked(true).disableHit(true).visible(token.visible !== false)
             .metadata({ [CONDITION_ANIMATION]: id }).build();

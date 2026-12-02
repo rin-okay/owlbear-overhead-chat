@@ -1,13 +1,13 @@
 import { normalizeEquipment, normalizeQuickbar, quickbarSlots, tokenEquipment, tokenProfile, withTokenGrants } from "./token-profile.js?v=3.6.15";
-import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, defaultSpellFormulas, isWeapon, validCombatFormulas, validDice } from "./combat-catalog.js?v=3.6.16";
+import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, defaultSpellFormulas, isWeapon, validCombatFormulas, validDice } from "./combat-catalog.js?v=3.6.20";
 import {
   DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, RANGED_WEAPONS, SKILLS, SPELLS, TEAMS, WEAPONS,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons,
   friendlyFireMode, tokenTeams, validSpellParameter,
-} from "./skills.js?v=3.6.16";
+} from "./skills.js?v=3.6.20";
 import { ABILITIES, COMBAT_STATS, readTokenStats, validAbilityScore, validAbilitySaves } from "./stats.js?v=3.6.0";
-import { weaponDefinition } from "./melee-damage.js?v=3.6.16";
-import { validWeaponDelay } from "./weapon-timing.js?v=3.6.16";
+import { weaponDefinition } from "./melee-damage.js?v=3.6.20";
+import { validWeaponDelay } from "./weapon-timing.js?v=3.6.20";
 
 export const CATALOG_BACKUP = "overhead-chat-catalog";
 export const TOKEN_BACKUP = "overhead-chat-token";
@@ -98,7 +98,7 @@ function spellParameters(values, spells) {
     const fields = typeof saved === "number" ? { parameter: saved } : saved;
     requireValid(record(fields) && Object.entries(fields).every(([field, value]) =>
       field === "unassignedByDefault" ? value === true
-        : ["parameter", "targetLimit", "damage", "hitBonus"].includes(field) && validSpellParameter(id, value, field)), "Invalid spell options: " + id);
+        : ["parameter", "targetLimit", "damage", "hitBonus", "combat"].includes(field) && validSpellParameter(id, value, field)), "Invalid spell options: " + id);
     return [id, fields];
   }));
 }
