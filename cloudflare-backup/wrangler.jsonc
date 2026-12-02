@@ -1,0 +1,18 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/schema.json",
+  "name": "owlbear-campaign-backup",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-30",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "APP_ORIGIN": "https://rin-okay.github.io"
+  },
+  "r2_buckets": [
+    { "binding": "BACKUPS", "bucket_name": "owlbear-campaign-backups" }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "LEDGER", "class_name": "BackupLedger" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BackupLedger"] }]
+}

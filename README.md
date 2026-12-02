@@ -17,6 +17,14 @@ GitHub Pages publishes changes pushed to `main`. The extension loads Owlbear Rod
 
 Players need **Update** enabled for characters in the room's Player Permissions. If the GM also enables **Owner Only**, players must own their token. The GM can assign it using the token's **Owner** menu. Players can speak through unlocked characters they have permission to update. The GM can speak through visible character tokens.
 
+## Cloud backup
+
+In **GM Assign → Data → Cloud backup**, enter your Cloudflare Worker URL and backup access key. Select Overhead Chat, Motif custom sounds, or both. The active host’s browser checks as soon as it starts hosting, then every 20 minutes while open. Unchanged data makes no upload. The extension pauses a section if local data has fewer records or a newer cloud revision conflicts with it. **Review cloud backup** opens a selective restore preview. **Backup history** also lets you open older versions by section. Restore requires an open scene.
+
+Cloud backups cover the host’s combat definitions and settings, spell sounds, saved player profiles, character library, and Motif custom sounds. Artwork and audio remain links. Use the local backup controls for placed tokens, the current scene’s Motif automations and listeners, or your personal Motif mix. Cloud backups exclude legacy quickbars, private keyboard preferences, and Discord credentials.
+
+The room remembers only the Worker URL, enabled sections, and confirmed cloud revisions. Store the backup access key outside Brave so you can reconnect after clearing browser data or switching hosts. Anyone with that key can read and write the room’s cloud backup. Share it only with GMs you trust with that data. See [Worker setup](./cloudflare-backup/README.md).
+
 ## Test locally
 
 With Python 3 installed, name the checkout folder `owlbear-overhead-chat` and run this in its parent directory.

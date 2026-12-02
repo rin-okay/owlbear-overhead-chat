@@ -1,3 +1,6 @@
+import { setupCloudBackupPanel } from "./cloud-backup-panel.js?v=3.6.7";
+import { BACKUP_PARTS } from "./cloud-backup-format.js?v=3.6.7";
+import { requestCloudCheck } from "./cloud-backup.js?v=3.6.7";
 import { applyChatPlan, availableRestoreParts, captureCampaign, makeRestorePlan, MAX_BACKUP_BYTES, readCampaignBackup, RESTORE_PARTS, samePreview, SECTIONS } from "./campaign-backup.js?v=3.6.6";
 
 const byId = (id) => document.getElementById(id);
@@ -98,7 +101,7 @@ export function setupCampaignBackup(obr, { scene, usable, refreshed, setRestorin
   const checkpoint = byId("campaign-checkpoint");
   const apply = byId("campaign-apply");
   const status = byId("campaign-status");
-  let file, reviewed, checkpointData, previewMotif;
+  let file, reviewed, checkpointData, previewMotif, cloudSnapshots;
   let fileSections = [], plans = {};
   const partInputs = {};
   const partsFor = () => Object.fromEntries(selected(restoreInputs)
@@ -135,12 +138,14 @@ export function setupCampaignBackup(obr, { scene, usable, refreshed, setRestorin
     sync();
   }
 
-  function initializeOptions() {
+  function initializeOptions(affected = []) {
     for (const input of restoreInputs) {
       const key = input.value;
       const available = availableRestoreParts(key, file.sections[key]);
       input.disabled = !available.length;
-      input.checked = !input.disabled && key === "chat";
+      const affectedParts = affected.map(part => part === "sounds" && key !== "motif" ? "" : part);
+      input.checked = !input.disabled && (affected.length ? available.some(part => affectedParts.includes(part))
+        : key === "chat" || Boolean(cloudSnapshots && !file.sections.chat));
       byId("campaign-" + key + "-available").textContent = input.disabled ? "(absent or unavailable)" : "";
       partInputs[key] = [];
       const container = byId("campaign-" + key + "-parts");
@@ -148,7 +153,7 @@ export function setupCampaignBackup(obr, { scene, usable, refreshed, setRestorin
         const option = element("input");
         option.type = "checkbox";
         option.value = part;
-        option.checked = true;
+        option.checked = !affected.length || affectedParts.includes(part);
         option.addEventListener("change", renderComparison);
         partInputs[key].push(option);
         const label = element("label");
@@ -163,7 +168,8 @@ export function setupCampaignBackup(obr, { scene, usable, refreshed, setRestorin
     reviewed = snapshot;
     previewMotif = motif;
     checkpointData = Object.keys(snapshot.backup.sections).length ? snapshot.backup : undefined;
-    source.textContent = (file.createdAt ? "Saved " + savedWhen(file.createdAt, snapshot.backup.createdAt) + ". " :
+    source.textContent = cloudSnapshots ? "Cloud backup for this room. " +
+      cloudSnapshots.map(({ part, savedAt }) => BACKUP_PARTS[part] + " saved " + savedWhen(savedAt, snapshot.backup.createdAt) + ".").join(" ") : (file.createdAt ? "Saved " + savedWhen(file.createdAt, snapshot.backup.createdAt) + ". " :
       "This catalog file has no saved date. ") + "Current state captured " +
       new Date(snapshot.backup.createdAt).toLocaleString() + ". " +
       (file.roomId === null ? "" : file.roomId === snapshot.backup.roomId ? "Same room. Check that the destination scene is open." :
@@ -192,6 +198,20 @@ export function setupCampaignBackup(obr, { scene, usable, refreshed, setRestorin
     status.textContent = "Backup sent to your browser’s downloads.";
   }));
 
+  setupCloudBackupPanel(obr, byId, (backup, snapshots, affected) => run(async () => {
+    const current = context();
+    review.hidden = true;
+    reviewed = checkpointData = undefined;
+    file = backup;
+    cloudSnapshots = snapshots;
+    fileSections = Object.keys(file.sections);
+    const motif = await motifModule(fileSections);
+    initializeOptions(affected);
+    show(await captureCampaign(obr, fileSections, motif, current, { preview: true }), motif);
+    review.scrollIntoView({ block: "nearest" });
+    status.textContent = "Cloud restore preview ready. Select the sections to apply.";
+  }), usable);
+
   choose.addEventListener("click", () => fileInput.click());
   fileInput.addEventListener("change", () => {
     const chosen = fileInput.files[0];
@@ -201,6 +221,7 @@ export function setupCampaignBackup(obr, { scene, usable, refreshed, setRestorin
       const current = context();
       review.hidden = true;
       reviewed = checkpointData = undefined;
+      cloudSnapshots = undefined;
       file = await readCampaignBackup(chosen);
       fileSections = Object.keys(SECTIONS).filter(key => Object.hasOwn(file.sections, key));
       const motif = await motifModule(fileSections);
@@ -251,9 +272,11 @@ export function setupCampaignBackup(obr, { scene, usable, refreshed, setRestorin
     status.textContent = [
       completed.length ? "Restored " + completed.join(" and ") + "." : "",
       failure,
-      "Choose the backup file again to preview another restore.",
+      cloudSnapshots ? "Review the cloud backup again to preview another restore." :
+        "Choose the backup file again to preview another restore.",
     ].filter(Boolean).join(" ");
     if (chosen.includes("chat")) await refreshed().catch(console.error);
+    if (cloudSnapshots && completed.length) requestCloudCheck(obr);
   }));
   obr.scene.onReadyChange(() => {
     if (!reviewed) return;

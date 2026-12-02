@@ -14,6 +14,13 @@ const soundIds = (storageKey) => {
   return Array.isArray(ids) ? ids.filter(id => typeof id === "string" && /^[\w-]{1,80}$/.test(id)) : [];
 };
 
+export function readHostedSounds() {
+  return Object.fromEntries(soundIds(libraryKey).flatMap(id => {
+    const value = read(soundKey(id));
+    return value ? [[id, value]] : [];
+  }));
+}
+
 export function hostData(obr) {
   const rawRoster = read(playerRosterKey(obr));
   return {
@@ -22,10 +29,7 @@ export function hostData(obr) {
     roster: playerRosterBackup(obr),
     ignoredUsers: Array.isArray(rawRoster?.ignoredUsers) ? rawRoster.ignoredUsers : [],
     characters: readCharacterLibrary(obr),
-    sounds: Object.fromEntries(soundIds(libraryKey).flatMap(id => {
-      const value = read(soundKey(id));
-      return value ? [[id, value]] : [];
-    })),
+    sounds: readHostedSounds(),
   };
 }
 

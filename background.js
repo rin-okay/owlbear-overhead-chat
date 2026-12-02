@@ -1,3 +1,4 @@
+import { setupCloudBackup } from "./cloud-backup.js?v=3.6.7";
 import { CONDITION_MODES } from "./conditions.js?v=3.6.4";
 import { savingThrowNotation } from "./saving-throws.js?v=3.6.4";
 import { registerSavingThrowTool } from "./saving-throw-window.js?v=3.6.6";
@@ -6,7 +7,7 @@ import { setupGMActions } from "./gm-actions.js?v=3.6.0";
 import { setupHosting } from "./hosting.js?v=3.6.6";
 import { setupCharacterPlacement } from "./player-characters.js?v=3.6.0";
 import { setupPlayerProfiles } from "./player-profiles.js?v=3.6.6";
-import { openAssignment, setupAssignmentMenu } from "./assignment-window.js?v=3.6.6";
+import { openAssignment, setupAssignmentMenu } from "./assignment-window.js?v=3.6.7";
 import OBR, { buildImage, buildLabel, buildPath, Command } from "./obr.js?v=2.5.1";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
@@ -24,7 +25,7 @@ import { parseTray } from "./dice-replay.js";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=3.2.15";
 import { setupSkillHost } from "./skill-host.js?v=3.6.6";
 import { setupProjectilePlayback } from "./projectile-playback.js?v=3.6.0";
-import { setupHotbar } from "./hotbar.js?v=3.6.6";
+import { setupHotbar } from "./hotbar.js?v=3.6.7";
 import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.6";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=3.6.0";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=2.7.22";
@@ -400,6 +401,7 @@ function queueSpeech(event) {
 
 OBR.onReady(() => {
   setupHosting(OBR, setupGMActions(OBR, buildImage), () => openAssignment(OBR, undefined, { reclaim: true }));
+  setupCloudBackup(OBR);
   setupPlayerProfiles(OBR);
   setupCharacterPlacement(OBR, buildImage, async (tokenId) => {
     await OBR.player.setMetadata({ [AVATAR]: { tokenId } });

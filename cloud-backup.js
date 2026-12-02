@@ -1,0 +1,269 @@
+import { catalogSnapshot } from "./assignment-backup.js?v=3.6.0";
+import { readHostedSounds } from "./hosting-data.js?v=3.6.7";
+import { hostingRecord } from "./hosting-state.js?v=3.5.0";
+import { readCharacterLibrary } from "./player-characters.js?v=3.6.0";
+import { playerRosterBackup } from "./player-profiles.js?v=3.6.6";
+import { readSkills, skillConnections } from "./skills.js?v=3.6.0";
+import { BACKUP_PARTS, backupDecision, CLOUD_INTERVAL, fingerprint, sectionCounts } from "./cloud-backup-format.js?v=3.6.7";
+
+export const CLOUD_CONFIG = "chat.overhead.cloud-backup.v1";
+const checkpointKey = part => CLOUD_CONFIG + "/" + part;
+export const cloudKey = (obr, key) => JSON.stringify([CLOUD_CONFIG, obr.room.id, obr.player.id, key]);
+export function readCloudLocal(obr, key) {
+  try { return JSON.parse(localStorage.getItem(cloudKey(obr, key)) ?? "null"); }
+  catch { return null; }
+}
+export const writeCloudLocal = (obr, key, value) => localStorage.setItem(cloudKey(obr, key), JSON.stringify(value));
+
+const readers = {
+  catalog: obr => catalogSnapshot(readSkills(obr, "gm")),
+  roster: playerRosterBackup,
+  characters: readCharacterLibrary,
+  sounds: () => ({ sounds: readHostedSounds() }),
+};
+const sortId = (a, b) => a.id.localeCompare(b.id);
+const keyPattern = /^[A-Za-z0-9_-]{43,128}$/;
+
+function readPart(obr, part) {
+  const data = readers[part](obr);
+  if (part === "roster") return { ...data, profiles: [...data.profiles].sort(sortId) };
+  if (part === "characters") return { ...data, characters: [...data.characters].sort(sortId),
+    excludedArrivals: [...data.excludedArrivals].sort() };
+  return data;
+}
+
+export function workerUrl(input) {
+  let url;
+  try { url = new URL(input); } catch { throw Error("Enter the full HTTPS Cloudflare Worker URL."); }
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash ||
+      url.port || url.pathname !== "/" || !url.hostname.endsWith(".workers.dev")) {
+    throw Error("Enter the Worker’s HTTPS workers.dev URL without a path.");
+  }
+  return url.origin;
+}
+
+export function cloudConfig(metadata) {
+  const value = metadata?.[CLOUD_CONFIG];
+  if (!value || !Array.isArray(value.parts) || !value.parts.every(part => Object.hasOwn(BACKUP_PARTS, part))) return null;
+  try { return { url: workerUrl(value.url), parts: [...new Set(value.parts)] }; } catch { return null; }
+}
+
+export async function cloudRequest(config, token, room, path = "", options = {}) {
+  if (!keyPattern.test(token ?? "")) throw Error("Enter the cloud backup access key in the Data tab.");
+  const response = await fetch(workerUrl(config.url) + "/v1/" + encodeURIComponent(room) + path, {
+    ...options, redirect: "error", credentials: "omit", cache: "no-store",
+    headers: { ...options.headers, Authorization: "Bearer " + token },
+    signal: AbortSignal.timeout(20_000),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = Error(body.error || "The cloud backup request failed.");
+    error.status = response.status;
+    throw error;
+  }
+  return body;
+}
+
+export function cloudCredential(obr, config) {
+  const saved = readCloudLocal(obr, "credentials");
+  return saved?.url === config?.url ? saved.token : undefined;
+}
+
+export async function requireCloudHost(obr) {
+  const { self, gm, hosting } = await skillConnections(obr);
+  if (self.role !== "GM" || self.connectionId !== gm?.connectionId || !hosting?.ready) {
+    throw Error("Only the active host can manage cloud backups.");
+  }
+  return hosting;
+}
+
+export function requestCloudCheck(obr, resolution) {
+  writeCloudLocal(obr, "request", { id: crypto.randomUUID(), resolution });
+}
+
+async function localPart(obr, part) {
+  const data = readPart(obr, part);
+  return { data, counts: sectionCounts(part, data), hash: await fingerprint(data) };
+}
+
+function hintsFor(metadata, config) {
+  return Object.fromEntries(config.parts.map(part => {
+    const hint = metadata[checkpointKey(part)];
+    return [part, hint?.url === config.url ? hint.revision : null];
+  }));
+}
+
+export function setupCloudBackup(obr) {
+  let metadata;
+  let stopped = false;
+  let running = false;
+  let queued;
+  let last;
+  let announced;
+  let term;
+
+  function publish(value) {
+    writeCloudLocal(obr, "status", { ...value, checkedAt: new Date().toISOString() });
+  }
+
+  async function check({ force = false, resolution } = {}) {
+    if (stopped) return;
+    if (running) {
+      queued = { force: force || queued?.force, resolution: resolution ?? queued?.resolution };
+      return;
+    }
+    const config = cloudConfig(metadata);
+    if (!config?.parts.length || !hostingRecord(metadata)?.ready) return;
+    running = true;
+    const room = obr.room.id;
+    const token = cloudCredential(obr, config);
+    let activeTerm;
+    const active = () => !stopped && obr.room.id === room && hostingRecord(metadata)?.term === activeTerm &&
+      JSON.stringify(cloudConfig(metadata)) === JSON.stringify(config) && token === cloudCredential(obr, config);
+    try {
+      const authority = await requireCloudHost(obr).catch(() => null);
+      if (!authority) return;
+      activeTerm = authority.term;
+      if (!active()) return;
+      if (!token) {
+        publish({ url: config.url, message: "Cloud backup is configured. Enter the access key to check or restore it." });
+        return;
+      }
+      const local = {};
+      const failures = {};
+      await Promise.all(config.parts.map(async part => {
+        try { local[part] = await localPart(obr, part); }
+        catch { failures[part] = "Local data couldn’t be read. Cloud backup was preserved."; }
+      }));
+      if (!active()) return;
+      const hints = hintsFor(metadata, config);
+      const signature = JSON.stringify([room, activeTerm, config, hints,
+        config.parts.map(part => local[part]?.hash)]);
+      if (!force && !resolution && !Object.keys(failures).length && last?.signature === signature) {
+        publish(last.status);
+        return;
+      }
+      const { latest } = await cloudRequest(config, token, room);
+      const saved = readCloudLocal(obr, "baseline");
+      const baseline = saved?.url === config.url ? { ...saved.revisions } : {};
+      const recovery = {};
+      const changed = [];
+      if (!active()) return;
+      for (const part of config.parts) {
+        const remote = latest[part];
+        if (!remote && hints[part]) {
+          failures[part] = "The Worker couldn’t find a backup recorded in this room. Check the Worker URL and storage.";
+          continue;
+        }
+        if (!local[part]) {
+          if (remote) recovery[part] = { ...remote, reason: "unreadable" };
+          continue;
+        }
+        const payload = local[part];
+        const decision = backupDecision(payload, remote, baseline[part]);
+        if (decision === "loss" || decision === "conflict") {
+          const approved = resolution?.[part];
+          if (approved?.revision !== remote.revision || approved.hash !== payload.hash) {
+            recovery[part] = { ...remote, reason: decision, localHash: payload.hash, localCounts: payload.counts };
+            continue;
+          }
+        }
+        let commit = remote;
+        try {
+          if (decision !== "unchanged") {
+            if (!active() || (await requireCloudHost(obr)).term !== activeTerm || !active()) return;
+            if ((await localPart(obr, part)).hash !== payload.hash) {
+              failures[part] = "Local data changed during the check. It will be checked again.";
+              continue;
+            }
+            if (!active()) return;
+            commit = await cloudRequest(config, token, room, "/" + part, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json", ...(remote
+                ? { "If-Match": '"' + remote.revision + '"' } : { "If-None-Match": "*" }) },
+              body: JSON.stringify({ version: 1, roomId: room, part, data: payload.data }),
+            });
+            latest[part] = commit;
+            changed.push(part);
+          }
+          if (!active()) return;
+          baseline[part] = commit.revision;
+          writeCloudLocal(obr, "baseline", { url: config.url, revisions: baseline });
+          if (hints[part] !== commit.revision && (await requireCloudHost(obr)).term === activeTerm && active()) {
+            await obr.room.setMetadata({ [checkpointKey(part)]: {
+              url: config.url, revision: commit.revision, savedAt: commit.savedAt,
+            } });
+          }
+        } catch (error) { failures[part] = error.message; }
+      }
+      if (!active()) return;
+      const status = { url: config.url, recovery, failures,
+        savedAt: config.parts.map(part => latest[part]?.savedAt).filter(Boolean).sort().at(-1),
+        message: changed.length ? "Cloud backup saved." : Object.keys(recovery).length
+          ? "Review the affected sections before updating the cloud backup."
+          : Object.keys(failures).length ? "Some cloud backup checks couldn’t finish." : "No upload was needed." };
+      publish(status);
+      // Cache only successful checks. A failed or incomplete run always checks the Worker again.
+      const finalHints = Object.fromEntries(config.parts.map(part => [part,
+        recovery[part] ? hints[part] : latest[part]?.revision ?? null]));
+      last = Object.keys(failures).length || config.parts.some(part => !latest[part]) ? null : {
+        status, signature: JSON.stringify([room, activeTerm, config, finalHints, config.parts.map(part => local[part]?.hash)]),
+      };
+      const alert = Object.values(recovery).map(part => part.revision).join(":");
+      if (alert && alert !== announced) {
+        await obr.notification.show("Cloud backup needs review. Open GM Assign → Data to compare your browser and cloud copies.")
+          .catch(console.error);
+      }
+      announced = alert;
+    } catch (error) {
+      if (activeTerm && active()) publish({ url: config.url, message: error.message || "Cloud backup failed." });
+    } finally {
+      running = false;
+      if (queued) {
+        const next = queued;
+        queued = undefined;
+        void check(next);
+      }
+    }
+  }
+
+  function observe(value) {
+    const previous = cloudConfig(metadata);
+    metadata = value;
+    const config = cloudConfig(value);
+    const next = hostingRecord(value);
+    const nextTerm = next?.ready && next.expires > Date.now() ? next.term : null;
+    if (term !== nextTerm || JSON.stringify(previous) !== JSON.stringify(config)) {
+      term = nextTerm;
+      last = null;
+      if (term && config?.parts.length) void check({ force: true });
+    }
+  }
+
+  function storage(event) {
+    if (event.key === cloudKey(obr, "request") && event.newValue) {
+      void check({ force: true, resolution: JSON.parse(event.newValue).resolution });
+    }
+    if (event.key === cloudKey(obr, "credentials")) {
+      last = null;
+      if (event.newValue) void check({ force: true });
+    }
+  }
+
+  let observed = false;
+  const unsubscribe = obr.room.onMetadataChange(value => {
+    observed = true;
+    observe(value);
+  });
+  void obr.room.getMetadata().then(value => {
+    if (!observed && !stopped) observe(value);
+  }).catch(console.error);
+  const timer = setInterval(() => void check(), CLOUD_INTERVAL);
+  window.addEventListener("storage", storage);
+  window.addEventListener("pagehide", () => {
+    stopped = true;
+    clearInterval(timer);
+    unsubscribe();
+    window.removeEventListener("storage", storage);
+  }, { once: true });
+}

@@ -8,7 +8,7 @@ import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=3
 import { BUILTIN_EMOTES } from "./emotes.js?v=2.7.21";
 
 import { bindingLabel, keyboardProfile } from "./key-bindings.js?v=3.6.4";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=3.6.6";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=3.6.7";
 import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.4";
 
 const PRIORITY = "fghjklxcvbnmtyuiop";

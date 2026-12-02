@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
   <link rel="stylesheet" href="./assignment.css?v=3.6.4">
-  <script type="module" src="./assignment.js?v=3.6.6"></script>
+  <script type="module" src="./assignment.js?v=3.6.7"></script>
 </head>
 <body>
 <main>
@@ -324,6 +324,53 @@
       </div>
       <div id="host-backup-controls" hidden>
       <div class="campaign-card">
+        <h2>Cloud backup</h2>
+        <form id="cloud-backup-form">
+          <div class="editor">
+            <label>Cloudflare Worker URL <input id="cloud-backup-url" type="url" placeholder="https://your-worker.workers.dev" required></label>
+            <label>Backup access key <input id="cloud-backup-key" type="password" autocomplete="off" spellcheck="false"></label>
+          </div>
+          <fieldset>
+            <legend>Back up automatically every 20 minutes while hosting</legend>
+            <label class="check"><input type="checkbox" id="cloud-backup-chat" checked> Overhead Chat</label>
+            <label class="check"><input type="checkbox" id="cloud-backup-motif" checked> Motif custom sounds</label>
+          </fieldset>
+          <div class="form-actions">
+            <button type="submit" id="cloud-backup-save">Save settings</button>
+            <button type="button" id="cloud-backup-check">Check now</button>
+          </div>
+        </form>
+        <p id="cloud-backup-status" class="campaign-note" role="status"></p>
+        <ul id="cloud-backup-warnings"></ul>
+        <div class="form-actions">
+          <button type="button" id="cloud-backup-review">Review cloud backup</button>
+          <button type="button" id="cloud-backup-history">Backup history</button>
+          <button type="button" id="cloud-backup-keep" hidden>Keep this browser’s copy</button>
+        </div>
+        <div id="cloud-backup-history-fields" class="editor" hidden>
+          <label>Section
+            <select id="cloud-backup-history-part">
+              <option value="catalog">Combat catalog and settings</option>
+              <option value="roster">Saved player profiles</option>
+              <option value="characters">Player character library</option>
+              <option value="sounds">Motif custom sounds</option>
+            </select>
+          </label>
+          <label>Saved version <select id="cloud-backup-history-version"></select></label>
+          <button type="button" id="cloud-backup-history-review">Review version</button>
+        </div>
+        <dialog id="cloud-backup-keep-confirm">
+          <form method="dialog">
+            <h2>Keep this browser’s copy?</h2>
+            <p id="cloud-backup-keep-message"></p>
+            <div class="form-actions">
+              <button value="cancel" autofocus>Cancel</button>
+              <button value="confirm">Use this browser’s copy</button>
+            </div>
+          </form>
+        </dialog>
+      </div>
+      <div class="campaign-card">
         <h2>Download a local backup</h2>
         <fieldset id="campaign-export-options">
           <legend>Include in backup</legend>
@@ -334,7 +381,7 @@
         <div class="form-actions"><button type="button" id="campaign-download">Download backup</button></div>
       </div>
       <div class="campaign-card">
-        <h2>Restore from a local backup</h2>
+        <h2>Restore a backup</h2>
         <button type="button" id="campaign-choose">Choose backup file</button>
         <input type="file" id="campaign-file" accept=".json,application/json" hidden>
         <div id="campaign-review" hidden>
