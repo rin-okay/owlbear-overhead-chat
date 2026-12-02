@@ -2,6 +2,7 @@ import { isPublicToken } from "./rules.js?v=2.6.16";
 
 const FORGE = "com.battle-system.forge/";
 const APPLICATIONS = "chat.overhead.combat-applied.v1";
+const changesByToken = new WeakMap();
 
 export function forgeHpKey(roomMetadata) {
   const bid = roomMetadata?.[FORGE + "hpcurrbid"];
@@ -20,8 +21,9 @@ export function hasForgeHp(token, key) {
   return Boolean(key && Number.isFinite(currentValue(token?.metadata?.[key])));
 }
 
-function damageReceipt(token, entryId) {
-  const stored = token?.metadata?.[APPLICATIONS]?.[entryId];
+function damageReceipt(token, entryId, type) {
+  const application = token?.metadata?.[APPLICATIONS]?.[entryId];
+  const stored = type ? application?.byType?.[type] : application;
   const amount = typeof stored === "number" ? stored : stored?.amount;
   if (!Number.isSafeInteger(amount)) return;
   const key = stored?.hpKey;
@@ -30,20 +32,33 @@ function damageReceipt(token, entryId) {
   return { amount, hpKey };
 }
 
-export function appliedCombatDamage(token, entryId) {
-  return damageReceipt(token, entryId)?.amount;
+export function appliedCombatDamage(token, entryId, type) {
+  return damageReceipt(token, entryId, type)?.amount;
 }
 
-export function applyForgeDamage(obr, tokenId, entryId, amount, current) {
+export function applyForgeDamage(obr, tokenId, entryId, amount, current, type) {
   if (!Number.isSafeInteger(amount)) throw Error("Enter a whole number for damage or healing.");
-  return changeDamage(obr, tokenId, entryId, current, amount);
+  return queueDamageChange(obr, tokenId, () => changeDamage(obr, tokenId, entryId, current, amount, type));
 }
 
-export function undoForgeDamage(obr, tokenId, entryId, current) {
-  return changeDamage(obr, tokenId, entryId, current);
+export function undoForgeDamage(obr, tokenId, entryId, current, type) {
+  return queueDamageChange(obr, tokenId, () => changeDamage(obr, tokenId, entryId, current, undefined, type));
 }
 
-async function changeDamage(obr, tokenId, entryId, current, amount) {
+function queueDamageChange(obr, tokenId, change) {
+  let pending = changesByToken.get(obr);
+  if (!pending) {
+    pending = new Map();
+    changesByToken.set(obr, pending);
+  }
+  const next = (pending.get(tokenId) ?? Promise.resolve()).then(change, change);
+  pending.set(tokenId, next);
+  const clear = () => { if (pending.get(tokenId) === next) pending.delete(tokenId); };
+  void next.then(clear, clear);
+  return next;
+}
+
+async function changeDamage(obr, tokenId, entryId, current, amount, type) {
   const undo = amount === undefined;
   const [role, room, ready] = await Promise.all([
     obr.player.getRole(), obr.room.getMetadata(), obr.scene.isReady(),
@@ -55,7 +70,11 @@ async function changeDamage(obr, tokenId, entryId, current, amount) {
   await obr.scene.items.updateItems([tokenId], ([token]) => {
     if (!current() || !isPublicToken(token)) throw Error("This target is unavailable.");
     found = true;
-    const receipt = damageReceipt(token, entryId);
+    const receipts = { ...token.metadata[APPLICATIONS] };
+    if (!undo && (type ? damageReceipt(token, entryId) : receipts[entryId]?.byType)) {
+      throw Error("Undo the existing damage application before changing how it is applied.");
+    }
+    const receipt = damageReceipt(token, entryId, type);
     if (undo && !receipt) return;
     if (!undo && receipt) {
       applied = receipt.amount;
@@ -73,15 +92,17 @@ async function changeDamage(obr, tokenId, entryId, current, amount) {
       token.metadata[hpKey] = typeof raw === "string" ? String(hp) : hp;
     }
 
-    const receipts = { ...token.metadata[APPLICATIONS] };
-    if (undo) {
-      delete receipts[entryId];
-      token.metadata[APPLICATIONS] = receipts;
-    } else {
-      const recent = Object.entries(receipts).slice(-199);
-      token.metadata[APPLICATIONS] = Object.fromEntries([...recent, [entryId, { amount, hpKey }]]);
-      applied = amount;
+    const result = { amount, hpKey };
+    const byType = type ? { ...receipts[entryId]?.byType } : undefined;
+    if (byType) {
+      if (undo) delete byType[type];
+      else byType[type] = result;
     }
+    delete receipts[entryId];
+    const application = byType ? (Object.keys(byType).length ? { byType } : undefined) : (undo ? undefined : result);
+    if (application) receipts[entryId] = application;
+    token.metadata[APPLICATIONS] = Object.fromEntries(Object.entries(receipts).slice(-200));
+    if (!undo) applied = amount;
   });
   if (!found) throw Error("This target is unavailable.");
   return applied;

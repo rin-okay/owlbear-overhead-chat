@@ -2,8 +2,8 @@ import { ABILITIES } from "./stats.js?v=3.6.0";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.6.4";
 import OBR from "./obr.js";
-import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.11";
-import { appliedCombatDamage, applyForgeDamage, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=2.9.7";
+import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.12";
+import { appliedCombatDamage, applyForgeDamage, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=3.6.12";
 
 const combatWindow = document.querySelector("#combat-window");
 const entries = document.querySelector("#combat-entries");
@@ -38,8 +38,8 @@ function paragraph(text, className) {
 const customDialog = document.querySelector("#custom-damage");
 const customInput = customDialog.querySelector("input");
 
-function askCustomDamage(target) {
-  customDialog.querySelector("label").textContent = "custom damage for " + target.name;
+function askCustomDamage(target, type) {
+  customDialog.querySelector("label").textContent = "Custom " + (type ? type + " " : "") + "damage for " + target.name;
   customDialog.returnValue = "";
   customInput.value = "";
   return new Promise((resolve) => {
@@ -51,11 +51,20 @@ function askCustomDamage(target) {
   });
 }
 
-function applyControls(entry, target, parent) {
+function applyControls(entry, target, parent, { damage = entry.damage, type, visible = () => true, combined = false } = {}) {
   const pending = Boolean(entry.damageFormula && !entry.damage);
   const form = document.createElement("form");
   form.className = "apply-row";
-  form.setAttribute("aria-label", "damage for " + target.name);
+  const damageLabel = type ? type + " damage" : combined ? "combined damage" : "damage";
+  const resultType = combined ? "damage" : damage?.type ?? "damage";
+  form.setAttribute("aria-label", damageLabel + " for " + target.name);
+  if (type || combined) {
+    const text = type && Number.isSafeInteger(damage?.amount) ? damage.amount + " " + type : type ?? "combined";
+    const title = document.createElement("span");
+    title.className = "apply-damage-type";
+    title.textContent = text;
+    form.append(title);
+  }
   const choices = ["full", "half", "custom"].map((kind) => {
     const label = document.createElement("label");
     const input = document.createElement("input");
@@ -67,7 +76,7 @@ function applyControls(entry, target, parent) {
     return input;
   });
   const [full, , custom] = choices;
-  (entry.damage || pending ? full : custom).checked = true;
+  (damage || pending ? full : custom).checked = true;
   const button = document.createElement("button");
   button.type = "submit";
   button.className = "compact-button apply-button";
@@ -84,34 +93,35 @@ function applyControls(entry, target, parent) {
   function update() {
     const token = tokens.get(target.id);
     if (localReceipt && localReceipt.token !== token) localReceipt = undefined;
-    const receipt = localReceipt ? localReceipt.amount : appliedCombatDamage(token, entry.id);
+    const receipt = localReceipt ? localReceipt.amount : appliedCombatDamage(token, entry.id, type);
     const applied = receipt !== undefined;
     const ready = hasForgeHp(token, hpKey);
-    const hidden = role !== "GM" || (!applied && !ready);
+    const visibleToGM = role === "GM" && visible(token);
+    const hidden = !visibleToGM || (!applied && !ready);
     if (hidden) restoreMovementFocus(form);
     form.hidden = hidden;
-    choices.forEach((input) => { input.disabled = pending || applied || busy || (!entry.damage && input !== custom); });
-    button.disabled = pending || applied || busy;
+    choices.forEach((input) => { input.disabled = pending || applied || combined || busy || (!damage && input !== custom); });
+    button.disabled = pending || applied || combined || busy;
     const healing = receipt < 0;
-    const result = applied ? Math.abs(receipt) + " " + (healing ? "healing" : entry.damage?.type || "damage") : "";
+    const result = applied ? Math.abs(receipt) + " " + (healing ? "healing" : resultType) : "";
     button.textContent = result || "apply";
     button.title = result;
     button.classList.toggle("applied", applied);
     button.classList.toggle("hp-lost", receipt > 0);
     button.classList.toggle("hp-restored", healing);
     button.setAttribute("aria-label", applied
-      ? result + " applied to " + target.name : "apply damage to " + target.name);
+      ? result + " applied to " + target.name : "apply " + damageLabel + " to " + target.name);
     undo.hidden = !applied;
-    undo.title = healing ? "undo healing" : "undo damage";
+    undo.title = healing ? "undo healing" : "undo " + damageLabel;
     undo.setAttribute("aria-label", undo.title + " to " + target.name);
     undo.disabled = busy || !token;
-    feedback.hidden = role !== "GM";
+    feedback.hidden = !visibleToGM;
     feedback.textContent = error || (!token ? "target unavailable"
       : !ready ? "set this token’s current HP in Forge! to apply damage" : "");
   }
 
   async function submit(kind, undoing = false) {
-    if (pending || busy || form.hidden || role !== "GM") return;
+    if (pending || busy || form.hidden || role !== "GM" || combined && !undoing) return;
     const version = sceneVersion;
     const current = () => version === sceneVersion && displayed.has(entry.id);
     restoreMovementFocus(form);
@@ -119,13 +129,13 @@ function applyControls(entry, target, parent) {
     error = "";
     update();
     try {
-      const amount = undoing ? undefined : kind === "custom" ? await askCustomDamage(target)
-        : kind === "half" ? Math.floor(entry.damage.amount / 2) : entry.damage.amount;
+      const amount = undoing ? undefined : kind === "custom" ? await askCustomDamage(target, type)
+        : kind === "half" ? Math.floor(damage.amount / 2) : damage.amount;
       if ((!undoing && amount === undefined) || !current()) return;
       const before = tokens.get(target.id);
       const applied = undoing
-        ? await undoForgeDamage(OBR, target.id, entry.id, current)
-        : await applyForgeDamage(OBR, target.id, entry.id, amount, current);
+        ? await undoForgeDamage(OBR, target.id, entry.id, current, type)
+        : await applyForgeDamage(OBR, target.id, entry.id, amount, current, type);
       if (current() && tokens.get(target.id) === before) localReceipt = { token: before, amount: applied };
     } catch (cause) {
       error = cause.message || "Couldn’t update damage.";
@@ -145,6 +155,19 @@ function applyControls(entry, target, parent) {
   parent.append(form, feedback);
   update();
   return update;
+}
+
+function damageApplicationControls(entry, target, parent) {
+  const bonus = entry.damageFormula?.bonus;
+  const parts = entry.damage?.components ?? (bonus?.length ? [entry.damageFormula, ...bonus] : []);
+  if (parts.length < 2) return [applyControls(entry, target, parent)];
+  const hasCombinedReceipt = token => appliedCombatDamage(token, entry.id) !== undefined;
+  return [
+    applyControls(entry, target, parent, { visible: hasCombinedReceipt, combined: true }),
+    ...parts.map(damage => applyControls(entry, target, parent, {
+      damage, type: damage.type, visible: token => !hasCombinedReceipt(token),
+    })),
+  ];
 }
 
 const saveMenu = document.createElement("div");
@@ -313,7 +336,7 @@ function createEntry(entry) {
       hitSection.append(line);
     }
     if (!multiple && hasDamageLine) hitSection.append(damageLine(entry));
-    if (entry.attack && !entry.damage?.blocked) controls.push(applyControls(entry, hit, hitSection));
+    if (entry.attack && !entry.damage?.blocked) controls.push(...damageApplicationControls(entry, hit, hitSection));
     item.append(hitSection);
   }
   return { item, controls, saves, hasDamage: Boolean(entry.damage) };
