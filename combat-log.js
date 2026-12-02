@@ -1,6 +1,7 @@
 import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=3.6.21";
 import { parseDice } from "./dice.js";
 import { CUSTOM_ID, damageFromDice, damageModifier, diceGroups } from "./combat-catalog.js?v=3.6.20";
+import { activeConditions, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=3.6.20";
 import { SKILLS } from "./skills.js?v=3.6.20";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
@@ -57,7 +58,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=3.6.21&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=3.6.22&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -145,9 +146,19 @@ export function validSavingThrowResult(expectedNotation, roll) {
   return roll.total >= minimum && roll.total <= maximum;
 }
 
+export function attackCheck(hitBonus, token) {
+  const effects = activeConditions(token).flatMap(({ definition: { name, attack } }) => {
+    const modifier = formatConditionDice(attack.dice) + (attack.flat > 0 ? "+" + attack.flat : attack.flat || "");
+    const parts = [attack.mode === "normal" ? "" : attack.mode, modifier].filter(Boolean);
+    return parts.length ? [name + ": " + parts.join(", ")] : [];
+  });
+  return { notation: d20Notation(hitBonus, conditionAdjustment(token, "attack")), effects };
+}
+
 export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
   const log = new Map();
   const damageClaims = new Map();
+  const attackClaims = new Map();
   let channel;
   let sceneVersion = 0;
   let incoming = Promise.resolve();
@@ -155,15 +166,22 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
 
   function receive(entry) {
     if (log.has(entry.id)) return;
+    const siblings = entriesForCast(entry.id.split(".")[0]);
     if (entry.damageFormula && !entry.damage) {
-      const previous = entriesForCast(entry.id.split(".")[0]).find(({ damage }) => damage);
+      const previous = siblings.find(({ damage }) => damage);
       if (previous) entry = { ...entry, damage: previous.damage };
     }
+    const rolled = siblings.find(({ attackRoll }) => attackRoll);
+    if (rolled) entry = { ...entry, attackRoll: rolled.attackRoll };
     log.set(entry.id, entry);
     if (log.size > LOG_LIMIT) {
       const oldest = log.keys().next().value;
       log.delete(oldest);
-      if (!entriesForCast(oldest.split(".")[0]).length) damageClaims.delete(oldest.split(".")[0]);
+      const cast = oldest.split(".")[0];
+      if (!entriesForCast(cast).length) {
+        damageClaims.delete(cast);
+        attackClaims.delete(cast);
+      }
     }
     publish();
   }
@@ -172,7 +190,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
     return [...log.values()].filter((entry) => entry.id.split(".")[0] === id);
   }
 
-  function receiveResult({ id, damage, save }) {
+  function receiveResult({ id, casterId, damage, save, attackRoll }) {
     let changed = false;
     for (const entry of entriesForCast(id)) {
       if (damage && entry.damageFormula && !entry.damage) {
@@ -183,6 +201,11 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
         log.set(entry.id, { ...entry, saves: { ...entry.saves, [save.tokenId]: save.total } });
         changed = true;
       }
+      if (attackRoll && !entry.attackRoll && Number.isSafeInteger(entry.hitBonus) &&
+          (casterId === undefined || casterId === entry.casterId)) {
+        log.set(entry.id, { ...entry, attackRoll });
+        changed = true;
+      }
     }
     if (changed) publish();
   }
@@ -191,6 +214,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
     sceneVersion++;
     log.clear();
     damageClaims.clear();
+    attackClaims.clear();
     publish();
   });
   void openCombatChannel(obr).then((result) => {
@@ -240,8 +264,8 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
     } catch (error) { console.error("Overhead Chat combat log", error); }
   }
 
-  async function acceptRoll({ id, kind, tokenId, notation, roll, phase, chatId, saveAbility, expectedNotation, sender }) {
-    if (!combatId(id) || (kind !== "damage" && kind !== "save")) return;
+  async function acceptRoll({ id, kind, token, tokenId, notation, roll, phase, chatId, saveAbility, expectedNotation, sender }) {
+    if (!combatId(id) || !["attack", "damage", "save"].includes(kind)) return;
     const version = sceneVersion;
     const authority = await gameplayConnections(obr);
     const { gm, self } = authority;
@@ -266,6 +290,22 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}) {
       if (phase !== "resolved") return;
       result.damage = damageFromRoll(entry.damageFormula, roll);
       if (!result.damage) return;
+    } else if (kind === "attack") {
+      const entry = entries[0];
+      if (!Number.isSafeInteger(entry?.hitBonus) || Math.abs(entry.hitBonus) > 10000 ||
+          entry.attackRoll || tokenId !== entry.casterId) return;
+      const claim = attackClaims.get(id);
+      const now = Date.now();
+      if (phase === "pending") {
+        if (claim?.expires > now) return;
+        const check = attackCheck(entry.hitBonus, token);
+        if (notation === check.notation) attackClaims.set(id, { ...check, chatId, expires: now + ROLL_TIMEOUT });
+        return;
+      }
+      if (claim?.chatId !== chatId || claim.expires <= now) return;
+      attackClaims.delete(id);
+      if (phase !== "resolved" || !validSavingThrowResult(claim.notation, roll)) return;
+      result.attackRoll = { total: roll.total, notation: claim.notation, detail: roll.detail, effects: claim.effects };
     } else {
       if (phase !== "resolved" || notation !== expectedNotation ||
           !entries.some((entry) => entry.saveAbility === saveAbility && entry.hits.some((hit) => hit.id === tokenId)) ||

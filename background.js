@@ -26,10 +26,10 @@ import { chatParts, isRollCommand, rollSpans } from "./dice.js";
 import { queueDiscord } from "./discord.js?v=2.3.9";
 import { parseTray } from "./dice-replay.js";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=3.6.18";
-import { setupSkillHost } from "./skill-host.js?v=3.6.21";
+import { setupSkillHost } from "./skill-host.js?v=3.6.22";
 import { setupProjectilePlayback } from "./projectile-playback.js?v=3.6.21";
 import { setupHotbar } from "./hotbar.js?v=3.6.21";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.21";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.22";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=3.6.20";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=2.7.22";
 import { setupHeartProjectiles } from "./heart-spells.js?v=2.11.12";
@@ -342,7 +342,7 @@ async function acceptSpeech(event, speech, version, receivedAt) {
     }
     if (combatRoll) {
       await combatLog?.acceptRoll({
-        id: combatRoll.id, kind: combatRoll.kind, tokenId, notation: rollSpans(speech.text)[0]?.notation,
+        id: combatRoll.id, kind: combatRoll.kind, token, tokenId, notation: rollSpans(speech.text)[0]?.notation,
         roll: parts[0], phase, chatId: id, saveAbility, expectedNotation: saveNotation, sender: event.connectionId,
       }).catch(report);
       if (version !== sceneVersion) return;
@@ -622,7 +622,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=3.6.21&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=3.6.22&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

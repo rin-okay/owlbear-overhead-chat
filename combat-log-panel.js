@@ -2,7 +2,7 @@ import { ABILITIES } from "./stats.js?v=3.6.0";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.6.20";
 import OBR from "./obr.js";
-import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.21";
+import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.22";
 import { appliedCombatDamage, applyForgeDamage, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=3.6.12";
 
 const combatWindow = document.querySelector("#combat-window");
@@ -264,20 +264,24 @@ function damageLine(entry) {
   return button;
 }
 
+function rollResult(label, { total, notation, detail, effects = [] }) {
+  const value = document.createElement("span");
+  value.className = "log-roll-result";
+  value.tabIndex = 0;
+  value.textContent = total;
+  value.title = [notation, detail, ...effects].filter(Boolean).join("\n");
+  value.setAttribute("aria-label", label + ": " + total + ". " + value.title);
+  return value;
+}
+
 function createEntry(entry) {
   const item = document.createElement("li");
   item.className = "entry";
   if (entry.saveRoll) {
-    const { ability, total, notation, detail } = entry.saveRoll;
+    const { ability } = entry.saveRoll;
     const label = ABILITIES[ability];
     const line = paragraph(entry.actor + " rolled " + (/^[aeiou]/.test(label) ? "an " : "a ") + label + " save: ", "action");
-    const value = document.createElement("span");
-    value.className = "save-roll-result";
-    value.tabIndex = 0;
-    value.textContent = total;
-    value.title = [notation, detail].filter(Boolean).join("\n");
-    value.setAttribute("aria-label", total + ". " + notation + ". " + (detail || ""));
-    line.append(value);
+    line.append(rollResult(label + " save", entry.saveRoll));
     item.append(line);
     return { item, controls: [], saves: new Map(), hasDamage: false };
   }
@@ -288,7 +292,13 @@ function createEntry(entry) {
     : entry.actor + " uses " + entry.action + level;
   item.append(paragraph(heading, "action"));
   const controls = [];
-  if (Number.isSafeInteger(entry.hitBonus) && Math.abs(entry.hitBonus) <= 10000) {
+  if (entry.attackRoll) {
+    const line = paragraph("Roll to hit: ", "attack-result");
+    const value = rollResult("Roll to hit", entry.attackRoll);
+    line.title = value.title;
+    line.append(value);
+    item.append(line);
+  } else if (Number.isSafeInteger(entry.hitBonus) && Math.abs(entry.hitBonus) <= 10000) {
     const attackRoll = document.createElement("button");
     attackRoll.type = "button";
     attackRoll.className = "compact-button log-attack-roll";
@@ -339,7 +349,7 @@ function createEntry(entry) {
     if (entry.attack && !entry.damage?.blocked) controls.push(...damageApplicationControls(entry, hit, hitSection));
     item.append(hitSection);
   }
-  return { item, controls, saves, hasDamage: Boolean(entry.damage) };
+  return { item, controls, saves, hasDamage: Boolean(entry.damage), hasAttackRoll: Boolean(entry.attackRoll) };
 }
 
 function render(log) {
@@ -353,7 +363,7 @@ function render(log) {
   const atTop = document.querySelector("#combat-transcript").scrollTop < 12;
   for (const entry of log) {
     const previous = displayed.get(entry.id);
-    if (previous?.hasDamage === Boolean(entry.damage)) {
+    if (previous?.hasDamage === Boolean(entry.damage) && Boolean(previous.hasAttackRoll) === Boolean(entry.attackRoll)) {
       for (const [id, update] of previous.saves) update(entry.saves?.[id]);
       continue;
     }

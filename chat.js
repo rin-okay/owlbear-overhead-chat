@@ -4,7 +4,6 @@ import { quickbarAttack } from "./quickbar-actions.js";
 import { savingThrowNotation } from "./saving-throws.js?v=3.6.20";
 import { resolveRoll } from "./roll-resolution.js?v=3.6.18";
 import { openSavingThrow } from "./saving-throw-window.js?v=3.6.20";
-import { conditionAdjustment, d20Notation } from "./conditions.js?v=3.6.20";
 import { setupConditionControls } from "./condition-panel.js?v=3.6.20";
 import { callHost } from "./hosting-rpc.js?v=3.6.20";
 import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.6.20";
@@ -23,7 +22,7 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupDiscordPanel } from "./discord-panel.js?v=3.3.3";
-import { damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.21";
+import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.22";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, writeSkills } from "./skills.js?v=3.6.20";
 import { ABILITIES, readTokenStats } from "./stats.js?v=3.6.0";
 import { setupAvatarPanel } from "./avatar-panel.js?v=3.6.15";
@@ -64,9 +63,9 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
   const stylesheet = document.createElement("link");
   stylesheet.rel = "stylesheet";
-  stylesheet.href = new URL("./combat-log.css?v=3.6.17", import.meta.url).href;
+  stylesheet.href = new URL("./combat-log.css?v=3.6.22", import.meta.url).href;
   document.head.append(stylesheet);
-  void import("./combat-log-panel.js?v=3.6.21")
+  void import("./combat-log-panel.js?v=3.6.22")
     .then(({ setCombatRollers }) => setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack)).catch(console.error);
 }
 
@@ -1058,9 +1057,7 @@ async function rollCombatDamage(entry) {
 }
 
 async function rollCombatAttack(entry) {
-  return rollFromCombatLog(entry.id, entry.casterId, null, (token) => ({
-    notation: d20Notation(entry.hitBonus, conditionAdjustment(token, "attack")),
-  }));
+  return rollFromCombatLog(entry.id, entry.casterId, "attack", (token) => attackCheck(entry.hitBonus, token));
 }
 
 async function rollStatSave(tokenId, ability, mode = "normal") {
