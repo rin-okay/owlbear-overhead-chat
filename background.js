@@ -1,3 +1,6 @@
+import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=3.6.8";
+import { setupGameplayHosting } from "./gameplay.js?v=3.6.8";
+import { setupFallbackAudio } from "./gameplay-audio.js?v=3.6.8";
 import { setupCloudBackup } from "./cloud-backup.js?v=3.6.7";
 import { CONDITION_MODES } from "./conditions.js?v=3.6.4";
 import { savingThrowNotation } from "./saving-throws.js?v=3.6.4";
@@ -7,7 +10,7 @@ import { setupGMActions } from "./gm-actions.js?v=3.6.0";
 import { setupHosting } from "./hosting.js?v=3.6.6";
 import { setupCharacterPlacement } from "./player-characters.js?v=3.6.0";
 import { setupPlayerProfiles } from "./player-profiles.js?v=3.6.6";
-import { openAssignment, setupAssignmentMenu } from "./assignment-window.js?v=3.6.7";
+import { openAssignment, setupAssignmentMenu } from "./assignment-window.js?v=3.6.8";
 import OBR, { buildImage, buildLabel, buildPath, Command } from "./obr.js?v=2.5.1";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
@@ -23,14 +26,14 @@ import { chatParts, isRollCommand, rollSpans } from "./dice.js";
 import { queueDiscord } from "./discord.js?v=2.3.9";
 import { parseTray } from "./dice-replay.js";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=3.2.15";
-import { setupSkillHost } from "./skill-host.js?v=3.6.6";
-import { setupProjectilePlayback } from "./projectile-playback.js?v=3.6.0";
-import { setupHotbar } from "./hotbar.js?v=3.6.7";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.6";
+import { setupSkillHost } from "./skill-host.js?v=3.6.8";
+import { setupProjectilePlayback } from "./projectile-playback.js?v=3.6.8";
+import { setupHotbar } from "./hotbar.js?v=3.6.8";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.8";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=3.6.0";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=2.7.22";
 import { setupHeartProjectiles } from "./heart-spells.js?v=2.11.12";
-import { setupHitMarkers } from "./hit-markers.js?v=3.6.4";
+import { setupHitMarkers } from "./hit-markers.js?v=3.6.8";
 import { syncKeyboardLayout } from "./key-bindings.js?v=3.6.4";
 import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=3.6.4";
 import { requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
@@ -317,7 +320,7 @@ async function acceptSpeech(event, speech, version, receivedAt) {
   if (combatRoll) {
     await combatLog?.acceptRoll({
       id: combatRoll.id, kind: combatRoll.kind, tokenId, notation: rollSpans(speech.text)[0]?.notation,
-      roll: parts[0], phase, chatId: id, saveAbility, expectedNotation: saveNotation,
+      roll: parts[0], phase, chatId: id, saveAbility, expectedNotation: saveNotation, sender: event.connectionId,
     }).catch(report);
     if (version !== sceneVersion) return;
   }
@@ -326,7 +329,9 @@ async function acceptSpeech(event, speech, version, receivedAt) {
     const tray = parseTray(event.data.tray);
     if (tray) queueDicePopup(entry, tray, appearance);
   }
-  queueDiscord(entry, role, (message) => transcriptChannel?.postMessage({ type: "discord-status", message }));
+  const discordStatus = (message) => transcriptChannel?.postMessage({ type: "discord-status", message });
+  if (role === "PLAYER") relayPublicChat(entry, discordStatus);
+  else queueDiscord(entry, role, discordStatus);
   queueBubble({ tokenId, text, appearance, itemsAtValidation: sceneItems });
 }
 
@@ -399,9 +404,13 @@ function queueSpeech(event) {
   pendingSpeech = pendingSpeech.then(() => acceptSpeech(event, speech, version, receivedAt)).catch(report);
 }
 
+const relayPublicChat = createGameplayRelay(OBR);
 OBR.onReady(() => {
   setupHosting(OBR, setupGMActions(OBR, buildImage), () => openAssignment(OBR, undefined, { reclaim: true }));
   setupCloudBackup(OBR);
+  setupGameplayHosting(OBR);
+  setupGameplayRelay(OBR);
+  setupFallbackAudio(OBR);
   setupPlayerProfiles(OBR);
   setupCharacterPlacement(OBR, buildImage, async (tokenId) => {
     await OBR.player.setMetadata({ [AVATAR]: { tokenId } });
@@ -578,7 +587,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=3.6.6&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=3.6.8&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

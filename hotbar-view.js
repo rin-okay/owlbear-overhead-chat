@@ -1,14 +1,16 @@
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=3.6.8";
+import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=3.6.8";
 import { openSavingThrow } from "./saving-throw-window.js?v=3.6.6";
 import { tokenProfile } from "./token-profile.js?v=3.2.15";
 import OBR from "./obr.js";
 import { AVATAR, canSpeak, isPublicToken } from "./rules.js";
 import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=3.2.15";
-import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills, skillConnections } from "./skills.js?v=3.6.0";
-import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=3.6.6";
+import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills } from "./skills.js?v=3.6.0";
+import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=3.6.8";
 import { BUILTIN_EMOTES } from "./emotes.js?v=2.7.21";
 
 import { bindingLabel, keyboardProfile } from "./key-bindings.js?v=3.6.4";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=3.6.7";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=3.6.8";
 import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.4";
 
 const PRIORITY = "fghjklxcvbnmtyuiop";
@@ -136,11 +138,13 @@ OBR.onReady(() => {
       redraw();
       return;
     }
-    const [metadata, permissions, { gm, self }, items] = await Promise.all([
-      OBR.player.getMetadata(), OBR.room.getPermissions(), skillConnections(OBR),
+    const [metadata, permissions, authority, items] = await Promise.all([
+      OBR.player.getMetadata(), OBR.room.getPermissions(), gameplayConnections(OBR),
       OBR.scene.items.getItems(isPublicToken),
     ]);
     if (current !== revision) return;
+    const { self } = authority;
+    const gm = skillExecutor(authority, self, "list");
     role = self.role;
     activeGM = gm?.connectionId;
     tokens = new Map(items.map((token) => [token.id, token]));
@@ -153,7 +157,8 @@ OBR.onReady(() => {
     if (!avatar || !gm) return;
     expected = { gm: gm.connectionId, requestId: crypto.randomUUID(), tokenId: avatar.id };
     await OBR.broadcast.sendMessage(SKILL_REQUEST, {
-      type: "list", requestId: expected.requestId, tokenId: avatar.id,
+      type: "list", requestId: expected.requestId, tokenId: avatar.id, executor: gm.connectionId,
+      ...(!authority.gm ? { gameplayRevision: authority.state.revision } : {}),
     }, { destination: "ALL" });
   }
 
@@ -176,10 +181,16 @@ OBR.onReady(() => {
     reload();
   });
   OBR.party.onChange((players) => {
-    const gm = players.filter((p) => p.role === "GM").map(({ connectionId }) => connectionId).sort().join();
+    const gm = players.filter(p => p.role === "GM" || p.metadata?.[GAMEPLAY_MEMBER] === p.connectionId).map(({ connectionId }) => connectionId).sort().join();
     if (gm === partyGms) return;
     partyGms = gm;
     reload();
+  });
+  let gameplayRevision;
+  OBR.room.onMetadataChange(metadata => {
+    const state = metadata[GAMEPLAY];
+    const revision = state?.revision + "/" + metadata["chat.overhead.hosting.v1"]?.term;
+    if (revision !== gameplayRevision) { gameplayRevision = revision; reload(); }
   });
   OBR.scene.onReadyChange(reload);
   OBR.room.onPermissionsChange(reload);

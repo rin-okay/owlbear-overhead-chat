@@ -1,3 +1,4 @@
+import { cleanupRelay, initializeRelay, relayFetch, relayRoute } from "./relay.js";
 import { BACKUP_PARTS, MAX_CLOUD_BYTES, STORAGE_LIMIT, WRITE_LIMIT, fingerprint, sectionCounts } from "../cloud-backup-format.js";
 
 const DAY = 86_400_000;
@@ -67,15 +68,18 @@ export default {
     if (origin && origin !== env.APP_ORIGIN) return send(error("Origin is not allowed.", 403));
     if (new URL(request.url).pathname === "/health" && request.method === "GET") {
       return send(json({ service: "owlbear-backup", version: 1,
-        configured: Boolean(env.BACKUPS && env.LEDGER && /^[A-Za-z0-9_-]{43,128}$/.test(env.BACKUP_TOKEN ?? "")) }));
+        relay: true, configured: Boolean(env.BACKUPS && env.LEDGER && /^[A-Za-z0-9_-]{43,128}$/.test(env.BACKUP_TOKEN ?? "")) }));
     }
-    if (!route(request).room) return send(error("Unknown endpoint.", 404));
+    const relay = relayRoute(request);
+    if (!relay && !route(request).room) return send(error("Unknown endpoint.", 404));
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: {
-      ...headers, "Access-Control-Allow-Methods": "GET, PUT, OPTIONS",
+      ...headers, "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Authorization, Content-Type, If-Match, If-None-Match",
       "Access-Control-Max-Age": "600",
     } });
-    if (!authorized(request, env.BACKUP_TOKEN)) return send(error("The backup access key wasn’t accepted.", 401));
+    if ((!relay || relay[2] !== "message") && !authorized(request, env.BACKUP_TOKEN)) {
+      return send(error("The backup access key wasn’t accepted.", 401));
+    }
     try {
       return send(await env.LEDGER.getByName("account-budget").fetch(request));
     } catch {
@@ -88,6 +92,7 @@ export class BackupLedger {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.bucket = env.BACKUPS;
+    this.token = env.BACKUP_TOKEN;
     this.sql = ctx.storage.sql;
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -98,6 +103,7 @@ export class BackupLedger {
       CREATE INDEX IF NOT EXISTS versions_by_part ON versions (part, state, saved);
       CREATE TABLE IF NOT EXISTS budget (day TEXT PRIMARY KEY, writes INTEGER NOT NULL);
     `);
+    initializeRelay(this.sql);
     this.writing = new Set();
   }
 
@@ -120,6 +126,8 @@ export class BackupLedger {
   }
 
   async fetch(request) {
+    const relay = relayRoute(request);
+    if (relay) return relayFetch(this, request, relay[1], relay[2], authorized(request, this.token));
     const { room, part, revision } = route(request);
     if (!room) return error("Unknown endpoint.", 404);
     const boundRoom = this.first("SELECT value FROM settings WHERE name = 'room'")?.value;
@@ -214,6 +222,7 @@ export class BackupLedger {
       this.sql.exec("DELETE FROM versions WHERE revision = ?", row.revision);
     }
     this.sql.exec("DELETE FROM budget WHERE day < ?", utcDay(now - 31 * DAY));
+    cleanupRelay(this.sql, now);
     await this.ctx.storage.setAlarm(now + (expired.length === 100 ? 60_000 : DAY));
   }
 }

@@ -1,8 +1,9 @@
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=3.6.8";
 import { withTokenGrants } from "./token-profile.js?v=3.2.15";
 import {
   clearSpellPath, coneHits, isProjectileToken, isProjectileWall, projectileImpact, projectileTokenContainsPoint, tokenCircle,
 } from "./projectile-collision.js?v=2.11.15";
-import { SKILLS, SKILL_REQUEST, SKILL_RESULT, friendlyFireMode, skillConnections, spellParameter, tokenTeams } from "./skills.js?v=3.6.0";
+import { SKILLS, SKILL_REQUEST, SKILL_RESULT, friendlyFireMode, spellParameter, tokenTeams } from "./skills.js?v=3.6.0";
 
 export async function targetGeometry(obr, tokenId) {
   const [bounds, dpi, shared, local] = await Promise.all([
@@ -49,8 +50,10 @@ export function reachableTargets({ source, dpi, items }, tokenId, skillId, confi
 }
 
 export async function fetchSpellTargets(obr, tokenId, { skill, spellLevel }) {
-  const { gm, self } = await skillConnections(obr);
-  if (!gm) throw Error("Connect a GM to cycle spell targets.");
+  const authority = await gameplayConnections(obr);
+  const { self } = authority;
+  const gm = skillExecutor(authority, self, "targets");
+  if (!gm) throw Error("A gameplay host is needed to cycle spell targets.");
   const requestId = crypto.randomUUID();
   return new Promise((resolve, reject) => {
     const unsubscribe = obr.broadcast.onMessage(SKILL_RESULT, ({ connectionId, data }) => {
@@ -59,7 +62,7 @@ export async function fetchSpellTargets(obr, tokenId, { skill, spellLevel }) {
       if (Array.isArray(data.reachableIds)) finish(null, new Set(data.reachableIds));
       else finish(Error(data.error || "Couldn’t check spell targets."));
     });
-    const timeout = setTimeout(() => finish(Error("No reply from the GM. Check that their Overhead Chat is updated.")), 2500);
+    const timeout = setTimeout(() => finish(Error("The gameplay host did not reply.")), 2500);
     function finish(error, targets) {
       clearTimeout(timeout);
       unsubscribe();
@@ -67,7 +70,8 @@ export async function fetchSpellTargets(obr, tokenId, { skill, spellLevel }) {
       else resolve(targets);
     }
     void obr.broadcast.sendMessage(SKILL_REQUEST, {
-      type: "targets", requestId, tokenId, skill,
+      type: "targets", requestId, tokenId, skill, executor: gm.connectionId,
+      ...(!authority.gm ? { gameplayRevision: authority.state.revision } : {}),
       ...(spellLevel !== undefined ? { spellLevel } : {}),
     }, { destination: "ALL" })
       .catch(finish);

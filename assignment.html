@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
   <link rel="stylesheet" href="./assignment.css?v=3.6.4">
-  <script type="module" src="./assignment.js?v=3.6.7"></script>
+  <script type="module" src="./assignment.js?v=3.6.8"></script>
 </head>
 <body>
 <main>
@@ -19,6 +19,7 @@
       <button type="button" aria-pressed="true" aria-controls="token-panel">Token</button>
       <button type="button" aria-pressed="false" aria-controls="create">Create</button>
       <button type="button" aria-pressed="false" aria-controls="players">Players</button>
+      <button type="button" aria-pressed="false" aria-controls="host">Host</button>
       <button type="button" aria-pressed="false" aria-controls="backup">Data</button>
     </nav>
     <section id="token-panel" aria-label="Token">
@@ -298,7 +299,7 @@
         <p id="character-library-status" role="status"></p>
       </section>
     </section>
-    <section id="backup" aria-label="Data" hidden>
+    <section id="host" aria-label="Host" hidden>
       <div class="campaign-card" id="hosting-data">
         <h2>Hosting and sync</h2>
         <p id="hosting-status" role="status"></p>
@@ -322,6 +323,18 @@
           </div>
         </dialog>
       </div>
+      <div class="campaign-card">
+        <h2>Automatic player handoff</h2>
+        <form id="player-hosting-form">
+          <label class="check"><input id="player-hosting-enabled" type="checkbox"> Let a player host gameplay while the GM is disconnected</label>
+          <label class="check"><input id="player-hosting-discord" type="checkbox"> Relay general chat to Discord through Cloudflare while the GM is disconnected</label>
+          <p class="campaign-note">Shares combat and custom Motif definitions with the room. Connect your Worker in Data and save your Discord webhook in Overhead Chat’s GM settings before enabling the relay.</p>
+          <div class="form-actions"><button type="submit" id="player-hosting-save">Save host settings</button></div>
+        </form>
+        <p id="player-hosting-status" role="status"></p>
+      </div>
+    </section>
+    <section id="backup" aria-label="Data" hidden>
       <div id="host-backup-controls" hidden>
       <div class="campaign-card">
         <h2>Cloud backup</h2>

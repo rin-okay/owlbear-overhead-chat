@@ -1,4 +1,4 @@
-import { skillConnections } from "./skills.js?v=3.6.0";
+import { acceptGameplayCast } from "./gameplay.js?v=3.6.8";
 
 export const PROJECTILE_PLAYBACK = "chat.overhead.projectile-playback.v1";
 
@@ -108,8 +108,7 @@ export function setupProjectilePlayback(obr, buildImage) {
         !shots.every((shot) => point(shot?.source) && point(shot?.destination) &&
           Number.isInteger(shot.delay) && shot.delay >= 0 && shot.delay <= MAX_DELAY)) return;
     try {
-      const [{ gm }, ready] = await Promise.all([skillConnections(obr), obr.scene.isReady()]);
-      if (!ready || !current() || connectionId !== gm?.connectionId) return;
+      if (!await obr.scene.isReady() || !await acceptGameplayCast(obr, connectionId, data) || !current()) return;
       await Promise.all(shots.map((shot) => play(effect, shot, dpi, current).catch((error) => {
         console.error("Overhead Chat projectile playback", error);
       })));

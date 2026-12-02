@@ -226,7 +226,7 @@ export function decrementCondition(obr, tokenId, instance, current) {
   }, current);
 }
 
-export async function applySpellCondition(obr, spell, casterId, targets, visualAt, current, metadata) {
+export async function applySpellCondition(obr, spell, casterId, targets, visualAt, current, metadata, actor, permissions) {
   const link = linkedSpellCondition(metadata ?? await obr.room.getMetadata(), spell);
   if (!link || !current()) return;
   const ids = [...new Set(link.target === "caster" ? [casterId] : targets)];
@@ -235,6 +235,7 @@ export async function applySpellCondition(obr, spell, casterId, targets, visualA
     if (!current() || items.length !== ids.length || items.some(token => token.type !== "IMAGE" || token.layer !== "CHARACTER")) {
       throw Error("The effect’s targets changed.");
     }
+    if (actor && items.some(token => !mayControlConditions(actor, token, permissions))) return;
     const staged = items.map(token => [token, makeActive(token, link.id, link.definition, casterId, visualAt, spell)]);
     for (const [token, active] of staged) replaceState(token, { active });
   });

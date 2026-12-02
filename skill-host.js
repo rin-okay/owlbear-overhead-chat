@@ -1,7 +1,8 @@
-import { activeConditions, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, resolveHitDamageConditions } from "./conditions.js?v=3.6.4";
+import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=3.6.8";
+import { activeConditions, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, resolveHitDamageConditions } from "./conditions.js?v=3.6.8";
 import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=3.6.0";
 import { withTokenGrants } from "./token-profile.js?v=3.2.15";
-import { reachableTargets, targetGeometry } from "./target-cycle.js?v=3.6.0";
+import { reachableTargets, targetGeometry } from "./target-cycle.js?v=3.6.8";
 import { addHeartEffects } from "./heart-spells.js?v=3.2.8";
 import { setupBless } from "./bless.js?v=3.6.4";
 import { combatDamage } from "./combat-log.js?v=3.6.6";
@@ -14,7 +15,7 @@ import {
 import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=3.6.4";
 import { attackDamageFormula, weaponDefinition } from "./melee-damage.js?v=3.6.0";
 import { CUSTOM_ID, rollAttackDamage } from "./combat-catalog.js?v=3.6.0";
-import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=3.2.9";
+import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=3.6.8";
 import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=3.6.0";
 import { readTokenStats } from "./stats.js?v=3.6.0";
 import {
@@ -22,7 +23,7 @@ import {
 } from "./spell-damage.js?v=3.6.4";
 import {
   DEFAULT_WEAPON, EMBERS_EFFECTS, MAX_CAST_LEVEL, SKILLS, SKILL_REQUEST, SKILL_RESULT,
-  availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, friendlyFireMode, readSkills, skillConnections, skillEffect, spellParameter, tokenTeams, turnToHeading,
+  availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, friendlyFireMode, readSkills, skillEffect, spellParameter, tokenTeams, turnToHeading,
 } from "./skills.js?v=3.6.0";
 
 function aimAtTarget(source, target, range = 0, passThrough = false, maxRange = Infinity) {
@@ -77,10 +78,12 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
   const toggleShield = setupShield(obr, buildImage);
   const toggleSleep = setupSleep(obr, buildImage);
   const lastCast = new Map();
+  const seenCasts = new Map();
   let sceneVersion = 0;
   obr.scene.onReadyChange(() => {
     sceneVersion++;
     lastCast.clear();
+    seenCasts.clear();
   });
   obr.party.onChange((players) => {
     for (const id of lastCast.keys()) {
@@ -96,10 +99,18 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       ...result, connectionId, requestId: data.requestId, tokenId: data.tokenId,
     }, { destination: "ALL" });
     try {
-      const { gm, self, players } = await skillConnections(obr);
-      if (version !== sceneVersion || self.connectionId !== gm?.connectionId) return;
+      const authority = await gameplayConnections(obr);
+      const { gm, self, players, rules } = authority;
       const sender = players.find((p) => p.connectionId === connectionId);
-      if (!sender || !await obr.scene.isReady()) return;
+      const executor = skillExecutor(authority, sender, data.type);
+      const fallback = !gm;
+      if (version !== sceneVersion || !sender || self.connectionId !== executor?.connectionId ||
+          (data.executor && data.executor !== self.connectionId) ||
+          (fallback && (data.executor !== self.connectionId || data.gameplayRevision !== authority.state.revision)) ||
+          !await obr.scene.isReady()) return;
+      if (fallback && data.type !== "list" && self.connectionId !== sender.connectionId) return;
+      const sharedConfig = () => fallback ? rules.config : readSkills(obr, "gm");
+      const envelope = gameplayEnvelope(authority, data.tokenId);
       const [[token], permissions] = await Promise.all([
         obr.scene.items.getItems([data.tokenId]), obr.room.getPermissions(),
       ]);
@@ -122,7 +133,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           customSkills: Object.fromEntries(skills.filter((id) => CUSTOM_ID.test(id)).map((id) => [id, config.catalog[id]])),
         };
       };
-      const config = withTokenGrants(readSkills(obr, "gm"), [token]);
+      const config = withTokenGrants(sharedConfig(), [token]);
       const result = getLoadout(config);
       if (data.type === "list") {
         await answer(result);
@@ -183,24 +194,28 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       }
       const logCast = (details) => version === sceneVersion && recordCombat?.({
         requestId: data.requestId, caster: token, skill: data.skill, level: spellLevel,
-        definition: skill, ...details,
+        definition: skill, ...details, ...envelope,
       });
       const linkEffect = (hits) => !Number.isInteger(skill.spellLevel) ? undefined :
-        applySpellCondition(obr, data.skill, token.id, hits, 0, () => version === sceneVersion)
+        applySpellCondition(obr, data.skill, token.id, fallback ? hits.filter(id => id === token.id) : hits,
+          0, () => version === sceneVersion, undefined, fallback ? self : undefined, permissions)
           .catch(error => console.error("Couldn’t apply the spell’s linked effect", error));
       const now = Date.now();
+      for (const [id, expires] of seenCasts) if (now >= expires) seenCasts.delete(id);
+      if (seenCasts.has(data.requestId)) return;
       if (now - (lastCast.get(sender.id) ?? -Infinity) < 650) {
         await answer({ ...result, error: "Wait a moment before casting again." });
         return;
       }
       lastCast.set(sender.id, now);
+      seenCasts.set(data.requestId, now + 60_000);
       async function finishToggle(state, current) {
         if (!current()) return;
         if (state && typeof state === "object") {
-          const sounds = readSkills(obr, "gm").spellSounds?.[data.skill];
+          const sounds = sharedConfig().spellSounds?.[data.skill];
           const loopKey = data.skill + ":" + encodeURIComponent(token.id);
-          if (!state.active || sounds?.loopSound) updateSpellLoop(obr, loopKey, state.active ? sounds.loopSound : undefined);
-          if (state.active) playCombatSounds(obr, [{ id: sounds?.castSound, delay: soundDelayMs(sounds?.castDelay) }], skill.name, sender.id);
+          if (!state.active || sounds?.loopSound) updateSpellLoop(obr, loopKey, state.active ? sounds.loopSound : undefined, undefined, envelope);
+          if (state.active) playCombatSounds(obr, [{ id: sounds?.castSound, delay: soundDelayMs(sounds?.castDelay) }], skill.name, sender.id, envelope);
           if (data.skill !== "bless") {
             if (state.active) await linkEffect([]);
             else {
@@ -232,6 +247,16 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         return;
       }
       if (data.skill === "bless") {
+        if (fallback) {
+          const current = () => version === sceneVersion;
+          const instances = activeConditions(token).filter(entry => entry.spell === "bless" && entry.source === token.id)
+            .map(entry => entry.instance);
+          if (instances.length) await clearSpellConditions(obr, [token.id], token.id, instances, current);
+          else await applySpellCondition(obr, "bless", token.id, [token.id], 0, current, undefined, self, permissions);
+          await finishToggle({ active: !instances.length }, current);
+          await answer({ ...result, error: "With the GM away, Bless only changes your own token." });
+          return;
+        }
         const targets = data.targetIds ?? [];
         if (!Array.isArray(targets) || targets.length > 100 ||
             !targets.every((id) => typeof id === "string" && id.length > 0 && id.length <= 128)) {
@@ -257,10 +282,17 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         obr.scene.grid.getDpi(), obr.scene.items.getItemBounds([token.id]), obr.player.getRole(),
         geometry,
       ]);
-      if (version !== sceneVersion || currentRole !== "GM") return;
+      if (version !== sceneVersion || currentRole !== self.role) return;
+      if (fallback) {
+        const latestAuthority = await gameplayConnections(obr);
+        if (latestAuthority.gm || latestAuthority.state?.revision !== authority.state.revision) {
+          await answer({ ...result, error: "The gameplay host changed. Try the cast again." });
+          return;
+        }
+      }
       const [latestToken] = await obr.scene.items.getItems([token.id]);
       if (version !== sceneVersion || !canSpeak(sender, latestToken, permissions) || latestToken.locked) return;
-      const latest = withTokenGrants(readSkills(obr, "gm"), [latestToken, ...((obstacles ?? []).flat())]);
+      const latest = withTokenGrants(sharedConfig(), [latestToken, ...((obstacles ?? []).flat())]);
       const latestLoadout = getLoadout(latest);
       if (!latestLoadout.skills.includes(data.skill)) {
         await answer({ ...latestLoadout, error: "This avatar no longer has that skill." });
@@ -540,13 +572,18 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       const manual = metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] === true;
       const sendMarkers = (delay, damage, {
         useAnimationCue = false, missileFollowUps, dartCount, tokenIds = hitTokenIds, requestId = data.requestId,
-      } = {}) => obr.broadcast.sendMessage(HIT_MARKERS, {
-        requestId, tokenIds, delay, useAnimationCue, hitSound,
+      } = {}) => {
+        if (fallback && hitSound && tokenIds.length) {
+          playCombatSounds(obr, hitSoundCues(hitSound, tokenIds.length, delay), skill.name, sender.id, envelope);
+        }
+        return obr.broadcast.sendMessage(HIT_MARKERS, {
+        requestId, tokenIds, delay, useAnimationCue, hitSound: fallback ? undefined : hitSound, ...envelope,
         splat: manual && !missileBlocked && !damage?.blocked,
         ...(damage ? { damage } : {}),
         ...(missileFollowUps ? { missileFollowUps } : {}),
         ...(dartCount ? { dartCount } : {}),
-      }, { destination: "ALL" }).catch((error) => console.error("Overhead Chat hit markers", error));
+        }, { destination: "ALL" }).catch((error) => console.error("Overhead Chat hit markers", error));
+      };
       if (weaponHit) {
         const cueDelay = weaponDelay(animationDuration, equipped.hitDelay);
         const cue = { type: "action", id: "message", arguments: [MELEE_HIT_CUE, data.requestId, "LOCAL"] };
@@ -573,7 +610,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
               ? weaponDelay(animationDuration, equipped.hitDelay) + soundDelayMs(sounds.missDelay)
               : weaponDelay(animationDuration, equipped.missDelay),
           }] : []),
-        ], equipped.name, sender.id);
+        ], equipped.name, sender.id, envelope);
       } else {
         const baseImpact = heartImpact?.duration ?? skill.impact?.delay ?? skill.hitDelay ?? 0;
         const misses = areaSound(skill) ? [0] : beamOutcomes ? missedProjectiles :
@@ -584,16 +621,16 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           { id: sounds?.castSound, delay: soundDelayMs(sounds?.castDelay) },
           ...misses.map(offset => ({ id: sounds?.missSound, delay: baseImpact + offset + soundDelayMs(sounds?.missDelay) })),
           ...hitSoundCues(hitSound, heartImpact?.markerCount ?? 0, baseImpact),
-        ], skill.name, sender.id);
+        ], skill.name, sender.id, envelope);
         if (sounds?.loopSound) {
           const tail = missile ? (spellLevel + 1) * MAGIC_MISSILE_INTERVAL : 0;
-          updateSpellLoop(obr, "cast:" + data.requestId, sounds.loopSound, Math.max(1000, baseImpact + tail + 900));
+          updateSpellLoop(obr, "cast:" + data.requestId, sounds.loopSound, Math.max(1000, baseImpact + tail + 900), envelope);
         }
       }
       if (instruction.id) {
         const flight = projectileFlight(instructions, dpi);
         if (flight) {
-          await obr.broadcast.sendMessage(PROJECTILE_PLAYBACK, flight, { destination: "ALL" })
+          await obr.broadcast.sendMessage(PROJECTILE_PLAYBACK, { ...flight, ...envelope }, { destination: "ALL" })
             .catch((error) => console.error("Overhead Chat projectile broadcast", error));
         } else {
           await obr.broadcast.sendMessage(EMBERS_EFFECTS, {

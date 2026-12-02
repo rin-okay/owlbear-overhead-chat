@@ -1,6 +1,7 @@
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=3.6.8";
 import { parseDice } from "./dice.js";
 import { CUSTOM_ID, diceGroups } from "./combat-catalog.js?v=3.6.0";
-import { SKILLS, skillConnections } from "./skills.js?v=3.6.0";
+import { SKILLS } from "./skills.js?v=3.6.0";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
 const COMBAT_EVENT = "chat.overhead.combat-event.v1";
@@ -192,15 +193,14 @@ export function setupCombatLog(obr) {
       (Object.hasOwn(SKILLS, data.skill) || typeof data.skill === "string" && CUSTOM_ID.test(data.skill)) && Array.isArray(data.hits) && data.hits.length <= 20;
     if (update ? !combatId(data.id) : !entry) return;
     incoming = incoming.then(async () => {
-      const [{ gm }, ready] = await Promise.all([skillConnections(obr), obr.scene.isReady()]);
-      if (version !== sceneVersion || !ready || gm?.connectionId !== connectionId) return;
+      if (!await obr.scene.isReady() || !await acceptGameplayCast(obr, connectionId, data) || version !== sceneVersion) return;
       if (update) receiveResult(data);
       else receive(data);
     }).catch((error) => console.error("Overhead Chat combat log", error));
     return incoming;
   });
 
-  async function record({ requestId, caster, skill, level, selected, hits = [], damage, damageFormula, action, attack = false, hitBonus, definition = SKILLS[skill] }) {
+  async function record({ requestId, caster, skill, level, selected, hits = [], damage, damageFormula, action, attack = false, hitBonus, definition = SKILLS[skill], gameplayRevision }) {
     const version = sceneVersion;
     const targets = [...new Map(hits.map((token) => [token.id, { id: token.id, name: name(token.name) }])).values()];
     const groups = [];
@@ -213,7 +213,7 @@ export function setupCombatLog(obr) {
           id: index ? requestId + "." + index : requestId,
           actor: name(caster.name), casterId: caster.id, skill, action: action || definition.name, level, attack,
           selected: selected ? { id: selected.id, name: name(selected.name) } : undefined,
-          hits: group,
+          hits: group, ...(gameplayRevision ? { gameplayRevision } : {}),
           saveAbility: definition.saveAbility,
           hitBonus,
           damage, damageFormula,
@@ -224,13 +224,17 @@ export function setupCombatLog(obr) {
     } catch (error) { console.error("Overhead Chat combat log", error); }
   }
 
-  async function acceptRoll({ id, kind, tokenId, notation, roll, phase, chatId, saveAbility, expectedNotation }) {
+  async function acceptRoll({ id, kind, tokenId, notation, roll, phase, chatId, saveAbility, expectedNotation, sender }) {
     if (!combatId(id) || (kind !== "damage" && kind !== "save")) return;
     const version = sceneVersion;
-    const { gm, self } = await skillConnections(obr);
-    if (version !== sceneVersion || gm?.connectionId !== self.connectionId) return;
+    const authority = await gameplayConnections(obr);
+    const { gm, self } = authority;
+    const envelope = gameplayEnvelope(authority, tokenId);
+    if (gm ? gm.connectionId !== self.connectionId :
+      sender !== self.connectionId || !await acceptGameplayCast(obr, sender, envelope, authority)) return;
+    if (version !== sceneVersion) return;
     const entries = entriesForCast(id);
-    const result = { id, type: "roll" };
+    const result = { id, type: "roll", ...envelope };
     if (kind === "damage") {
       const entry = entries[0];
       if (!entry?.damageFormula || entry.damage || tokenId !== entry.casterId ||

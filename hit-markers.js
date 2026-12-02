@@ -1,6 +1,6 @@
+import { acceptGameplayCast, gameplayConnections } from "./gameplay.js?v=3.6.8";
 import { hitSoundCues, playCombatSounds } from "./motif-cues.js?v=3.2.9";
 import { isProjectileToken } from "./projectile-collision.js?v=2.6.13";
-import { skillConnections } from "./skills.js?v=3.6.0";
 import { validMeleeDamage } from "./melee-damage.js?v=3.6.0";
 import { MAGIC_MISSILE_INTERVAL, MAGIC_MISSILE_MAX_LEVEL, validMagicMissileDamage, validSpellDamage } from "./spell-damage.js?v=3.6.4";
 
@@ -130,14 +130,15 @@ export function setupHitMarkers(obr, buildLabel, buildPath, command) {
     const version = sceneVersion;
     const current = () => version === sceneVersion;
     try {
-      const [{ gm, self }, ready] = await Promise.all([skillConnections(obr), obr.scene.isReady()]);
-      if (!current() || !ready || gm?.connectionId !== connectionId) return;
+      const [authority, ready] = await Promise.all([gameplayConnections(obr), obr.scene.isReady()]);
+      const { gm, self } = authority;
+      if (!ready || !await acceptGameplayCast(obr, connectionId, data, authority) || !current()) return;
       const now = Date.now();
       for (const [id, expiry] of recent) if (expiry <= now) recent.delete(id);
       if (recent.has(data.requestId)) return;
       recent.set(data.requestId, now + 10000);
       const tokenIds = [...new Set(data.tokenIds)];
-      const sound = self.connectionId === gm.connectionId && typeof data.hitSound === "string" &&
+      const sound = self.connectionId === (gm?.connectionId ?? connectionId) && typeof data.hitSound === "string" &&
         /^(?:\$\.)?[\w-]{1,80}$/.test(data.hitSound) ? data.hitSound : undefined;
       if (followUps || dartCount) {
         // Separate splats that are still on screen when the next dart hits.

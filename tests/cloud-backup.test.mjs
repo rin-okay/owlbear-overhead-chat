@@ -40,7 +40,7 @@ function server(t) {
         throw error;
       }
     },
-  } }, { BACKUPS: bucket });
+  } }, { BACKUPS: bucket, BACKUP_TOKEN: key });
   const env = { BACKUP_TOKEN: key, APP_ORIGIN: origin, BACKUPS: bucket,
     LEDGER: { getByName() { return ledger; } } };
   const call = (path, options = {}) => worker.fetch(new Request("https://worker.test" + path, {
@@ -227,4 +227,38 @@ test("the host checks every 20 minutes and blocks an upload when browser records
   assert.equal(bucket.writes, 2);
   assert.equal(checked().recovery.characters.reason, "loss");
   assert.equal(alerts.length, 1);
+});
+
+test("the Discord relay is room-scoped, pauses while the GM is online, and deduplicates posts", async t => {
+  const { call, upload, db } = server(t);
+  await upload(example());
+  const route = "/relay/v1/test-room";
+  const send = (path, method, data, secret = key) => call(route + path, { method,
+    headers: { Authorization: "Bearer " + secret }, body: JSON.stringify(data) });
+  const webhook = "https://discord.com/api/webhooks/123456789012345678/" + "w".repeat(64);
+  const configured = await send("/configure", "PUT", { enabled: true, webhook }).then(r => r.json());
+  assert.ok(configured.token);
+  assert.notEqual(configured.token, key);
+  assert.ok(!Object.hasOwn(configured, "webhook"));
+  const entry = { tab: "general", id: crypto.randomUUID(), name: "Player", text: "Hello @everyone", receivedAt: Date.now() };
+  assert.equal((await send("/message", "POST", entry, configured.token)).status, 425);
+  assert.equal((await send("/live", "POST", {}, configured.token)).status, 401);
+  assert.equal((await call("/v1/test-room", { headers: { Authorization: "Bearer " + configured.token } })).status, 401);
+
+  const realFetch = globalThis.fetch;
+  let posts = 0;
+  globalThis.fetch = async (url, { body }) => {
+    assert.equal(new URL(url).origin, "https://discord.com");
+    assert.deepEqual(JSON.parse(body).allowed_mentions, { parse: [] });
+    posts++;
+    return new Response(null, { status: 204 });
+  };
+  t.after(() => { globalThis.fetch = realFetch; });
+  db.exec("UPDATE relay_configuration SET gm_until = 0");
+  assert.equal((await send("/message", "POST", { ...entry, tab: "private" }, configured.token)).status, 400);
+  assert.deepEqual(await send("/message", "POST", entry, configured.token).then(r => r.json()), { posted: true });
+  assert.deepEqual(await send("/message", "POST", entry, configured.token).then(r => r.json()), { duplicate: true });
+  assert.equal(posts, 1);
+  assert.equal((await send("/live", "POST", {})).status, 200);
+  assert.equal((await send("/message", "POST", entry, configured.token)).status, 425);
 });

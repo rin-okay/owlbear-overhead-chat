@@ -1,3 +1,5 @@
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=3.6.8";
+import { GAMEPLAY } from "./gameplay-format.js?v=3.6.8";
 import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=3.6.4";
 import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=3.2.15";
 import {
@@ -223,9 +225,11 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
   }
 
   async function request(type, token, id, revision, location, spellLevel, { chooseCounts, openTarget } = {}) {
-    const [{ gm, self }, selection] = await Promise.all([
-      skillConnections(obr), type === "cast" ? obr.player.getSelection().catch(() => undefined) : undefined,
+    const [authority, selection] = await Promise.all([
+      gameplayConnections(obr), type === "cast" ? obr.player.getSelection().catch(() => undefined) : undefined,
     ]);
+    const { self, state } = authority;
+    const gm = skillExecutor(authority, self, type);
     const candidates = selection?.filter((itemId) => itemId !== token.id);
     let targetIds = id === "bless" ? selection?.slice(0, 100) : undefined;
     let projectileCounts;
@@ -247,7 +251,7 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
     if (type === "list" && revision !== listRevision) return;
     const showStatus = type === "cast" ? setCastStatus : (text) => { playerStatus.textContent = text; };
     if (!gm) {
-      showStatus("The GM needs to be connected to use skills.");
+      showStatus("No gameplay host is available.");
       return;
     }
     const skill = SKILLS[id];
@@ -260,14 +264,15 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
       timeout: setTimeout(() => {
         if (pending.get(type)?.requestId !== requestId) return;
         clearPending(type);
-        showStatus("No reply from the GM’s Overhead Chat. Check that the GM has the updated extension enabled.");
+        showStatus("No reply from the gameplay host. Check that Overhead Chat is up to date.");
       }, 3000),
     };
     clearPending(type);
     pending.set(type, expected);
     try {
       await obr.broadcast.sendMessage(SKILL_REQUEST, {
-        requestId, tokenId: token.id, type,
+        requestId, tokenId: token.id, type, executor: gm.connectionId,
+        ...(!authority.gm ? { gameplayRevision: state.revision } : {}),
         ...(type === "cast" ? { skill: id, facing } : {}),
         ...(melee ? { weapon: selectedWeapon(token.id) } : {}),
         ...(ranged ? { weapon: selectedRangedWeapon(token.id) } : {}),
@@ -365,11 +370,18 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
     try {
       await request("cast", token, id, undefined, location, spellLevel, options);
     } catch {
-      setCastStatus("Couldn’t send the cast to the GM.");
+      setCastStatus("Couldn’t send the cast.");
     }
   }
 
+  let gameplayVersion;
   const updateEffects = (metadata) => {
+    const handoff = metadata?.[GAMEPLAY];
+    const nextVersion = JSON.stringify([handoff?.enabled, handoff?.revision, metadata?.["chat.overhead.hosting.v1"]?.term]);
+    if (gameplayVersion !== undefined && gameplayVersion !== nextVersion && !playerPanel.closest("[hidden]")) {
+      refresh(getAvatar(), true);
+    }
+    gameplayVersion = nextVersion;
     const next = conditionCatalog(metadata);
     if (JSON.stringify(effectCatalog) === JSON.stringify(next)) return;
     effectCatalog = next;

@@ -1,3 +1,4 @@
+import { GAMEPLAY_CUES } from "./gameplay-format.js?v=3.6.8";
 // Motif and Overhead Chat share the published site origin, including access to the GM's library.
 const ROOT = "io.github.rin-okay.motif-v2";
 export const MOTIF_EFFECTS = ROOT + "/effects";
@@ -21,18 +22,21 @@ export function motifSoundEffects(storage = globalThis.localStorage) {
   return cues;
 }
 
-export function playCombatSounds(obr, cues, name, caster) {
+export function playCombatSounds(obr, cues, name, caster, envelope) {
   const instructions = cues.filter(({ id }) => id).map(({ id, delay }) => ({
     type: "effect", id, loops: 1, delay, effectProperties: {},
   }));
   for (let offset = 0; offset < instructions.length; offset += 16) {
-    void obr.broadcast.sendMessage(MOTIF_EFFECTS, { instructions: instructions.slice(offset, offset + 16), spellData: { name, caster } },
-      { destination: "ALL" }).catch(console.warn);
+    const chunk = instructions.slice(offset, offset + 16);
+    const fallback = envelope?.gameplayRevision;
+    void obr.broadcast.sendMessage(fallback ? GAMEPLAY_CUES : MOTIF_EFFECTS, fallback
+      ? { ...envelope, cues: chunk.map(({ id, delay }) => ({ id, delay: delay ?? 0 })) }
+      : { instructions: chunk, spellData: { name, caster } }, { destination: "ALL" }).catch(console.warn);
   }
 }
 
-export function updateSpellLoop(obr, key, sound, stopAfter) {
-  void obr.broadcast.sendMessage(ROOT + "/overhead-loop", { key, sound, stopAfter },
+export function updateSpellLoop(obr, key, sound, stopAfter, envelope) {
+  void obr.broadcast.sendMessage(envelope?.gameplayRevision ? GAMEPLAY_CUES : ROOT + "/overhead-loop", { key, sound, stopAfter, ...envelope },
     { destination: "ALL" }).catch(console.warn);
 }
 

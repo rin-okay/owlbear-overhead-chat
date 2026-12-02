@@ -17,6 +17,14 @@ GitHub Pages publishes changes pushed to `main`. The extension loads Owlbear Rod
 
 Players need **Update** enabled for characters in the room's Player Permissions. If the GM also enables **Owner Only**, players must own their token. The GM can assign it using the token's **Owner** menu. Players can speak through unlocked characters they have permission to update. The GM can speak through visible character tokens.
 
+## Automatic player hosting
+
+In **GM Assign → Host**, the active GM can let a connected player host gameplay while the GM is disconnected. Other GMs still use the same Host tab to sync, claim, or review a private handoff. When the GM returns to the same hosting browser, normal GM hosting resumes automatically. Everyone should reload the room to use the same release.
+
+Enabling this feature shares the room’s custom combat and Motif definitions with players through compressed Owlbear room metadata. It publishes the combat catalog, friendly-fire settings, skill status, and sound definitions. Players use their own token permissions to execute casts. Protected scene administration, hidden targeting information, Forge damage, and multi-token effects that require the GM stay under GM control. Direct audio cues can play when the browser allows audio. Motif’s GM-only scene controls and private or embedded playback keep their existing behavior.
+
+**Relay general chat to Discord through Cloudflare** is a separate checkbox. The active GM first connects the existing backup Worker under Data and saves their webhook under Overhead Chat’s GM settings. Saving Host settings sends the webhook to the Worker and publishes a separate room relay key. The Worker can relay general chat during the GM’s absence. The GM’s browser resumes its normal direct mirroring upon return.
+
 ## Cloud backup
 
 In **GM Assign → Data → Cloud backup**, enter your Cloudflare Worker URL and backup access key. Select Overhead Chat, Motif custom sounds, or both. The active host’s browser checks as soon as it starts hosting, then every 20 minutes while open. Unchanged data makes no upload. The extension pauses a section if local data has fewer records or a newer cloud revision conflicts with it. **Review cloud backup** opens a selective restore preview. **Backup history** also lets you open older versions by section. Restore requires an open scene.

@@ -1,3 +1,4 @@
+import { setupGameplayPanel } from "./gameplay-panel.js?v=3.6.8";
 import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=3.6.4";
 import { setupChronicleImport } from "./chronicle-panel.js?v=3.6.0";
 import { gmScene } from "./gm-actions.js?v=3.6.0";
@@ -12,7 +13,7 @@ import { setupPlayerRoster } from "./profile-roster.js?v=3.6.6";
 import OBR from "./obr.js";
 import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.6.0";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.6.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.6.7";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.6.8";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, isAbility, isWeapon, parseDamageDice } from "./combat-catalog.js?v=3.6.0";
 import { weaponDefinition } from "./melee-damage.js?v=3.6.0";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
@@ -136,6 +137,7 @@ function initialize(obr) {
     refreshed: () => refresh(),
   });
   setupHostingPanel(obr, byId, { autoReclaim: params.has("reclaim") });
+  setupGameplayPanel(obr, byId);
   const editLoadout = setupTokenLoadout(obr, byId, async (action, data) => {
     await delegate(action, { ...data, tokenId: token.value });
     await refresh();
@@ -832,8 +834,8 @@ function initialize(obr) {
         token.replaceChildren();
         showStats(undefined, false);
         byId("access").textContent = self.role !== "GM" ? "GM access required."
-          : !ready ? "Open a scene to assign skills and equipment." : "The host is offline. Use Data to claim hosting.";
-        if (eligible) { showView("backup"); render(); }
+          : !ready ? "Open a scene to assign skills and equipment." : "The host is offline. Use Host to claim hosting.";
+        if (eligible) { showView("host"); render(); }
         return;
       }
       const state = firstLoad ? recalled() : undefined;
@@ -854,7 +856,7 @@ function initialize(obr) {
       if (cannotReachHost) {
         allowed = false;
         byId("access").hidden = false;
-        byId("access").textContent = "The current host’s assignment service didn’t respond. Check Data for the active host.";
+        byId("access").textContent = "The current host’s assignment service didn’t respond. Check Host for the active host.";
       }
       config = withTokenGrants(isHost ? readSkills(obr, "gm") : editView?.config ?? {}, items);
       tokens = new Map(items.sort((a, b) => (a.name || "").localeCompare(b.name || "")).map((item) => [item.id, item]));
@@ -868,14 +870,15 @@ function initialize(obr) {
       if (!token.value) hideCustomization();
       render();
       if (state) restore(state);
-      if (params.has("data")) { showView("backup"); params.delete("data"); }
+      if (params.has("host") || params.has("reclaim")) { showView("host"); params.delete("host"); params.delete("reclaim"); }
+      else if (params.has("data")) { showView("backup"); params.delete("data"); }
       void characters.refresh().catch(console.error);
     } catch (error) {
       if (requested !== revision) return;
       allowed = false;
       byId("access").hidden = false;
       byId("access").textContent = "Couldn’t load the assignment window.";
-      if (!byId("workspace").hidden) showView("backup");
+      if (!byId("workspace").hidden) showView("host");
       console.error(error);
     }
   }
