@@ -1,20 +1,22 @@
-import { avatarActionGrants, canBindAvatarAction } from "./keyboard-availability.js?v=3.6.4";
+import { groupedActions, setActionLabel } from "./action-groups.js";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=3.6.8";
+import { avatarActionGrants, canBindAvatarAction } from "./keyboard-availability.js?v=3.6.14";
 import { AVATAR } from "./rules.js";
 import { savedAvatar } from "./session.js?v=3.2.15";
 import { conditionCatalog } from "./conditions.js?v=3.6.4";
-import { skillCacheKey } from "./skills.js?v=3.6.0";
+import { SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills, skillCacheKey } from "./skills.js?v=3.6.0";
 import OBR from "./obr.js";
 import {
   KEY_ACTIONS, KEYBOARD_KEYS, INTERNATIONAL_KEYS, FIXED_KEYS, KEYBOARD_LAYOUTS, MODIFIERS, actionForEvent, assignBinding, bindingLabel, bindingStorageKey, editableTarget, eventChord,
-  keyLabel, readKeyboard, resolveBindings, setKeyboardLayout, syncConditionActions, syncKeyboardLayout, writeKeyboard,
-} from "./key-bindings.js?v=3.6.4";
-import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=3.6.4";
+  keyLabel, readKeyboard, resolveBindings, setKeyboardLayout, syncConditionActions, syncKeyboardLayout, syncWeaponActions, unassignedSpellDefaults, weaponLabelStorageKey, writeKeyboard,
+} from "./key-bindings.js?v=3.6.14";
+import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=3.6.14";
 
 OBR.onReady(() => {
   const board = document.querySelector("#board");
   const extraKeys = document.querySelector("#international-keys");
   const layers = document.querySelector("#modifiers");
-  const sidebar = document.querySelector("#actions");
+  const renderGroups = groupedActions(document.querySelector("#actions"));
   const selection = document.querySelector("#selection");
   const filter = document.querySelector("#filter");
   const showAll = document.querySelector("#show-all");
@@ -37,6 +39,7 @@ OBR.onReady(() => {
   let actor;
   let permissions = [];
   let avatarRevision = 0;
+  let pendingWeapons;
   let grantSignature;
   let grants = avatarActionGrants(undefined, undefined, [], catalog);
   const available = id => canBindAvatarAction(KEY_ACTIONS[id], grants);
@@ -50,7 +53,7 @@ OBR.onReady(() => {
   }
 
   function refresh(message) {
-    bindings = resolveBindings(overrides);
+    bindings = resolveBindings(overrides, unassignedSpellDefaults(avatar));
     render();
     if (message) feedback.textContent = message;
   }
@@ -117,7 +120,7 @@ OBR.onReady(() => {
     const replaced = next && occupant(next.code, next.modifiers);
     selected = id;
     capturing = false;
-    save(assignBinding(overrides, id, next), next
+    save(assignBinding(overrides, id, next, unassignedSpellDefaults(avatar)), next
       ? action.label + " → " + bindingLabel(next, layout) + (replaced && replaced !== id ? ". " + KEY_ACTIONS[replaced].label + " is now unassigned." : ".")
       : action.label + " is now unassigned.");
   }
@@ -219,35 +222,18 @@ OBR.onReady(() => {
     const query = filter.value.trim().toLowerCase();
     const actions = Object.values(KEY_ACTIONS).filter(({ id, label, group, base }) =>
       !base && available(id) && (showAll.checked || !bindings[id]) && (label + " " + group).toLowerCase().includes(query));
-    const groups = new Map();
-    for (const action of actions) {
-      if (!groups.has(action.group)) groups.set(action.group, []);
-      groups.get(action.group).push(action);
-    }
-    const rows = [];
-    for (const [group, members] of groups) {
-      const heading = document.createElement("div");
-      heading.className = "action-group";
-      heading.textContent = group;
-      rows.push(heading);
-      for (const { id, label } of members) {
-        const action = button(label, () => choose(id));
-        action.setAttribute("aria-pressed", String(id === selected));
-        if (bindings[id]) {
-          const shortcut = document.createElement("small");
-          shortcut.textContent = bindingLabel(bindings[id], layout);
-          action.append(shortcut);
-        }
-        dragSource(action, id);
-        rows.push(action);
+    renderGroups(actions, ({ id, label }) => {
+      const action = button("", () => choose(id));
+      setActionLabel(action, label);
+      action.setAttribute("aria-pressed", String(id === selected));
+      if (bindings[id]) {
+        const shortcut = document.createElement("kbd");
+        shortcut.textContent = bindingLabel(bindings[id], layout);
+        action.append(shortcut);
       }
-    }
-    if (!rows.length) {
-      const empty = document.createElement("p");
-      empty.textContent = "No matching actions.";
-      rows.push(empty);
-    }
-    sidebar.replaceChildren(...rows);
+      dragSource(action, id);
+      return action;
+    }, "No matching actions.");
   }
 
   function render() {
@@ -329,14 +315,52 @@ OBR.onReady(() => {
   }, true);
   render();
   window.addEventListener("storage", (event) => {
-    if (event.key !== null && event.key !== skillCacheKey(OBR) && event.key !== bindingStorageKey(OBR)) return;
+    if (event.key !== null && event.key !== skillCacheKey(OBR) && event.key !== bindingStorageKey(OBR) && event.key !== weaponLabelStorageKey(OBR)) return;
     loadSettings();
   });
+  async function requestWeaponNames() {
+    const tokenId = avatar?.id;
+    if (!tokenId || !grants.weapons.size && !grants.rangedWeapons.size) return;
+    const request = { tokenId, requestId: crypto.randomUUID() };
+    pendingWeapons = request;
+    const authority = await gameplayConnections(OBR);
+    const host = skillExecutor(authority, authority.self, "list");
+    if (pendingWeapons !== request || avatar?.id !== tokenId || !host) return;
+    request.host = host.connectionId;
+    request.player = authority.self.connectionId;
+    await OBR.broadcast.sendMessage(SKILL_REQUEST, {
+      requestId: request.requestId, tokenId, type: "list", executor: request.host,
+      ...(!authority.gm ? { gameplayRevision: authority.state.revision } : {}),
+    }, { destination: "ALL" });
+  }
+
+  OBR.broadcast.onMessage(SKILL_RESULT, ({ connectionId, data }) => {
+    const request = pendingWeapons;
+    if (!request || request.tokenId !== avatar?.id || request.host !== connectionId ||
+        data?.requestId !== request.requestId || data.connectionId !== request.player || data.tokenId !== request.tokenId) return;
+    pendingWeapons = undefined;
+    if (Array.isArray(data.weapons) && Array.isArray(data.rangedWeapons)) {
+      syncWeaponActions(OBR, data.weapons, data.rangedWeapons, data.weaponLabels);
+      rememberCustomSkills(OBR, data.customSkills);
+      loadSettings();
+    }
+  });
+  OBR.broadcast.onMessage(SKILL_CHANGED, () => void requestWeaponNames().catch(console.error));
+  OBR.party.onChange(() => void requestWeaponNames().catch(console.error));
+
   function refreshGrants() {
-    grants = avatarActionGrants(actor, avatar, permissions, catalog);
-    const signature = JSON.stringify([[...grants.skills], [...grants.effects]]);
+    const next = avatarActionGrants(actor, avatar, permissions, catalog);
+    const signature = JSON.stringify([avatar?.id, [...next.skills], [...next.effects], [...next.weapons],
+      [...next.rangedWeapons], [...unassignedSpellDefaults(avatar)]]);
+    const weaponGrantsChanged = JSON.stringify([[...grants.weapons], [...grants.rangedWeapons]]) !==
+      JSON.stringify([[...next.weapons], [...next.rangedWeapons]]);
+    grants = next;
     if (signature === grantSignature) return false;
     grantSignature = signature;
+    syncWeaponActions(OBR, grants.weapons, grants.rangedWeapons);
+    if (weaponGrantsChanged || pendingWeapons?.tokenId !== avatar?.id) {
+      void requestWeaponNames().catch(console.error);
+    }
     return true;
   }
 

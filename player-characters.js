@@ -1,4 +1,4 @@
-import { importToken, tokenSnapshot } from "./assignment-backup.js?v=3.6.0";
+import { importToken, tokenSnapshot } from "./assignment-backup.js?v=3.6.14";
 import { canSpeak } from "./rules.js?v=2.9.4";
 import { readSkills, skillConnections, SKILL_CHANGED, writeSkills } from "./skills.js?v=3.6.0";
 import { TOKEN_STATS } from "./stats.js?v=3.6.0";

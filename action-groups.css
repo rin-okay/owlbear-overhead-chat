@@ -1,0 +1,30 @@
+.compact-actions { display: grid; gap: 6px; margin-block: 8px; }
+.compact-actions > .action-group {
+  border: 1px solid var(--line, #51435c);
+  border-radius: 10px;
+  background: var(--surface, #242131);
+  min-width: 0;
+}
+.compact-actions > .action-group > summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 650;
+  padding: 5px 8px;
+}
+.compact-actions .action-group-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; padding: 0 6px 6px; }
+.compact-actions .action-group-rows button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: 24px;
+  width: 100%;
+  padding: 3px 6px;
+  gap: 7px;
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: left;
+  white-space: nowrap;
+}
+.compact-actions .action-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.compact-actions .action-group-rows :is(small, kbd) { flex: none; font-size: 10px; }

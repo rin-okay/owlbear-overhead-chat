@@ -1,6 +1,7 @@
+import { tokenProfile } from "./token-profile.js?v=3.2.15";
 import { conditionCatalog } from "./conditions.js?v=3.6.4";
 import { CUSTOM_ID } from "./combat-catalog.js?v=3.6.0";
-import { SKILLS, aimsAtLocation, readSkills, syncClientSkills } from "./skills.js?v=3.6.0";
+import { DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, WEAPONS, aimsAtLocation, readSkills, syncClientSkills } from "./skills.js?v=3.6.0";
 
 const SHIFT = 1;
 const CTRL = 2;
@@ -102,7 +103,7 @@ const commands = [];
 function add(id, label, code, props = {}) {
   commands.push({ id, label, defaultKey: code ? chord(code) : null, ...props });
 }
-const room = { group: "Room" };
+const room = { group: "Other" };
 add("hotbar-toggle", "Show / hide hotbar", "Equal", room);
 add("hotbar-mode", "Show / hide quickbar", "Minus", room);
 add("keyboard", "Open keyboard settings", "Slash", room);
@@ -110,65 +111,121 @@ add("move-mode", "Toggle move mode", null, room);
 add("combat-log", "Open combat log", null, room);
 add("saving-throw", "Saving throw", null, room);
 
-add("look-mode", "Toggle look mode", null, { group: "Movement" });
+add("look-mode", "Toggle look mode", null, { group: "Other" });
 
 for (const [dir, label, letter, arrow, offset] of [
   ["up", "up", "KeyW", "ArrowUp", [0, -1]], ["left", "left", "KeyA", "ArrowLeft", [-1, 0]],
   ["down", "down", "KeyS", "ArrowDown", [0, 1]], ["right", "right", "KeyD", "ArrowRight", [1, 0]],
 ]) {
-  add("move-" + dir, "Move / aim " + label, letter, { group: "Movement", offset });
-  add("arrow-" + dir, "Move " + label + " (alternate)", null, { group: "Movement", offset, alternate: true });
-  add("camera-" + dir, "Pan camera " + label, arrow, { group: "Movement", cameraOffset: offset });
+  add("move-" + dir, "Move / aim " + label, letter, { group: "Other", offset });
+  add("arrow-" + dir, "Move " + label + " (alternate)", null, { group: "Other", offset, alternate: true });
+  add("camera-" + dir, "Pan camera " + label, arrow, { group: "Other", cameraOffset: offset });
   add("alt-camera-" + dir, "Pan camera " + label + " (Alt + movement)", null, {
-    group: "Movement", cameraOffset: offset, base: "move-" + dir, modifiers: ALT,
+    group: "Other", cameraOffset: offset, base: "move-" + dir, modifiers: ALT,
   });
   const half = offset.map((value) => value / 2);
-  add("half-" + dir, "Half-step " + label, null, { group: "Movement", offset: half, half: true, base: "move-" + dir, modifiers: SHIFT });
+  add("half-" + dir, "Half-step " + label, null, { group: "Other", offset: half, half: true, base: "move-" + dir, modifiers: SHIFT });
   add("half-arrow-" + dir, "Half-step " + label + " (alternate)", null, {
-    group: "Movement", offset: half, half: true, base: "arrow-" + dir, modifiers: SHIFT,
+    group: "Other", offset: half, half: true, base: "arrow-" + dir, modifiers: SHIFT,
   });
 }
-add("rotate-left", "Turn left 15°", "KeyQ", { group: "Movement", rotation: -15 });
-add("rotate-right", "Turn right 15°", "KeyE", { group: "Movement", rotation: 15 });
-add("comma-turn", "Turn left 15° (alternate)", "Comma", { group: "Movement", rotation: -15 });
-add("period-turn", "Turn right 15° (alternate)", "Period", { group: "Movement", rotation: 15 });
-add("quarter-left", "Turn left 90°", null, { group: "Movement", rotation: -90, base: "rotate-left", modifiers: SHIFT });
-add("quarter-right", "Turn right 90°", null, { group: "Movement", rotation: 90, base: "rotate-right", modifiers: SHIFT });
-add("mirror", "Flip avatar", "KeyR", { group: "Movement", mirror: true });
-add("target", "Open / clear targeting", "KeyZ", { group: "Targeting and chat" });
-add("confirm", "Confirm aim / return to chat", "Space", { group: "Targeting and chat" });
-add("cancel", "Cancel / exit move mode", "Escape", { group: "Targeting and chat" });
-add("send", "Send chat / exit move mode", "Enter", { group: "Targeting and chat" });
-add("save-options", "Open combat save options", null, { group: "Targeting and chat", base: "arrow-down", fallbackBase: "camera-down", modifiers: ALT });
+add("rotate-left", "Turn left 15°", "KeyQ", { group: "Other", rotation: -15 });
+add("rotate-right", "Turn right 15°", "KeyE", { group: "Other", rotation: 15 });
+add("comma-turn", "Turn left 15° (alternate)", "Comma", { group: "Other", rotation: -15 });
+add("period-turn", "Turn right 15° (alternate)", "Period", { group: "Other", rotation: 15 });
+add("quarter-left", "Turn left 90°", null, { group: "Other", rotation: -90, base: "rotate-left", modifiers: SHIFT });
+add("quarter-right", "Turn right 90°", null, { group: "Other", rotation: 90, base: "rotate-right", modifiers: SHIFT });
+add("mirror", "Flip avatar", "KeyR", { group: "Other", mirror: true });
+add("target", "Open / clear targeting", "KeyZ", { group: "Other" });
+add("confirm", "Confirm aim / return to chat", "Space", { group: "Other" });
+add("cancel", "Cancel / exit move mode", "Escape", { group: "Other" });
+add("send", "Send chat / exit move mode", "Enter", { group: "Other" });
+add("save-options", "Open combat save options", null, { group: "Other", base: "arrow-down", fallbackBase: "camera-down", modifiers: ALT });
 for (const digit of "1234567890") {
-  add("slot-" + digit, "Quickbar " + digit + " / choice " + digit, "Digit" + digit, { group: "Quickbar", digit });
+  add("slot-" + digit, "Quickbar " + digit + " / choice " + digit, "Digit" + digit, { group: "Other", digit });
   add("aim-slot-" + digit, "Aim quickbar spell " + digit, null, {
-    group: "Quickbar", digit, aim: true, base: "slot-" + digit, modifiers: CTRL,
+    group: "Other", digit, aim: true, base: "slot-" + digit, modifiers: CTRL,
   });
   add("upcast-slot-" + digit, "Aim and upcast quickbar spell " + digit, null, {
-    group: "Quickbar", digit, aim: true, upcast: true, base: "slot-" + digit, modifiers: CTRL | SHIFT,
+    group: "Other", digit, aim: true, upcast: true, base: "slot-" + digit, modifiers: CTRL | SHIFT,
   });
 }
 for (const [id, skill] of Object.entries(SKILLS)) {
   const base = "skill-" + id;
-  add(base, skill.name, keyCodes.get(skill.key), { group: "Skills", skill: id });
+  const group = id === "spear" || id === "ranged" ? "Attacks" : Number.isInteger(skill.spellLevel) ? "Spells" : "Other";
+  add(base, skill.name, keyCodes.get(skill.key), { group, skill: id });
   if (skill.upcast) add("upcast-" + id, "Upcast " + skill.name, null, {
-    group: "Skills", skill: id, upcast: true, base, modifiers: SHIFT,
+    group, skill: id, upcast: true, base, modifiers: SHIFT,
   });
   if (Number.isInteger(skill.spellLevel) && aimsAtLocation(id)) {
     add("aim-" + id, "Aim " + skill.name, null, {
-      group: "Skills", skill: id, aim: true, base, modifiers: CTRL,
+      group, skill: id, aim: true, base, modifiers: CTRL,
     });
     if (skill.upcast) add("aim-upcast-" + id, "Aim and upcast " + skill.name, null, {
-      group: "Skills", skill: id, aim: true, upcast: true, base, modifiers: CTRL | SHIFT,
+      group, skill: id, aim: true, upcast: true, base, modifiers: CTRL | SHIFT,
     });
   }
 }
 
 const baseConditions = conditionCatalog();
 const conditionActions = new Map();
+const weaponActions = new Map();
+
+export function weaponActionId(kind, weapon) {
+  return kind + ":" + weapon;
+}
+
+function validWeaponAction(id) {
+  const [kind, weapon, ...rest] = id.split(":");
+  const stock = kind === "weapon" ? WEAPONS : kind === "ranged-weapon" ? RANGED_WEAPONS : undefined;
+  return !rest.length && stock && weapon !== DEFAULT_WEAPON && (Object.hasOwn(stock, weapon) || CUSTOM_ID.test(weapon));
+}
+
+export function weaponLabelStorageKey(obr) {
+  return JSON.stringify(["chat.overhead.keyboard.weapon-labels.v1", obr.room.id, obr.player.id]);
+}
+
+function recordedWeaponActions(obr) {
+  const key = weaponLabelStorageKey(obr);
+  let raw;
+  try { raw = localStorage.getItem(key); } catch { /* Keep labels in memory. */ }
+  const previous = weaponActions.get(key);
+  if (previous && previous.raw === raw) return previous;
+  const labels = new Map(previous?.labels);
+  try {
+    for (const [id, label] of Object.entries(JSON.parse(raw) ?? {})) {
+      if (validWeaponAction(id) && typeof label === "string" && label.length > 0 && label.length <= 80) labels.set(id, label);
+    }
+  } catch { /* Ignore an unreadable cache. */ }
+  const result = { raw, labels };
+  weaponActions.set(key, result);
+  return result;
+}
+
+export function syncWeaponActions(obr, weapons, rangedWeapons, labels = {}) {
+  const saved = recordedWeaponActions(obr);
+  let changed = false;
+  for (const [kind, ids] of [["weapon", weapons], ["ranged-weapon", rangedWeapons]]) {
+    const stock = kind === "weapon" ? WEAPONS : RANGED_WEAPONS;
+    for (const weapon of ids) {
+      const id = weaponActionId(kind, weapon);
+      if (!validWeaponAction(id)) continue;
+      const name = labels[weapon] || saved.labels.get(id) || stock[weapon];
+      if (typeof name !== "string" || name.length > 80 || saved.labels.get(id) === name) continue;
+      saved.labels.set(id, name);
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  try {
+    const raw = JSON.stringify(Object.fromEntries(saved.labels));
+    localStorage.setItem(weaponLabelStorageKey(obr), raw);
+    saved.raw = raw;
+  } catch { /* The current avatar can still use the weapon names. */ }
+}
+
 for (const [id, definition] of Object.entries(baseConditions)) {
-  add("effect-" + id, definition.name, null, { group: "Buffs & debuffs", condition: id });
+  add("effect-" + id, definition.name, null, { group: "Buffs", condition: id });
 }
 
 export function syncConditionActions(obr, catalog) {
@@ -184,22 +241,29 @@ const builtInCommands = [...commands];
 let customGeneration;
 function refreshCustomActions(obr) {
   const { conditions, signature } = conditionActions.get(obr.room?.id) ?? {};
-  const generation = syncClientSkills(obr) + ":" + (signature ?? "");
+  const weapons = [...recordedWeaponActions(obr).labels];
+  const generation = JSON.stringify([syncClientSkills(obr), signature, weapons]);
   if (generation === customGeneration) return generation;
   customGeneration = generation;
   for (const action of commands.slice(builtInCommands.length)) delete KEY_ACTIONS[action.id];
   const customActions = Object.entries(SKILLS).flatMap(([id, skill]) => skill.custom ? [
-    { id: "skill-" + id, label: skill.name, defaultKey: null, group: "Skills", skill: id },
+    { id: "skill-" + id, label: skill.name, defaultKey: null, group: skill.dice || skill.uses !== "none" ? "Attacks" : "Other", skill: id },
     { id: "aim-" + id, label: "Aim " + skill.name, base: "skill-" + id, modifiers: CTRL,
-      group: "Skills", skill: id, aim: true },
+      group: skill.dice || skill.uses !== "none" ? "Attacks" : "Other", skill: id, aim: true },
   ] : []);
   for (const command of builtInCommands) {
     if (command.condition) command.label = conditions?.find(([id]) => id === command.condition)?.[1] ?? baseConditions[command.condition].name;
   }
   for (const [id, label] of conditions ?? []) {
     if (!Object.hasOwn(baseConditions, id)) customActions.push({
-      id: "effect-" + id, label, defaultKey: null, group: "Buffs & debuffs", condition: id,
+      id: "effect-" + id, label, defaultKey: null, group: "Buffs", condition: id,
     });
+  }
+  for (const [id, name] of weapons) {
+    const [kind, weapon] = id.split(":");
+    const melee = kind === "weapon";
+    customActions.push({ id, label: name + (melee ? " (melee)" : " (ranged)"), defaultKey: null,
+      group: "Attacks", skill: melee ? "spear" : "ranged", weapon });
   }
   commands.splice(0, commands.length, ...builtInCommands, ...customActions);
   for (const action of customActions) KEY_ACTIONS[action.id] = action;
@@ -239,7 +303,7 @@ function isBaseBinding(binding) {
 function baseOverrides(overrides) {
   return Object.fromEntries(Object.entries(overrides ?? {}).filter(([id, binding]) =>
     (Object.hasOwn(KEY_ACTIONS, id) && !KEY_ACTIONS[id].base ||
-      id.startsWith("skill-") && CUSTOM_ID.test(id.slice(6)) || /^effect-condition-[a-z0-9-]{1,70}$/.test(id)) && isBaseBinding(binding)));
+      id.startsWith("skill-") && CUSTOM_ID.test(id.slice(6)) || validWeaponAction(id) || /^effect-condition-[a-z0-9-]{1,70}$/.test(id)) && isBaseBinding(binding)));
 }
 
 export function legacyOverrides(legacy) {
@@ -252,7 +316,7 @@ export function legacyOverrides(legacy) {
   return overrides;
 }
 
-export function resolveBindings(overrides = {}) {
+export function resolveBindings(overrides = {}, unassignedSpells = new Set()) {
   const bindings = {};
   const occupied = new Set();
   function place(id, binding) {
@@ -264,7 +328,7 @@ export function resolveBindings(overrides = {}) {
     if (!action.base && Object.hasOwn(overrides, action.id) && isBaseBinding(overrides[action.id])) place(action.id, overrides[action.id]);
   }
   for (const action of commands) {
-    if (!Object.hasOwn(bindings, action.id) && !action.base) place(action.id, action.defaultKey);
+    if (!Object.hasOwn(bindings, action.id) && !action.base) place(action.id, unassignedSpells.has(action.skill) ? null : action.defaultKey);
   }
   for (const action of commands) {
     if (Object.hasOwn(bindings, action.id)) continue;
@@ -274,9 +338,9 @@ export function resolveBindings(overrides = {}) {
   return bindings;
 }
 
-export function assignBinding(overrides, id, next) {
+export function assignBinding(overrides, id, next, unassignedSpells) {
   if (!Object.hasOwn(KEY_ACTIONS, id) || KEY_ACTIONS[id].base || !isBaseBinding(next)) return overrides;
-  const old = resolveBindings(overrides);
+  const old = resolveBindings(overrides, unassignedSpells);
   const key = signature(next);
   const replaced = key && Object.keys(old).find((other) => other !== id && signature(old[other]) === key);
   return { ...baseOverrides(overrides), ...(replaced ? { [replaced]: null } : {}), [id]: next };
@@ -358,15 +422,21 @@ export async function syncKeyboardLayout(obr, keyboard) {
 }
 
 const profiles = new Map();
-export function keyboardProfile(obr) {
+export function unassignedSpellDefaults(token) {
+  const parameters = tokenProfile(token).grants?.spellParameters;
+  return new Set(Object.entries(parameters ?? {}).filter(([, grant]) => grant?.unassignedByDefault === true).map(([id]) => id));
+}
+
+export function keyboardProfile(obr, token) {
   const key = bindingStorageKey(obr);
-  const skills = refreshCustomActions(obr);
+  const unassignedSpells = unassignedSpellDefaults(token);
+  const skills = refreshCustomActions(obr) + ":" + [...unassignedSpells].sort().join(",");
   let raw;
   try { raw = localStorage.getItem(key); } catch {}
   let profile = profiles.get(key);
   if (!profile || profile.raw !== raw || profile.skills !== skills) {
     const settings = readKeyboard(obr);
-    profile = { raw, skills, ...settings, bindings: resolveBindings(settings.overrides) };
+    profile = { raw, skills, ...settings, unassignedSpells, bindings: resolveBindings(settings.overrides, unassignedSpells) };
     profiles.set(key, profile);
   }
   return profile;

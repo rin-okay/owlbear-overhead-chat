@@ -51,12 +51,13 @@ export function updateGrant(config, token, entry, grant, parameters) {
   if (grant) ids.add(entry.id);
   else ids.delete(entry.id);
   config[field] = { ...config[field], [token]: [...ids].filter((id) => id !== DEFAULT_WEAPON) };
-  if (entry.kind === "spell" && (parameters || !grant)) {
+  if (entry.kind === "spell" && (added || parameters || !grant)) {
     const tokenParameters = { ...config.spellParametersByToken?.[token] };
     if (!grant) delete tokenParameters[entry.id];
     else {
-      const { damage, hitBonus } = tokenParameters[entry.id] ?? {};
-      const next = { ...parameters, ...(damage ? { damage } : {}),
+      const { damage, hitBonus, unassignedByDefault } = tokenParameters[entry.id] ?? {};
+      const next = { ...parameters, ...(added || unassignedByDefault === true ? { unassignedByDefault: true } : {}),
+        ...(damage ? { damage } : {}),
         ...(hitBonus !== undefined ? { hitBonus } : {}) };
       if (Object.keys(next).length) tokenParameters[entry.id] = next;
       else delete tokenParameters[entry.id];

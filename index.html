@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=3.6.1">
-  <script type="module" src="./chat.js?v=3.6.13"></script>
+  <link rel="stylesheet" href="./chat.css?v=3.6.14">
+  <script type="module" src="./chat.js?v=3.6.14"></script>
+  <link rel="stylesheet" href="./action-groups.css">
 </head>
 <body>
   <main>
@@ -211,7 +212,7 @@
         <label class="skill-field">melee weapon <select id="skill-weapon" disabled></select></label>
         <label class="skill-field" hidden>ranged weapon <select id="skill-ranged-weapon" disabled></select></label>
         <p id="skill-settings-status" class="skill-feedback" role="status"></p>
-        <ul id="skill-key-summary" aria-label="Available skills and shortcuts"></ul>
+        <div id="skill-key-summary" class="compact-actions" role="group" aria-label="Available skills and shortcuts"></div>
         <p id="skill-binding-status" class="skill-feedback" role="status"></p>
         <button type="button" id="edit-skill-keys" aria-haspopup="dialog">edit skill shortcuts</button>
       </section>

@@ -4,9 +4,9 @@ import { openSavingThrow } from "./saving-throw-window.js?v=3.6.6";
 import { conditionAdjustment, d20Notation } from "./conditions.js?v=3.6.4";
 import { setupConditionControls } from "./condition-panel.js?v=3.6.4";
 import { callHost } from "./hosting-rpc.js?v=3.6.0";
-import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.6.0";
+import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.6.14";
 import { preferenceKeys } from "./player-profiles.js?v=3.6.6";
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.6.13";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.6.14";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, SPEECH,
@@ -20,11 +20,11 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupDiscordPanel } from "./discord-panel.js?v=3.3.3";
-import { damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.13";
+import { damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.14";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, turnToHeading, writeSkills } from "./skills.js?v=3.6.0";
 import { ABILITIES, readTokenStats } from "./stats.js?v=3.6.0";
 import { setupAvatarPanel } from "./avatar-panel.js?v=3.6.0";
-import { setupSkillPanel } from "./skill-panel.js?v=3.6.8";
+import { setupSkillPanel } from "./skill-panel.js?v=3.6.14";
 import { setupStatsEditor } from "./stats-panel.js?v=3.6.4";
 import { EMOTE } from "./emotes.js?v=2.7.21";
 import { setupTargeting } from "./targeting.js?v=3.6.8";
@@ -34,9 +34,9 @@ import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan
 import { readMovementGrid, stepAvatar, turnAvatar } from "./movement.js?v=2.7.5";
 import { rollSpans, validateRollSpans } from "./dice.js";
 import { hotbarHorizontalPosition, hotbarOrientation, hotbarShowsLabels, hotbarVerticalPosition, hotbarVerticalRange, sendHotbarCommand,
-  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.6.13";
-import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.6.4";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.4";
+  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.6.14";
+import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.6.14";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.14";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -63,7 +63,7 @@ if (combatWindow) {
   stylesheet.rel = "stylesheet";
   stylesheet.href = new URL("./combat-log.css?v=3.6.12", import.meta.url).href;
   document.head.append(stylesheet);
-  void import("./combat-log-panel.js?v=3.6.13")
+  void import("./combat-log-panel.js?v=3.6.14")
     .then(({ setCombatRollers }) => setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack)).catch(console.error);
 }
 
@@ -404,12 +404,12 @@ function queueAvatarAction(mode, action) {
   if (!movingAvatar) void moveAvatar(mode);
 }
 
-function queueSkill(mode, skill, spellLevel) {
+function queueSkill(mode, skill, spellLevel, weapon) {
   if (!quickcastEnabled || !targeting?.editing() || !aimsAtLocation(skill)) {
-    queueAvatarAction(mode, { skill, targetLocation: targeting?.location(), spellLevel });
+    queueAvatarAction(mode, { skill, targetLocation: targeting?.location(), spellLevel, weapon });
     return;
   }
-  queueTargetCast(mode, { skill, spellLevel });
+  queueTargetCast(mode, { skill, spellLevel, weapon });
 }
 
 function queueTargetCast(mode, cast) {
@@ -469,7 +469,7 @@ async function moveAvatar(mode) {
   try {
     while (mode === tokenControl && !mode.switching && mode.actions.length) {
       const tokenId = mode.tokenId;
-      const { offset, cameraOffset, rotation, mirror, artwork, onApplied, skill, targetLocation, spellLevel, emote } = mode.actions.shift();
+      const { offset, cameraOffset, rotation, mirror, artwork, onApplied, skill, targetLocation, spellLevel, weapon, emote } = mode.actions.shift();
       if (cameraOffset) {
         await panCameraStep(OBR, tokenId, cameraOffset, () => mode === tokenControl && !mode.switching);
         continue;
@@ -483,6 +483,7 @@ async function moveAvatar(mode) {
       if (offset && (!Number.isFinite(grid.dpi) || grid.dpi <= 0)) throw new Error("Scene grid size unavailable.");
       if (skill) {
         await skillPanel.cast(skill, token, targetLocation, spellLevel, {
+          weapon,
           chooseCounts: (targets, count, unit) => askProjectileCounts(mode, targets, count, unit),
           openTarget: (facing) => {
             if (mode !== tokenControl || mode.switching || tokenId !== mode.tokenId) return;
@@ -679,11 +680,11 @@ function handleProjectileCount(event) {
 }
 
 function controlAction(event) {
-  return actionForEvent(keyboardProfile(OBR).bindings, event);
+  return actionForEvent(keyboardProfile(OBR, avatar).bindings, event);
 }
 
 function shortcutLabel(id) {
-  const { bindings, layout } = keyboardProfile(OBR);
+  const { bindings, layout } = keyboardProfile(OBR, avatar);
   return bindingLabel(bindings[id], layout);
 }
 
@@ -721,7 +722,7 @@ function handleSpellLevelKey(event) {
   if (!choiceDigit(action) && action?.id !== "cancel") {
     const pressed = eventChord(event);
     if (pressed && (pressed.modifiers & upcast.heldModifiers)) {
-      action = actionForChord(keyboardProfile(OBR).bindings, { ...pressed, modifiers: pressed.modifiers & ~upcast.heldModifiers });
+      action = actionForChord(keyboardProfile(OBR, avatar).bindings, { ...pressed, modifiers: pressed.modifiers & ~upcast.heldModifiers });
     }
   }
   const digit = choiceDigit(action);
@@ -887,6 +888,10 @@ function handleControlKeyDown(event) {
       if (tokenControl.switching) return;
       event.preventDefault();
       if (!event.repeat) void skillPanel?.toggleCondition(action.condition, avatar);
+    } else if (action?.weapon) {
+      if (tokenControl.switching || !skillPanel?.hasWeapon(action.skill, action.weapon)) return;
+      event.preventDefault();
+      if (!event.repeat && tokenControl.actions.length < 4) queueSkill(tokenControl, action.skill, undefined, action.weapon);
     } else if (action?.skill && !action.aim && (action.skill !== "ranged" || skillPanel?.hasSkill("ranged"))) {
       if (tokenControl.switching) return;
       event.preventDefault();

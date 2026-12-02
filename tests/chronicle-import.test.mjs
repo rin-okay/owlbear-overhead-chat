@@ -62,7 +62,7 @@ test("a token-specific spell damage override survives backup, import and radius 
   const saved = tokenSnapshot(config, { ...token, metadata: { [TOKEN_PROFILE]: { grants: tokenGrants(config, token.id) } } });
   const restored = {};
   importToken(restored, "restored", saved);
-  assert.deepEqual(restored.spellParametersByToken.restored.fireball, { parameter: 5, damage, hitBonus: 0 });
+  assert.deepEqual(restored.spellParametersByToken.restored.fireball, { parameter: 5, unassignedByDefault: true, damage, hitBonus: 0 });
   updateGrant(config, token.id, fireball, false);
   assert.equal(spellParameter(config, token.id, fireball.id, "damage"), undefined);
 });

@@ -65,10 +65,7 @@ button:hover, button[aria-pressed="true"], button.drop { border-color: var(--acc
 .filter-label { display: flex; flex: 0 1 330px; min-width: 0; align-items: center; white-space: nowrap; gap: 8px; color: var(--muted); }
 input[type="search"] { width: 100%; border-radius: 4px; border: 1px solid var(--line); background: #191724; padding: 4px 6px; }
 .show-all { display: flex; gap: 6px; align-items: center; font-size: 12px; }
-#actions { margin-top: 9px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 178px), 1fr)); gap: 5px; }
-#actions button { width: 100%; text-align: left; overflow-wrap: anywhere; }
-#actions small { display: block; color: var(--muted); }
-.action-group { grid-column: 1 / -1; color: var(--muted); font-size: 11px; margin-top: 4px; }
+#actions kbd { color: var(--muted); }
 @media (max-width: 690px) {
   main { padding: 10px; }
 }

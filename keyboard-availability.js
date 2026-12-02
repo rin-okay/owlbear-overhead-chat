@@ -4,19 +4,24 @@ import { tokenProfile } from "./token-profile.js?v=3.2.15";
 
 export function avatarActionGrants(actor, token, permissions, catalog) {
   const skills = new Set(["spear", "sleep"]);
+  const weapons = new Set();
+  const rangedWeapons = new Set();
   if (canSpeak(actor, token, permissions) && !token.locked) {
     const grants = tokenProfile(token).grants ?? {};
     for (const key of ["spells", "skills"]) {
       if (Array.isArray(grants[key])) for (const id of grants[key]) skills.add(id);
     }
-    if (Array.isArray(grants.rangedWeapons) && grants.rangedWeapons.length) skills.add("ranged");
+    if (Array.isArray(grants.weapons)) for (const id of grants.weapons) weapons.add(id);
+    if (Array.isArray(grants.rangedWeapons)) for (const id of grants.rangedWeapons) rangedWeapons.add(id);
+    if (rangedWeapons.size) skills.add("ranged");
   }
   const effects = new Set(mayControlConditions(actor, token, permissions)
     ? conditionGrants(token, catalog).map(({ id }) => id) : []);
-  return { skills, effects };
+  return { skills, effects, weapons, rangedWeapons };
 }
 
 export function canBindAvatarAction(action, grants) {
   return Boolean(action && (!action.skill || grants.skills.has(action.skill)) &&
-    (!action.condition || grants.effects.has(action.condition)));
+    (!action.condition || grants.effects.has(action.condition)) &&
+    (!action.weapon || (action.skill === "ranged" ? grants.rangedWeapons : grants.weapons).has(action.weapon)));
 }

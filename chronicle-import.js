@@ -2,7 +2,7 @@ import { chronicleTokenTag } from "./chronicle-source.js";
 import { conditionCatalog, planConditionImport } from "./conditions.js?v=3.6.13";
 import { detectChronicleEffect } from "./chronicle-effects.js?v=3.6.11";
 import { CUSTOM_ID, DAMAGE_TYPES, parseDamageDice } from "./combat-catalog.js?v=3.6.0";
-import { catalogEntries, updateGrant } from "./gm-combat.js?v=3.6.13";
+import { catalogEntries, updateGrant } from "./gm-combat.js?v=3.6.14";
 import { weaponDefinition } from "./melee-damage.js?v=3.6.10";
 import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=3.6.0";
 import { ABILITIES, abilityModifier, readTokenStats, validAbilityScore, validAbilitySave } from "./stats.js?v=3.6.0";

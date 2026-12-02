@@ -1,8 +1,11 @@
+import { avatarActionGrants, canBindAvatarAction } from "../keyboard-availability.js";
+import { catalogEntries, updateGrant } from "../gm-combat.js";
+import { TOKEN_PROFILE, tokenGrants } from "../token-profile.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
   actionForEvent, assignBinding, bindingLabel, bindingStorageKey, browserLayout, keyboardProfile,
-  eventChord, keyLabel, legacyOverrides, resolveBindings, setKeyboardLayout, syncConditionActions, syncKeyboardLayout, writeKeyboard,
+  eventChord, keyLabel, legacyOverrides, resolveBindings, setKeyboardLayout, syncConditionActions, syncKeyboardLayout, syncWeaponActions, weaponActionId, writeKeyboard,
 } from "../key-bindings.js";
 import { handleRoomKey, KEYBOARD_MODAL, registerKeyboardTool } from "../keyboard-shortcuts.js";
 
@@ -263,4 +266,59 @@ test("minus opens, switches to, and closes the quickbar while equals controls th
   assert.deepEqual(calls, [
     "open quickbar", "close quickbar", "open skills", "close quickbar", "open skills", "close skills",
   ]);
+});
+
+test("assigned melee and ranged weapons start unbound and resolve to an explicit weapon", (t) => {
+  const { obr } = client(t, "weapon-player");
+  const bow = "custom-34651b6a-4ac5-4ded-86f3-550875798b8b";
+  const melee = weaponActionId("weapon", "bite");
+  const ranged = weaponActionId("ranged-weapon", bow);
+  const player = { role: "PLAYER", id: obr.player.id };
+  const token = { id: "avatar", type: "IMAGE", layer: "CHARACTER", visible: true, createdUserId: player.id,
+    metadata: { [TOKEN_PROFILE]: { grants: { weapons: ["bite", "sword"], rangedWeapons: [bow] }, equipment: { weapon: "sword" } } } };
+  const permissions = ["CHARACTER_UPDATE", "CHARACTER_OWNER_ONLY"];
+
+  syncWeaponActions(obr, ["bite", "sword"], [bow], { [bow]: "Longbow of Lightning" });
+  let settings = keyboardProfile(obr, token);
+  assert.equal(settings.bindings[melee], null);
+  assert.equal(settings.bindings[ranged], null);
+  const overrides = assignBinding(assignBinding(settings.overrides, melee, { code: "KeyB", modifiers: 0 }),
+    ranged, { code: "KeyV", modifiers: 0 });
+  writeKeyboard(obr, { overrides });
+  settings = keyboardProfile(obr, token);
+
+  const bite = actionForEvent(settings.bindings, event("KeyB", "b"));
+  assert.deepEqual([bite.skill, bite.weapon, bite.group], ["spear", "bite", "Attacks"]);
+  const shot = actionForEvent(settings.bindings, event("KeyV", "v"));
+  assert.deepEqual([shot.skill, shot.weapon, shot.label], ["ranged", bow, "Longbow of Lightning (ranged)"]);
+  assert.equal(actionForEvent(settings.bindings, event("KeyF", "f")).weapon, undefined);
+  assert.equal(actionForEvent(settings.bindings, event("KeyN", "n")).weapon, undefined);
+  assert.equal(canBindAvatarAction(shot, avatarActionGrants(player, token, permissions, {})), true);
+  token.metadata[TOKEN_PROFILE].grants.rangedWeapons = [];
+  assert.equal(canBindAvatarAction(shot, avatarActionGrants(player, token, permissions, {})), false);
+  assert.equal(token.metadata[TOKEN_PROFILE].equipment.weapon, "sword");
+});
+
+test("new spell grants leave their default key free and respect a player’s existing override", (t) => {
+  const { obr } = client(t, "spell-player");
+  const config = { spellsByToken: { avatar: ["fire-bolt"] } };
+  const token = { id: "avatar", metadata: {} };
+  const publish = () => { token.metadata[TOKEN_PROFILE] = { grants: tokenGrants(config, token.id) }; };
+  const missile = catalogEntries(config).find(({ id }) => id === "missile");
+  updateGrant(config, token.id, missile, true);
+  publish();
+
+  let settings = keyboardProfile(obr, token);
+  assert.equal(settings.bindings["skill-missile"], null);
+  assert.equal(settings.bindings["upcast-missile"], null);
+  assert.equal(settings.bindings["skill-fire-bolt"].code, "KeyJ");
+  assert.equal(actionForEvent(settings.bindings, event("KeyG", "g")), undefined);
+
+  const overrides = assignBinding(settings.overrides, "skill-missile", { code: "KeyG", modifiers: 0 }, settings.unassignedSpells);
+  writeKeyboard(obr, { overrides });
+  updateGrant(config, token.id, missile, true);
+  publish();
+  settings = keyboardProfile(obr, token);
+  assert.equal(actionForEvent(settings.bindings, event("KeyG", "g")).skill, "missile");
+  assert.equal(actionForEvent(settings.bindings, event("KeyG", "G", { shiftKey: true })).upcast, true);
 });

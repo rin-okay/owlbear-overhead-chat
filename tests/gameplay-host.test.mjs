@@ -99,7 +99,8 @@ test("Bite centers its effect one square ahead while checking melee hits from th
   const caster = harness(share.party[1], share);
   const records = [];
   setupSkillHost(caster.obr, undefined, entry => records.push(entry));
-  caster.token.metadata[TOKEN_PROFILE].grants.weapons = ["bite"];
+  caster.token.metadata[TOKEN_PROFILE].grants.weapons = ["bite", "sword"];
+  caster.token.metadata[TOKEN_PROFILE].equipment = { weapon: "sword" };
   caster.token.scale = { x: -1, y: 1 };
   caster.other.position = { x: 0, y: 100 };
   await caster.handlers.get(SKILL_REQUEST)({ connectionId: "b", data: {
@@ -113,5 +114,6 @@ test("Bite centers its effect one square ahead while checking melee hits from th
   assert.equal(effect.effectProperties.source.y, 100);
   assert.equal(hitCue.delay, 464);
   assert.equal(records[0].action, "bite");
+  assert.equal(caster.token.metadata[TOKEN_PROFILE].equipment.weapon, "sword");
   assert.deepEqual(records[0].hits.map(token => token.id), ["protected"]);
 });

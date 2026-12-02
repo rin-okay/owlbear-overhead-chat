@@ -93,7 +93,8 @@ function spellParameters(values, spells) {
   return Object.fromEntries(Object.entries(values).filter(([id]) => spells.includes(id)).map(([id, saved]) => {
     const fields = typeof saved === "number" ? { parameter: saved } : saved;
     requireValid(record(fields) && Object.entries(fields).every(([field, value]) =>
-      ["parameter", "targetLimit", "damage", "hitBonus"].includes(field) && validSpellParameter(id, value, field)), "Invalid spell options: " + id);
+      field === "unassignedByDefault" ? value === true
+        : ["parameter", "targetLimit", "damage", "hitBonus"].includes(field) && validSpellParameter(id, value, field)), "Invalid spell options: " + id);
     return [id, fields];
   }));
 }

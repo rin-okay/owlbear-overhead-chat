@@ -1,11 +1,12 @@
+import { groupedActions, setActionLabel } from "./action-groups.js";
 import { gameplayConnections, skillExecutor } from "./gameplay.js?v=3.6.8";
 import { GAMEPLAY } from "./gameplay-format.js?v=3.6.8";
 import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=3.6.4";
 import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=3.2.15";
 import {
   KEY_ACTIONS, actionForChord, assignBinding, bindingLabel, bindingStorageKey,
-  eventChord, keyboardProfile, keyIdentity, syncConditionActions, writeKeyboard,
-} from "./key-bindings.js?v=3.6.4";
+  eventChord, keyboardProfile, keyIdentity, syncConditionActions, syncWeaponActions, weaponActionId, writeKeyboard,
+} from "./key-bindings.js?v=3.6.14";
 import { isProjectileToken } from "./projectile-collision.js?v=2.9.10";
 import { spellDamageFormula } from "./spell-damage.js?v=3.6.4";
 import { readTokenStats } from "./stats.js?v=3.6.0";
@@ -35,6 +36,7 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
   const arrow = preview.querySelector("span");
   const bindingsList = playerPanel.querySelector("#skill-key-summary");
   const bindingStatus = playerPanel.querySelector("#skill-binding-status");
+  const renderGroups = bindingsList && groupedActions(bindingsList);
   let capture;
   let capturedKey;
   const pending = new Map();
@@ -90,7 +92,7 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
     if (!capture) return;
     const { action, button, key } = capture;
     capture = undefined;
-    const { bindings, layout } = keyboardProfile(obr);
+    const { bindings, layout } = keyboardProfile(obr, avatar);
     button.setAttribute("aria-pressed", "false");
     key.textContent = bindingLabel(bindings[action], layout);
     showBindingStatus(message);
@@ -100,20 +102,21 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
     if (!bindingsList) return;
     const focusedSkill = document.activeElement?.dataset?.skillBinding;
     stopCapture();
-    const { bindings, layout } = keyboardProfile(obr);
-    const actions = [...available.map(id => ({ action: "skill-" + id, label: SKILLS[id].name })),
-      ...conditionGrants(avatar, effectCatalog).map(({ id, definition }) => ({ action: "effect-" + id, label: definition.name }))];
-    const rows = actions.map(({ action, label }) => {
-      const row = document.createElement("li");
+    const { bindings, layout } = keyboardProfile(obr, avatar);
+    const ids = [...available.map(id => "skill-" + id),
+      ...weapons.map(id => weaponActionId("weapon", id)),
+      ...rangedWeapons.map(id => weaponActionId("ranged-weapon", id)),
+      ...conditionGrants(avatar, effectCatalog).map(({ id }) => "effect-" + id)];
+    const actions = ids.map(id => KEY_ACTIONS[id]).filter(Boolean);
+    renderGroups(actions, ({ id: action, label }) => {
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.skillBinding = action;
       button.setAttribute("aria-pressed", "false");
-      const name = document.createElement("span");
-      name.textContent = label;
+      setActionLabel(button, label);
       const key = document.createElement("kbd");
       key.textContent = bindingLabel(bindings[action], layout);
-      button.append(name, key);
+      button.append(key);
       button.addEventListener("blur", () => {
         if (capture?.button === button) stopCapture();
       });
@@ -125,13 +128,12 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
         button.focus({ preventScroll: true });
         button.setAttribute("aria-pressed", "true");
         key.textContent = "press a key";
-        showBindingStatus("Press a key for " + name.textContent + ". Escape cancels.");
+        showBindingStatus("Press a key for " + label + ". Escape cancels.");
       });
-      row.append(button);
-      return row;
+      return button;
     });
-    bindingsList.replaceChildren(...rows);
-    if (focusedSkill) rows[actions.findIndex(({ action }) => action === focusedSkill)]?.firstElementChild.focus({ preventScroll: true });
+    if (focusedSkill) [...bindingsList.querySelectorAll("[data-skill-binding]")]
+      .find(button => button.dataset.skillBinding === focusedSkill)?.focus({ preventScroll: true });
   }
 
   if (bindingsList) {
@@ -169,11 +171,11 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
       }
 
       const { action } = capture;
-      const { bindings, overrides, layout } = keyboardProfile(obr);
+      const { bindings, overrides, layout, unassignedSpells } = keyboardProfile(obr, avatar);
       const replaced = actionForChord(bindings, next);
       capturedKey = physicalKey;
       try {
-        writeKeyboard(obr, { overrides: assignBinding(overrides, action, next) });
+        writeKeyboard(obr, { overrides: assignBinding(overrides, action, next, unassignedSpells) });
       } catch {
         stopCapture("Your browser couldn’t save the binding.");
         return;
@@ -224,7 +226,7 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
     pending.delete(type);
   }
 
-  async function request(type, token, id, revision, location, spellLevel, { chooseCounts, openTarget } = {}) {
+  async function request(type, token, id, revision, location, spellLevel, { chooseCounts, openTarget, weapon: directWeapon } = {}) {
     const [authority, selection] = await Promise.all([
       gameplayConnections(obr), type === "cast" ? obr.player.getSelection().catch(() => undefined) : undefined,
     ]);
@@ -274,8 +276,8 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
         requestId, tokenId: token.id, type, executor: gm.connectionId,
         ...(!authority.gm ? { gameplayRevision: state.revision } : {}),
         ...(type === "cast" ? { skill: id, facing } : {}),
-        ...(melee ? { weapon: selectedWeapon(token.id) } : {}),
-        ...(ranged ? { weapon: selectedRangedWeapon(token.id) } : {}),
+        ...(melee ? { weapon: directWeapon ?? selectedWeapon(token.id) } : {}),
+        ...(ranged ? { weapon: directWeapon ?? selectedRangedWeapon(token.id) } : {}),
         ...(SKILLS[id]?.upcast && spellLevel !== undefined ? { spellLevel } : {}),
         ...(targetIds ? { targetIds } : targetId ? { targetId } : {}),
         ...(projectileCounts ? { projectileCounts } : {}),
@@ -292,8 +294,8 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
     const equipmentChanged = JSON.stringify(tokenProfile(token).equipment) !==
       JSON.stringify(tokenProfile(avatar).equipment);
     if (!changed && !force) {
-      const grantsChanged = JSON.stringify(token?.metadata?.[TOKEN_CONDITIONS]?.grants) !==
-        JSON.stringify(avatar?.metadata?.[TOKEN_CONDITIONS]?.grants);
+      const grantsChanged = JSON.stringify([tokenProfile(token).grants?.spellParameters, token?.metadata?.[TOKEN_CONDITIONS]?.grants]) !==
+        JSON.stringify([tokenProfile(avatar).grants?.spellParameters, avatar?.metadata?.[TOKEN_CONDITIONS]?.grants]);
       avatar = token;
       if (equipmentChanged) render();
       else if (grantsChanged) renderBindings();
@@ -350,6 +352,7 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
       const isKnown = (catalog, id) => Object.hasOwn(catalog, id) || typeof weaponLabels[id] === "string";
       weapons = (data.weapons ?? []).filter((id) => isKnown(WEAPONS, id));
       rangedWeapons = (data.rangedWeapons ?? []).filter((id) => isKnown(RANGED_WEAPONS, id));
+      syncWeaponActions(obr, weapons, rangedWeapons, weaponLabels);
       playerStatus.textContent = (!targetingRequested && data.error) || (enabled ? "" : "The GM hasn’t enabled skill hotkeys.");
       render();
     }
@@ -366,7 +369,7 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
   });
 
   async function cast(id, token, location, spellLevel, options) {
-    if (pending.has("cast")) return;
+    if (pending.has("cast") || options?.weapon && (token.id !== avatar?.id || !hasWeapon(id, options.weapon))) return;
     try {
       await request("cast", token, id, undefined, location, spellLevel, options);
     } catch {
@@ -402,8 +405,12 @@ export function setupSkillPanel(obr, getAvatar, showSpells, showChatNotice, onBi
     finally { effectInFlight = false; }
   }
 
+  function hasWeapon(skill, id) {
+    return (skill === "ranged" ? rangedWeapons : weapons).includes(id);
+  }
+
   return {
-    refresh, cast, toggleCondition, hasSkill: (id) => available.includes(id),
+    refresh, cast, toggleCondition, hasWeapon, hasSkill: (id) => available.includes(id),
     facingFor: (token) => facingFor(token),
   };
 }
