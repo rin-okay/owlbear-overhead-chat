@@ -1,23 +1,52 @@
 import { parseDice, randomFace, scoreDice } from "./dice.js";
-import { isPhysicalDie, MAX_DICE_SHOWN } from "./dice-replay.js?v=3.6.26";
+import { isPhysicalDie, MAX_DICE_SHOWN } from "./dice-replay.js?v=4.0.0";
 
-const workerUrl = new URL("./dice-worker.js", import.meta.url);
+const workerUrl = new URL("./dice-worker.js?v=4.0.0", import.meta.url);
+let worker;
+let requestId = 0;
+const pending = new Map();
+
+function stopWorker(error) {
+  worker?.terminate();
+  worker = undefined;
+  for (const { timeout, reject } of pending.values()) {
+    clearTimeout(timeout);
+    reject(error);
+  }
+  pending.clear();
+}
+
+function getWorker() {
+  if (worker) return worker;
+  const current = new Worker(workerUrl, { type: "module" });
+  worker = current;
+  current.onmessage = ({ data: { id, result, error } }) => {
+    if (current !== worker) return;
+    const request = pending.get(id);
+    if (!request) return;
+    pending.delete(id);
+    clearTimeout(request.timeout);
+    if (error) request.reject(new Error(error));
+    else request.resolve(result);
+  };
+  current.onerror = (event) => {
+    if (current === worker) stopWorker(new Error(event.message));
+  };
+  return current;
+}
+
+if (typeof window !== "undefined") window.addEventListener("pagehide", () => {
+  stopWorker(new Error("The dice panel closed."));
+}, { once: true });
 
 function simulateDice(sides) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(workerUrl, { type: "module" });
-    const finish = (callback, value) => {
-      clearTimeout(timeout);
-      worker.terminate();
-      callback(value);
-    };
-    const timeout = setTimeout(() => finish(reject, new Error("Dice physics timed out.")), 5500);
-    worker.onmessage = ({ data }) => {
-      if (data.error) finish(reject, new Error(data.error));
-      else finish(resolve, data);
-    };
-    worker.onerror = (event) => finish(reject, new Error(event.message));
-    worker.postMessage(sides);
+    const current = getWorker();
+    const id = ++requestId;
+    const timeout = setTimeout(() => stopWorker(new Error("Dice physics timed out.")), 5500);
+    pending.set(id, { timeout, resolve, reject });
+    try { current.postMessage({ id, sides }); }
+    catch (error) { stopWorker(error); }
   });
 }
 
@@ -25,7 +54,7 @@ export async function simulateTray(sizes) {
   try {
     return await simulateDice(sizes);
   } catch {
-    const { simulate } = await import("./dice-physics.js");
+    const { simulate } = await import("./dice-physics.js?v=4.0.0");
     return simulate(sizes);
   }
 }

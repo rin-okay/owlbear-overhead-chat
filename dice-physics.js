@@ -1,11 +1,15 @@
-import { encodeReplay } from "./dice-replay.js";
+import { encodeReplay } from "./dice-replay.js?v=4.0.0";
 
 // Pinned Dicesuki build. See DICESUKI-LICENSE.md.
 import init, { WasmRoom } from "./vendor/dicesuki/dicesuki_wasm.js";
 const TICK_MS = 1000 / 60;
+let initialization;
 
 export async function simulate(sides) {
-  await init();
+  await (initialization ??= init().catch(error => {
+    initialization = undefined;
+    throw error;
+  }));
   const room = new WasmRoom("overhead-chat", 11, 6);
   const handle = (message) => room.handleMessage(JSON.stringify(message)).map(JSON.parse);
   const dice = sides.map((size, index) => ({ id: String(index), diceType: `d${size}` }));

@@ -1,9 +1,10 @@
-import { importToken, tokenSnapshot } from "./assignment-backup.js?v=3.6.28";
-import { canSpeak, PLAYER_CHARACTER_MARKER } from "./rules.js?v=3.6.25";
-import { readSkills, skillConnections, SKILL_CHANGED, writeSkills } from "./skills.js?v=3.6.28";
-import { TOKEN_STATS } from "./stats.js?v=3.6.25";
-import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=3.2.15";
+import { importToken, tokenSnapshot } from "./assignment-backup.js?v=4.0.0";
+import { canSpeak, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.0.0";
+import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.0.0";
+import { TOKEN_STATS } from "./stats.js?v=4.0.0";
+import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.0.0";
 import { ARRIVAL, linkKey } from "./discord-arrivals/model.mjs";
+import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
 
 export const CHARACTER_ID = PLAYER_CHARACTER_MARKER;
 export const CHARACTER_ENTRY = CHARACTER_ID + "/entry";
@@ -48,8 +49,8 @@ function imageSetup(item) {
   };
 }
 
-function capture(obr, item) {
-  return { ...imageSetup(item), token: tokenSnapshot(readSkills(obr, "gm"), item) };
+function capture(obr, item, config = readSkills(obr, "gm")) {
+  return { ...imageSetup(item), token: tokenSnapshot(config, item) };
 }
 
 export function readCharacterLibrary(obr) {
@@ -340,15 +341,19 @@ export async function requestGMCharacterPlacement(obr, id) {
   });
 }
 
-export function setupCharacterPlacement(obr, buildImage, selectAvatar) {
+export function setupCharacterPlacement(obr, buildImage, selectAvatar, activity = observeRoomActivity(obr)) {
   let epoch = 0;
   let connected = false;
   let pending;
   let watched;
-  let readyHost;
   let requestTimer;
   let work = Promise.resolve();
   let syncTimer;
+  let itemSignature;
+  const isHost = () => {
+    const state = activity.read();
+    return state && state.gm?.connectionId === state.self.connectionId;
+  };
   const send = (data, destination = "ALL") => obr.broadcast.sendMessage(CHARACTER_CHANNEL, data, { destination });
   const queue = (task) => { work = work.then(task).catch(console.error); };
   const publish = (view) => send({ kind: "view", ...view }, "LOCAL");
@@ -358,7 +363,6 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar) {
     const { self, gm } = await skillConnections(obr);
     if (version !== epoch || !await obr.scene.isReady() || version !== epoch) return;
     if (pending?.place && pending.host === gm?.connectionId) return;
-    readyHost = gm?.connectionId;
     clearTimeout(requestTimer);
     pending = undefined;
     if (!gm) return publish({ error: notify ? "The GM needs to be connected to place your character." : "" });
@@ -381,19 +385,26 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar) {
   }
 
   async function synchronize(version) {
+    if (!isHost()) return;
     const current = () => version === epoch;
     const { self, gm } = await skillConnections(obr);
     if (!current() || self.connectionId !== gm?.connectionId || !await obr.scene.isReady()) return;
     const [items, room] = await Promise.all([obr.scene.items.getItems(), obr.room.getMetadata()]);
     if (!current()) return;
     await adoptArrivals(obr, items, room, current);
+    const byCharacter = new Map();
+    for (const item of items) {
+      const id = item.metadata?.[CHARACTER_ID]?.id;
+      if (!id || !matches(item, id)) continue;
+      byCharacter.set(id, byCharacter.has(id) ? null : item);
+    }
+    const config = readSkills(obr, "gm");
     for (const entry of readCharacterLibrary(obr).characters) {
       if (!current()) return;
-      const copies = items.filter((item) => matches(item, entry.id));
-      if (copies.length !== 1) continue;
-      const [item] = copies;
+      const item = byCharacter.get(entry.id);
+      if (!item) continue;
       if (item.metadata[CHARACTER_ID].revision !== entry.revision) continue;
-      const art = capture(obr, item);
+      const art = capture(obr, item, config);
       if (equal(art, entry.art)) continue;
       const next = { ...entry, art, revision: crypto.randomUUID(), updatedAt: Date.now() };
       await obr.scene.items.updateItems([item.id], ([latest]) => {
@@ -406,7 +417,7 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar) {
   }
 
   function scheduleSync() {
-    if (syncTimer) return;
+    if (syncTimer || !isHost()) return;
     const version = epoch;
     syncTimer = setTimeout(() => {
       syncTimer = undefined;
@@ -515,13 +526,23 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar) {
     connected = false;
     pending = undefined;
     watched = undefined;
+    itemSignature = undefined;
     if (ready) {
       scheduleSync();
       void probe().catch(console.error);
     } else void publish({}).catch(console.error);
   });
   obr.scene.items.onChange((items) => {
-    scheduleSync();
+    if (isHost()) {
+      const next = JSON.stringify(items.flatMap(item => {
+        const meta = item.metadata ?? {};
+        if (!meta[CHARACTER_ID] && !meta[ARRIVAL]) return [];
+        return [[item.id, item.name, item.createdUserId, item.type, item.layer, item.image, item.grid,
+          Math.abs(item.scale?.x ?? 1), Math.abs(item.scale?.y ?? 1),
+          meta[CHARACTER_ID], meta[ARRIVAL], meta[TOKEN_PROFILE], meta[TOKEN_STATS]]];
+      }));
+      if (next !== itemSignature) { itemSignature = next; scheduleSync(); }
+    }
     if (!watched) return;
     const copies = items.filter((item) => matches(item, watched.id));
     const tokenId = copies.length === 1 ? copies[0].id : undefined;
@@ -532,28 +553,22 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar) {
   });
   obr.scene.onMetadataChange(() => void probe().catch(console.error));
   let hostSignature, lastLinks;
-  obr.room.onMetadataChange(metadata => {
-    const state = metadata?.["chat.overhead.hosting.v1"];
-    const signature = state?.term + "/" + state?.ready;
+  const stop = activity.subscribe(({ metadata, gm, hosting }) => {
+    const signature = JSON.stringify([hosting?.term, hosting?.ready, gm?.connectionId]);
     if (signature !== hostSignature) {
       hostSignature = signature;
+      itemSignature = undefined;
       void probe().catch(console.error);
       scheduleSync();
     }
-    const others = { ...metadata };
-    delete others["chat.overhead.hosting.v1"];
-    const links = JSON.stringify(Object.entries(others).filter(([key]) => key.startsWith(linkKey(""))));
+    if (!isHost()) return;
+    const links = JSON.stringify(Object.entries(metadata).filter(([key]) => key.startsWith(linkKey(""))));
     if (links !== lastLinks) { lastLinks = links; scheduleSync(); }
   });
-  obr.party.onChange(() => void skillConnections(obr).then(({ gm }) => {
-    if (gm?.connectionId !== readyHost) return probe();
-  }).catch(console.error));
   window.addEventListener("storage", (event) => {
+    if (event.key === skillsStorageKey(obr, "gm")) scheduleSync();
     if (event.key !== characterLibraryKey(obr)) return;
-    void skillConnections(obr).then(({ self, gm }) => {
-      if (self.connectionId === gm?.connectionId) return send({ kind: "library" });
-    }).catch(console.error);
+    if (isHost()) void send({ kind: "library" }).catch(console.error);
   });
-  scheduleSync();
-  void probe().catch(console.error);
+  window.addEventListener("pagehide", stop, { once: true });
 }

@@ -1,5 +1,5 @@
-import { connectedHost, readHosting } from "./hosting-state.js?v=3.5.0";
-import { CUSTOM_ID, DAMAGE_TYPES, customSkill, validCombatFormulas, validDice } from "./combat-catalog.js?v=3.6.28";
+import { connectedHost, hostingRecord } from "./hosting-state.js?v=3.5.0";
+import { CUSTOM_ID, DAMAGE_TYPES, customSkill, validCombatFormulas, validDice } from "./combat-catalog.js?v=4.0.0";
 
 export const SKILL_REQUEST = "chat.overhead.skills/request.v1";
 export const SKILL_RESULT = "chat.overhead.skills/result.v1";
@@ -168,6 +168,22 @@ let clientCacheRoom;
 let clientCacheRaw;
 let clientSkillGeneration = 0;
 const clientSkillIds = new Set();
+const CLIENT_SKILL_LIMIT = 250;
+const CLIENT_SKILL_BYTES = 256 * 1024;
+
+function boundedSkillCache(definitions) {
+  const encoder = new TextEncoder();
+  const recent = [];
+  let size = 2;
+  for (const [id, definition] of Object.entries(definitions).reverse()) {
+    if (!CUSTOM_ID.test(id)) continue;
+    const entryBytes = encoder.encode(JSON.stringify([id, definition])).byteLength;
+    if (recent.length >= CLIENT_SKILL_LIMIT || size + entryBytes > CLIENT_SKILL_BYTES) break;
+    size += entryBytes;
+    recent.push([id, definition]);
+  }
+  return Object.fromEntries(recent.reverse());
+}
 
 export function syncClientSkills(obr) {
   const key = skillCacheKey(obr);
@@ -178,11 +194,22 @@ export function syncClientSkills(obr) {
   clientCacheRaw = raw;
   for (const id of clientSkillIds) delete SKILLS[id];
   clientSkillIds.clear();
-  for (const [id, definition] of Object.entries(readSkills(obr, "known-custom-skills"))) {
+  const bounded = boundedSkillCache(readSkills(obr, "known-custom-skills"));
+  for (const [id, definition] of Object.entries(bounded)) {
     const skill = CUSTOM_ID.test(id) && resolveCustomSkill(definition);
     if (!skill) continue;
     SKILLS[id] = skill;
     clientSkillIds.add(id);
+  }
+  if (raw && (raw.length > CLIENT_SKILL_BYTES || Object.keys(bounded).length >= CLIENT_SKILL_LIMIT ||
+      new TextEncoder().encode(raw).byteLength > CLIENT_SKILL_BYTES)) {
+    const next = JSON.stringify(bounded);
+    if (raw !== next) {
+      try {
+        localStorage.setItem(key, next);
+        clientCacheRaw = next;
+      } catch { /* The bounded in-memory cache still works. */ }
+    }
   }
   return ++clientSkillGeneration;
 }
@@ -193,16 +220,24 @@ export function rememberCustomSkills(obr, definitions) {
   const known = readSkills(obr, "known-custom-skills");
   for (const [id, definition] of Object.entries(definitions ?? {})) {
     const skill = CUSTOM_ID.test(id) && resolveCustomSkill(definition);
-    if (!skill || JSON.stringify(known[id]) === JSON.stringify(definition)) continue;
+    if (!skill) continue;
+    const same = JSON.stringify(known[id]) === JSON.stringify(definition);
+    if (!same) changed = true;
+    delete known[id];
     known[id] = definition;
     SKILLS[id] = skill;
     clientSkillIds.add(id);
-    changed = true;
   }
   if (!changed) return;
   clientSkillGeneration++;
+  const bounded = boundedSkillCache(known);
+  for (const id of clientSkillIds) {
+    if (Object.hasOwn(bounded, id) || Object.hasOwn(definitions ?? {}, id)) continue;
+    clientSkillIds.delete(id);
+    delete SKILLS[id];
+  }
   try {
-    writeSkills(obr, "known-custom-skills", known);
+    writeSkills(obr, "known-custom-skills", bounded);
     clientCacheRaw = localStorage.getItem(skillCacheKey(obr));
   } catch { /* The current loadout still works when local storage is unavailable. */ }
 }
@@ -309,13 +344,13 @@ export function skillGrantLabel(kind, variant, label) {
   if (kind === "spell" && SPELLS.includes(variant)) return "spell: " + SKILLS[variant].name;
 }
 
-export async function skillConnections(obr) {
-  const [connectionId, role, party] = await Promise.all([
-    obr.player.getConnectionId(), obr.player.getRole(), obr.party.getPlayers(),
+export async function skillConnections(obr, roomMetadata = obr.room?.getMetadata?.()) {
+  const [connectionId, role, party, metadata] = await Promise.all([
+    obr.player.getConnectionId(), obr.player.getRole(), obr.party.getPlayers(), roomMetadata,
   ]);
   const self = { id: obr.player.id, role, connectionId };
   const players = [self, ...party.filter((player) => player.connectionId !== connectionId)];
-  const hosting = typeof obr.room?.getMetadata === "function" ? await readHosting(obr) : null;
+  const hosting = hostingRecord(metadata);
   return { self, players, gm: connectedHost(hosting, players), hosting };
 }
 

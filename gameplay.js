@@ -1,7 +1,7 @@
-import { catalogSnapshot } from "./assignment-backup.js?v=3.6.28";
-import { validatedCombat, readHostedSounds } from "./hosting-data.js?v=3.6.32";
-import { canSpeak, isPublicToken } from "./rules.js?v=3.6.25";
-import { SKILL_CHANGED, readSkills, skillConnections } from "./skills.js?v=3.6.28";
+import { catalogSnapshot } from "./assignment-backup.js?v=4.0.0";
+import { validatedCombat, readHostedSounds, MOTIF_LIBRARY_KEY, MOTIF_SOUND_PREFIX } from "./hosting-data.js?v=4.0.0";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.0.0";
+import { SKILL_CHANGED, readSkills, skillConnections, skillsStorageKey } from "./skills.js?v=4.0.0";
 import { decodeGameplay, electPlayer, encodeGameplay, GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=3.6.8";
 
 const cache = new Map();
@@ -19,24 +19,29 @@ const packageData = state => {
 };
 
 async function authority(obr) {
+  const room = obr.room?.getMetadata?.() ?? {};
   const [status, metadata, own] = await Promise.all([
-    skillConnections(obr), obr.room?.getMetadata?.(), obr.player.getMetadata?.(),
+    skillConnections(obr, room), room, obr.player.getMetadata?.(),
   ]);
   status.self.metadata = own;
   return { ...status, metadata };
 }
 
 export async function gameplayConnections(obr) {
-  const status = await authority(obr);
+  return gameplayStatus(await authority(obr));
+}
+
+export function gameplayStatus(status) {
   const { gm, hosting, metadata, players } = status;
   const state = metadata?.[GAMEPLAY];
   if (gm || !state?.enabled || hosting && !hosting.ready && hosting.expires > Date.now()) {
     return { ...status, gameHost: gm };
   }
-  const rules = await packageData(state);
-  const gameHost = rules && electPlayer(players.map(player =>
-    player.connectionId === status.self.connectionId ? { ...player, ...status.self } : player));
-  return { ...status, gameHost, rules, state };
+  return Promise.resolve(packageData(state)).then(rules => {
+    const gameHost = rules && electPlayer(players.map(player =>
+      player.connectionId === status.self.connectionId ? { ...player, ...status.self } : player));
+    return { ...status, gameHost, rules, state };
+  });
 }
 
 export function skillExecutor(status, actor, type) {
@@ -85,28 +90,38 @@ export async function publishGameplay(obr, settings, { refreshOnly = false } = {
   await obr.room.setMetadata({ [GAMEPLAY]: value });
 }
 
-export function setupGameplayHosting(obr) {
+export function setupGameplayHosting(obr, activity) {
   let pending = false;
   let queued = false;
   let failed = "";
+  let registered;
+  let stopped = false;
+  let retry;
   async function update() {
+    const status = activity.read();
+    const settings = status?.metadata?.[GAMEPLAY];
+    if (stopped || !settings?.enabled) return;
     if (pending) { queued = true; return; }
     pending = true;
     try {
-      const status = await authority(obr);
-      const settings = status.metadata?.[GAMEPLAY];
-      if (settings?.enabled && status.self.role === "PLAYER" &&
+      if (status.self.role === "PLAYER" && registered !== status.self.connectionId &&
           status.self.metadata?.[GAMEPLAY_MEMBER] !== status.self.connectionId) {
         await obr.player.setMetadata({ [GAMEPLAY_MEMBER]: status.self.connectionId });
+        registered = status.self.connectionId;
       }
-      if (settings?.enabled && status.gm?.connectionId === status.self.connectionId) {
+      if (status.gm?.connectionId === status.self.connectionId) {
         await publishGameplay(obr, settings, { refreshOnly: true });
       }
       failed = "";
+      clearTimeout(retry);
     } catch (error) {
       if (error.message !== failed) {
         failed = error.message;
         console.warn("Overhead Chat gameplay hosting", error);
+      }
+      if (!stopped) {
+        clearTimeout(retry);
+        retry = setTimeout(schedule, 10_000);
       }
     } finally {
       pending = false;
@@ -115,20 +130,30 @@ export function setupGameplayHosting(obr) {
   }
   const schedule = () => void update();
   let signature;
+  const catalogKey = skillsStorageKey(obr, "gm");
+  function storage(event) {
+    if (event.key === null || event.key === catalogKey || event.key === MOTIF_LIBRARY_KEY ||
+        event.key.startsWith(MOTIF_SOUND_PREFIX)) schedule();
+  }
   const unsubscribers = [
-    obr.room.onMetadataChange(metadata => {
+    activity.subscribe(({ metadata, self, gm, hosting }) => {
       const value = metadata[GAMEPLAY];
-      const next = JSON.stringify([value?.enabled, value?.revision, metadata["chat.overhead.hosting.v1"]?.term]);
-      if (next !== signature) { signature = next; schedule(); }
+      const next = JSON.stringify([value?.enabled, self.role, self.connectionId, gm?.connectionId, hosting?.term]);
+      if (next !== signature) {
+        if (!value?.enabled) registered = undefined;
+        signature = next;
+        schedule();
+      }
     }),
     obr.party.onChange(schedule),
     obr.broadcast.onMessage(SKILL_CHANGED, schedule),
     obr.broadcast.onMessage("io.github.rin-okay.motif-v2/library-changed", schedule),
   ];
-  const timer = setInterval(schedule, 10_000);
+  window.addEventListener("storage", storage);
   window.addEventListener("pagehide", () => {
-    clearInterval(timer);
+    stopped = true;
+    clearTimeout(retry);
+    window.removeEventListener("storage", storage);
     unsubscribers.forEach(stop => stop?.());
   }, { once: true });
-  schedule();
 }

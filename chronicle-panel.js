@@ -1,11 +1,11 @@
-import { readForge } from "./forge-import.js";
-import { setupFormulaEditor } from "./formula-editor.js?v=3.6.28";
-import { CONDITION_MARKERS, conditionCatalog } from "./conditions.js?v=3.6.28";
-import { setupEffectAdjustments } from "./condition-panel.js?v=3.6.28";
-import { suggestedEffectDraft } from "./chronicle-effects.js?v=3.6.28";
-import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=3.6.28";
-import { isWeapon } from "./combat-catalog.js?v=3.6.28";
-import { ABILITIES, TOKEN_STATS } from "./stats.js?v=3.6.25";
+import { readForge } from "./forge-import.js?v=4.0.0";
+import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
+import { CONDITION_MARKERS, conditionCatalog } from "./conditions.js?v=4.0.0";
+import { setupEffectAdjustments } from "./condition-panel.js?v=4.0.0";
+import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.0.0";
+import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.0.0";
+import { isWeapon } from "./combat-catalog.js?v=4.0.0";
+import { ABILITIES, TOKEN_STATS } from "./stats.js?v=4.0.0";
 
 const byId = (id) => document.getElementById(id);
 function element(tag, text) {

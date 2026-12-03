@@ -1,45 +1,42 @@
-import { applyAvatarStep } from "./avatar-mirroring.js?v=3.6.28";
-import { beginRoll, publishRollResult } from "./roll-presentation.js?v=3.6.26";
-import { quickbarAttack } from "./quickbar-actions.js";
-import { savingThrowNotation } from "./saving-throws.js?v=3.6.28";
-import { resolveRoll } from "./roll-resolution.js?v=3.6.26";
-import { openSavingThrow } from "./saving-throw-window.js?v=3.6.29";
-import { setupConditionControls } from "./condition-panel.js?v=3.6.28";
-import { callHost } from "./hosting-rpc.js?v=3.6.28";
-import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.6.28";
-import { preferenceKeys } from "./player-profiles.js?v=3.6.32";
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.6.32";
+import { applyAvatarStep } from "./avatar-mirroring.js?v=4.0.0";
+import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.0.0";
+import { quickbarAttack } from "./quickbar-actions.js?v=4.0.0";
+import { savingThrowNotation } from "./saving-throws.js?v=4.0.0";
+import { resolveRoll } from "./roll-resolution.js?v=4.0.0";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.0.0";
+import { callHost } from "./hosting-rpc.js?v=4.0.0";
+import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.0.0";
+import { preferenceKeys } from "./player-profiles.js?v=4.0.0";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=4.0.0";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
   ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, SPEECH,
   canSpeak, isPublicToken, normalizeHabboScale, parseSpeech,
-} from "./rules.js?v=3.6.32";
+} from "./rules.js?v=4.0.0";
 
 import {
   openSessionChannel, savedAvatar, saveAvatar, savedAvatarSlots, savedAvatarMode, savedQuickbarSlots,
   savedAppearance, saveAppearance,
-} from "./session.js?v=3.6.29";
+} from "./session.js?v=4.0.0";
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
-import { setupDiscordPanel } from "./discord-panel.js?v=3.3.3";
-import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.32";
-import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, writeSkills } from "./skills.js?v=3.6.28";
-import { ABILITIES, readTokenStats } from "./stats.js?v=3.6.25";
-import { setupAvatarPanel } from "./avatar-panel.js?v=3.6.29";
-import { setupSkillPanel } from "./skill-panel.js?v=3.6.32";
-import { setupStatsEditor } from "./stats-panel.js?v=3.6.28";
-import { EMOTE } from "./emotes.js?v=2.7.21";
-import { setupTargeting } from "./targeting.js?v=3.6.32";
+import { setupDiscordPanel } from "./discord-panel.js?v=4.0.0";
+import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.0.0";
+import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.0.0";
+import { ABILITIES, readTokenStats } from "./stats.js?v=4.0.0";
+import { setupSkillPanel } from "./skill-panel.js?v=4.0.0";
+import { EMOTE } from "./emotes.js?v=4.0.0";
+import { setupTargeting } from "./targeting.js?v=4.0.0";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
-import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=3.6.29";
+import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.0.0";
 
 import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=3.6.26";
 import { rollSpans, validateRollSpans } from "./dice.js";
 import { hotbarHorizontalPosition, hotbarOrientation, hotbarShowsLabels, hotbarVerticalPosition, hotbarVerticalRange, sendHotbarCommand,
-  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.6.32";
-import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.6.28";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.32";
+  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=4.0.0";
+import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=4.0.0";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.0";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -121,14 +118,14 @@ function appendLine(entry, target) {
   if (entry.localNotice || entry.grantNotice) {
     line.className = "roll-status";
     line.textContent = entry.text;
-    target.append(line);
+    target?.append(line);
     return line;
   }
   const save = entry.saveAbility ? entry.saveAbility.toUpperCase() + " save" : "";
   if (entry.rolling || entry.rollError) {
     line.className = "roll-status";
     line.textContent = entry.rolling ? `${entry.name} is rolling${save ? " a " + save : ""}…` : `${entry.name} couldn’t roll: ${entry.rollError}`;
-    target.append(line);
+    target?.append(line);
     return line;
   }
 
@@ -175,7 +172,7 @@ function appendLine(entry, target) {
   } else {
     line.append(heading, message);
   }
-  target.append(line);
+  target?.append(line);
   return line;
 }
 
@@ -185,37 +182,79 @@ function scrollToLatest() {
 
 function insertActivity(list, row) {
   const time = Number(row.dataset.activityAt);
-  const next = Array.from(list.children).find((item) => Number(item.dataset.activityAt) > time);
-  list.insertBefore(row, next ?? null);
+  if (!list.lastElementChild || Number(list.lastElementChild.dataset.activityAt) <= time) {
+    list.append(row);
+    return;
+  }
+  let low = 0;
+  let high = list.children.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (Number(list.children[middle].dataset.activityAt) <= time) low = middle + 1;
+    else high = middle;
+  }
+  list.insertBefore(row, list.children[low] ?? null);
+}
+
+function mergeActivity(list, fragment) {
+  const incoming = Array.from(fragment.children).sort((a, b) => Number(a.dataset.activityAt) - Number(b.dataset.activityAt));
+  let next = list.firstElementChild;
+  for (const row of incoming) {
+    const time = Number(row.dataset.activityAt);
+    while (next && Number(next.dataset.activityAt) <= time) next = next.nextElementSibling;
+    list.insertBefore(row, next);
+  }
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=3.6.34");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.0.0");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
 
 function connectTranscript() {
   openSessionChannel().then((channel) => {
+    const noticeRoom = () => combatRoomSelected() ? GENERAL_CHAT_ROOM : chatRoom.value;
+    sendChatNotice = (text) => {
+      channel.postMessage({ type: "local-notice", roomId: noticeRoom(), text });
+      return true;
+    };
+    window.addEventListener("pagehide", () => {
+      sendChatNotice = undefined;
+      channel.close();
+    }, { once: true });
+    if (combatWindow) return;
     const older = document.querySelector("#older-messages");
     const rows = new Map();
     let combatCount = 0;
     let combatPanel;
     let refreshCombat;
     let request;
+    let oldestDisplayed;
+    let wasCombined = false;
     const showCombat = () => combinedCombatEnabled &&
       (combatRoomSelected() || (chatRoom.value === GENERAL_CHAT_ROOM && !hideCombat.checked));
     const updateEmpty = () => { empty.hidden = rows.size + combatCount > 0; };
     const clearChatRows = () => {
       for (const row of rows.values()) row.remove();
       rows.clear();
+      oldestDisplayed = undefined;
     };
     const sendRequest = () => channel.postMessage({ type: "request", ...request });
 
     function updateCombat() {
       hideCombat.closest("label").hidden = !combinedCombatEnabled || chatRoom.value !== GENERAL_CHAT_ROOM;
+      const showing = showCombat();
+      if (showing && !wasCombined) {
+        const ordered = Array.from(entries.children).sort((a, b) => Number(a.dataset.activityAt) - Number(b.dataset.activityAt));
+        for (let index = 0; index < ordered.length; index++) {
+          const before = entries.children[index];
+          if (before !== ordered[index]) entries.insertBefore(ordered[index], before);
+        }
+      }
+      wasCombined = showing;
       if (refreshCombat) refreshCombat();
-      if (combatPanel || !showCombat()) return;
+      if (combatPanel || !showing) return;
       combatPanel = openCombatPanel({
         transcript, entries, visible: showCombat,
         insert: (row) => insertActivity(entries, row),
@@ -275,7 +314,7 @@ function connectTranscript() {
           if (!rows.has(entry.id)) rows.set(entry.id, appendLine(entry, fragment));
         }
         if (showCombat()) {
-          for (const row of Array.from(fragment.children)) insertActivity(entries, row);
+          mergeActivity(entries, fragment);
         } else if (initial) entries.append(fragment);
         else entries.prepend(fragment);
         updateEmpty();
@@ -295,34 +334,28 @@ function connectTranscript() {
             rows.set(entry.id, appendLine(entry, fragment));
             previous.replaceWith(fragment);
           } else if (data.type === "line") {
-            const row = appendLine(entry, entries);
+            const row = appendLine(entry);
             rows.set(entry.id, row);
             if (showCombat()) insertActivity(entries, row);
+            else entries.append(row);
           }
         }
-        for (const [id, row] of rows) {
-          const sequence = Number(row.dataset.sequence);
-          if (sequence === oldestSequence) older.hidden = true;
-          if (sequence >= oldestSequence) continue;
-          rows.delete(id);
-          row.remove();
+        if (oldestDisplayed !== oldestSequence) {
+          oldestDisplayed = oldestSequence;
+          for (const [id, row] of rows) {
+            const sequence = Number(row.dataset.sequence);
+            if (sequence === oldestSequence) older.hidden = true;
+            if (sequence >= oldestSequence) continue;
+            rows.delete(id);
+            row.remove();
+          }
         }
         updateEmpty();
         if (inSelectedRoom && (nearBottom || (entry.own && data.type === "line"))) scrollToLatest();
       }
     };
-    sendChatNotice = (text) => {
-      channel.postMessage({ type: "local-notice", roomId: combatRoomSelected() ? GENERAL_CHAT_ROOM : chatRoom.value, text });
-      return true;
-    };
-    window.addEventListener("pagehide", () => {
-      sendChatNotice = undefined;
-      channel.close();
-    }, { once: true });
-    if (!combatWindow) {
-      hideCombat.addEventListener("change", updateCombat);
-      updateCombat();
-    }
+    hideCombat.addEventListener("change", updateCombat);
+    updateCombat();
     requestHistory();
   }).catch((error) => console.error("Overhead Chat transcript unavailable", error));
 }
@@ -1352,6 +1385,81 @@ function setupHabboScale() {
   });
 }
 
+function setupPanelKeys(cameraFollow, openFromShortcut) {
+  async function showKeyboard() {
+    const mode = tokenControl;
+    keyboardMoveMode = mode;
+    try {
+      await openKeyboard(OBR, () => {
+        keyboardMoveMode = undefined;
+        // Let Owlbear finish removing the modal's focus trap first.
+        requestAnimationFrame(() => {
+          if (!mode || tokenControl !== mode) return;
+          const focusTarget = combatWindow || (moveButton.closest("[hidden]") ? chatMain : moveButton);
+          chatMain.tabIndex = -1;
+          window.focus();
+          focusTarget.focus({ preventScroll: true });
+        });
+      });
+    } catch (error) {
+      keyboardMoveMode = undefined;
+      throw error;
+    }
+  }
+  for (const id of ["open-keyboard", "edit-skill-keys"]) {
+    document.getElementById(id)?.addEventListener("click", () => void showKeyboard().catch(console.error));
+  }
+  const roomKeys = {
+    "hotbar-toggle": () => sendHotbarCommand(OBR, "toggle"),
+    "hotbar-mode": () => sendHotbarCommand(OBR, "mode"),
+    keyboard: showKeyboard,
+    "saving-throw": () => openSavingThrow(OBR),
+    "move-mode": () => combatWindow
+      ? (tokenControl ? focusChatFromCombat() : resumeCombatControls({ combatKey: true }))
+      : openFromShortcut("toggle-move"),
+    "combat-log": () => { if (!combatWindow) combatOpenButton.click(); },
+  };
+  const centerChatAvatar = () => centerAvatar(OBR);
+  for (const [id, handler] of [
+    ["center-chat-avatar", centerChatAvatar],
+    ["toggle-hotbar", roomKeys["hotbar-toggle"]],
+    ["switch-hotbar-mode", roomKeys["hotbar-mode"]],
+  ]) {
+    document.getElementById(id)?.addEventListener("click", () => void handler().catch(console.error));
+  }
+  window.addEventListener("storage", updateMoveModeLabel);
+  document.addEventListener("keydown", (event) => {
+    if (!event.defaultPrevented && !event.isComposing && event.keyCode !== 229 &&
+        event.code === "Tab" && !event.ctrlKey && !event.altKey && !event.metaKey &&
+        tokenControl && !tokenControl.switching && targeting?.editing() &&
+        !event.target.closest?.("dialog, [popover]:popover-open") &&
+        (event.target === input || !editableTarget(event.target))) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) targeting.cycle(event.shiftKey ? -1 : 1);
+      return;
+    }
+    if (handleAssignmentShortcut(event, playerRole, () => openPanelDialog(() => openSelectedAssignment(OBR)))) return;
+    if (handleRoomKey(OBR, event, roomKeys)) return;
+    if (combatWindow && event.key !== "F2" && event.target.closest?.("dialog")) return;
+    if (!["F1", "F2", "F3", "F4"].includes(event.key) || event.ctrlKey || event.altKey ||
+        event.metaKey || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat) return;
+    if (event.key === "F4") void cameraFollow.toggle().catch(console.error);
+    else if (event.key === "F3") void centerChatAvatar().catch(console.error);
+    else if (!combatWindow) openFromShortcut(event.key === "F1" ? "chat" : "move");
+    else if (event.key === "F1") void focusChatFromCombat().catch(console.error);
+    else {
+      combatWindow.querySelector("dialog[open]")?.close("cancel");
+      combatWindow.querySelector(".save-menu:popover-open")?.hidePopover();
+      combatWindow.focus({ preventScroll: true });
+      resumeCombatControls({ combatKey: true });
+    }
+  }, true);
+}
+
 function setupSettings() {
   const chatTab = document.querySelector("#chat-tab");
   const settingsTab = document.querySelector("#settings-tab");
@@ -1414,6 +1522,13 @@ function setupSettings() {
       updateMoveModeLabel();
     });
   }
+  if (combatWindow) {
+    refreshAvatarPanel = () => {};
+    showSkillsForRole = () => {};
+    skillPanel = setupSkillPanel(OBR, () => avatar, () => {}, (text) => sendChatNotice?.(text), updateMoveModeLabel);
+    setupPanelKeys(cameraFollow);
+    return () => {};
+  }
   const orientation = document.querySelector("#hotbar-orientation");
   const labels = document.querySelector("#hotbar-labels");
   const horizontal = document.querySelector("#hotbar-horizontal-position");
@@ -1473,18 +1588,47 @@ function setupSettings() {
   const tutorialPanel = document.querySelector("#tutorial-panel");
   const tutorialButton = document.querySelector("#open-tutorial");
   const doneButton = document.querySelector("#tutorial-done");
-  const { refresh: updateAvatarPanel, showActions, setQuickbarToken } = setupAvatarPanel(avatarPanel, openPanelDialog);
-  updateQuickbarToken = setQuickbarToken;
-  refreshAvatarPanel = (items) => updateAvatarPanel(items, playerRole);
-  skillPanel = setupSkillPanel(OBR, () => avatar, showActions, (text) => sendChatNotice?.(text), updateMoveModeLabel);
+  let avatarView;
+  let showAvatarActions;
+  let latestActions;
+  refreshAvatarPanel = () => {};
+  function loadAvatarView() {
+    avatarView ??= import("./avatar-panel.js?v=4.0.0").then(({ setupAvatarPanel }) => {
+      const { refresh: updateAvatarPanel, showActions, setQuickbarToken } = setupAvatarPanel(avatarPanel, openPanelDialog);
+      updateQuickbarToken = setQuickbarToken;
+      refreshAvatarPanel = items => updateAvatarPanel(items, playerRole);
+      showAvatarActions = showActions;
+      updateQuickbarToken(avatar);
+      if (latestActions) showAvatarActions(latestActions);
+    }).catch(error => {
+      avatarView = undefined;
+      throw error;
+    });
+    return avatarView;
+  }
+  skillPanel = setupSkillPanel(OBR, () => avatar, actions => {
+    latestActions = actions;
+    showAvatarActions?.(actions);
+  }, (text) => sendChatNotice?.(text), updateMoveModeLabel);
   const loadoutTab = document.querySelector("#skill-loadout-tab");
   const statsTab = document.querySelector("#skill-stats-tab");
   const grantsTab = document.querySelector("#skill-grants-tab");
   const loadout = document.querySelector("#player-skills");
   const stats = document.querySelector("#player-stats");
-  const playerStats = setupStatsEditor(OBR, stats.querySelector("form"), { rollSave: rollStatSave });
-  const showConditions = setupConditionControls(OBR, stats.querySelector("[data-condition-controls]"));
-  showPlayerStats = (token) => { playerStats(token); showConditions(token); };
+  let statsView;
+  function loadStatsView() {
+    statsView ??= Promise.all([import("./stats-panel.js?v=4.0.0"), import("./condition-panel.js?v=4.0.0")])
+      .then(([{ setupStatsEditor }, { setupConditionControls }]) => {
+        const playerStats = setupStatsEditor(OBR, stats.querySelector("form"), { rollSave: rollStatSave });
+        const showConditions = setupConditionControls(OBR, stats.querySelector("[data-condition-controls]"));
+        showPlayerStats = token => { playerStats(token); showConditions(token); };
+        showPlayerStats(avatar);
+      }).catch(error => {
+        statsView = undefined;
+        throw error;
+      });
+    return statsView;
+  }
   const skillViews = [
     { tab: loadoutTab, panel: loadout },
     { tab: statsTab, panel: stats },
@@ -1498,6 +1642,7 @@ function setupSettings() {
     });
     if (skillsPanel.hidden) return;
     if (skillView === 0) skillPanel.refresh(avatar, true);
+    else void loadStatsView().catch(console.error);
   }
   showSkillsForRole = (role) => {
     grantsTab.hidden = role !== "GM";
@@ -1606,8 +1751,10 @@ function setupSettings() {
   settingsTab.addEventListener("click", () => select(1));
   avatarTab.addEventListener("click", () => {
     select(3);
-    void refreshAvatarPanel();
-    skillPanel.refresh(avatar, true);
+    void loadAvatarView().then(() => {
+      void refreshAvatarPanel();
+      skillPanel.refresh(avatar, true);
+    }).catch(console.error);
   });
   skillsTab.addEventListener("click", () => select(4));
   function openFromShortcut(mode) {
@@ -1621,78 +1768,7 @@ function setupSettings() {
     pendingChatShortcut = mode;
     void refresh();
   }
-  async function showKeyboard() {
-    const mode = tokenControl;
-    keyboardMoveMode = mode;
-    try {
-      await openKeyboard(OBR, () => {
-        keyboardMoveMode = undefined;
-        // Let Owlbear finish removing the modal's focus trap first.
-        requestAnimationFrame(() => {
-          if (!mode || tokenControl !== mode) return;
-          const focusTarget = combatWindow || (moveButton.closest("[hidden]") ? chatMain : moveButton);
-          chatMain.tabIndex = -1;
-          window.focus();
-          focusTarget.focus({ preventScroll: true });
-        });
-      });
-    } catch (error) {
-      keyboardMoveMode = undefined;
-      throw error;
-    }
-  }
-  for (const id of ["open-keyboard", "edit-skill-keys"]) {
-    document.getElementById(id)?.addEventListener("click", () => void showKeyboard().catch(console.error));
-  }
-  const roomKeys = {
-    "hotbar-toggle": () => sendHotbarCommand(OBR, "toggle"),
-    "hotbar-mode": () => sendHotbarCommand(OBR, "mode"),
-    keyboard: showKeyboard,
-    "saving-throw": () => openSavingThrow(OBR),
-    "move-mode": () => combatWindow
-      ? (tokenControl ? focusChatFromCombat() : resumeCombatControls({ combatKey: true }))
-      : openFromShortcut("toggle-move"),
-    "combat-log": () => { if (!combatWindow) combatOpenButton.click(); },
-  };
-  const centerChatAvatar = () => centerAvatar(OBR);
-  for (const [id, handler] of [
-    ["center-chat-avatar", centerChatAvatar],
-    ["toggle-hotbar", roomKeys["hotbar-toggle"]],
-    ["switch-hotbar-mode", roomKeys["hotbar-mode"]],
-  ]) {
-    document.getElementById(id).addEventListener("click", () => void handler().catch(console.error));
-  }
-  window.addEventListener("storage", updateMoveModeLabel);
-  document.addEventListener("keydown", (event) => {
-    if (!event.defaultPrevented && !event.isComposing && event.keyCode !== 229 &&
-        event.code === "Tab" && !event.ctrlKey && !event.altKey && !event.metaKey &&
-        tokenControl && !tokenControl.switching && targeting?.editing() &&
-        !event.target.closest?.("dialog, [popover]:popover-open") &&
-        (event.target === input || !editableTarget(event.target))) {
-      event.preventDefault();
-      event.stopPropagation();
-      if (!event.repeat) targeting.cycle(event.shiftKey ? -1 : 1);
-      return;
-    }
-    if (handleAssignmentShortcut(event, playerRole, () => openPanelDialog(() => openSelectedAssignment(OBR)))) return;
-    if (handleRoomKey(OBR, event, roomKeys)) return;
-    if (combatWindow && event.key !== "F2" && event.target.closest?.("dialog")) return;
-    if (!["F1", "F2", "F3", "F4"].includes(event.key) || event.ctrlKey || event.altKey ||
-        event.metaKey || event.shiftKey || event.isComposing) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (event.repeat) return;
-    if (event.key === "F4") void cameraFollow.toggle().catch(console.error);
-    else if (event.key === "F3") void centerChatAvatar().catch(console.error);
-    else if (!combatWindow) openFromShortcut(event.key === "F1" ? "chat" : "move");
-    else if (event.key === "F1") void focusChatFromCombat().catch(console.error);
-    else {
-      combatWindow.querySelector("dialog[open]")?.close("cancel");
-      combatWindow.querySelector(".save-menu:popover-open")?.hidePopover();
-      combatWindow.focus({ preventScroll: true });
-      resumeCombatControls({ combatKey: true });
-    }
-  }, true);
+  setupPanelKeys(cameraFollow, openFromShortcut);
   if (!welcome && !combatWindow) listenForChatShortcut(OBR, openFromShortcut);
   setupDiscordPanel(() => select(0), () => select(2));
   fields.addEventListener("submit", (event) => event.preventDefault());
@@ -1717,26 +1793,29 @@ OBR.onReady(() => {
   }
   targeting = setupTargeting(OBR, updateMoveModeLabel);
   const updateFontRole = setupSettings();
-  let combatLogToggle = Promise.resolve();
-  combatOpenButton?.addEventListener("click", () => {
-    combatLogToggle = combatLogToggle.then(() =>
-      toggleCombatLog(OBR, () => openPanelDialog(() => openCombatLog(OBR))),
-    ).catch((error) => {
-      console.error("Overhead Chat could not toggle the combat log", error);
-      void OBR.notification.show("Couldn’t toggle the combat log.").catch(console.error);
+  if (combatWindow) {
+    void openCombatPanel().catch(console.error);
+  } else {
+    let combatLogToggle = Promise.resolve();
+    combatOpenButton?.addEventListener("click", () => {
+      combatLogToggle = combatLogToggle.then(() =>
+        toggleCombatLog(OBR, () => openPanelDialog(() => openCombatLog(OBR))),
+      ).catch((error) => {
+        console.error("Overhead Chat could not toggle the combat log", error);
+        void OBR.notification.show("Couldn’t toggle the combat log.").catch(console.error);
+      });
     });
-  });
-  setupRoomToggle("gm-fog-settings", ABOVE_FOG);
-  setupRoomToggle("gm-rumble-settings", RUMBLE_DICE);
-  setupRoomToggle("gm-combat-damage-settings", ROLL_DAMAGE_FROM_COMBAT_LOG);
-  setupRoomToggle("gm-combine-combat-settings", COMBINE_COMBAT_CHAT, combatWindow ? undefined : configureCombinedCombat);
-  setupRoomToggle("gm-monster-roll-settings", HIDE_MONSTER_ROLLS);
-  setupRoomToggle("gm-habbo-settings", HABBO_MODE);
-  setupHabboScale();
-  setupGMCombatSettings();
-  setupCharacterButton();
+    setupRoomToggle("gm-fog-settings", ABOVE_FOG);
+    setupRoomToggle("gm-rumble-settings", RUMBLE_DICE);
+    setupRoomToggle("gm-combat-damage-settings", ROLL_DAMAGE_FROM_COMBAT_LOG);
+    setupRoomToggle("gm-combine-combat-settings", COMBINE_COMBAT_CHAT, configureCombinedCombat);
+    setupRoomToggle("gm-monster-roll-settings", HIDE_MONSTER_ROLLS);
+    setupRoomToggle("gm-habbo-settings", HABBO_MODE);
+    setupHabboScale();
+    setupGMCombatSettings();
+    setupCharacterButton();
+  }
   connectTranscript();
-  if (combatWindow) void openCombatPanel().catch(console.error);
   let mapSelection;
   let selectionRevision = 0;
   void OBR.player.getSelection().then((selection) => {

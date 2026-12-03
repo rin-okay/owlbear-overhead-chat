@@ -31,7 +31,9 @@ function room(t) {
   const clients = [], frames = [], items = [];
   function emit(type, data) {
     for (const client of clients.filter(client => client.online)) client.run(() => {
-      for (const listener of client.events[type] ?? []) listener(structuredClone(data));
+      const value = type === "party" ? clients.filter(c => c.online && c !== client)
+        .map(({ id, role, connectionId }) => ({ id, role, connectionId })) : data;
+      for (const listener of client.events[type] ?? []) listener(structuredClone(value));
     });
   }
   function client(id, role = "GM") {
@@ -46,9 +48,11 @@ function room(t) {
     function on(type, fn) { (entry.events[type] ??= new Set()).add(fn); return () => entry.events[type].delete(fn); }
     const party = () => clients.filter(c => c.online && c.id !== id).map(({ id, role, connectionId }) => ({ id, role, connectionId }));
     const obr = entry.obr = {
-      player: { id, getRole: async () => entry.role, getConnectionId: async () => connectionId, onChange: fn => on("player", fn),
+      player: { id, getRole: async () => entry.role, getConnectionId: async () => connectionId, getMetadata: async () => ({}),
+        onChange: fn => on("player", fn),
         async setMetadata() {} },
-      room: { id: "room", getPermissions: async () => ["CHARACTER_UPDATE"], getMetadata: async () => structuredClone(metadata), async setMetadata(patch) {
+      room: { id: "room", getPermissions: async () => ["CHARACTER_UPDATE"], getMetadata: async () => structuredClone(metadata),
+        onMetadataChange: fn => on("metadata", fn), async setMetadata(patch) {
         metadata = { ...metadata, ...structuredClone(patch) }; emit("metadata", metadata);
       } },
       party: { getPlayers: async () => party(), onChange: fn => on("party", fn) },
@@ -81,7 +85,7 @@ function room(t) {
     return entry;
   }
   return { client, read: () => metadata[HOSTING], scene, items, frames, expire() { metadata[HOSTING].expires = Date.now() - 1; },
-    async until(fn) { for (let i = 0; i < 30; i++) { if (fn()) return; await wait(25); } throw Error("State did not settle."); } };
+    async until(fn) { for (let i = 0; i < 30; i++) { if (await fn()) return; await wait(25); } throw Error("State did not settle."); } };
 }
 
 test("a co-GM can change combat through the host but cannot invoke destructive operations", async t => {
@@ -106,7 +110,7 @@ test("the synced successor claims while primary is offline and the primary can r
   await primary.run(() => writeSkills(primary.obr, "gm", { enabled: true, friendlyFire: "aoe" }));
   const snapshot = await co.run(() => syncHostingData(co.obr));
   assert.equal(snapshot.from, "a");
-  assert.equal(co.run(() => savedHostSync(co.obr)).data.catalog.enabled, true);
+  assert.equal((await co.run(() => savedHostSync(co.obr))).data.catalog.enabled, true);
   await assert.rejects(co.run(() => claimHosting(co.obr, { currentData: true })), /GM is hosting/);
   primary.offline();
   await assert.rejects(co.run(() => claimHosting(co.obr)), /grace period/);
@@ -185,7 +189,7 @@ test("reclaim with the primary copy preserves the acting host’s copy for recov
   const reviewed = await primary.run(() => syncHostingData(primary.obr));
   await primary.run(() => reclaimHosting(primary.obr, false, reviewed));
   assert.equal(primary.run(() => hostData(primary.obr)).catalog.enabled, true);
-  assert.equal(primary.run(() => hostingRecovery(primary.obr)).catalog.enabled, false);
+  assert.equal((await primary.run(() => hostingRecovery(primary.obr))).catalog.enabled, false);
   await assert.rejects(co.run(() => restoreHandoffCopy(co.obr)), /Only the active host/);
   await primary.run(() => restoreHandoffCopy(primary.obr));
   assert.equal(primary.run(() => hostData(primary.obr)).catalog.enabled, false);
@@ -202,8 +206,8 @@ test("a co-GM can claim with the automatic combat copy and the returning primary
   await h.until(() => h.read()?.ready);
   primary.run(() => writeSkills(primary.obr, "gm", { enabled: true, catalog: { [missingSkill]: combatDefinition("Trip") } }));
   co.start();
-  await h.until(() => co.run(() => Boolean(savedCombatSync(co.obr))));
-  assert.equal(co.run(() => savedHostSync(co.obr)), null);
+  await h.until(async () => Boolean(await co.run(() => savedCombatSync(co.obr))));
+  assert.equal(await co.run(() => savedHostSync(co.obr)), null);
   primary.offline();
   h.expire();
   await co.run(() => claimHosting(co.obr, { combatData: true }));

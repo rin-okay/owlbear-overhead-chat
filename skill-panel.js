@@ -1,20 +1,20 @@
-import { quickbarActions } from "./quickbar-actions.js";
+import { quickbarActions } from "./quickbar-actions.js?v=4.0.0";
 import { groupedActions, setActionLabel } from "./action-groups.js";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=3.6.32";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.0.0";
 import { GAMEPLAY } from "./gameplay-format.js?v=3.6.8";
-import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=3.6.28";
-import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=3.2.15";
+import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.0.0";
+import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.0.0";
 import {
   KEY_ACTIONS, actionForChord, assignBinding, bindingLabel, bindingStorageKey,
   eventChord, keyboardProfile, keyIdentity, syncConditionActions, syncWeaponActions, weaponActionId, writeKeyboard,
-} from "./key-bindings.js?v=3.6.28";
-import { isProjectileToken } from "./projectile-collision.js?v=2.9.10";
-import { eldritchBeamCount } from "./spell-damage.js?v=3.6.28";
-import { readTokenStats } from "./stats.js?v=3.6.25";
+} from "./key-bindings.js?v=4.0.0";
+import { isProjectileToken } from "./projectile-collision.js?v=4.0.0";
+import { eldritchBeamCount } from "./spell-damage.js?v=4.0.0";
+import { readTokenStats } from "./stats.js?v=4.0.0";
 import {
   DEFAULT_WEAPON, FACINGS, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, WEAPONS,
   aimsAtLocation, rememberCustomSkills, skillConnections, syncClientSkills,
-} from "./skills.js?v=3.6.28";
+} from "./skills.js?v=4.0.0";
 
 function characterLabel(token) {
   return token.name || "unnamed character";

@@ -77,6 +77,8 @@ Enable **GM → Combat → Show combat log in general chat** to show combat entr
 
 Use the arrow in a combat entry to collapse its details. The action and each target’s damage summary stay visible. Expand the entry to see the rolls and controls again.
 
+Overhead Chat 4 reduces background checks while the room is idle and saves registered character changes without reacting to movement alone. Open **GM Assign → Host** to see how much browser storage the campaign, hosting copies, and cached skills use. New large hosting copies are compressed and existing copies can still be restored.
+
 Right-click **Roll to hit** to choose advantage or disadvantage. This replaces the advantage state from buffs and debuffs for that roll while preserving all flat and dice modifiers. Click normally to use the usual advantage and disadvantage rules.
 
 Enable **GM → Combat → Hide monster rolls** to show animated, unnumbered dice and final results for new rolls by tokens without player-character registration. The animation uses the sizes and count actually rolled. The tray animates up to eight standard dice and lists the remaining dice by type. The GM resolving the roll keeps the formula, dice values, and modifiers on their client. Registered player characters keep their usual roll display. Hidden rolls use Overhead Chat’s dice tray, including in rooms that use Rumble! for public rolls.

@@ -1,9 +1,9 @@
-import { simulate } from "./dice-physics.js";
+import { simulate } from "./dice-physics.js?v=4.0.0";
 
-self.onmessage = async ({ data }) => {
+self.onmessage = async ({ data: { id, sides } }) => {
   try {
-    self.postMessage(await simulate(data));
+    self.postMessage({ id, result: await simulate(sides) });
   } catch (error) {
-    self.postMessage({ error: error.message });
+    self.postMessage({ id, error: error.message });
   }
 };

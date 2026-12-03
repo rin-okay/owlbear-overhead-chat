@@ -1,9 +1,10 @@
-import { catalogSnapshot } from "./assignment-backup.js?v=3.6.28";
+import { catalogSnapshot } from "./assignment-backup.js?v=4.0.0";
 import { claimAvailable, connectedHost, HOSTING, LEASE_MS, readHosting } from "./hosting-state.js?v=3.5.0";
-import { hostData, hostingRecovery, installHostData, mergeMissingCombat, prepareHostData, savedCombatOffer, savedCombatSync,
-  savedHostSync, saveCombatOffer, saveCombatSync, saveHostingRecovery, saveHostSync, validatedCombat } from "./hosting-data.js?v=3.6.32";
-import { callHost, receiveHostRequests } from "./hosting-rpc.js?v=3.6.28";
-import { readSkills, skillConnections, SKILL_CHANGED, writeSkills } from "./skills.js?v=3.6.28";
+import { hostData, hostingRecovery, installHostData, mergeMissingCombat, packHostCopy, prepareHostData, savedCombatOffer, savedCombatSync,
+  savedHostSync, saveCombatOffer, saveCombatSync, saveHostingRecovery, saveHostSync, validatedCombat } from "./hosting-data.js?v=4.0.0";
+import { callHost, receiveHostRequests } from "./hosting-rpc.js?v=4.0.0";
+import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
+import { readSkills, skillConnections, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.0.0";
 
 const pause = () => new Promise(resolve => setTimeout(resolve, 650));
 const timestamp = (self, primary, ready) => ({ primary, host: self.id, connection: self.connectionId,
@@ -13,7 +14,7 @@ const write = (obr, state) => obr.room.setMetadata({ [HOSTING]: state });
 export async function syncHostingData(obr) {
   const snapshot = await callHost(obr, "sync");
   await prepareHostData(obr, snapshot.data);
-  saveHostSync(obr, snapshot);
+  await saveHostSync(obr, snapshot);
   await obr.player.setMetadata({ [HOSTING + "/sync"]: { at: snapshot.data.savedAt,
     from: snapshot.from, characters: snapshot.data.characters.characters.length } }).catch(console.error);
   return snapshot;
@@ -21,14 +22,15 @@ export async function syncHostingData(obr) {
 
 async function finishClaim(obr, state, prepared, recovery, combat) {
   await pause();
+  const storedRecovery = recovery && await packHostCopy(recovery);
   const { self, hosting } = await skillConnections(obr);
   if (self.role !== "GM" || hosting?.term !== state.term ||
       hosting.connection !== self.connectionId || hosting.ready || hosting.expires <= Date.now()) {
     throw Error("Another GM claimed the room. Refresh the hosting list.");
   }
-  if (prepared) installHostData(obr, prepared, recovery);
+  if (prepared) installHostData(obr, prepared, storedRecovery);
   else if (recovery) {
-    saveHostingRecovery(obr, recovery);
+    saveHostingRecovery(obr, storedRecovery);
     if (combat) writeSkills(obr, "gm", combat);
   }
   markHosted(obr);
@@ -50,8 +52,8 @@ export async function claimHosting(obr, { currentData = false, combatData = fals
   const status = await skillConnections(obr);
   const { self, hosting } = status;
   if (self.role !== "GM") throw Error("Only an Owlbear GM can claim hosting.");
-  const sync = currentData && savedHostSync(obr);
-  const mirror = savedCombatSync(obr);
+  const sync = currentData && await savedHostSync(obr);
+  const mirror = await savedCombatSync(obr);
   const usableMirror = Boolean(mirror && mirror.from === hosting?.host);
   const newerCombat = usableMirror && (combatData || sync && mirror.savedAt > sync.data.savedAt) ? mirror.catalog : null;
   const prepared = sync ? await prepareHostData(obr, sync.data) : undefined;
@@ -81,21 +83,22 @@ export async function reclaimHosting(obr, useCurrent, preview) {
   await finishClaim(obr, transfer.state, prepared, useCurrent ? own : preview.data);
   if (!useCurrent) {
     // The previous host's data remains available as the last private sync.
-    saveHostSync(obr, preview);
+    await saveHostSync(obr, preview);
   }
 }
 
 export async function restoreHandoffCopy(obr) {
   const initial = await skillConnections(obr);
   if (!initial.hosting || initial.gm?.connectionId !== initial.self.connectionId) throw Error("Only the active host can restore this copy.");
-  const recovery = hostingRecovery(obr);
+  const recovery = await hostingRecovery(obr);
   if (!recovery) throw Error("There is no pre-handoff copy in this browser.");
   const prepared = await prepareHostData(obr, recovery);
+  const before = await packHostCopy(hostData(obr));
   const current = await skillConnections(obr);
   if (current.hosting?.term !== initial.hosting.term || current.gm?.connectionId !== initial.self.connectionId) {
     throw Error("The active host changed. Refresh before restoring.");
   }
-  installHostData(obr, prepared, hostData(obr));
+  installHostData(obr, prepared, before);
   await Promise.allSettled([
     obr.broadcast.sendMessage(SKILL_CHANGED, {}, { destination: "ALL" }),
     obr.broadcast.sendMessage("io.github.rin-okay.motif-v2/library-changed", {}, { destination: "LOCAL" }),
@@ -111,24 +114,27 @@ async function hostFingerprint(data) {
 const browserHostKey = (obr) => JSON.stringify([HOSTING, obr.room.id, obr.player.id, "hosted"]);
 const markHosted = (obr) => localStorage.setItem(browserHostKey(obr), "yes");
 
-export function setupHosting(obr, execute, onPrimaryReturn) {
+export function setupHosting(obr, execute, onPrimaryReturn, activity = observeRoomActivity(obr)) {
   let prompted;
   let renewing = false;
   let mirroring = false;
-  let lastMirrorAttempt = 0;
-  let mirrorTerm;
+  let mirrorTimer;
+  let pendingMirror;
+  let hostIdentity;
+  let renewalTimer;
   async function renew() {
-    if (renewing) return;
+    const status = activity.read();
+    if (renewing || status?.self.role !== "GM") return;
     renewing = true;
     try {
-      const { self, gm, hosting, players } = await skillConnections(obr);
-      if (self.role !== "GM") return;
+      const { self, gm, hosting, players } = status;
       if (hosting?.primary === self.id && gm && gm.id !== self.id && prompted !== hosting.term) {
         prompted = hosting.term;
         await onPrimaryReturn?.();
       }
       if (!hosting && gm?.connectionId === self.connectionId) {
-        if (!await readHosting(obr)) {
+        const latest = await skillConnections(obr);
+        if (!latest.hosting && latest.gm?.connectionId === self.connectionId) {
           markHosted(obr);
           await write(obr, timestamp(self, self.id, true));
         }
@@ -141,45 +147,66 @@ export function setupHosting(obr, execute, onPrimaryReturn) {
       if (hosting.connection !== self.connectionId &&
           players.filter(p => p.role === "GM" && p.id === self.id).sort((a, b) => a.connectionId.localeCompare(b.connectionId))[0]?.connectionId !== self.connectionId) return;
       if (hosting.connection === self.connectionId && hosting.expires - Date.now() > LEASE_MS - 8000) return;
-      const current = await readHosting(obr);
-      if (current?.term === hosting.term && current.connection === hosting.connection && current.ready) {
-        const switched = current.connection !== self.connectionId || !connectedHost(current, players);
+      const latest = await skillConnections(obr);
+      const current = latest.hosting;
+      if (latest.self.role === "GM" && current?.term === hosting.term && current.connection === hosting.connection && current.ready &&
+          (current.connection === self.connectionId || !latest.players.some(player => player.connectionId === current.connection))) {
+        const switched = current.connection !== self.connectionId || !connectedHost(current, latest.players);
         await write(obr, { ...current, connection: self.connectionId, term: switched ? crypto.randomUUID() : current.term,
           expires: Date.now() + LEASE_MS });
       }
     } finally { renewing = false; }
   }
-  async function mirrorCombat(changedBy) {
+  async function mirrorCombat() {
+    const status = activity.read();
+    if (!status) return;
+    const { self, gm, hosting } = status;
+    if (self.role !== "GM" || !hosting || !gm || gm.connectionId === self.connectionId) return;
     if (mirroring) return;
+    pendingMirror = false;
     mirroring = true;
     try {
-      const { self, gm, hosting } = await skillConnections(obr);
-      if (self.role !== "GM" || !hosting || !gm || gm.connectionId === self.connectionId) return;
-      if (changedBy && changedBy !== gm.connectionId) return;
-      const elapsed = Date.now() - lastMirrorAttempt;
-      if (mirrorTerm === hosting.term && elapsed < (changedBy ? 1200 : 20000)) return;
-      mirrorTerm = hosting.term;
-      lastMirrorAttempt = Date.now();
       const snapshot = await callHost(obr, "sync-combat");
-      const current = await skillConnections(obr);
-      if (snapshot && snapshot.term === current.hosting?.term && snapshot.from === current.gm?.id) {
+      const current = activity.read();
+      if (snapshot && snapshot.term === current?.hosting?.term && snapshot.from === current.gm?.id) {
+        const previous = await savedCombatSync(obr);
+        if (previous?.term === snapshot.term && previous.from === snapshot.from &&
+            JSON.stringify(previous.catalog) === JSON.stringify(snapshot.catalog)) return;
         validatedCombat(snapshot.catalog);
-        saveCombatSync(obr, snapshot);
+        await saveCombatSync(obr, snapshot);
       }
     } catch {
       // A host can disappear during a sync. Keep the last confirmed copy.
-    } finally { mirroring = false; }
+    } finally {
+      mirroring = false;
+      if (pendingMirror) scheduleMirror();
+    }
   }
-  const tick = () => {
-    void renew().catch(console.error);
-    void mirrorCombat();
-  };
-  const stopMirroring = obr.broadcast.onMessage(SKILL_CHANGED, ({ connectionId }) => void mirrorCombat(connectionId));
-  window.addEventListener("pagehide", stopMirroring, { once: true });
-  const timer = setInterval(tick, 7500);
-  window.addEventListener("pagehide", () => clearInterval(timer), { once: true });
-  obr.party.onChange(tick);
-  obr.player.onChange(tick);
+  function scheduleMirror() {
+    pendingMirror = true;
+    if (mirroring || mirrorTimer) return;
+    mirrorTimer = setTimeout(() => {
+      mirrorTimer = undefined;
+      void mirrorCombat();
+    }, 100);
+  }
+  const tick = () => void renew().catch(console.error);
+  const stopWatching = activity.subscribe(({ self, gm, hosting }) => {
+    const identity = JSON.stringify([self.role, gm?.connectionId, hosting?.term, hosting?.ready]);
+    if (identity === hostIdentity) return;
+    hostIdentity = identity;
+    clearInterval(renewalTimer);
+    if (self.role === "GM" && (hosting?.host === self.id || !hosting && gm?.connectionId === self.connectionId)) {
+      renewalTimer = setInterval(tick, 7500);
+    }
+    tick();
+    if (self.role === "GM" && gm && gm.connectionId !== self.connectionId) scheduleMirror();
+  });
+  const stopMirroring = obr.broadcast.onMessage(SKILL_CHANGED, ({ connectionId }) => {
+    const status = activity.read();
+    if (status?.self.role === "GM" && status.gm?.connectionId === connectionId &&
+        connectionId !== status.self.connectionId) scheduleMirror();
+  });
   const stopRequests = receiveHostRequests(obr, async (authority, actor, action, data) => {
     if (action === "sync-combat") {
       const config = readSkills(obr, "gm");
@@ -217,6 +244,12 @@ export function setupHosting(obr, execute, onPrimaryReturn) {
     }
     return execute(authority, actor, action, data);
   });
-  window.addEventListener("pagehide", stopRequests, { once: true });
-  tick();
+  window.addEventListener("pagehide", () => {
+    pendingMirror = false;
+    clearInterval(renewalTimer);
+    clearTimeout(mirrorTimer);
+    stopWatching();
+    stopMirroring?.();
+    stopRequests();
+  }, { once: true });
 }

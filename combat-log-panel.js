@@ -1,11 +1,11 @@
-import { ABILITIES } from "./stats.js?v=3.6.25";
-import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.6.28";
+import { ABILITIES } from "./stats.js?v=4.0.0";
+import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.0.0";
 import OBR from "./obr.js";
-import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.32";
-import { appliedCombatDamage, applyForgeDamage, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=3.6.25";
-import { combatConditionActive, mayControlConditions, setCombatCondition } from "./conditions.js?v=3.6.28";
-import { validAppliedEffect } from "./combat-catalog.js?v=3.6.28";
+import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=4.0.0";
+import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.0.0";
+import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.0.0";
+import { validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
 
 let focusRoot;
 let transcript;
@@ -228,7 +228,10 @@ function saveControl(entry, hit) {
   button.className = "compact-button save-button";
   button.type = "button";
   button.title = "Click to roll. Right-click for advantage or disadvantage.";
+  let lastTotal = null;
   const update = (total) => {
+    if (lastTotal === total) return;
+    lastTotal = total;
     button.textContent = total === undefined ? label : label + ": " + total;
     button.setAttribute("aria-label", button.textContent + " for " + hit.name);
   };
@@ -351,7 +354,7 @@ function createEntry(entry) {
     const line = paragraph(entry.actor + " rolled " + (/^[aeiou]/.test(label) ? "an " : "a ") + label + " save: ", "action");
     line.append(rollResult(label + " save", entry.saveRoll));
     item.append(line);
-    return { item, controls: [], saves: new Map(), hasDamage: false };
+    return { item, controls: [], targets: [], saves: new Map(), hasDamage: false };
   }
   const level = entry.level > 0 ? " (level " + entry.level + ")" : "";
   const multiple = entry.hits.length > 1;
@@ -457,7 +460,8 @@ function createEntry(entry) {
     header.append(toggle);
     update();
   }
-  return { item, toggle, controls, saves, hasDamage: Boolean(entry.damage), hasAttackRoll: Boolean(entry.attackRoll) };
+  return { item, toggle, controls, targets: [entry.casterId, ...entry.hits.map(hit => hit.id)], saves,
+    hasDamage: Boolean(entry.damage), hasAttackRoll: Boolean(entry.attackRoll) };
 }
 
 function render(log) {
@@ -498,8 +502,26 @@ function refreshControls() {
 }
 
 function updateItems(items) {
+  const previous = tokens;
   tokens = new Map(items.map((item) => [item.id, item]));
-  refreshControls();
+  const checked = new Map();
+  const tokenState = token => token && JSON.stringify([token.type, token.layer, token.visible, token.locked,
+    token.createdUserId, token.metadata?.[hpKey], token.metadata?.[COMBAT_APPLICATIONS], token.metadata?.[TOKEN_CONDITIONS]]);
+  for (const { controls, targets } of displayed.values()) {
+    if (!controls.length) continue;
+    let changed = false;
+    for (const id of targets) {
+      if (!checked.has(id)) {
+        const old = previous.get(id);
+        const next = tokens.get(id);
+        const differs = tokenState(old) !== tokenState(next);
+        checked.set(id, differs);
+        if (!differs && old) tokens.set(id, old);
+      }
+      changed ||= checked.get(id);
+    }
+    if (changed) for (const update of controls) update();
+  }
 }
 
 export function setupCombatLogPanel(options) {
@@ -519,10 +541,17 @@ export function setupCombatLogPanel(options) {
     }
     render(visible ? latest : []);
   };
-  OBR.player.onChange((player) => { role = player.role; refreshControls(); });
+  OBR.player.onChange((player) => {
+    if (role === player.role) return;
+    role = player.role;
+    refreshControls();
+  });
   const updateRoom = (metadata) => {
-    hpKey = forgeHpKey(metadata);
-    rollFromLog = metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] === true;
+    const nextHpKey = forgeHpKey(metadata);
+    const nextRollMode = metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] === true;
+    if (hpKey === nextHpKey && rollFromLog === nextRollMode) return;
+    hpKey = nextHpKey;
+    rollFromLog = nextRollMode;
     refreshControls();
   };
   let roomChanged = false;
@@ -554,6 +583,7 @@ export function setupCombatLogPanel(options) {
   });
   void OBR.player.getRole().then((value) => { role = value; refreshControls(); }).catch(console.error);
   void OBR.room.getPermissions().then((value) => { permissions = value; refreshControls(); }).catch(console.error);
+  OBR.room.onPermissionsChange(value => { permissions = value; refreshControls(); });
   void OBR.room.getMetadata().then((metadata) => { if (!roomChanged) updateRoom(metadata); }).catch(console.error);
   void loadItems().catch(console.error);
   void openCombatChannel(OBR).then((channel) => {

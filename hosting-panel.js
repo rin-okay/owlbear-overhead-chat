@@ -1,8 +1,8 @@
-import { callHost } from "./hosting-rpc.js?v=3.6.28";
-import { hostData, hostingRecovery, savedCombatOffer, savedCombatSync, savedHostSync, summarizeHostData } from "./hosting-data.js?v=3.6.32";
+import { callHost } from "./hosting-rpc.js?v=4.0.0";
+import { hostData, hostingRecovery, hostStorageUsage, savedCombatOffer, savedCombatSync, savedHostSync, summarizeHostData } from "./hosting-data.js?v=4.0.0";
 import { claimAvailable, HOSTING } from "./hosting-state.js?v=3.5.0";
-import { claimHosting, reclaimHosting, restoreHandoffCopy, syncHostingData } from "./hosting.js?v=3.6.32";
-import { skillConnections } from "./skills.js?v=3.6.28";
+import { claimHosting, reclaimHosting, restoreHandoffCopy, syncHostingData } from "./hosting.js?v=4.0.0";
+import { skillConnections } from "./skills.js?v=4.0.0";
 
 const fields = { catalog: "definitions", spellSounds: "spell sounds", profiles: "profiles", characters: "characters",
   sounds: "custom sounds", skills: "skill hotkeys", friendlyFire: "friendly fire" };
@@ -13,9 +13,11 @@ function describe(data) {
 }
 
 export function setupHostingPanel(obr, byId, { autoReclaim = false } = {}) {
+  const panel = byId("host");
   const status = byId("hosting-status");
   const list = byId("hosting-gms");
   const syncStatus = byId("hosting-sync-status");
+  const storageStatus = byId("hosting-storage-status");
   const sync = byId("hosting-sync");
   const claim = byId("hosting-claim");
   const reclaim = byId("hosting-reclaim");
@@ -31,10 +33,15 @@ export function setupHostingPanel(obr, byId, { autoReclaim = false } = {}) {
   let busy = false;
   let task;
   let revision = 0;
+  let expiryTimer;
 
   async function refresh() {
+    clearTimeout(expiryTimer);
     const seq = ++revision;
-    const { self, gm, hosting, players } = await skillConnections(obr);
+    if (panel.hidden) return;
+    const [{ self, gm, hosting, players }, saved, combat, backup] = await Promise.all([
+      skillConnections(obr), savedHostSync(obr), savedCombatSync(obr), hostingRecovery(obr),
+    ]);
     if (seq !== revision) return;
     const primary = hosting?.primary ?? gm?.id;
     const currentId = hosting?.host ?? gm?.id;
@@ -54,22 +61,27 @@ export function setupHostingPanel(obr, byId, { autoReclaim = false } = {}) {
       ].filter(Boolean).join(" · ");
       return row;
     }));
-    const saved = savedHostSync(obr);
-    const combat = savedCombatSync(obr);
     const parts = [];
     if (saved) parts.push("Campaign sync " + new Date(saved.data.savedAt).toLocaleString() + " · " + describe(saved.data));
     if (combat) parts.push("Combat sync " + new Date(combat.savedAt).toLocaleString() +
       " · " + Object.keys(combat.catalog.catalog).length + " definitions");
     syncStatus.textContent = parts.join(" · ") || "This browser has no synced campaign copy.";
+    try {
+      const usage = hostStorageUsage(obr);
+      const kib = bytes => (bytes / 1024).toLocaleString(undefined, { maximumFractionDigits: 1 }) + " KiB";
+      storageStatus.textContent = "Browser storage · " + kib(usage.campaign) + " campaign and Motif definitions · " +
+        kib(usage.copies) + " hosting copies · " + kib(usage.skillCache) + " cached skills";
+    } catch { storageStatus.textContent = "Browser storage usage couldn’t be read."; }
     const current = gm?.connectionId === self.connectionId;
     const pending = !gm && !claimAvailable(hosting);
+    if (pending) expiryTimer = setTimeout(update, Math.max(0, hosting.expires - Date.now()) + 25);
     if (pending && !busy) status.textContent = "Waiting for the previous host’s connection to expire.";
     else if (status.textContent.startsWith("Waiting for the previous host")) status.textContent = "";
     sync.hidden = self.role !== "GM" || current || !hosting || !gm;
     claim.hidden = self.role !== "GM" || Boolean(gm) || pending;
     reclaim.hidden = self.role !== "GM" || !gm || gm.id === self.id || primary !== self.id;
     const offer = savedCombatOffer(obr);
-    recovery.hidden = !current || !hostingRecovery(obr);
+    recovery.hidden = !current || !backup;
     offerCombat.hidden = reclaim.hidden;
     acceptCombat.hidden = !current || !offer || offer.term !== hosting?.term;
     for (const button of [sync, claim, reclaim, recovery, offerCombat, acceptCombat]) button.disabled = busy;
@@ -106,8 +118,7 @@ export function setupHostingPanel(obr, byId, { autoReclaim = false } = {}) {
   }));
   claim.addEventListener("click", () => void run(async () => {
     const { hosting } = await skillConnections(obr);
-    const snapshot = savedHostSync(obr);
-    const combat = savedCombatSync(obr);
+    const [snapshot, combat] = await Promise.all([savedHostSync(obr), savedCombatSync(obr)]);
     const combatAvailable = Boolean(combat && combat.from === hosting?.host);
     const summary = snapshot ? "Your last sync was " + new Date(snapshot.data.savedAt).toLocaleString() + ". " + describe(snapshot.data) + "." :
       combatAvailable ? "Combat data was synced on " + new Date(combat.savedAt).toLocaleString() +
@@ -147,8 +158,8 @@ export function setupHostingPanel(obr, byId, { autoReclaim = false } = {}) {
         " spell sounds, and " + result.settings + " settings." : "Combat offer dismissed.";
     });
   });
-  recovery.addEventListener("click", () => {
-    const copy = hostingRecovery(obr);
+  recovery.addEventListener("click", () => void run(async () => {
+    const copy = await hostingRecovery(obr);
     if (!copy) return;
     confirm("Restore the pre-handoff copy?", "Saved " + new Date(copy.savedAt).toLocaleString() + " · " + describe(copy) +
       ". This replaces the current host’s browser data without moving scene tokens.",
@@ -156,14 +167,20 @@ export function setupHostingPanel(obr, byId, { autoReclaim = false } = {}) {
       await restoreHandoffCopy(obr);
       status.textContent = "Pre-handoff data restored.";
     });
-  });
+  }));
   keep.addEventListener("click", () => { dialog.close(); void run(() => task(true)); });
   replace.addEventListener("click", () => { dialog.close(); void run(() => task(false)); });
   cancel.addEventListener("click", () => dialog.close());
   const update = () => void refresh().catch(console.error);
-  obr.room.onMetadataChange(update);
-  obr.party.onChange(update);
-  const timer = setInterval(update, 4000);
-  window.addEventListener("pagehide", () => clearInterval(timer), { once: true });
+  const stopRoom = obr.room.onMetadataChange(update);
+  const stopParty = obr.party.onChange(update);
+  const visibility = new MutationObserver(update);
+  visibility.observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+  window.addEventListener("pagehide", () => {
+    clearTimeout(expiryTimer);
+    visibility.disconnect();
+    stopRoom?.();
+    stopParty?.();
+  }, { once: true });
   update();
 }

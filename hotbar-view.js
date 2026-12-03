@@ -1,20 +1,20 @@
-import { activeHotbarEffects, boundEffectSlots } from "./hotbar-effects.js";
-import { conditionCatalog, mayControlConditions } from "./conditions.js?v=3.6.28";
-import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=3.6.32";
+import { activeHotbarEffects, boundEffectSlots } from "./hotbar-effects.js?v=4.0.0";
+import { conditionCatalog, mayControlConditions } from "./conditions.js?v=4.0.0";
+import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js?v=4.0.0";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.0.0";
 import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=3.6.8";
-import { openSavingThrow } from "./saving-throw-window.js?v=3.6.29";
-import { tokenProfile } from "./token-profile.js?v=3.6.15";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.0.0";
+import { tokenProfile } from "./token-profile.js?v=4.0.0";
 import OBR from "./obr.js";
-import { AVATAR, canSpeak, isPublicToken } from "./rules.js";
-import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=3.6.29";
-import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills } from "./skills.js?v=3.6.28";
-import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=3.6.32";
-import { BUILTIN_EMOTES } from "./emotes.js?v=2.7.21";
+import { AVATAR, canSpeak, isPublicToken } from "./rules.js?v=4.0.0";
+import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=4.0.0";
+import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills } from "./skills.js?v=4.0.0";
+import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=4.0.0";
+import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
 
-import { bindingLabel, keyboardProfile, syncConditionActions } from "./key-bindings.js?v=3.6.28";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=3.6.32";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.32";
+import { bindingLabel, keyboardProfile, syncConditionActions } from "./key-bindings.js?v=4.0.0";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.0.0";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.0";
 
 const PRIORITY = "fghjklxcvbnmtyuiop";
 const ICONS = {
@@ -74,6 +74,7 @@ function quickbarSlots(actions, talkIds, tokens, label, activeAvatar, active) {
   });
 }
 
+let lastRender;
 function render(loadout, role, tokens, activeAvatar, effects, permissions) {
   const quickbar = hotbarMode(OBR) === "quickbar";
   const talkIds = role === "GM" && savedAvatarMode() === "talk" ? savedAvatarSlots() : null;
@@ -84,6 +85,9 @@ function render(loadout, role, tokens, activeAvatar, effects, permissions) {
     ? boundEffectSlots(activeAvatar, effects, label, active) : [];
   const slots = quickbar ? quickbarSlots(quickbarActions(loadout, activeAvatar, effects), talkIds, tokens, label, activeAvatar, active)
     : skillSlots(loadout.skills, label, boundEffects);
+  const signature = JSON.stringify([quickbar, slots]);
+  if (signature === lastRender) return slots.length;
+  lastRender = signature;
   list.style.setProperty("--slot-count", slots.length);
   list.setAttribute("aria-label", quickbar ? "Quickbar slots" : "Skill hotbar");
   list.replaceChildren(...slots.map(({ key, name, icon, image, unavailable, activeEffect }) => {
@@ -205,10 +209,16 @@ OBR.onReady(() => {
     reload();
   });
   let gameplayRevision;
+  let effectsSignature;
   function readRoom(metadata) {
-    effects = conditionCatalog(metadata);
-    syncConditionActions(OBR, effects);
-    redraw();
+    const nextEffects = conditionCatalog(metadata);
+    const signature = JSON.stringify(nextEffects);
+    if (signature !== effectsSignature) {
+      effectsSignature = signature;
+      effects = nextEffects;
+      syncConditionActions(OBR, effects);
+      redraw();
+    }
     const state = metadata[GAMEPLAY];
     const revision = state?.revision + "/" + metadata["chat.overhead.hosting.v1"]?.term;
     if (revision !== gameplayRevision) { gameplayRevision = revision; reload(); }

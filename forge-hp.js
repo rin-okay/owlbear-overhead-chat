@@ -1,7 +1,7 @@
-import { isPublicToken } from "./rules.js?v=3.6.25";
+import { isPublicToken } from "./rules.js?v=4.0.0";
 
 const FORGE = "com.battle-system.forge/";
-const APPLICATIONS = "chat.overhead.combat-applied.v1";
+export const COMBAT_APPLICATIONS = "chat.overhead.combat-applied.v1";
 const changesByToken = new WeakMap();
 
 export function forgeHpKey(roomMetadata) {
@@ -22,7 +22,7 @@ export function hasForgeHp(token, key) {
 }
 
 function damageReceipt(token, entryId, type) {
-  const application = token?.metadata?.[APPLICATIONS]?.[entryId];
+  const application = token?.metadata?.[COMBAT_APPLICATIONS]?.[entryId];
   const stored = type ? application?.byType?.[type] : application;
   const amount = typeof stored === "number" ? stored : stored?.amount;
   if (!Number.isSafeInteger(amount)) return;
@@ -70,7 +70,7 @@ async function changeDamage(obr, tokenId, entryId, current, amount, type) {
   await obr.scene.items.updateItems([tokenId], ([token]) => {
     if (!current() || !isPublicToken(token)) throw Error("This target is unavailable.");
     found = true;
-    const receipts = { ...token.metadata[APPLICATIONS] };
+    const receipts = { ...token.metadata[COMBAT_APPLICATIONS] };
     if (!undo && (type ? damageReceipt(token, entryId) : receipts[entryId]?.byType)) {
       throw Error("Undo the existing damage application before changing how it is applied.");
     }
@@ -101,7 +101,7 @@ async function changeDamage(obr, tokenId, entryId, current, amount, type) {
     delete receipts[entryId];
     const application = byType ? (Object.keys(byType).length ? { byType } : undefined) : (undo ? undefined : result);
     if (application) receipts[entryId] = application;
-    token.metadata[APPLICATIONS] = Object.fromEntries(Object.entries(receipts).slice(-200));
+    token.metadata[COMBAT_APPLICATIONS] = Object.fromEntries(Object.entries(receipts).slice(-200));
     if (!undo) applied = amount;
   });
   if (!found) throw Error("This target is unavailable.");

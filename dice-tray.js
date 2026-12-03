@@ -1,7 +1,7 @@
 import { appendCalculation } from "./roll-display.js";
 import { percentileLabel } from "./percentile.js";
-import { blankDiceLayout, readDiceSizes } from "./monster-rolls.js?v=3.6.26";
-import { decodeReplay } from "./dice-replay.js?v=3.6.26";
+import { blankDiceLayout, readDiceSizes } from "./monster-rolls.js?v=4.0.0";
+import { decodeReplay } from "./dice-replay.js?v=4.0.0";
 
 const channel = new BroadcastChannel(`chat.overhead.dice-tray:${location.hash.slice(1)}`);
 const canvas = document.querySelector("canvas");
@@ -29,7 +29,7 @@ async function playBlankDice(sizes, duration, colors) {
   if (dice.length) {
     try {
       const [{ simulateTray }, { animateTray }] = await Promise.all([
-        import("./native-dice.js?v=3.6.26"), import("./dice-render.js?v=3.6.26"),
+        import("./native-dice.js?v=4.0.0"), import("./dice-render.js?v=3.6.26"),
       ]);
       // Generate a cosmetic throw locally. A real replay’s final poses can reveal its face values.
       const { replay } = await simulateTray(dice.map(({ sides }) => sides));
@@ -51,8 +51,13 @@ async function playBlankDice(sizes, duration, colors) {
   }
 }
 
-channel.onmessage = async ({ data: { name, rolls, dice, count, frames, duration, colors, hidden, totals, diceSizes } }) => {
-  channel.onmessage = null;
+channel.onmessage = async ({ data: { id, name, rolls, dice, count, frames, duration, colors, hidden, totals, diceSizes } }) => {
+  if (!Number.isSafeInteger(id)) return;
+  faces.replaceChildren();
+  faces.hidden = true;
+  faces.removeAttribute("data-overlay");
+  output.replaceChildren();
+  canvas.hidden = true;
   speaker.textContent = `${name} is rolling…`;
 
   if (hidden) {
@@ -63,7 +68,7 @@ channel.onmessage = async ({ data: { name, rolls, dice, count, frames, duration,
       value.textContent = total;
       output.append(value);
     }
-    channel.postMessage("settled");
+    channel.postMessage({ type: "settled", id });
     return;
   }
 
@@ -114,7 +119,7 @@ channel.onmessage = async ({ data: { name, rolls, dice, count, frames, duration,
     result.append(value);
     output.append(result);
   }
-  channel.postMessage("settled");
+  channel.postMessage({ type: "settled", id });
 };
 channel.postMessage("ready");
 

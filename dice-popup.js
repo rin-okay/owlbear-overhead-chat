@@ -1,6 +1,6 @@
 import OBR from "./obr.js";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
-import { BLANK_ROLL_DURATION } from "./monster-rolls.js?v=3.6.26";
+import { BLANK_ROLL_DURATION } from "./monster-rolls.js?v=4.0.0";
 
 const POPOVER_ID = "chat.overhead.dice-tray";
 const queue = [];
@@ -22,22 +22,32 @@ export function queueDicePopup(entry, tray, { border, fill, color } = normalizeA
         colors: { edge: border, fill, ink: color },
       },
     });
-    openNext();
+    if (active) playNext(active);
+    else openNext();
   });
+}
+
+function playNext(popup) {
+  if (!popup.ready || popup.current || popup.closing || !queue.length) return;
+  const next = queue.shift();
+  const id = ++popup.sequence;
+  popup.current = next;
+  clearTimeout(popup.timer);
+  popup.timer = setTimeout(() => closePopup(popup), 8500);
+  popup.channel.postMessage({ ...next.payload, id });
 }
 
 function openNext() {
   if (active || !queue.length) return;
-  const { payload, reveal } = queue.shift();
   const nonce = crypto.randomUUID();
   const channel = new BroadcastChannel(`${POPOVER_ID}:${nonce}`);
-  const popup = { channel, reveal };
+  const popup = { channel, sequence: 0 };
   active = popup;
 
   popup.done = Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()])
     .then(([width, height]) => {
       if (popup.closing) return;
-      const url = new URL("./dice-tray.html?v=3.6.26", import.meta.url);
+      const url = new URL("./dice-tray.html?v=4.0.0", import.meta.url);
       url.hash = nonce;
       return OBR.popover.open({
         id: POPOVER_ID,
@@ -60,13 +70,14 @@ function openNext() {
   channel.onmessage = ({ data }) => {
     if (popup.closing) return;
     if (data === "ready") {
-      if (popup.sent) return;
-      popup.sent = true;
-      channel.postMessage(payload);
-    } else if (data === "settled") {
-      popup.reveal();
+      popup.ready = true;
+      playNext(popup);
+    } else if (data?.type === "settled" && data.id === popup.sequence && popup.current) {
+      popup.current.reveal();
+      popup.current = undefined;
       clearTimeout(popup.timer);
-      popup.timer = setTimeout(() => closePopup(popup), 1900);
+      if (queue.length) playNext(popup);
+      else popup.timer = setTimeout(() => closePopup(popup), 1900);
     } else if (data === "close") {
       void closePopup(popup);
     }
@@ -76,7 +87,8 @@ function openNext() {
 async function closePopup(popup) {
   if (popup.closing) return;
   popup.closing = true;
-  popup.reveal();
+  if (popup.current) popup.current.reveal();
+  else if (!popup.ready) queue.shift()?.reveal();
   clearTimeout(popup.timer);
   popup.channel.close();
   await popup.done;

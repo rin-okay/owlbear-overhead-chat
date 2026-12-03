@@ -1,6 +1,6 @@
-import { rollWithNativeDice } from "./native-dice.js?v=3.6.26";
+import { rollWithNativeDice } from "./native-dice.js?v=4.0.0";
 import { rollWithRumble } from "./rumble.js?v=3.6.18";
-import { RUMBLE_DICE } from "./rules.js";
+import { RUMBLE_DICE } from "./rules.js?v=4.0.0";
 
 export async function resolveRoll(obr, message, spans) {
   try {

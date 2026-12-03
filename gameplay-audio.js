@@ -1,5 +1,5 @@
-import { acceptGameplayCast, gameplayConnections } from "./gameplay.js?v=3.6.32";
-import { MOTIF_EFFECTS } from "./motif-cues.js?v=3.6.8";
+import { acceptGameplayCast, gameplayConnections } from "./gameplay.js?v=4.0.0";
+import { MOTIF_EFFECTS } from "./motif-cues.js?v=4.0.0";
 import { GAMEPLAY, GAMEPLAY_CUES } from "./gameplay-format.js?v=3.6.8";
 
 const mixKey = "io.github.rin-okay.motif-v2/audio-settings";

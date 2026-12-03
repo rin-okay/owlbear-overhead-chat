@@ -1,14 +1,17 @@
-import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=3.6.28";
-import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=3.6.28";
-import { parseProfileBackup, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=3.6.32";
-import { readSkills, skillsStorageKey } from "./skills.js?v=3.6.28";
+import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.0.0";
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.0.0";
+import { parseProfileBackup, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.0.0";
+import { readSkills, skillCacheKey, skillsStorageKey } from "./skills.js?v=4.0.0";
 
 const motifPrefix = "io.github.rin-okay.motif-v2";
-const libraryKey = motifPrefix + "/spell-list";
-const soundKey = (id) => motifPrefix + "/spells/" + id;
+export const MOTIF_LIBRARY_KEY = motifPrefix + "/spell-list";
+export const MOTIF_SOUND_PREFIX = motifPrefix + "/spells/";
+const libraryKey = MOTIF_LIBRARY_KEY;
+const soundKey = (id) => MOTIF_SOUND_PREFIX + id;
 const read = (key) => JSON.parse(localStorage.getItem(key) ?? "null");
 const cacheKey = (obr, kind) => JSON.stringify(["chat.overhead.hosting.v1", obr.room.id, obr.player.id, kind]);
 const emptyLibrary = { version: 1, characters: [], excludedArrivals: [] };
+const decodedCopies = new Map();
 const soundIds = (storageKey) => {
   const ids = read(storageKey);
   return Array.isArray(ids) ? ids.filter(id => typeof id === "string" && /^[\w-]{1,80}$/.test(id)) : [];
@@ -19,6 +22,10 @@ export function readHostedSounds() {
     const value = read(soundKey(id));
     return value ? [[id, value]] : [];
   }));
+}
+
+export function hostedSoundStorageKeys() {
+  return [libraryKey, ...soundIds(libraryKey).map(soundKey)];
 }
 
 export function hostData(obr) {
@@ -76,6 +83,55 @@ function writeTogether(values) {
   }
 }
 
+export async function packHostCopy(data) {
+  const json = JSON.stringify(data);
+  if (json.length < 16_384 || typeof CompressionStream !== "function" ||
+      typeof DecompressionStream !== "function") return data;
+  try {
+    const stream = new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"));
+    const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    const chunks = [];
+    for (let index = 0; index < bytes.length; index += 0x8000) {
+      chunks.push(String.fromCharCode(...bytes.subarray(index, index + 0x8000)));
+    }
+    const packed = { gzip: btoa(chunks.join("")) };
+    return packed.gzip.length + 11 < json.length ? packed : data;
+  } catch {
+    return data;
+  }
+}
+
+async function decodeCopy(raw) {
+  const data = JSON.parse(raw);
+  if (typeof data?.gzip !== "string") return data;
+  const bytes = Uint8Array.from(atob(data.gzip), char => char.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).json();
+}
+
+async function readCopy(obr, kind) {
+  const key = cacheKey(obr, kind);
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) { decodedCopies.delete(key); return null; }
+    const cached = decodedCopies.get(key);
+    if (cached?.raw === raw) return cached.data;
+    if (decodedCopies.size >= 3) decodedCopies.delete(decodedCopies.keys().next().value);
+    const data = decodeCopy(raw).catch(() => null);
+    decodedCopies.set(key, { raw, data });
+    return data;
+  } catch { return null; }
+}
+
+export function hostStorageUsage(obr) {
+  const size = keys => keys.reduce((sum, key) => sum + new Blob([localStorage.getItem(key) ?? ""]).size, 0);
+  return {
+    campaign: size([skillsStorageKey(obr, "gm"), playerRosterKey(obr), characterLibraryKey(obr), ...hostedSoundStorageKeys()]),
+    copies: size(["sync", "recovery", "combat-sync", "combat-offer"].map(kind => cacheKey(obr, kind))),
+    skillCache: size([skillCacheKey(obr)]),
+  };
+}
+
 export function installHostData(obr, prepared, before) {
   const ids = Object.keys(prepared.sounds);
   const values = new Map([
@@ -91,11 +147,11 @@ export function installHostData(obr, prepared, before) {
 }
 
 export function savedHostSync(obr) {
-  try { return read(cacheKey(obr, "sync")); } catch { return null; }
+  return readCopy(obr, "sync");
 }
 
-export function saveHostSync(obr, copy) {
-  localStorage.setItem(cacheKey(obr, "sync"), JSON.stringify(copy));
+export async function saveHostSync(obr, copy) {
+  localStorage.setItem(cacheKey(obr, "sync"), JSON.stringify(await packHostCopy(copy)));
 }
 
 export function saveHostingRecovery(obr, data) {
@@ -103,15 +159,15 @@ export function saveHostingRecovery(obr, data) {
 }
 
 export function hostingRecovery(obr) {
-  try { return read(cacheKey(obr, "recovery")); } catch { return null; }
+  return readCopy(obr, "recovery");
 }
 
 export function savedCombatSync(obr) {
-  try { return read(cacheKey(obr, "combat-sync")); } catch { return null; }
+  return readCopy(obr, "combat-sync");
 }
 
-export function saveCombatSync(obr, snapshot) {
-  localStorage.setItem(cacheKey(obr, "combat-sync"), JSON.stringify(snapshot));
+export async function saveCombatSync(obr, snapshot) {
+  localStorage.setItem(cacheKey(obr, "combat-sync"), JSON.stringify(await packHostCopy(snapshot)));
 }
 
 export function savedCombatOffer(obr) {

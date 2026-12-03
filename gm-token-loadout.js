@@ -1,9 +1,9 @@
-import { conditionCatalog } from "./conditions.js?v=3.6.28";
-import { gmQuickbarActions, QUICKBAR_TYPES, quickbarActionKey, quickbarActionName } from "./quickbar-actions.js";
-import { BUILTIN_EMOTES } from "./emotes.js?v=2.7.21";
-import { catalogEntries, grantedIds } from "./gm-combat.js?v=3.6.28";
-import { DEFAULT_WEAPON } from "./skills.js?v=3.6.28";
-import { quickbarSlots, tokenEquipment, tokenProfile } from "./token-profile.js?v=3.6.15";
+import { conditionCatalog } from "./conditions.js?v=4.0.0";
+import { gmQuickbarActions, QUICKBAR_TYPES, quickbarActionKey, quickbarActionName } from "./quickbar-actions.js?v=4.0.0";
+import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
+import { catalogEntries, grantedIds } from "./gm-combat.js?v=4.0.0";
+import { DEFAULT_WEAPON } from "./skills.js?v=4.0.0";
+import { quickbarSlots, tokenEquipment, tokenProfile } from "./token-profile.js?v=4.0.0";
 
 export function setupTokenLoadout(obr, byId, send) {
   const melee = byId("gm-melee"), ranged = byId("gm-ranged"), slot = byId("gm-quickbar-slot");

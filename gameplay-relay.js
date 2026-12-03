@@ -1,7 +1,7 @@
-import { cloudConfig, cloudCredential, workerUrl } from "./cloud-backup.js?v=3.6.32";
+import { cloudConfig, cloudCredential, cloudKey, workerUrl } from "./cloud-backup.js?v=4.0.0";
 import { GAMEPLAY } from "./gameplay-format.js?v=3.6.8";
-import { gameplayConnections } from "./gameplay.js?v=3.6.32";
-import { GENERAL_CHAT_ROOM } from "./rules.js?v=3.6.25";
+import { gameplayStatus } from "./gameplay.js?v=4.0.0";
+import { GENERAL_CHAT_ROOM } from "./rules.js?v=4.0.0";
 
 async function relayRequest(url, room, path, token, body, method = "POST") {
   const response = await fetch(workerUrl(url) + "/relay/v1/" + encodeURIComponent(room) + "/" + path, {
@@ -27,47 +27,66 @@ export async function configureGameplayRelay(obr, { enabled, webhook }) {
   return enabled ? { url: config.url, token: result.token } : undefined;
 }
 
-export function setupGameplayRelay(obr) {
-  let ongoing = false;
-  async function heartbeat() {
-    if (ongoing) return;
-    ongoing = true;
-    try {
-      const status = await gameplayConnections(obr);
-      if (status.gm?.connectionId !== status.self.connectionId || !status.metadata?.[GAMEPLAY]?.relay) return;
-      const config = cloudConfig(status.metadata);
-      const token = cloudCredential(obr, config);
-      if (token) await relayRequest(config.url, obr.room.id, "live", token, {});
-    } catch (error) { console.warn("Couldn’t update the Discord relay status", error); }
-    finally { ongoing = false; }
+export function setupGameplayRelay(obr, activity) {
+  let target;
+  let timer;
+  let ongoing;
+  function refresh() {
+    const status = activity.read();
+    const relay = status?.metadata?.[GAMEPLAY]?.relay;
+    const config = relay && cloudConfig(status.metadata);
+    const token = config && cloudCredential(obr, config);
+    const key = token && status.gm?.connectionId === status.self.connectionId
+      ? JSON.stringify([status.hosting?.term, relay.token, config.url, token]) : undefined;
+    if (target?.key === key) return;
+    clearInterval(timer);
+    target = key ? { key, url: config.url, token } : undefined;
+    if (!target) return;
+    const current = target;
+    const pulse = () => {
+      const latest = activity.read();
+      if (!latest?.gm || latest.gm.connectionId !== latest.self.connectionId) {
+        refresh();
+        return;
+      }
+      if (target !== current || ongoing === current) return;
+      ongoing = current;
+      void relayRequest(current.url, obr.room.id, "live", current.token, {})
+        .catch(error => console.warn("Couldn’t update the Discord relay status", error))
+        .finally(() => { if (ongoing === current) ongoing = undefined; });
+    };
+    timer = setInterval(pulse, 15_000);
+    pulse();
   }
-  const pulse = () => void heartbeat();
-  let hosting;
-  const unsubscribers = [
-    obr.room.onMetadataChange(metadata => {
-      const current = metadata["chat.overhead.hosting.v1"]?.term + "/" + metadata[GAMEPLAY]?.relay?.token;
-      if (current !== hosting) { hosting = current; pulse(); }
-    }),
-    obr.party.onChange(pulse),
-  ];
-  const timer = setInterval(pulse, 10_000);
+  const stop = activity.subscribe(refresh);
+  const credentialKey = cloudKey(obr, "credentials");
+  function storage(event) {
+    if (event.key === credentialKey || event.key === null) refresh();
+  }
+  window.addEventListener("storage", storage);
   window.addEventListener("pagehide", () => {
     clearInterval(timer);
-    unsubscribers.forEach(stop => stop?.());
+    target = undefined;
+    stop();
+    window.removeEventListener("storage", storage);
   }, { once: true });
-  pulse();
 }
 
-export function createGameplayRelay(obr) {
+export function createGameplayRelay(obr, activity) {
   let pending = 0;
   let work = Promise.resolve();
   return (entry, report) => {
     const id = entry.id?.match(/(?:^|:)([a-f0-9-]{36})$/i)?.[1];
     if (!id || entry.roomId !== GENERAL_CHAT_ROOM || pending >= 60) return;
+    const current = activity.read();
+    if (current && (current.gm || !current.metadata[GAMEPLAY]?.relay)) return;
     pending++;
     work = work.then(async () => {
       for (let attempt = 0; attempt < 2; attempt++) {
-        const status = await gameplayConnections(obr);
+        await activity.ready;
+        const room = activity.read();
+        if (!room || room.gm || !room.metadata[GAMEPLAY]?.relay) return;
+        const status = await gameplayStatus(room);
         const relay = status.state?.relay;
         if (!relay || status.gm || status.gameHost?.connectionId !== status.self.connectionId) return;
         try {

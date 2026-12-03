@@ -64,13 +64,15 @@ function harness(t) {
     const connectionId = id + "-connection";
     const data = new Map();
     const c = { id, role, connectionId, name: id, events: {}, selected: [], views: [], receivers: new Set(),
+      roomReads: 0,
       window: { addEventListener() {} },
       localStorage: { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) },
     };
     c.run = (task) => scope.run(c, task);
     const obr = c.obr = {
-      player: { id, getRole: async () => role, getConnectionId: async () => connectionId },
-      room: { id: "room", getMetadata: async () => room, onMetadataChange(fn) { c.events.room = fn; },
+      player: { id, getRole: async () => role, getConnectionId: async () => connectionId, getMetadata: async () => ({}),
+        onChange(fn) { c.events.player = fn; } },
+      room: { id: "room", getMetadata: async () => { c.roomReads++; return room; }, onMetadataChange(fn) { c.events.room = fn; },
         getPermissions: async () => ["CHARACTER_UPDATE", "CHARACTER_OWNER_ONLY"] },
       scene: {
         isReady: async () => Boolean(scene), items: {
@@ -148,6 +150,13 @@ test("a prepared character reconnects, spawns once, and returns with its updated
   assert.deepEqual(placed.position, { x: 20, y: 10 });
   assert.deepEqual(placed.metadata[TOKEN_PROFILE].grants.spells, ["missile"]);
   assert.equal(owner.selected.at(-1), placed.id);
+
+  await h.edited();
+  const readsBeforeMovement = [gm.roomReads, owner.roomReads, visitor.roomReads];
+  placed.position = { x: 150, y: 300 };
+  placed.scale.x = -placed.scale.x;
+  await h.edited();
+  assert.deepEqual([gm.roomReads, owner.roomReads, visitor.roomReads], readsBeforeMovement);
 
   placed.metadata[TOKEN_PROFILE].quickbar[0] = { kind: "emote", emote: { id: "heart" } };
   await h.edited();

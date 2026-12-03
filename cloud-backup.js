@@ -1,9 +1,9 @@
-import { catalogSnapshot } from "./assignment-backup.js?v=3.6.28";
-import { readHostedSounds } from "./hosting-data.js?v=3.6.32";
+import { catalogSnapshot } from "./assignment-backup.js?v=4.0.0";
+import { hostedSoundStorageKeys, readHostedSounds } from "./hosting-data.js?v=4.0.0";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
-import { readCharacterLibrary } from "./player-characters.js?v=3.6.28";
-import { playerRosterBackup } from "./player-profiles.js?v=3.6.32";
-import { readSkills, skillConnections } from "./skills.js?v=3.6.28";
+import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.0.0";
+import { playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.0.0";
+import { readSkills, skillConnections, skillsStorageKey } from "./skills.js?v=4.0.0";
 import { BACKUP_PARTS, backupDecision, CLOUD_INTERVAL, fingerprint, sectionCounts } from "./cloud-backup-format.js?v=3.6.7";
 
 export const CLOUD_CONFIG = "chat.overhead.cloud-backup.v1";
@@ -81,10 +81,12 @@ export function requestCloudCheck(obr, resolution) {
   writeCloudLocal(obr, "request", { id: crypto.randomUUID(), resolution });
 }
 
-async function localPart(obr, part) {
-  const data = readPart(obr, part);
-  return { data, counts: sectionCounts(part, data), hash: await fingerprint(data) };
-}
+const sourceKeys = {
+  catalog: obr => [skillsStorageKey(obr, "gm")],
+  roster: obr => [playerRosterKey(obr)],
+  characters: obr => [characterLibraryKey(obr)],
+  sounds: hostedSoundStorageKeys,
+};
 
 function hintsFor(metadata, config) {
   return Object.fromEntries(config.parts.map(part => {
@@ -101,6 +103,20 @@ export function setupCloudBackup(obr) {
   let last;
   let announced;
   let term;
+  const fingerprints = new Map();
+
+  async function localPart(part, includeData = false) {
+    const sources = sourceKeys[part](obr).map(key => localStorage.getItem(key));
+    const previous = fingerprints.get(part);
+    if (previous && sources.length === previous.sources.length &&
+        sources.every((value, index) => value === previous.sources[index])) {
+      return includeData ? { ...previous.summary, data: readPart(obr, part) } : previous.summary;
+    }
+    const data = readPart(obr, part);
+    const summary = { counts: sectionCounts(part, data), hash: await fingerprint(data) };
+    fingerprints.set(part, { sources, summary });
+    return includeData ? { ...summary, data } : summary;
+  }
 
   function publish(value) {
     writeCloudLocal(obr, "status", { ...value, checkedAt: new Date().toISOString() });
@@ -132,7 +148,7 @@ export function setupCloudBackup(obr) {
       const local = {};
       const failures = {};
       await Promise.all(config.parts.map(async part => {
-        try { local[part] = await localPart(obr, part); }
+        try { local[part] = await localPart(part); }
         catch { failures[part] = "Local data couldn’t be read. Cloud backup was preserved."; }
       }));
       if (!active()) return;
@@ -172,7 +188,8 @@ export function setupCloudBackup(obr) {
         try {
           if (decision !== "unchanged") {
             if (!active() || (await requireCloudHost(obr)).term !== activeTerm || !active()) return;
-            if ((await localPart(obr, part)).hash !== payload.hash) {
+            const confirmed = await localPart(part, true);
+            if (confirmed.hash !== payload.hash) {
               failures[part] = "Local data changed during the check. It will be checked again.";
               continue;
             }
@@ -181,7 +198,7 @@ export function setupCloudBackup(obr) {
               method: "PUT",
               headers: { "Content-Type": "application/json", ...(remote
                 ? { "If-Match": '"' + remote.revision + '"' } : { "If-None-Match": "*" }) },
-              body: JSON.stringify({ version: 1, roomId: room, part, data: payload.data }),
+              body: JSON.stringify({ version: 1, roomId: room, part, data: confirmed.data }),
             });
             latest[part] = commit;
             changed.push(part);
@@ -236,6 +253,7 @@ export function setupCloudBackup(obr) {
     if (term !== nextTerm || JSON.stringify(previous) !== JSON.stringify(config)) {
       term = nextTerm;
       last = null;
+      fingerprints.clear();
       if (term && config?.parts.length) void check({ force: true });
     }
   }

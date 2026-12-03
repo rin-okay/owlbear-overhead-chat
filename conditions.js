@@ -1,7 +1,7 @@
 import { readChronicleToken } from "./chronicle-source.js?v=3.6.20";
-import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=3.6.28";
-import { canSpeak } from "./rules.js";
-import { ABILITIES } from "./stats.js?v=3.6.25";
+import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.0.0";
+import { canSpeak } from "./rules.js?v=4.0.0";
+import { ABILITIES } from "./stats.js?v=4.0.0";
 
 const CONDITION_KEY = "chat.overhead.condition-definition.v1/";
 const SPELL_CONDITION = "chat.overhead.spell-condition.v1/";
