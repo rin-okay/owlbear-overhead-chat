@@ -51,9 +51,9 @@ export function saveAvatarSlot(index, tokenId) {
 export function savedAvatarMode() {
   if (avatarMode) return avatarMode;
   try {
-    if (localStorage.getItem(avatarKey() + ":mode") === "change") avatarMode = "change";
+    if (localStorage.getItem(avatarKey() + ":mode") === "talk") avatarMode = "talk";
   } catch {}
-  return avatarMode ??= "talk";
+  return avatarMode ??= "change";
 }
 
 export function saveAvatarMode(mode) {

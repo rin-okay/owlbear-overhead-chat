@@ -1,13 +1,13 @@
 import { tokenProfile } from "./token-profile.js?v=3.6.15";
 import OBR from "./obr.js";
-import { setupAvatarCreator } from "./avatar-creator.js?v=3.2.15";
+import { setupAvatarCreator } from "./avatar-creator.js?v=3.6.29";
 import { BUILTIN_EMOTES } from "./emotes.js?v=2.7.21";
 import { QUICKBAR_TYPES, quickbarActionKey, quickbarActionName, quickbarActionType } from "./quickbar-actions.js";
 import { isPublicToken } from "./rules.js";
 import {
   savedAvatarSlots, saveAvatarSlot, savedAvatarMode, saveAvatarMode,
   savedQuickbarSlots, saveQuickbarSlot,
-} from "./session.js?v=3.6.15";
+} from "./session.js?v=3.6.29";
 
 export function setupAvatarPanel(panel, openDialog = (open) => open()) {
   const list = panel.querySelector("#avatar-slots");

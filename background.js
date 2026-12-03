@@ -1,16 +1,16 @@
-import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=3.6.28";
-import { setupGameplayHosting } from "./gameplay.js?v=3.6.28";
-import { setupFallbackAudio } from "./gameplay-audio.js?v=3.6.28";
-import { setupCloudBackup } from "./cloud-backup.js?v=3.6.28";
+import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=3.6.29";
+import { setupGameplayHosting } from "./gameplay.js?v=3.6.29";
+import { setupFallbackAudio } from "./gameplay-audio.js?v=3.6.29";
+import { setupCloudBackup } from "./cloud-backup.js?v=3.6.29";
 import { CONDITION_MODES } from "./conditions.js?v=3.6.28";
 import { savingThrowNotation } from "./saving-throws.js?v=3.6.28";
-import { registerSavingThrowTool } from "./saving-throw-window.js?v=3.6.28";
+import { registerSavingThrowTool } from "./saving-throw-window.js?v=3.6.29";
 import { setupConditionVisuals } from "./condition-visuals.js?v=3.6.28";
 import { setupGMActions } from "./gm-actions.js?v=3.6.28";
-import { setupHosting } from "./hosting.js?v=3.6.28";
+import { setupHosting } from "./hosting.js?v=3.6.29";
 import { setupCharacterPlacement } from "./player-characters.js?v=3.6.28";
-import { setupPlayerProfiles } from "./player-profiles.js?v=3.6.28";
-import { openAssignment, setupAssignmentMenu } from "./assignment-window.js?v=3.6.28";
+import { setupPlayerProfiles } from "./player-profiles.js?v=3.6.29";
+import { openAssignment, setupAssignmentMenu } from "./assignment-window.js?v=3.6.29";
 import OBR, { buildImage, buildLabel, buildPath, Command } from "./obr.js?v=2.5.1";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
@@ -21,24 +21,24 @@ import { BUBBLE_LINE_HEIGHT, drawBubble, drawFloatingBubble, fonts, normalizeApp
 import { canvasPaths } from "./bubble-paths.js?v=2.5.1";
 import { FLOAT_LINE, placeFloatingBubbles } from "./floating-layout.js?v=2.5.1";
 import { ABILITIES } from "./stats.js?v=3.6.25";
-import { openSessionChannel, savedAvatar, saveAvatar } from "./session.js?v=3.2.15";
+import { openSessionChannel, savedAvatar, saveAvatar } from "./session.js?v=3.6.29";
 import { chatParts, isRollCommand, rollSpans } from "./dice.js";
 import { queueDiscord } from "./discord.js?v=2.3.9";
 import { parseTray } from "./dice-replay.js";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=3.6.26";
-import { setupSkillHost } from "./skill-host.js?v=3.6.28";
-import { setupProjectilePlayback } from "./projectile-playback.js?v=3.6.28";
-import { setupHotbar } from "./hotbar.js?v=3.6.28";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.28";
+import { setupSkillHost } from "./skill-host.js?v=3.6.29";
+import { setupProjectilePlayback } from "./projectile-playback.js?v=3.6.29";
+import { setupHotbar } from "./hotbar.js?v=3.6.29";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.29";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=3.6.28";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=2.7.22";
 import { setupHeartProjectiles } from "./heart-spells.js?v=2.11.12";
-import { setupHitMarkers } from "./hit-markers.js?v=3.6.28";
+import { setupHitMarkers } from "./hit-markers.js?v=3.6.29";
 import { syncKeyboardLayout } from "./key-bindings.js?v=3.6.28";
-import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=3.6.28";
+import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=3.6.29";
 import { requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { setupChatRecovery } from "./chat-recovery.js?v=2.6.6";
-import { setupCameraFollow } from "./avatar-viewport.js?v=3.6.24";
+import { setupCameraFollow } from "./avatar-viewport.js?v=3.6.29";
 import { hiddenRollText, MONSTER_ROLL, readDiceSizes, validRollTotal } from "./monster-rolls.js?v=3.6.26";
 
 const HISTORY_LIMIT = 1000;
@@ -685,7 +685,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=3.6.28&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=3.6.29&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
