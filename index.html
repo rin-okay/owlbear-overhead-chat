@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=4.0.14">
+  <link rel="stylesheet" href="./chat.css?v=4.1.1">
   <link rel="stylesheet" href="./combat-log.css?v=4.0.4">
-  <script type="module" src="./chat.js?v=4.0.14"></script>
+  <script type="module" src="./chat.js?v=4.1.1"></script>
   <link rel="stylesheet" href="./action-groups.css">
 </head>
 <body>
@@ -186,6 +186,12 @@
             <div class="avatar-crop-settings">
               <label>zoom <input id="avatar-crop-zoom" type="range" min="1" max="6" step="0.02" value="1"></label>
               <label>border <input id="avatar-border-color" type="color" value="#a56cf6"></label>
+            </div>
+            <div class="avatar-transform-settings">
+              <label>Rotation <output id="avatar-crop-angle" for="avatar-crop-rotation">0°</output>
+                <input id="avatar-crop-rotation" type="range" min="-180" max="180" step="1" value="0">
+              </label>
+              <button id="avatar-crop-mirror" type="button" aria-pressed="false">Mirror</button>
             </div>
             <div class="settings-actions"><button id="avatar-create-token" type="button" disabled>save to characters</button></div>
           </div>

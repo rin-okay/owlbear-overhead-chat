@@ -19,13 +19,16 @@ export function cropPlacement(width, height, zoom, { x, y }) {
   return { width: w, height: h, x: constrain(x, w), y: constrain(y, h) };
 }
 
-function drawToken(ctx, image, crop, color) {
+function drawToken(ctx, image, crop, color, angle, mirrored) {
   ctx.clearRect(0, 0, SIZE, SIZE);
   ctx.save();
   ctx.beginPath();
   ctx.arc(CENTER, CENTER, RADIUS, 0, Math.PI * 2);
   ctx.clip();
-  ctx.drawImage(image, (SIZE - crop.width) / 2 + crop.x, (SIZE - crop.height) / 2 + crop.y, crop.width, crop.height);
+  ctx.translate(CENTER, CENTER);
+  ctx.scale(mirrored ? -1 : 1, 1);
+  ctx.rotate(angle);
+  ctx.drawImage(image, crop.x - crop.width / 2, crop.y - crop.height / 2, crop.width, crop.height);
   ctx.restore();
   ctx.beginPath();
   ctx.arc(CENTER, CENTER, RADIUS - BORDER / 2, 0, Math.PI * 2);
@@ -90,6 +93,9 @@ export function setupAvatarCreator(panel, openDialog) {
   const edit = panel.querySelector("#avatar-crop-controls");
   const canvas = panel.querySelector("#avatar-crop-preview");
   const zoom = panel.querySelector("#avatar-crop-zoom");
+  const rotation = panel.querySelector("#avatar-crop-rotation");
+  const angleOutput = panel.querySelector("#avatar-crop-angle");
+  const mirror = panel.querySelector("#avatar-crop-mirror");
   const color = panel.querySelector("#avatar-border-color");
   const name = panel.querySelector("#avatar-token-name");
   const preview = panel.querySelector("#avatar-character-preview");
@@ -103,7 +109,17 @@ export function setupAvatarCreator(panel, openDialog) {
   let drag;
   let sceneVersion = 0;
   let offset = { x: 0, y: 0 };
+  let mirrored = false;
   OBR.scene.onReadyChange(() => { sceneVersion++; });
+
+  const angle = () => (rotation?.valueAsNumber || 0) * Math.PI / 180;
+
+  function panFrom(from, x, y) {
+    const sine = Math.sin(angle());
+    const cosine = Math.cos(angle());
+    const horizontal = mirrored ? -x : x;
+    return { x: from.x + horizontal * cosine + y * sine, y: from.y - horizontal * sine + y * cosine };
+  }
 
   function render() {
     attachment.disabled = character.disabled = busy;
@@ -111,10 +127,16 @@ export function setupAvatarCreator(panel, openDialog) {
     activate.disabled = busy || !asset;
     edit.hidden = !source;
     preview.hidden = !asset;
+    if (rotation) rotation.disabled = busy;
+    if (angleOutput) angleOutput.value = (rotation?.valueAsNumber || 0) + "°";
+    if (mirror) {
+      mirror.disabled = busy;
+      mirror.setAttribute("aria-pressed", String(mirrored));
+    }
     if (!source) return;
     const crop = cropPlacement(source.naturalWidth, source.naturalHeight, Number(zoom.value), offset);
     offset = { x: crop.x, y: crop.y };
-    drawToken(ctx, source, crop, color.value);
+    drawToken(ctx, source, crop, color.value, angle(), mirrored);
   }
 
   async function run(action, fallback) {
@@ -147,10 +169,17 @@ export function setupAvatarCreator(panel, openDialog) {
     source = image;
     name.value = (picked.name || "Avatar").replace(/\.[a-z0-9]{2,5}$/i, "");
     zoom.value = "1";
+    if (rotation) rotation.value = "0";
+    mirrored = false;
     offset = { x: 0, y: 0 };
   }, "Couldn’t load that attachment for cropping. Choose another image."));
 
   zoom.addEventListener("input", render);
+  rotation?.addEventListener("input", render);
+  mirror?.addEventListener("click", () => {
+    mirrored = !mirrored;
+    render();
+  });
   color.addEventListener("input", render);
   canvas.addEventListener("pointerdown", (event) => {
     if (busy || !source || !event.isPrimary || event.button !== 0) return;
@@ -162,10 +191,7 @@ export function setupAvatarCreator(panel, openDialog) {
   });
   canvas.addEventListener("pointermove", (event) => {
     if (drag?.id !== event.pointerId) return;
-    offset = {
-      x: drag.offset.x + (event.clientX - drag.x) * drag.ratio,
-      y: drag.offset.y + (event.clientY - drag.y) * drag.ratio,
-    };
+    offset = panFrom(drag.offset, (event.clientX - drag.x) * drag.ratio, (event.clientY - drag.y) * drag.ratio);
     render();
   });
   canvas.addEventListener("lostpointercapture", () => { drag = undefined; });
@@ -176,7 +202,7 @@ export function setupAvatarCreator(panel, openDialog) {
     const step = event.shiftKey ? 12 : 4;
     event.preventDefault();
     event.stopPropagation();
-    offset = { x: offset.x + x * step, y: offset.y + y * step };
+    offset = panFrom(offset, x * step, y * step);
     render();
   });
   create.addEventListener("click", () => void run(async () => {
