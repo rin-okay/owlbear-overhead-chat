@@ -53,6 +53,8 @@ In the person tab, open **avatar** to crop an Owlbear attachment into a 256×256
 
 The **quickbar** subtab saves artwork, emotes, spells, skills, weapon attacks, and granted buffs or debuffs on the selected avatar token. Quickbar is the default for players and GMs. GMs can choose **talk as** to use the number keys to switch avatars. Select **Melee weapon attack** or **Ranged weapon attack** to use the equipped weapon, or select a granted weapon by name to use it directly. In Move Mode, an effect slot toggles the buff or debuff. The quickbar and hotbar highlight active effects on the selected avatar. Each token has its own slots. Use GM Assign and the token’s quickbar editor to recreate any setup that was only saved in an older browser. The GM’s **talk as** slots and physical key bindings are player preferences.
 
+Click **Open Quickbar** to show the selected token’s bar. Newly granted actions fill the first empty slots in order from 1 through 9, then 0 if you have cleared its default Sleep action. An action already on the bar keeps its slot.
+
 Assignments, teams, spell parameters, equipment, and facing use token metadata. Shared catalogs are saved in the active GM’s browser for the room. Existing token stats and Motif listener settings keep their original metadata keys.
 
 The GM can turn on **habbo hotel mode** in the **gm** tab for pixel-style bubbles. They rise from the spot where each message was spoken, stack above newer bubbles, and disappear after roughly six lines of travel. Set **bubble scale** to resize new bubbles and scale the distance they rise per step. The room default is 2×.

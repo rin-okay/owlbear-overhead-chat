@@ -17,7 +17,7 @@ delete globalThis.window;
 const { claimHosting, reclaimHosting, restoreHandoffCopy, setupHosting, syncHostingData } = await import("../hosting.js");
 const { HOSTING } = await import("../hosting-state.js");
 const { callHost } = await import("../hosting-rpc.js?v=3.5.0");
-const { hostData, hostingRecovery, savedCombatOffer, savedCombatSync, savedHostSync } = await import("../hosting-data.js?v=3.5.1");
+const { hostData, hostingRecovery, savedCombatOffer, savedCombatSync, savedHostSync } = await import("../hosting-data.js?v=4.0.3");
 const { setupGMActions } = await import("../gm-actions.js");
 const { skillConnections, writeSkills } = await import("../skills.js?v=3.5.0");
 
@@ -151,7 +151,8 @@ test("co-GM edits use the host scene and persist grants, stats, quickbar, equipm
   const h = room(t), gm = h.client("a"), co = h.client("b");
   const token = { id: "token-a", name: "A", type: "IMAGE", visible: true, layer: "CHARACTER", createdUserId: "a",
     image: { url: "https://example.test/avatar.png", mime: "image/png", width: 100, height: 100 },
-    grid: { dpi: 100, offset: { x: 0, y: 0 } }, position: { x: 22, y: 7 }, metadata: {} };
+    grid: { dpi: 100, offset: { x: 0, y: 0 } }, position: { x: 22, y: 7 },
+    metadata: { [TOKEN_PROFILE]: { quickbar: [{ kind: "emote", emote: { id: "heart" }, name: "" }] } } };
   h.items.push(token);
   gm.start();
   await h.until(() => h.read()?.ready);
@@ -161,6 +162,13 @@ test("co-GM edits use the host scene and persist grants, stats, quickbar, equipm
   await assert.rejects(send("team", { scene: "different" }), /different scene/);
   await send("grant", { id: "missile", kind: "spell", granted: true });
   await send("grant", { id: "maul", kind: "weapon", granted: true });
+  await send("grant", { id: "maul", kind: "weapon", granted: true });
+  const slots = token.metadata[TOKEN_PROFILE].quickbar;
+  assert.equal(slots[0].emote.id, "heart");
+  assert.deepEqual(slots[1], { kind: "spell", skill: "missile" });
+  assert.deepEqual(slots[2], { kind: "weapon", weapon: "maul" });
+  assert.equal(slots[3], null);
+  assert.deepEqual(slots[9], { kind: "spell", skill: "sleep" });
   await send("equipment", { field: "weapon", value: "maul" });
   await send("quickbar", { index: 0, value: { kind: "spell", skill: "missile" } });
   await send("set-entry", {});

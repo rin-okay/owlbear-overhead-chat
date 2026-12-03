@@ -1,9 +1,9 @@
-import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.0.0";
-import { catalogSnapshot, importCatalog, importToken, tokenSnapshot } from "./assignment-backup.js?v=4.0.0";
-import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.0.2";
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.0.3";
+import { catalogSnapshot, importCatalog, importToken, tokenSnapshot } from "./assignment-backup.js?v=4.0.3";
+import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.0.3";
 import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.0.0";
 import { TOKEN_STATS } from "./stats.js?v=4.0.0";
-import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile } from "./token-profile.js?v=4.0.0";
+import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile } from "./token-profile.js?v=4.0.3";
 
 const TYPE = "owlbear-campaign-backup";
 export const MAX_BACKUP_BYTES = 16 * 1024 * 1024;

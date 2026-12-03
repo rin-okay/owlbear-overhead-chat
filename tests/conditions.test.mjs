@@ -12,6 +12,7 @@ import { rollAttackDamage } from "../combat-catalog.js";
 import { parseDice, scoreDice } from "../dice.js";
 import { rollAdjustedMagicMissile, validMagicMissileDamage } from "../spell-damage.js";
 import { abilitySaveModifier, readTokenStats, TOKEN_STATS } from "../stats.js";
+import { tokenProfile } from "../token-profile.js";
 import { applyChronicle, readChronicle } from "../chronicle-import.js";
 import { importToken, tokenSnapshot } from "../assignment-backup.js";
 
@@ -177,6 +178,7 @@ test("the local marker is created once and removed when the effect reaches zero"
   const settled = () => new Promise(resolve => setImmediate(resolve));
   setupConditionVisuals(obr, chainImage);
   await grantCondition(obr, token.id, "rage", { duration: 1 });
+  assert.deepEqual(tokenProfile(token).quickbar[0], { kind: "effect", effect: "rage" });
   await activateCondition(obr, token.id, "rage");
   const [rage] = activeConditions(token);
   markers.push({ id: "old", attachedTo: token.id, visible: true, grid: { dpi: 200 }, scale: { x: 2, y: 2 },

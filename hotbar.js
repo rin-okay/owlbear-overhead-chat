@@ -108,7 +108,7 @@ export function setupHotbar(obr) {
     const left = hotbarOrientation(obr) === "left";
     const compact = !hotbarShowsLabels(obr);
     const size = dimensions(left, compact, slots, viewport);
-    const url = new URL("./hotbar.html?v=4.0.2", import.meta.url);
+    const url = new URL("./hotbar.html?v=4.0.3", import.meta.url);
     if (left) url.searchParams.set("position", "left");
     if (compact) url.searchParams.set("labels", "off");
     if (slots !== MIN_HOTBAR_SLOTS) url.searchParams.set("slots", String(slots));
@@ -130,10 +130,11 @@ export function setupHotbar(obr) {
 
   function change(command, movement) {
     const result = pending.then(async () => {
-      if (command === "toggle" || command === "mode") {
-        const mode = command === "mode" ? "quickbar" : "skills";
-        if (visible && hotbarMode(obr) === mode) await close();
-        else {
+      if (command === "toggle" || command === "mode" || command === "open-quickbar") {
+        const mode = command === "toggle" ? "skills" : "quickbar";
+        if (visible && hotbarMode(obr) === mode) {
+          if (command !== "open-quickbar") await close();
+        } else {
           sessionStorage.setItem(key(obr, "mode"), mode);
           if (!visible) await open();
         }

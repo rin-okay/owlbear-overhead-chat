@@ -1,8 +1,8 @@
-import { importToken, tokenSnapshot } from "./assignment-backup.js?v=4.0.0";
+import { importToken, tokenSnapshot } from "./assignment-backup.js?v=4.0.3";
 import { canSpeak, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.0.0";
 import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.0.0";
 import { TOKEN_STATS } from "./stats.js?v=4.0.0";
-import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.0.0";
+import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.0.3";
 import { ARRIVAL, linkKey } from "./discord-arrivals/model.mjs";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
 

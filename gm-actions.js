@@ -1,14 +1,14 @@
-import { conditionCatalog } from "./conditions.js?v=4.0.0";
-import { gmQuickbarActions, quickbarActionKey } from "./quickbar-actions.js?v=4.0.0";
+import { conditionCatalog } from "./conditions.js?v=4.0.3";
+import { gmQuickbarActions, quickbarActionKey } from "./quickbar-actions.js?v=4.0.3";
 import { ABOVE_FOG, COMBINE_COMBAT_CHAT, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, normalizeHabboScale } from "./rules.js?v=4.0.0";
-import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.0.0";
+import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.0.3";
 import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.0.0";
-import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.0.0";
+import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.0.3";
 import { DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, readSkills, skillConnections, SKILL_CHANGED, TEAMS, validSpellParameter,
   writeSkills } from "./skills.js?v=4.0.0";
 import { writeTokenStats } from "./stats.js?v=4.0.0";
-import { isCharacter, normalizeQuickbar, quickbarSlots, roomCombatSettings, tokenEquipment, tokenGrants, tokenProfile,
-  updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.0.0";
+import { addedQuickbarGrants, fillQuickbar, isCharacter, normalizeQuickbar, quickbarSlots, roomCombatSettings, tokenEquipment, tokenGrants, tokenProfile,
+  updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.0.3";
 
 const checked = (ok, message = "That GM action is unavailable.") => { if (!ok) throw Error(message); };
 const record = (value) => value && typeof value === "object" && !Array.isArray(value);
@@ -155,6 +155,10 @@ export function setupGMActions(obr, buildImage) {
     }
     await updateTokenProfile(obr, item.id, { gm: true, current }, profile => {
       checked(Object.keys(patch).every(key => equal(profile[key], before[key])), "The token changed. Review it and try again.");
+      if (grant?.id) {
+        const quickbar = fillQuickbar(profile.quickbar, addedQuickbarGrants(profile.grants, patch.grants));
+        if (quickbar !== profile.quickbar) return { ...profile, ...patch, quickbar };
+      }
       return { ...profile, ...patch };
     });
     await obr.broadcast.sendMessage(SKILL_CHANGED, grant?.id ? { grant } : {}, { destination: "ALL" }).catch(console.error);

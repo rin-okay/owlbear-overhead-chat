@@ -2,6 +2,7 @@ import { readChronicleToken } from "./chronicle-source.js?v=3.6.20";
 import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.0.0";
 import { canSpeak } from "./rules.js?v=4.0.0";
 import { ABILITIES } from "./stats.js?v=4.0.0";
+import { fillQuickbar, TOKEN_PROFILE, tokenProfile } from "./token-profile.js?v=4.0.3";
 
 const CONDITION_KEY = "chat.overhead.condition-definition.v1/";
 const SPELL_CONDITION = "chat.overhead.spell-condition.v1/";
@@ -238,10 +239,18 @@ export async function grantCondition(obr, tokenId, id, settings, current) {
   if (overrides) normalizeCondition({ ...definition, ...overrides });
   return editToken(obr, tokenId, (token) => {
     const grants = { ...readGrants(token) };
+    const added = overrides && !Object.hasOwn(grants, id);
     if (overrides) grants[id] = overrides;
     else delete grants[id];
     if (Object.keys(grants).length > maxGranted) throw Error("This token has too many effect grants.");
     replaceState(token, { grants });
+    if (added) {
+      const stored = token.metadata[TOKEN_PROFILE];
+      const profile = tokenProfile(token);
+      if (stored !== undefined && stored !== profile) return;
+      const quickbar = fillQuickbar(profile.quickbar, [{ kind: "effect", effect: id }]);
+      if (quickbar !== profile.quickbar) token.metadata[TOKEN_PROFILE] = { ...profile, quickbar };
+    }
   }, current);
 }
 

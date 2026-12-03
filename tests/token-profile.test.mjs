@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import {
-  TOKEN_PROFILE, tokenEquipment,
+  addedQuickbarGrants, fillQuickbar, TOKEN_PROFILE, tokenEquipment,
   tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants,
 } from "../token-profile.js";
 import { catalogSnapshot, importCatalog, importToken, readBackup, tokenSnapshot } from "../assignment-backup.js";
@@ -18,6 +18,19 @@ globalThis.localStorage = {
   getItem: (key) => storage.get(key) ?? null,
   setItem: (key, value) => storage.set(key, value),
 };
+
+test("new grants fill empty quickbar slots in order and leave full bars alone", () => {
+  const missile = { kind: "spell", skill: "missile" };
+  const maul = { kind: "weapon", weapon: "maul" };
+  const rage = { kind: "effect", effect: "rage" };
+  const actions = addedQuickbarGrants({ spells: ["sleep"] }, { spells: ["sleep", "missile"], weapons: ["maul"] });
+  assert.deepEqual(actions, [missile, maul]);
+  const slots = fillQuickbar([null, maul], [...actions, rage]);
+  assert.deepEqual(slots.slice(0, 3), [missile, maul, rage]);
+  assert.deepEqual(slots[9], { kind: "spell", skill: "sleep" });
+  const full = Array(10).fill(maul);
+  assert.equal(fillQuickbar(full, [rage]), full);
+});
 
 const listenerKey = "io.github.rin-okay.motif-v2/audio-token";
 const token = (id, overrides = {}) => ({

@@ -266,6 +266,10 @@ test("minus opens, switches to, and closes the quickbar while equals controls th
   assert.deepEqual(calls, [
     "open quickbar", "close quickbar", "open skills", "close quickbar", "open skills", "close skills",
   ]);
+  await dispatch("open-quickbar");
+  await dispatch("open-quickbar");
+  assert.equal(hotbarMode(obr), "quickbar");
+  assert.deepEqual(calls.slice(6), ["open quickbar"]);
 });
 
 test("assigned melee and ranged weapons start unbound and resolve to an explicit weapon", (t) => {

@@ -1,5 +1,5 @@
 import OBR from "./obr.js";
-import { HOTBAR_PLACEMENT, clampAnchor, sendHotbarCommand } from "./hotbar.js?v=4.0.2";
+import { HOTBAR_PLACEMENT, clampAnchor, sendHotbarCommand } from "./hotbar.js?v=4.0.3";
 
 const params = new URLSearchParams(location.search);
 const number = (key) => Number(params.get(key));

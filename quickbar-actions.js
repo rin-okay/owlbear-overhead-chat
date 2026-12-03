@@ -1,4 +1,4 @@
-import { conditionGrants } from "./conditions.js?v=4.0.0";
+import { conditionGrants } from "./conditions.js?v=4.0.3";
 import { availableSkills, availableWeapons, availableRangedWeapons, SKILLS, weaponNames } from "./skills.js?v=4.0.0";
 
 export const QUICKBAR_TYPES = {

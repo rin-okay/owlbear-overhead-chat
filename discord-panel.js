@@ -119,7 +119,7 @@ export function setupDiscordPanel(discord) {
   return () => {
     load();
     status.textContent = "";
-    connection ??= import("./session.js?v=4.0.0").then(({ openSessionChannel }) => openSessionChannel()).then(channel => {
+    connection ??= import("./session.js?v=4.0.3").then(({ openSessionChannel }) => openSessionChannel()).then(channel => {
       if (closed) {
         channel.close();
         return;

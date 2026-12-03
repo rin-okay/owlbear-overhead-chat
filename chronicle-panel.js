@@ -1,9 +1,9 @@
-import { readForge } from "./forge-import.js?v=4.0.0";
+import { readForge } from "./forge-import.js?v=4.0.3";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
-import { CONDITION_MARKERS, conditionCatalog } from "./conditions.js?v=4.0.0";
-import { setupEffectAdjustments } from "./condition-panel.js?v=4.0.0";
-import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.0.0";
-import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.0.0";
+import { CONDITION_MARKERS, conditionCatalog } from "./conditions.js?v=4.0.3";
+import { setupEffectAdjustments } from "./condition-panel.js?v=4.0.3";
+import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.0.3";
+import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.0.3";
 import { isWeapon } from "./combat-catalog.js?v=4.0.0";
 import { ABILITIES, TOKEN_STATS } from "./stats.js?v=4.0.0";
 

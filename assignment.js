@@ -1,27 +1,27 @@
 import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
 import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=3.6.20";
-import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=4.0.0";
-import { setupGameplayPanel } from "./gameplay-panel.js?v=4.0.2";
-import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.0.0";
-import { setupChronicleImport } from "./chronicle-panel.js?v=4.0.0";
-import { gmScene } from "./gm-actions.js?v=4.0.0";
-import { setupHostingPanel } from "./hosting-panel.js?v=4.0.2";
-import { setupDiscordPanel } from "./discord-panel.js?v=4.0.1";
+import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=4.0.3";
+import { setupGameplayPanel } from "./gameplay-panel.js?v=4.0.3";
+import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.0.3";
+import { setupChronicleImport } from "./chronicle-panel.js?v=4.0.3";
+import { gmScene } from "./gm-actions.js?v=4.0.3";
+import { setupHostingPanel } from "./hosting-panel.js?v=4.0.3";
+import { setupDiscordPanel } from "./discord-panel.js?v=4.0.3";
 import { callHost } from "./hosting-rpc.js?v=4.0.0";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
-import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.0.0";
+import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.0.3";
 import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=4.0.0";
-import { setupCharacterAssignment } from "./character-assignment.js?v=4.0.0";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.0.2";
-import { setupPlayerRoster } from "./profile-roster.js?v=4.0.2";
+import { setupCharacterAssignment } from "./character-assignment.js?v=4.0.3";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.0.3";
+import { setupPlayerRoster } from "./profile-roster.js?v=4.0.3";
 import OBR from "./obr.js";
-import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=4.0.0";
+import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=4.0.3";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.0.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.0.2";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.0.3";
 import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.0.0";
 import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.0.0";
 import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.0.0";
-import { spellTemplate } from "./spell-template.js?v=4.0.0";
+import { spellTemplate } from "./spell-template.js?v=4.0.3";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=4.0.0";
 import {
   DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SPELLS, TEAMS, WEAPONS, canCloneSpell,
@@ -29,8 +29,8 @@ import {
   readSkills, skillConnections, spellParameter, tokenTeams, validSpellParameter, weaponNames, writeSkills,
 } from "./skills.js?v=4.0.0";
 import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=4.0.0";
-import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.0.0";
-import { setupStatsEditor } from "./stats-panel.js?v=4.0.0";
+import { addedQuickbarGrants, fillQuickbar, isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.0.3";
+import { setupStatsEditor } from "./stats-panel.js?v=4.0.3";
 
 const labels = { spell: "Spell", weapon: "Weapon", "ranged-weapon": "Ranged weapon", skill: "Skill", ability: "Special ability" };
 const byId = (id) => document.getElementById(id);
@@ -756,7 +756,7 @@ function initialize(obr) {
     }, message: name + " saved." });
   });
 
-  async function save(change, { tokenRequired = false, restoredToken, after, request, message = "Saved." } = {}) {
+  async function save(change, { tokenRequired = false, restoredToken, autoQuickbar = true, after, request, message = "Saved." } = {}) {
     if (saving || restoringBackup || !allowed) return;
     const id = token.value;
     const version = scene;
@@ -789,11 +789,17 @@ function initialize(obr) {
         const expected = tokenProfile(item);
         const { stats, setup, conditions } = restoredToken?.() ?? {};
         const patch = { grants, ...setup };
+        const actions = autoQuickbar ? addedQuickbarGrants(expected.grants, grants) : [];
+        if (autoQuickbar && conditions) {
+          for (const effect of Object.keys(conditions.grants)) {
+            if (!Object.hasOwn(conditions.beforeGrants, effect)) actions.push({ kind: "effect", effect });
+          }
+        }
         const expectedStats = JSON.stringify(item.metadata[TOKEN_STATS]);
         const catalogChanged = next.catalog !== room.catalog;
         const global = catalogChanged ? { ...room, catalog: next.catalog } : room;
         if (catalogChanged) writeSkills(obr, "gm", global);
-        let rollbackEffects, conditionState;
+        let rollbackEffects, conditionState, filledQuickbar;
         try {
           if (conditions) rollbackEffects = await writeConditionImport(obr, conditions, () => allowed && version === scene);
           await updateTokenProfile(obr, id, { gm: true, current }, (profile, latest) => {
@@ -806,7 +812,9 @@ function initialize(obr) {
               conditionState = latest.metadata[TOKEN_CONDITIONS];
             }
             if (stats) latest.metadata[TOKEN_STATS] = stats;
-            return { ...profile, ...patch };
+            const quickbar = fillQuickbar(profile.quickbar, actions);
+            filledQuickbar = quickbar !== profile.quickbar ? quickbar : undefined;
+            return { ...profile, ...patch, ...(filledQuickbar ? { quickbar: filledQuickbar } : {}) };
           });
         } catch (error) {
           if (rollbackEffects) await rollbackEffects().catch(console.error);
@@ -817,7 +825,8 @@ function initialize(obr) {
         }
         const latest = tokens.get(id) ?? item;
         tokens.set(id, { ...latest, metadata: {
-          ...latest.metadata, [TOKEN_PROFILE]: { ...tokenProfile(latest), ...patch },
+          ...latest.metadata, [TOKEN_PROFILE]: { ...tokenProfile(latest), ...patch,
+            ...(filledQuickbar ? { quickbar: filledQuickbar } : {}) },
           ...(stats ? { [TOKEN_STATS]: stats } : {}),
           ...(conditionState ? { [TOKEN_CONDITIONS]: conditionState } : {}),
         } });
@@ -886,7 +895,7 @@ function initialize(obr) {
       if (!selected) throw Error("Choose a character to receive the backup.");
       let restored;
       await save((next, id) => { restored = importToken(next, id, data); }, {
-        tokenRequired: true, restoredToken: () => restored, after: hideCustomization,
+        tokenRequired: true, restoredToken: () => restored, autoQuickbar: false, after: hideCustomization,
         message: "Token backup imported.",
       });
     } catch (error) { feedback.textContent = error.message || "Couldn’t import the backup."; }

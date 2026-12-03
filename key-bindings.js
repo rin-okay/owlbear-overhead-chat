@@ -1,5 +1,5 @@
-import { tokenProfile } from "./token-profile.js?v=4.0.0";
-import { conditionCatalog } from "./conditions.js?v=4.0.0";
+import { tokenProfile } from "./token-profile.js?v=4.0.3";
+import { conditionCatalog } from "./conditions.js?v=4.0.3";
 import { CUSTOM_ID } from "./combat-catalog.js?v=4.0.0";
 import { DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, WEAPONS, aimsAtLocation, readSkills, syncClientSkills } from "./skills.js?v=4.0.0";
 

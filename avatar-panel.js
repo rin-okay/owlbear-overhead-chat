@@ -1,13 +1,14 @@
-import { tokenProfile } from "./token-profile.js?v=4.0.0";
+import { tokenProfile } from "./token-profile.js?v=4.0.3";
 import OBR from "./obr.js";
-import { setupAvatarCreator } from "./avatar-creator.js?v=4.0.0";
+import { setupAvatarCreator } from "./avatar-creator.js?v=4.0.3";
 import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
-import { QUICKBAR_TYPES, quickbarActionKey, quickbarActionName, quickbarActionType } from "./quickbar-actions.js?v=4.0.0";
+import { QUICKBAR_TYPES, quickbarActionKey, quickbarActionName, quickbarActionType } from "./quickbar-actions.js?v=4.0.3";
 import { isPublicToken } from "./rules.js?v=4.0.0";
+import { sendHotbarCommand } from "./hotbar.js?v=4.0.3";
 import {
   savedAvatarSlots, saveAvatarSlot, savedAvatarMode, saveAvatarMode,
   savedQuickbarSlots, saveQuickbarSlot,
-} from "./session.js?v=4.0.0";
+} from "./session.js?v=4.0.3";
 
 export function setupAvatarPanel(panel, openDialog = (open) => open()) {
   const list = panel.querySelector("#avatar-slots");
@@ -112,6 +113,16 @@ export function setupAvatarPanel(panel, openDialog = (open) => open()) {
 function setupQuickbar(panel, openDialog) {
   const list = panel.querySelector("#avatar-art-slots");
   const status = panel.querySelector("[role=status]");
+  const openQuickbar = panel.querySelector("#open-quickbar");
+  openQuickbar?.addEventListener("click", () => {
+    void sendHotbarCommand(OBR, "open-quickbar").catch(() => { status.textContent = "Couldn’t open the Quickbar."; });
+  });
+  const helpToggle = panel.querySelector("#quickbar-help-toggle");
+  const help = panel.querySelector("#quickbar-help");
+  helpToggle?.addEventListener("click", () => {
+    help.hidden = !help.hidden;
+    helpToggle.setAttribute("aria-expanded", String(!help.hidden));
+  });
   const picker = panel.querySelector("#avatar-scene-art");
   const source = panel.querySelector("#avatar-art-source");
   const use = panel.querySelector("#avatar-art-use");

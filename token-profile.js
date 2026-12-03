@@ -103,6 +103,36 @@ export function quickbarSlots(stored) {
   });
 }
 
+export function addedQuickbarGrants(before = {}, after = {}) {
+  return [
+    ["spells", "spell", "skill"], ["skills", "spell", "skill"],
+    ["weapons", "weapon", "weapon"], ["rangedWeapons", "ranged-weapon", "weapon"],
+  ].flatMap(([field, kind, action]) => {
+    const previous = new Set(Array.isArray(before?.[field]) ? before[field] : []);
+    return Array.isArray(after[field]) ? after[field].filter(id => !previous.has(id))
+      .map(id => ({ kind, [action]: id })) : [];
+  });
+}
+
+export function fillQuickbar(stored, actions) {
+  if (!actions.length) return stored;
+  const slots = quickbarSlots(stored);
+  const assigned = new Set(slots.filter(Boolean).map(slot => JSON.stringify(slot)));
+  let filled = false;
+  for (const action of actions) {
+    const slot = normalizeQuickbar(action);
+    if (!slot) continue;
+    const key = JSON.stringify(slot);
+    if (assigned.has(key)) continue;
+    const index = slots.indexOf(null);
+    if (index === -1) break;
+    slots[index] = slot;
+    assigned.add(key);
+    filled = true;
+  }
+  return filled ? slots : stored;
+}
+
 async function updateCharacter(obr, id, { gm = false, current = () => true }, change) {
   const [role, permissions, ready] = await Promise.all([
     obr.player.getRole(), gm ? [] : obr.room.getPermissions(), obr.scene.isReady(),
