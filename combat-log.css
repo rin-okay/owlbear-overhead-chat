@@ -1,40 +1,38 @@
-:root {
+html:has(body.combat-view) {
   color-scheme: dark;
   font: 14px/1.45 system-ui, sans-serif;
   background: #211c2b;
   color: #f5efff;
 }
 * { box-sizing: border-box; }
-body, #combat-window { display: flex; flex-direction: column; height: 100dvh; margin: 0; }
-header {
+body.combat-view, #combat-window { display: flex; flex-direction: column; height: 100dvh; margin: 0; }
+.combat-view header {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 8px 12px; border-bottom: 1px solid #544762;
+  gap: 0; margin: 0; padding: 8px 12px; border-bottom: 1px solid #544762;
 }
-h1 { margin: 0; font-size: 15px; font-weight: 650; }
-button, input { font: inherit; }
-button { cursor: pointer; }
-button, input[type="number"] {
-  color: inherit; background: #312940; border: 1px solid #645775;
-  border-radius: 6px; padding: 4px 8px;
+.combat-view h1 { margin: 0; font-size: 15px; font-weight: 650; }
+:where(.combat-view, .combat-log-entry, .save-menu, #custom-damage) button,
+#custom-damage input[type="number"] {
+  min-height: 24px; font: inherit; color: inherit; background: #312940;
+  border: 1px solid #645775; border-radius: 6px; padding: 4px 8px;
 }
-button:enabled:hover { background: #423353; }
-button:disabled { cursor: default; opacity: .6; }
-:focus-visible { outline: 2px solid #dac9fd; outline-offset: 2px; }
+:where(.combat-view, .combat-log-entry, .save-menu, #custom-damage) button:enabled:hover { background: #423353; }
+:where(.combat-view, .combat-log-entry, .save-menu, #custom-damage) button:disabled { cursor: default; opacity: .6; }
 #combat-close { line-height: 1; font-size: 19px; min-width: 29px; min-height: 29px; }
-#combat-transcript { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+#combat-transcript { flex: 1; height: auto; padding: 0; display: block; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 #combat-entries { margin: 0; padding: 0; list-style: none; }
-.entry { padding: 10px 12px; border-bottom: 1px solid #483c59; overflow-wrap: anywhere; }
-p { margin: 0; }
+:is(.combat-log-entry, #combat-projectile-prompt) { padding: 10px 12px; border-bottom: 1px solid #483c59; overflow-wrap: anywhere; }
+.combat-log-entry p, #custom-damage p, #combat-empty, #combat-projectile-prompt { margin: 0; }
 #combat-empty { padding: 12px; color: #d2c4e1; }
-.outcome { margin-top: 3px; color: #d2c4e1; }
-#combat-window .compact-button {
+.combat-log-entry .outcome { margin-top: 3px; color: #d2c4e1; }
+.combat-log-entry .compact-button {
   display: inline-block; padding: 0 5px; font: 11px/14px system-ui, sans-serif;
   inline-size: 76px; height: 16px; min-height: 0;
   border-radius: 4px; vertical-align: baseline; white-space: nowrap;
 }
-#combat-window .log-attack-roll[hidden] { display: none; }
-#combat-window .save-button { margin-left: 6px; }
-#combat-window .effect-button { inline-size: auto; margin-left: 6px; flex-shrink: 0; }
+.combat-log-entry .log-attack-roll[hidden] { display: none; }
+.combat-log-entry .save-button { margin-left: 6px; }
+.combat-log-entry .effect-button { inline-size: auto; margin-left: 6px; flex-shrink: 0; }
 .save-menu {
   position: fixed; margin: 0; padding: 3px;
   color: inherit; background: #211c2b; border: 1px solid #645775; border-radius: 6px;
@@ -43,51 +41,59 @@ p { margin: 0; }
   display: block; width: 100%; background: transparent; border: 0;
   min-height: 24px; text-align: left; white-space: nowrap; font-size: 12px;
 }
-.damage { margin-top: 3px; font-variant-numeric: tabular-nums; white-space: pre-line; }
-#combat-window .damage-roll { margin-top: 3px; min-height: 21px; padding: 0 6px; }
-.target-line { margin-top: 5px; }
-.target-line .outcome { display: flex; align-items: center; min-width: 0; margin: 0; }
-.target-line .target-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.target-line .save-button { flex-shrink: 0; }
-.target-line .apply-row { gap: 5px; margin-top: 2px; }
-.feedback:empty { display: none; }
-.apply-row {
+.combat-log-entry .damage { margin-top: 3px; font-variant-numeric: tabular-nums; white-space: pre-line; }
+.combat-log-entry .damage-roll { margin-top: 3px; min-height: 21px; padding: 0 6px; }
+.combat-log-entry .target-line { margin-top: 5px; }
+.combat-log-entry .target-line .outcome { display: flex; align-items: center; min-width: 0; margin: 0; }
+.combat-log-entry .target-line .target-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.combat-log-entry .target-line .save-button { flex-shrink: 0; }
+.combat-log-entry .target-line .apply-row { gap: 5px; margin-top: 2px; }
+.combat-log-entry .feedback:empty { display: none; }
+.combat-log-entry .apply-row {
   display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 5px 0 0;
   white-space: nowrap; font-size: 12px;
 }
-.apply-damage-type { font-weight: 650; font-variant-numeric: tabular-nums; }
-.apply-row label { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
-.apply-row input[type="radio"] {
+.combat-log-entry .apply-damage-type { font-weight: 650; font-variant-numeric: tabular-nums; }
+.combat-log-entry .apply-row label { margin: 0; color: inherit; display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+.combat-log-entry .apply-row input[type="radio"] {
   appearance: none; display: grid; place-items: center; flex: 0 0 12px;
   margin: 0; padding: 0; width: 12px; height: 12px; min-height: 0;
   border: 1px solid #b5a4c7; border-radius: 50%; background: transparent; cursor: pointer;
 }
-.apply-row input[type="radio"]:checked::after {
+.combat-log-entry .apply-row input[type="radio"]:checked::after {
   content: ""; width: 6px; height: 6px; border-radius: 50%; background: #dac9fd;
 }
-.apply-row input:disabled { opacity: .55; }
-#combat-window .apply-button.applied {
+.combat-log-entry .apply-row input:disabled { opacity: .55; }
+.combat-log-entry .apply-button.applied {
   inline-size: auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; opacity: 1;
 }
-#combat-window .apply-button.hp-lost { color: #ffa0a0; }
-#combat-window .apply-button.hp-restored { color: #a6edbf; }
-#combat-window .undo { inline-size: 26px; font-size: 14px; }
-dialog {
+.combat-log-entry .apply-button.hp-lost { color: #ffa0a0; }
+.combat-log-entry .apply-button.hp-restored { color: #a6edbf; }
+.combat-log-entry .undo { inline-size: 26px; font-size: 14px; }
+#custom-damage {
   width: min(260px, calc(100% - 24px)); padding: 14px;
   border: 1px solid #645775; border-radius: 8px; background: #211c2b; color: inherit;
 }
-dialog::backdrop { background: #100b19b0; }
-dialog label, dialog input { display: block; width: 100%; margin-bottom: 8px; }
-#custom-damage-help { margin-bottom: 8px; font-size: 12px; }
-dialog form > div { display: flex; justify-content: flex-end; gap: 6px; }
-dialog button[value=cancel] { order: -1; }
+#custom-damage::backdrop { background: #100b19b0; }
+#custom-damage label, #custom-damage input { display: block; color: inherit; width: 100%; margin: 0 0 8px; }
+#custom-damage #custom-damage-help { margin-bottom: 8px; font-size: 12px; }
+#custom-damage form > div { display: flex; justify-content: flex-end; gap: 6px; }
+#custom-damage button[value=cancel] { order: -1; }
 [hidden] { display: none !important; }
-.feedback { color: #c5b2d9; font-size: 12px; margin-top: 4px; }
+.combat-log-entry .feedback { color: #c5b2d9; font-size: 12px; margin-top: 4px; }
 body.combat-view { text-transform: none; }
-#combat-window label { margin: 0; color: inherit; }
 #combat-window header { flex: none; }
 #combat-window #combat-close { padding: 2px 6px; }
 body.combat-view > main[hidden] { display: none; }
 
-.log-roll-result { cursor: help; text-decoration: underline dotted; text-underline-offset: .2em; }
-.attack-result { margin-top: 3px; font-variant-numeric: tabular-nums; }
+.combat-log-entry .log-roll-result { cursor: help; text-decoration: underline dotted; text-underline-offset: .2em; }
+.combat-log-entry .attack-result { margin-top: 3px; font-variant-numeric: tabular-nums; }
+
+#entries .combat-log-entry {
+  padding: 6px 8px;
+  background: #292136;
+  border: 1px solid #483c59;
+  border-radius: 5px;
+  text-transform: none;
+}
+#custom-damage, .save-menu { text-transform: none; }

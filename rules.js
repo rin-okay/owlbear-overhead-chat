@@ -1,5 +1,6 @@
 export const RUMBLE_DICE = "chat.overhead.rumble-dice.v1";
 export const ROLL_DAMAGE_FROM_COMBAT_LOG = "chat.overhead.roll-damage-from-combat-log.v1";
+export const COMBINE_COMBAT_CHAT = "chat.overhead.combine-combat-chat.v1";
 export const HIDE_MONSTER_ROLLS = "chat.overhead.hide-monster-rolls.v1";
 export const PLAYER_CHARACTER_MARKER = "chat.overhead.player-character.v1";
 export const AVATAR = "chat.overhead.avatar.v1";

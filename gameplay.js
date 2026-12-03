@@ -1,5 +1,5 @@
 import { catalogSnapshot } from "./assignment-backup.js?v=3.6.28";
-import { validatedCombat, readHostedSounds } from "./hosting-data.js?v=3.6.29";
+import { validatedCombat, readHostedSounds } from "./hosting-data.js?v=3.6.32";
 import { canSpeak, isPublicToken } from "./rules.js?v=3.6.25";
 import { SKILL_CHANGED, readSkills, skillConnections } from "./skills.js?v=3.6.28";
 import { decodeGameplay, electPlayer, encodeGameplay, GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=3.6.8";

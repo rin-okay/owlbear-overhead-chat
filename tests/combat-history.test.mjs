@@ -57,6 +57,8 @@ test("a GM restores only the latest 20 local entries for the room and sees the c
   const check = { id: last, kind: "attack", tokenId: "actor", notation: "1d20+4", chatId: "gm:attack", sender: "gm" };
   await first.log.acceptRoll({ ...check, phase: "pending" });
   await first.log.acceptRoll({ ...check, phase: "resolved", roll: { notation: check.notation, total: 17, detail: "13+4" } });
+  const receivedAt = channels[0].entries.at(-1).receivedAt;
+  assert.ok(Number.isSafeInteger(receivedAt) && receivedAt > 0);
   assert.equal(channels[0].entries.length, 24);
   assert.equal(JSON.parse([...storage.values()][0]).length, 20);
   assert.equal(shared.length, 1);
@@ -68,6 +70,7 @@ test("a GM restores only the latest 20 local entries for the room and sees the c
   assert.equal(channels[1].entries.length, 20);
   assert.equal(channels[1].entries[0].action, "attack 5");
   assert.equal(channels[1].entries.at(-1).attackRoll.total, 17);
+  assert.equal(channels[1].entries.at(-1).receivedAt, receivedAt);
 
   reload.switchScene(1);
   await setImmediate();

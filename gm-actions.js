@@ -1,6 +1,6 @@
 import { conditionCatalog } from "./conditions.js?v=3.6.28";
 import { gmQuickbarActions, quickbarActionKey } from "./quickbar-actions.js";
-import { ABOVE_FOG, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, normalizeHabboScale } from "./rules.js?v=3.6.25";
+import { ABOVE_FOG, COMBINE_COMBAT_CHAT, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, normalizeHabboScale } from "./rules.js?v=3.6.32";
 import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=3.6.28";
 import { catalogEntries, updateGrant } from "./gm-combat.js?v=3.6.28";
 import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=3.6.28";
@@ -81,7 +81,7 @@ export function setupGMActions(obr, buildImage) {
     }
     if (action === "room-setting") {
       const { key, value } = data;
-      const toggles = [ABOVE_FOG, HABBO_MODE, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE];
+      const toggles = [ABOVE_FOG, COMBINE_COMBAT_CHAT, HABBO_MODE, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE];
       checked(toggles.includes(key) && typeof value === "boolean" ||
         key === HABBO_SCALE && typeof value === "number" && normalizeHabboScale(value) === value,
       "This room setting is unavailable.");

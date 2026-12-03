@@ -2,14 +2,17 @@ import { ABILITIES } from "./stats.js?v=3.6.25";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.6.28";
 import OBR from "./obr.js";
-import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.31";
+import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.32";
 import { appliedCombatDamage, applyForgeDamage, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=3.6.25";
 import { combatConditionActive, mayControlConditions, setCombatCondition } from "./conditions.js?v=3.6.28";
 import { validAppliedEffect } from "./combat-catalog.js?v=3.6.28";
 
-const combatWindow = document.querySelector("#combat-window");
-const entries = document.querySelector("#combat-entries");
-const empty = document.querySelector("#combat-empty");
+let focusRoot;
+let transcript;
+let entries;
+let empty;
+let mixed;
+let latest = [];
 const displayed = new Map();
 let role;
 let permissions;
@@ -28,7 +31,7 @@ export function setCombatRollers(saveRoller, damageRoller, attackRoller) {
 }
 
 function restoreMovementFocus(control) {
-  if (control.contains(document.activeElement)) combatWindow.focus({ preventScroll: true });
+  if (control.contains(document.activeElement)) focusRoot.focus({ preventScroll: true });
 }
 
 function paragraph(text, className) {
@@ -176,7 +179,6 @@ function damageApplicationControls(entry, target, parent) {
 const saveMenu = document.createElement("div");
 saveMenu.className = "save-menu";
 saveMenu.popover = "auto";
-combatWindow.append(saveMenu);
 let menuRoll;
 for (const mode of ["advantage", "disadvantage"]) {
   const option = document.createElement("button");
@@ -184,7 +186,7 @@ for (const mode of ["advantage", "disadvantage"]) {
   option.textContent = "roll with " + mode;
   option.addEventListener("click", () => {
     saveMenu.hidePopover();
-    combatWindow.focus({ preventScroll: true });
+    focusRoot.focus({ preventScroll: true });
     void menuRoll?.(mode);
   });
   saveMenu.append(option);
@@ -331,7 +333,7 @@ function rollResult(label, { total, notation, detail, effects = [] }) {
 
 function createEntry(entry) {
   const item = document.createElement("li");
-  item.className = "entry";
+  item.className = "combat-log-entry";
   if (entry.saveRoll) {
     const { ability } = entry.saveRoll;
     const label = ABILITIES[ability];
@@ -423,7 +425,8 @@ function render(log) {
     item.remove();
     displayed.delete(id);
   }
-  const atTop = document.querySelector("#combat-transcript").scrollTop < 12;
+  const atTop = !mixed && transcript.scrollTop < 12;
+  const atBottom = mixed && transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop < 32;
   for (const entry of log) {
     const previous = displayed.get(entry.id);
     if (previous?.hasDamage === Boolean(entry.damage) && Boolean(previous.hasAttackRoll) === Boolean(entry.attackRoll)) {
@@ -431,14 +434,18 @@ function render(log) {
       continue;
     }
     const row = createEntry(entry);
+    row.item.dataset.activityAt = entry.receivedAt ?? 0;
     displayed.set(entry.id, row);
     if (previous) {
       restoreMovementFocus(previous.item);
       previous.item.replaceWith(row.item);
-    } else entries.prepend(row.item);
+    } else if (mixed) mixed.insert(row.item);
+    else entries.prepend(row.item);
   }
-  if (atTop) document.querySelector("#combat-transcript").scrollTop = 0;
-  empty.hidden = displayed.size > 0;
+  if (atTop) transcript.scrollTop = 0;
+  if (atBottom) transcript.scrollTop = transcript.scrollHeight;
+  if (mixed) mixed.onChange(displayed.size);
+  else empty.hidden = displayed.size > 0;
 }
 
 function refreshControls() {
@@ -450,8 +457,23 @@ function updateItems(items) {
   refreshControls();
 }
 
-OBR.onReady(() => {
-  document.querySelector("#combat-close").addEventListener("click", () => void closeCombatLog(OBR).catch(console.error));
+export function setupCombatLogPanel(options) {
+  mixed = options;
+  focusRoot = mixed?.transcript ?? document.querySelector("#combat-window") ?? document.body;
+  transcript = mixed?.transcript ?? document.querySelector("#combat-transcript");
+  entries = mixed?.entries ?? document.querySelector("#combat-entries");
+  empty = document.querySelector("#combat-empty");
+  focusRoot.append(saveMenu);
+  if (mixed) document.body.append(customDialog);
+  else document.querySelector("#combat-close").addEventListener("click", () => void closeCombatLog(OBR).catch(console.error));
+  const refresh = () => {
+    const visible = !mixed || mixed.visible();
+    if (!visible) {
+      if (customDialog.open) customDialog.close();
+      if (saveMenu.matches(":popover-open")) saveMenu.hidePopover();
+    }
+    render(visible ? latest : []);
+  };
   OBR.player.onChange((player) => { role = player.role; refreshControls(); });
   const updateRoom = (metadata) => {
     hpKey = forgeHpKey(metadata);
@@ -480,7 +502,8 @@ OBR.onReady(() => {
     if (customDialog.open) customDialog.close();
     if (saveMenu.matches(":popover-open")) saveMenu.hidePopover();
     updateItems([]);
-    render([]);
+    latest = [];
+    refresh();
     if (ready) void loadItems().catch(console.error);
   });
   void OBR.player.getRole().then((value) => { role = value; refreshControls(); }).catch(console.error);
@@ -488,8 +511,15 @@ OBR.onReady(() => {
   void OBR.room.getMetadata().then((metadata) => { if (!roomChanged) updateRoom(metadata); }).catch(console.error);
   void loadItems().catch(console.error);
   void openCombatChannel(OBR).then((channel) => {
-    channel.onmessage = ({ data }) => { if (data?.type === "entries") render(data.entries); };
+    channel.onmessage = ({ data }) => {
+      if (data?.type !== "entries") return;
+      latest = data.entries;
+      refresh();
+    };
     channel.postMessage({ type: "history" });
     window.addEventListener("pagehide", () => channel.close(), { once: true });
   }).catch(console.error);
-});
+  return refresh;
+}
+
+if (document.body.hasAttribute("data-standalone-combat")) OBR.onReady(() => setupCombatLogPanel());

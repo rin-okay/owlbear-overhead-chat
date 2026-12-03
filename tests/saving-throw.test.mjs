@@ -40,9 +40,12 @@ test("standalone saving throw entries keep notation and roll details without rel
   const roll = { notation, total: 18, detail: "2d20 → [13, 2 dropped]" };
   assert.equal(validSavingThrowResult(notation, { ...roll, total: 40 }), false);
   log.recordSave({ id: "roll-1", token, ability: "dex", expectedNotation: notation, roll });
-  assert.deepEqual(sent.at(-1).entries, [{
+  assert.equal(sent.at(-1).entries.length, 1);
+  const { receivedAt, ...entry } = sent.at(-1).entries[0];
+  assert.ok(Number.isSafeInteger(receivedAt) && receivedAt > 0);
+  assert.deepEqual(entry, {
     id: "save:roll-1", actor: "Scout", saveRoll: { ability: "dex", total: 18, notation, detail: roll.detail },
-  }]);
+  });
 });
 
 test("the F6 popup loads the avatar without requiring a map selection", async () => {

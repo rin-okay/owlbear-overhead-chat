@@ -7,13 +7,14 @@ import { openSavingThrow } from "./saving-throw-window.js?v=3.6.29";
 import { setupConditionControls } from "./condition-panel.js?v=3.6.28";
 import { callHost } from "./hosting-rpc.js?v=3.6.28";
 import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.6.28";
-import { preferenceKeys } from "./player-profiles.js?v=3.6.29";
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.6.29";
+import { preferenceKeys } from "./player-profiles.js?v=3.6.32";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.6.32";
 import OBR from "./obr.js";
 import {
-  ABOVE_FOG, AVATAR, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, SPEECH,
+  ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
+  ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, SPEECH,
   canSpeak, isPublicToken, normalizeHabboScale, parseSpeech,
-} from "./rules.js?v=3.6.25";
+} from "./rules.js?v=3.6.32";
 
 import {
   openSessionChannel, savedAvatar, saveAvatar, savedAvatarSlots, savedAvatarMode, savedQuickbarSlots,
@@ -22,23 +23,23 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupDiscordPanel } from "./discord-panel.js?v=3.3.3";
-import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.31";
+import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.32";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, writeSkills } from "./skills.js?v=3.6.28";
 import { ABILITIES, readTokenStats } from "./stats.js?v=3.6.25";
 import { setupAvatarPanel } from "./avatar-panel.js?v=3.6.29";
-import { setupSkillPanel } from "./skill-panel.js?v=3.6.29";
+import { setupSkillPanel } from "./skill-panel.js?v=3.6.32";
 import { setupStatsEditor } from "./stats-panel.js?v=3.6.28";
 import { EMOTE } from "./emotes.js?v=2.7.21";
-import { setupTargeting } from "./targeting.js?v=3.6.29";
+import { setupTargeting } from "./targeting.js?v=3.6.32";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=3.6.29";
 
 import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=3.6.26";
 import { rollSpans, validateRollSpans } from "./dice.js";
 import { hotbarHorizontalPosition, hotbarOrientation, hotbarShowsLabels, hotbarVerticalPosition, hotbarVerticalRange, sendHotbarCommand,
-  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.6.29";
+  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.6.32";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.6.28";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.29";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.32";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -56,17 +57,28 @@ const chatMain = document.querySelector("main");
 const moveModeLabel = form.querySelector("#move-mode-label");
 const moveWarning = form.querySelector("#move-warning");
 const status = document.querySelector("#status");
+const COMBAT_LOG_ROOM = "combat-log";
+const combatRoomSelected = () => chatRoom.value === COMBAT_LOG_ROOM;
+const hideCombat = document.querySelector("#hide-combat");
+const combatRoomOption = chatRoom.querySelector(`[value="${COMBAT_LOG_ROOM}"]`);
+let combinedCombatEnabled = false;
+
+function configureCombinedCombat(enabled) {
+  if (combinedCombatEnabled === enabled) return;
+  combinedCombatEnabled = enabled;
+  combatRoomOption.hidden = combatRoomOption.disabled = !enabled;
+  if (!enabled && combatRoomSelected()) {
+    chatRoom.value = GENERAL_CHAT_ROOM;
+    chatRoom.dispatchEvent(new Event("change"));
+  } else {
+    hideCombat.dispatchEvent(new Event("change"));
+  }
+}
 
 if (combatWindow) {
   chatMain.hidden = true;
   combatWindow.hidden = false;
   document.body.classList.add("combat-view");
-  const stylesheet = document.createElement("link");
-  stylesheet.rel = "stylesheet";
-  stylesheet.href = new URL("./combat-log.css?v=3.6.23", import.meta.url).href;
-  document.head.append(stylesheet);
-  void import("./combat-log-panel.js?v=3.6.31")
-    .then(({ setCombatRollers }) => setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack)).catch(console.error);
 }
 
 let avatar = null;
@@ -105,6 +117,7 @@ function appendLine(entry, target) {
   const line = document.createElement("li");
   if (entry.id) line.dataset.entryId = entry.id;
   line.dataset.sequence = entry.sequence;
+  line.dataset.activityAt = entry.receivedAt ?? 0;
   if (entry.localNotice || entry.grantNotice) {
     line.className = "roll-status";
     line.textContent = entry.text;
@@ -170,29 +183,81 @@ function scrollToLatest() {
   transcript.scrollTop = transcript.scrollHeight;
 }
 
+function insertActivity(list, row) {
+  const time = Number(row.dataset.activityAt);
+  const next = Array.from(list.children).find((item) => Number(item.dataset.activityAt) > time);
+  list.insertBefore(row, next ?? null);
+}
+
+async function openCombatPanel(options) {
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=3.6.32");
+  setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
+  return setupCombatLogPanel(options);
+}
+
 function connectTranscript() {
   openSessionChannel().then((channel) => {
     const older = document.querySelector("#older-messages");
     const rows = new Map();
+    let combatCount = 0;
+    let combatPanel;
+    let refreshCombat;
     let request;
+    const showCombat = () => combinedCombatEnabled &&
+      (combatRoomSelected() || (chatRoom.value === GENERAL_CHAT_ROOM && !hideCombat.checked));
+    const updateEmpty = () => { empty.hidden = rows.size + combatCount > 0; };
+    const clearChatRows = () => {
+      for (const row of rows.values()) row.remove();
+      rows.clear();
+    };
     const sendRequest = () => channel.postMessage({ type: "request", ...request });
 
+    function updateCombat() {
+      hideCombat.closest("label").hidden = !combinedCombatEnabled || chatRoom.value !== GENERAL_CHAT_ROOM;
+      if (refreshCombat) refreshCombat();
+      if (combatPanel || !showCombat()) return;
+      combatPanel = openCombatPanel({
+        transcript, entries, visible: showCombat,
+        insert: (row) => insertActivity(entries, row),
+        onChange(count) {
+          combatCount = count;
+          updateEmpty();
+        },
+      }).then((refresh) => {
+        refreshCombat = refresh;
+        refresh();
+      }).catch((error) => {
+        combatPanel = undefined;
+        console.error("Overhead Chat combat transcript unavailable", error);
+      });
+    }
+
     function requestHistory(before) {
+      if (combatRoomSelected()) {
+        request = undefined;
+        updateEmpty();
+        return;
+      }
       request = { requestId: crypto.randomUUID(), roomId: chatRoom.value, before };
       older.disabled = true;
       sendRequest();
     }
 
     older.addEventListener("click", () => {
-      const first = entries.firstElementChild;
-      if (!request && first) requestHistory(Number(first.dataset.sequence));
+      if (!request && rows.size) {
+        requestHistory(Math.min(...Array.from(rows.values(), (row) => Number(row.dataset.sequence))));
+      }
     });
     chatRoom.addEventListener("change", () => {
-      rows.clear();
-      entries.replaceChildren();
+      clearChatRows();
       older.hidden = true;
       empty.hidden = true;
+      empty.textContent = combatRoomSelected() ? "No combat yet." : "No messages yet.";
+      transcript.setAttribute("aria-label", combatRoomSelected() ? "combat results" : "session chat");
+      updateControls();
+      updateCombat();
       requestHistory();
+      if (combatRoomSelected()) scrollToLatest();
     });
 
     channel.onmessage = ({ data }) => {
@@ -205,13 +270,15 @@ function connectTranscript() {
         const oldHeight = transcript.scrollHeight;
         const oldTop = transcript.scrollTop;
         const fragment = document.createDocumentFragment();
-        if (initial) rows.clear();
+        if (initial) clearChatRows();
         for (const entry of data.entries) {
           if (!rows.has(entry.id)) rows.set(entry.id, appendLine(entry, fragment));
         }
-        if (initial) entries.replaceChildren(fragment);
+        if (showCombat()) {
+          for (const row of Array.from(fragment.children)) insertActivity(entries, row);
+        } else if (initial) entries.append(fragment);
         else entries.prepend(fragment);
-        empty.hidden = rows.size > 0;
+        updateEmpty();
         older.hidden = !data.hasOlder;
         older.disabled = false;
         if (initial) scrollToLatest();
@@ -228,27 +295,34 @@ function connectTranscript() {
             rows.set(entry.id, appendLine(entry, fragment));
             previous.replaceWith(fragment);
           } else if (data.type === "line") {
-            rows.set(entry.id, appendLine(entry, entries));
+            const row = appendLine(entry, entries);
+            rows.set(entry.id, row);
+            if (showCombat()) insertActivity(entries, row);
           }
         }
-        while (Number(entries.firstElementChild?.dataset.sequence) < oldestSequence) {
-          const first = entries.firstElementChild;
-          rows.delete(first.dataset.entryId);
-          first.remove();
+        for (const [id, row] of rows) {
+          const sequence = Number(row.dataset.sequence);
+          if (sequence === oldestSequence) older.hidden = true;
+          if (sequence >= oldestSequence) continue;
+          rows.delete(id);
+          row.remove();
         }
-        if (Number(entries.firstElementChild?.dataset.sequence) === oldestSequence) older.hidden = true;
-        empty.hidden = rows.size > 0;
+        updateEmpty();
         if (inSelectedRoom && (nearBottom || (entry.own && data.type === "line"))) scrollToLatest();
       }
     };
     sendChatNotice = (text) => {
-      channel.postMessage({ type: "local-notice", roomId: chatRoom.value, text });
+      channel.postMessage({ type: "local-notice", roomId: combatRoomSelected() ? GENERAL_CHAT_ROOM : chatRoom.value, text });
       return true;
     };
     window.addEventListener("pagehide", () => {
       sendChatNotice = undefined;
       channel.close();
     }, { once: true });
+    if (!combatWindow) {
+      hideCombat.addEventListener("change", updateCombat);
+      updateCombat();
+    }
     requestHistory();
   }).catch((error) => console.error("Overhead Chat transcript unavailable", error));
 }
@@ -256,12 +330,13 @@ function connectTranscript() {
 function updateControls() {
   const labelled = Boolean(tokenControl) || controlsInactive;
   input.disabled = !avatar;
-  input.readOnly = labelled;
+  input.readOnly = labelled || combatRoomSelected();
+  input.placeholder = combatRoomSelected() ? "Combat log is read-only" : "message";
   input.toggleAttribute("data-controls-inactive", controlsInactive);
   input.setAttribute("aria-describedby", labelled ? "move-mode-label status" : "status");
   moveModeLabel.hidden = !labelled;
   if (labelled || combatWindow) updateMoveModeLabel();
-  send.disabled = !avatar || sending || controlsInactive;
+  send.disabled = !avatar || sending || controlsInactive || combatRoomSelected();
   moveButton.disabled = !tokenControl && (!avatar || avatar.locked || sending);
 }
 
@@ -983,7 +1058,7 @@ if (combatWindow) {
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (sending || !avatar || tokenControl || controlsInactive) return;
+  if (sending || !avatar || tokenControl || controlsInactive || combatRoomSelected()) return;
 
   const draft = input.value;
   const intendedToken = avatar.id;
@@ -1074,7 +1149,8 @@ async function rollFromCombatLog(entryId, tokenId, kind, prepare, forceHidden) {
     throw Error("You can only roll for a token you control.");
   }
   const { notation, fields, mode } = prepare(token);
-  const speech = parseSpeech({ tokenId, text: "/r " + notation, roomId: chatRoom.value });
+  const roomId = combatRoomSelected() ? GENERAL_CHAT_ROOM : chatRoom.value;
+  const speech = parseSpeech({ tokenId, text: "/r " + notation, roomId });
   if (!speech) throw Error("Couldn’t prepare this roll.");
   const { completion } = await sendChatRoll({
     ...speech, appearance: normalizeAppearance(savedAppearance(), role), messageId: crypto.randomUUID(),
@@ -1098,7 +1174,7 @@ async function finishRoll(message, spans) {
   }
 }
 
-function setupRoomToggle(id, key) {
+function setupRoomToggle(id, key, onSync) {
   const setting = document.getElementById(id);
   const checkbox = setting.querySelector('input[type="checkbox"]');
   const feedback = setting.querySelector("[role=status]");
@@ -1111,6 +1187,7 @@ function setupRoomToggle(id, key) {
     checkbox.checked = saved;
     checkbox.disabled = false;
     feedback.textContent = "";
+    onSync?.(saved);
   }
 
   function showForRole(role) {
@@ -1652,12 +1729,14 @@ OBR.onReady(() => {
   setupRoomToggle("gm-fog-settings", ABOVE_FOG);
   setupRoomToggle("gm-rumble-settings", RUMBLE_DICE);
   setupRoomToggle("gm-combat-damage-settings", ROLL_DAMAGE_FROM_COMBAT_LOG);
+  setupRoomToggle("gm-combine-combat-settings", COMBINE_COMBAT_CHAT, combatWindow ? undefined : configureCombinedCombat);
   setupRoomToggle("gm-monster-roll-settings", HIDE_MONSTER_ROLLS);
   setupRoomToggle("gm-habbo-settings", HABBO_MODE);
   setupHabboScale();
   setupGMCombatSettings();
   setupCharacterButton();
   connectTranscript();
+  if (combatWindow) void openCombatPanel().catch(console.error);
   let mapSelection;
   let selectionRevision = 0;
   void OBR.player.getSelection().then((selection) => {
