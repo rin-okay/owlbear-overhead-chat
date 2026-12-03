@@ -1,9 +1,11 @@
+import { appendRollDetails, rollResultClass } from "./roll-display.js?v=4.0.4";
+
 let nextDetailsId = 0;
 
-export function rollDetailsButton(text, details, className, label = text) {
+export function rollDetailsButton(text, details, className, label = text, roll) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = className + " roll-detail-trigger";
+  button.className = [className, "roll-detail-trigger", roll && rollResultClass(roll)].filter(Boolean).join(" ");
   button.textContent = text;
   button.title = details;
   button.setAttribute("aria-label", label + ". " + details);
@@ -16,7 +18,8 @@ export function rollDetailsButton(text, details, className, label = text) {
       popover.id = "roll-details-" + ++nextDetailsId;
       popover.className = "roll-details-popover";
       popover.setAttribute("popover", "auto");
-      popover.textContent = details;
+      if (roll) appendRollDetails(popover, details, roll);
+      else popover.textContent = details;
       popover.addEventListener("toggle", () => {
         button.setAttribute("aria-expanded", String(popover.matches(":popover-open")));
       });

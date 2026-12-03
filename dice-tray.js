@@ -1,4 +1,4 @@
-import { appendCalculation } from "./roll-display.js";
+import { appendCalculation, dieFaceClass, rollResultClass } from "./roll-display.js?v=4.0.4";
 import { percentileLabel } from "./percentile.js";
 import { blankDiceLayout, readDiceSizes } from "./monster-rolls.js?v=4.0.0";
 import { decodeReplay } from "./dice-replay.js?v=4.0.0";
@@ -64,7 +64,8 @@ channel.onmessage = async ({ data: { id, name, rolls, dice, count, frames, durat
     await playBlankDice(diceSizes, duration, colors);
     speaker.textContent = `${name} rolled`;
     for (const total of totals) {
-      const value = document.createElement("strong");
+      const value = document.createElement("span");
+      value.className = "roll-total";
       value.textContent = total;
       output.append(value);
     }
@@ -97,9 +98,11 @@ channel.onmessage = async ({ data: { id, name, rolls, dice, count, frames, durat
     const chip = document.createElement("span");
     chip.textContent = percentile ? `d10 ${percentile} · ${percentileLabel(value, percentile)}` : `d${sides} · ${value}`;
     if (!kept) {
-      chip.className = "dropped";
+      chip.classList.add("dropped");
       chip.title = "Dropped";
     }
+    const highlight = !percentile && dieFaceClass(value, sides);
+    if (highlight) chip.classList.add(highlight);
     faces.append(chip);
   }
   if (count > dice.length) {
@@ -113,7 +116,8 @@ channel.onmessage = async ({ data: { id, name, rolls, dice, count, frames, durat
   }
   for (const { notation, total, breakdown } of rolls) {
     const result = document.createElement("span");
-    const value = document.createElement("strong");
+    const value = document.createElement("span");
+    value.className = ["roll-total", rollResultClass({ breakdown, notation })].filter(Boolean).join(" ");
     value.textContent = total;
     appendCalculation(result, breakdown, notation);
     result.append(value);

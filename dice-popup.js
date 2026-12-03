@@ -47,7 +47,7 @@ function openNext() {
   popup.done = Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()])
     .then(([width, height]) => {
       if (popup.closing) return;
-      const url = new URL("./dice-tray.html?v=4.0.0", import.meta.url);
+      const url = new URL("./dice-tray.html?v=4.0.4", import.meta.url);
       url.hash = nonce;
       return OBR.popover.open({
         id: POPOVER_ID,

@@ -24,7 +24,9 @@ body.combat-view, #combat-window { display: flex; flex-direction: column; height
 :is(.combat-log-entry, #combat-projectile-prompt) { padding: 10px 12px; border-bottom: 1px solid #483c59; overflow-wrap: anywhere; }
 .combat-log-entry p, #custom-damage p, #combat-empty, #combat-projectile-prompt { margin: 0; }
 #combat-empty { padding: 12px; color: #d2c4e1; }
-.combat-log-entry .outcome { margin-top: 3px; color: #d2c4e1; }
+.combat-entry-details, .combat-log-entry .feedback { color: #c5b2d9; font-size: 12px; }
+.combat-entry-details { margin-inline-start: 12px; }
+.combat-log-entry .outcome { margin-top: 3px; color: inherit; }
 .combat-entry-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .combat-log-entry .combat-entry-toggle {
   flex: none; inline-size: 26px; min-height: 24px; padding: 0; line-height: 1;
@@ -84,7 +86,7 @@ body.combat-view, #combat-window { display: flex; flex-direction: column; height
 #custom-damage form > div { display: flex; justify-content: flex-end; gap: 6px; }
 #custom-damage button[value=cancel] { order: -1; }
 [hidden] { display: none !important; }
-.combat-log-entry .feedback { color: #c5b2d9; font-size: 12px; margin-top: 4px; }
+.combat-log-entry .feedback { margin-top: 4px; }
 body.combat-view { text-transform: none; }
 #combat-window header { flex: none; }
 #combat-window #combat-close { padding: 2px 6px; }
@@ -116,4 +118,6 @@ button.roll-detail-trigger { min-height: 0; line-height: inherit; cursor: pointe
   color: #f5efff; background: #292136; border: 1px solid #645775; border-radius: 5px;
   white-space: pre-wrap; overflow-wrap: anywhere; text-transform: none;
 }
+.die-maximum { font-weight: 750; }
+.die-minimum, .combat-log-entry .die-minimum { color: #ff969f; }
 #custom-damage, .save-menu { text-transform: none; }

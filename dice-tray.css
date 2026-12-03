@@ -83,8 +83,10 @@ output {
   color: #efe3eb;
 }
 
-output strong { font-size: 16px; color: #f49dae; }
+output .roll-total { font-size: 16px; }
 output s { text-decoration-thickness: 2px; }
+.die-maximum { font-weight: 750; }
+.die-minimum, #faces .die-minimum { color: #ff969f; }
 
 #faces .blank-chip { animation: blank-tumble var(--roll-duration) ease-out both; }
 @keyframes blank-tumble {

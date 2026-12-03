@@ -77,7 +77,7 @@ Click **combat log** in Overhead Chat to open the bottom-right panel. It stays o
 
 Enable **GM → Combat → Show combat log in general chat** to show combat entries alongside regular messages for everyone in the room. Go to **Settings → Chat Appearance** to hide combat entries from General or control whether they start collapsed. Collapsed entries in General show only the actor and action. Select **Combat log** in the room dropdown to see combat entries on their own.
 
-Use the arrow to expand or collapse an individual entry. The dedicated combat log shows a target summary when an entry is collapsed. Click or hover over a roll result to see its breakdown.
+Use the arrow to expand or collapse an individual entry. The dedicated combat log shows a target summary when an entry is collapsed. Click or hover over a roll result to see its breakdown. Maximum die faces are bold and minimum die faces are red in the displayed breakdown.
 
 Overhead Chat 4 reduces background checks while the room is idle and saves registered character changes without reacting to movement alone. Open **GM Assign → Host** to see how much browser storage the campaign, hosting copies, and cached skills use. New large hosting copies are compressed and existing copies can still be restored.
 

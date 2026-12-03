@@ -2,11 +2,12 @@ import { ABILITIES } from "./stats.js?v=4.0.0";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.0.3";
 import OBR from "./obr.js";
-import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=4.0.3";
+import { closeCombatLog, combatDamageParts, damageNotation, openCombatChannel } from "./combat-log.js?v=4.0.4";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.0.0";
 import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.0.3";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
-import { rollDetailsButton } from "./roll-details.js?v=4.0.2";
+import { rollDetailsButton } from "./roll-details.js?v=4.0.4";
+import { appendDieFace } from "./roll-display.js?v=4.0.4";
 
 let focusRoot;
 let transcript;
@@ -301,7 +302,14 @@ function effectControl(entry, target, parent) {
 }
 
 function damageLine(entry) {
-  if (entry.damage) return paragraph(formatCombatDamage(entry.damage), "damage");
+  if (entry.damage) {
+    const line = paragraph("", "damage");
+    for (const part of combatDamageParts(entry.damage)) {
+      if (typeof part === "string") line.append(part);
+      else appendDieFace(line, part.text, part.value, part.sides);
+    }
+    return line;
+  }
   const button = document.createElement("button");
   button.type = "button";
   button.className = "damage-roll";
@@ -324,10 +332,11 @@ function damageLine(entry) {
   return button;
 }
 
-function rollResult(label, { total, notation, detail, effects = [] }) {
+function rollResult(label, roll) {
+  const { total, notation, detail, effects = [] } = roll;
   const tooltip = [notation, detail, ...effects].filter(Boolean).join("\n");
   if (tooltip) {
-    return rollDetailsButton(String(total), tooltip, "log-roll-result", label + ": " + total);
+    return rollDetailsButton(String(total), tooltip, "log-roll-result", label + ": " + total, roll);
   }
   const value = document.createElement("span");
   value.textContent = total;
@@ -374,6 +383,7 @@ function createEntry(entry, inline) {
   header.className = "combat-entry-heading";
   header.append(inline ? chatRollHeading(entry.actor, " uses " + entry.action) : paragraph(heading, "action"));
   const details = document.createElement("div");
+  details.className = "combat-entry-details";
   item.append(header, details);
   if (inline && level) details.append(paragraph("Level " + entry.level, "outcome"));
   const controls = [];
@@ -448,6 +458,7 @@ function createEntry(entry, inline) {
   if (details.childElementCount) {
     const summary = inline ? null : document.createElement("div");
     if (summary) {
+      summary.className = "combat-entry-details";
       for (const outcome of collapsedOutcomes(entry)) summary.append(paragraph(outcome, "outcome"));
       item.append(summary);
     }

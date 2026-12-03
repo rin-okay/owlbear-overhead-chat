@@ -95,7 +95,11 @@ export async function rollWithRumble(notation, requireBreakdown = false) {
       if (!Number.isFinite(total)) finish(new Error("Rumble! returned a roll without a numeric total. Check its log."));
       else {
         try {
-          const breakdown = requireBreakdown ? damageBreakdown(notation, data.rollResult, total) : undefined;
+          let breakdown;
+          try { breakdown = damageBreakdown(notation, data.rollResult, total); }
+          catch (error) {
+            if (requireBreakdown) throw error;
+          }
           const result = { total, detail: detail.slice(0, 1200), ...(breakdown ? { breakdown } : {}) };
           const animation = showOwnDice(data.rollResult).catch(async error => {
             console.warn("Rumble! dice window couldn’t open", error);

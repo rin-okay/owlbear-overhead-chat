@@ -1,4 +1,4 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.0.3";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.0.4";
 import { parseDice } from "./dice.js";
 import { CUSTOM_ID, damageFromDice, damageModifier, diceGroups, validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
 import { activeConditions, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.0.3";
@@ -62,7 +62,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.0.3&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.0.4&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -100,17 +100,34 @@ export function combatDamage(rolls) {
 }
 
 export function formatCombatDamage(damage) {
-  if (damage.blocked) return "blocked by shield · 0 " + damage.type + " damage";
-  if (damage.components) return damage.components.map(formatCombatDamage).join("\n");
+  return combatDamageParts(damage).map(part => typeof part === "string" ? part : part.text).join("");
+}
+
+export function combatDamageParts(damage) {
+  if (damage.blocked) return ["blocked by shield · 0 " + damage.type + " damage"];
+  if (damage.components) return damage.components.flatMap((part, index) =>
+    [...(index ? ["\n"] : []), ...combatDamageParts(part)]);
   const { amount, dice, modifier = 0, type } = damage;
   const total = amount + " " + type;
-  if (!dice?.length) return total;
-  const notation = damageNotation({ ...damage, count: dice.length });
-  if (dice.length === 1 && !modifier && dice[0] === amount) return notation + " = " + total;
-  const terms = dice.map((value, index) => index ? (value < 0 ? " - " : " + ") + Math.abs(value) : value).join("") +
-    (modifier ? (modifier < 0 ? " - " : " + ") + Math.abs(modifier) : "");
+  if (!dice?.length) return [total];
+  const formula = { ...damage, count: dice.length };
+  const notation = damageNotation(formula);
+  const sizes = diceGroups(formula).flatMap(({ count, sides }) => Array(count).fill(sides));
+  const face = (value, index, text) => ({ text, value, sides: sizes[index] });
+  const parts = [notation + " = "];
+  if (dice.length === 1 && !modifier && dice[0] === amount) {
+    parts.push(face(amount, 0, String(amount)), " " + type);
+    return parts;
+  }
+  for (const [index, value] of dice.entries()) {
+    if (index) parts.push(value < 0 ? " - " : " + ");
+    else if (value < 0) parts.push("-");
+    parts.push(face(value, index, String(Math.abs(value))));
+  }
+  if (modifier) parts.push((modifier < 0 ? " - " : " + ") + Math.abs(modifier));
   const rolled = dice.reduce((sum, die) => sum + die, modifier);
-  return notation + " = " + terms + (rolled < 0 ? " → " : " = ") + total;
+  parts.push((rolled < 0 ? " → " : " = ") + total);
+  return parts;
 }
 
 export function damageNotation(formula, spaced = false) {
@@ -419,7 +436,8 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
       if (claim?.chatId !== chatId || claim.expires <= now) return;
       attackClaims.delete(id);
       if (phase !== "resolved" || !validSavingThrowResult(claim.notation, roll)) return;
-      result.attackRoll = { total: roll.total, notation: claim.notation, detail: roll.detail, effects: claim.effects };
+      result.attackRoll = { total: roll.total, notation: claim.notation, detail: roll.detail, effects: claim.effects,
+        ...(roll.breakdown ? { breakdown: roll.breakdown } : {}) };
     } else {
       if (phase !== "resolved" || notation !== expectedNotation ||
           !entries.some((entry) => entry.saveAbility === saveAbility && entry.hits.some((hit) => hit.id === tokenId)) ||
@@ -437,6 +455,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
     if (!validSavingThrowResult(expectedNotation, roll)) return;
     receive({ id: "save:" + id, actor: name(token.name), saveRoll: {
       ability, total: roll.total, notation: roll.notation, detail: roll.detail,
+      ...(roll.breakdown ? { breakdown: roll.breakdown } : {}),
     } });
   }
 
