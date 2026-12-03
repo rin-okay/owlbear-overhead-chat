@@ -75,6 +75,8 @@ Click **combat log** in Overhead Chat to open the bottom-right panel. It stays o
 
 Enable **GM → Combat → Show combat log in general chat** to show combat entries alongside regular messages for everyone in the room. Anyone can check **Hide combat log** beside the room dropdown or select **Combat log** in the dropdown to see combat entries on their own. The roll, save, effect, and damage controls work in each view.
 
+Use the arrow in a combat entry to collapse its details. The action and each target’s damage summary stay visible. Expand the entry to see the rolls and controls again.
+
 Right-click **Roll to hit** to choose advantage or disadvantage. This replaces the advantage state from buffs and debuffs for that roll while preserving all flat and dice modifiers. Click normally to use the usual advantage and disadvantage rules.
 
 Enable **GM → Combat → Hide monster rolls** to show animated, unnumbered dice and final results for new rolls by tokens without player-character registration. The animation uses the sizes and count actually rolled. The tray animates up to eight standard dice and lists the remaining dice by type. The GM resolving the roll keeps the formula, dice values, and modifiers on their client. Registered player characters keep their usual roll display. Hidden rolls use Overhead Chat’s dice tray, including in rooms that use Rumble! for public rolls.

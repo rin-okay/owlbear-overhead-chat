@@ -14,6 +14,7 @@ let empty;
 let mixed;
 let latest = [];
 const displayed = new Map();
+const collapsedEntries = new Set();
 let role;
 let permissions;
 let hpKey;
@@ -331,6 +332,16 @@ function rollResult(label, { total, notation, detail, effects = [] }) {
   return value;
 }
 
+function collapsedOutcomes(entry) {
+  const damage = entry.damage;
+  const result = damage?.blocked ? "blocked" :
+    damage ? (damage.components ?? [damage]).map(({ amount, type }) => amount + " " + type).join(" + ") :
+    entry.damageFormula || entry.damagePending ? "damage pending" : "no damage";
+  if (entry.hits.length) return entry.hits.map(({ name }) => name + ": " + result);
+  if (entry.attack) return [entry.selected ? entry.selected.name + ": missed" : "Missed"];
+  return [];
+}
+
 function createEntry(entry) {
   const item = document.createElement("li");
   item.className = "combat-log-entry";
@@ -347,21 +358,25 @@ function createEntry(entry) {
   const heading = !multiple && entry.selected && entry.attack
     ? entry.actor + " attacks " + entry.selected.name + " with " + entry.action + level
     : entry.actor + " uses " + entry.action + level;
-  item.append(paragraph(heading, "action"));
+  const header = document.createElement("div");
+  header.className = "combat-entry-heading";
+  header.append(paragraph(heading, "action"));
+  const details = document.createElement("div");
+  item.append(header, details);
   const controls = [];
   const effect = validAppliedEffect(entry.appliedEffect) && typeof entry.appliedEffect.name === "string" &&
     entry.appliedEffect.name.length <= 60 ? entry.appliedEffect : undefined;
   if (effect?.target === "caster") {
     const line = paragraph("", "outcome");
     controls.push(effectControl(entry, { id: entry.casterId, name: entry.actor }, line));
-    item.append(line);
+    details.append(line);
   }
   if (entry.attackRoll) {
     const line = paragraph("Roll to hit: ", "attack-result");
     const value = rollResult("Roll to hit", entry.attackRoll);
     line.title = value.title;
     line.append(value);
-    item.append(line);
+    details.append(line);
   } else if (Number.isSafeInteger(entry.hitBonus) && Math.abs(entry.hitBonus) <= 10000) {
     const attackRoll = document.createElement("button");
     attackRoll.type = "button";
@@ -382,13 +397,13 @@ function createEntry(entry) {
     };
     showAttackRoll();
     controls.push(showAttackRoll);
-    item.append(attackRoll);
+    details.append(attackRoll);
   }
 
   const saves = new Map();
   const hasDamageLine = entry.damage || entry.damageFormula;
-  if (entry.attack && !entry.hits.length) item.append(paragraph("it misses!", "outcome"));
-  if (multiple && hasDamageLine) item.append(damageLine(entry));
+  if (entry.attack && !entry.hits.length) details.append(paragraph("it misses!", "outcome"));
+  if (multiple && hasDamageLine) details.append(damageLine(entry));
   for (const hit of entry.hits) {
     const hitSection = document.createElement("section");
     if (multiple) hitSection.className = "target-line";
@@ -412,9 +427,37 @@ function createEntry(entry) {
     }
     if (!multiple && hasDamageLine) hitSection.append(damageLine(entry));
     if (entry.attack && !entry.damage?.blocked) controls.push(...damageApplicationControls(entry, hit, hitSection));
-    item.append(hitSection);
+    details.append(hitSection);
   }
-  return { item, controls, saves, hasDamage: Boolean(entry.damage), hasAttackRoll: Boolean(entry.attackRoll) };
+
+  let toggle;
+  if (details.childElementCount) {
+    const summary = document.createElement("div");
+    for (const outcome of collapsedOutcomes(entry)) summary.append(paragraph(outcome, "outcome"));
+    item.append(summary);
+    toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "combat-entry-toggle";
+    const update = () => {
+      const collapsed = collapsedEntries.has(entry.id);
+      summary.hidden = !collapsed;
+      details.hidden = collapsed;
+      toggle.textContent = collapsed ? "▸" : "▾";
+      toggle.title = collapsed ? "Expand combat entry" : "Collapse combat entry";
+      toggle.setAttribute("aria-label", toggle.title);
+      toggle.setAttribute("aria-expanded", String(!collapsed));
+    };
+    toggle.addEventListener("click", () => {
+      if (!collapsedEntries.delete(entry.id)) collapsedEntries.add(entry.id);
+      update();
+    });
+    toggle.addEventListener("keydown", (event) => {
+      if (event.key === " " || event.key === "Enter") event.stopPropagation();
+    });
+    header.append(toggle);
+    update();
+  }
+  return { item, toggle, controls, saves, hasDamage: Boolean(entry.damage), hasAttackRoll: Boolean(entry.attackRoll) };
 }
 
 function render(log) {
@@ -437,8 +480,10 @@ function render(log) {
     row.item.dataset.activityAt = entry.receivedAt ?? 0;
     displayed.set(entry.id, row);
     if (previous) {
-      restoreMovementFocus(previous.item);
+      const toggleFocused = previous.toggle === document.activeElement && row.toggle;
+      if (!toggleFocused) restoreMovementFocus(previous.item);
       previous.item.replaceWith(row.item);
+      if (toggleFocused) row.toggle.focus({ preventScroll: true });
     } else if (mixed) mixed.insert(row.item);
     else entries.prepend(row.item);
   }
@@ -503,6 +548,7 @@ export function setupCombatLogPanel(options) {
     if (saveMenu.matches(":popover-open")) saveMenu.hidePopover();
     updateItems([]);
     latest = [];
+    collapsedEntries.clear();
     refresh();
     if (ready) void loadItems().catch(console.error);
   });
@@ -514,6 +560,8 @@ export function setupCombatLogPanel(options) {
     channel.onmessage = ({ data }) => {
       if (data?.type !== "entries") return;
       latest = data.entries;
+      const activeIds = new Set(latest.map(({ id }) => id));
+      for (const id of collapsedEntries) if (!activeIds.has(id)) collapsedEntries.delete(id);
       refresh();
     };
     channel.postMessage({ type: "history" });

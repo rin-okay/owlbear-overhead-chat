@@ -190,7 +190,7 @@ function insertActivity(list, row) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=3.6.32");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=3.6.34");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
