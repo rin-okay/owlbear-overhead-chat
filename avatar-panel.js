@@ -5,8 +5,9 @@ import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
 import { QUICKBAR_TYPES, quickbarActionKey, quickbarActionName, quickbarActionType } from "./quickbar-actions.js?v=4.0.3";
 import { isPublicToken } from "./rules.js?v=4.0.0";
 import { bindingStorageKey, eventChord } from "./key-bindings.js?v=4.0.3";
-import { hotbarSlotKeysStorageKey, hudHotbarSlots, setHotbarSlotKey } from "./hud-hotbar-slots.js?v=4.0.12";
-import { sendHotbarCommand } from "./hotbar.js?v=4.0.12";
+import { hudHotbarSlots } from "./hud-hotbar-slots.js?v=4.0.13";
+import { hotbarSlotKeysStorageKey, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, resizeHotbarSlotLayout, setHotbarSlotKey } from "./hotbar-slot-layout.js?v=4.0.13";
+import { sendHotbarCommand } from "./hotbar.js?v=4.0.13";
 import {
   savedAvatarSlots, saveAvatarSlot, savedAvatarMode, saveAvatarMode,
   savedQuickbarSlots, saveQuickbarSlot,
@@ -124,6 +125,7 @@ function setupHud(panel, openDialog) {
   const hotbarPanel = panel.querySelector("#hud-hotbar-panel");
   const hotbarList = panel.querySelector("#hud-hotbar-slots");
   const hotbarStatus = panel.querySelector("#hud-hotbar-status");
+  const addSlot = panel.querySelector("#hud-hotbar-add");
   const quickbar = setupQuickbar(quickbarPanel, openDialog);
   const quickbarButton = panel.querySelector("#hud-quickbar");
   const hotbarButton = panel.querySelector("#hud-hotbar");
@@ -131,25 +133,42 @@ function setupHud(panel, openDialog) {
   let actions = [];
   let capture;
   let signature;
+  let slotCount = 0;
 
   function drawHotbar(focusSlot) {
     if (hotbarPanel.hidden) return;
     const slots = hudHotbarSlots(OBR, token, actions);
+    slotCount = slots.length;
+    if (addSlot) addSlot.hidden = slotCount >= MAX_HOTBAR_SLOTS;
     const next = JSON.stringify(slots);
     if (signature === next) return;
     signature = next;
     hotbarList.replaceChildren(...slots.map(({ key, name }, index) => {
       const row = document.createElement("li");
+      row.className = "avatar-art-slot hotbar-key-row";
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.slot = index;
       const chord = document.createElement("kbd");
-      chord.textContent = key || "—";
+      chord.textContent = key || "Unassigned";
+      const dash = document.createElement("span");
+      dash.textContent = "–";
+      dash.setAttribute("aria-hidden", "true");
       const label = document.createElement("span");
-      label.textContent = name || "Choose a key";
-      button.setAttribute("aria-label", "Slot " + (index + 1) + ": " + [key, label.textContent].filter(Boolean).join(", "));
-      button.append(chord, label);
-      row.append(button);
+      label.textContent = name || "No action";
+      button.setAttribute("aria-label", "Change key for slot " + (index + 1) + ": " + chord.textContent + ", " + label.textContent);
+      button.append(chord);
+      row.append(button, dash, label);
+      if (index >= MIN_HOTBAR_SLOTS) {
+        const remove = document.createElement("button");
+        remove.className = "hotbar-entry-control";
+        remove.type = "button";
+        remove.textContent = "−";
+        remove.setAttribute("aria-label", "Remove Hotbar slot " + (index + 1));
+        remove.title = "Remove slot";
+        remove.addEventListener("click", () => changeSlotCount(index));
+        row.append(remove);
+      }
       return row;
     }));
     if (focusSlot !== undefined) hotbarList.querySelector(`button[data-slot="${focusSlot}"]`)?.focus();
@@ -161,6 +180,18 @@ function setupHud(panel, openDialog) {
     hotbarStatus.textContent = "";
   }
 
+  function changeSlotCount(removeIndex) {
+    clearCapture();
+    const focusSlot = removeIndex === undefined ? slotCount : Math.min(removeIndex, slotCount - 2);
+    try {
+      resizeHotbarSlotLayout(OBR, slotCount, removeIndex);
+      drawHotbar(focusSlot);
+    } catch {
+      hotbarStatus.textContent = "Couldn’t change the Hotbar size.";
+    }
+  }
+
+  addSlot?.addEventListener("click", () => changeSlotCount());
   hotbarList.addEventListener("click", (event) => {
     const button = event.target.closest("button[data-slot]");
     if (!button) return;

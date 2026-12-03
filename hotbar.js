@@ -1,4 +1,5 @@
 import { openHotbarOutline } from "./hotbar-outline.js?v=4.0.9";
+import { DEFAULT_BAR_SLOTS, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.0.13";
 
 const HOTBAR_ID = "chat.overhead.hotbar.v1";
 const HOTBAR_COMMAND = HOTBAR_ID + "/command";
@@ -6,8 +7,6 @@ export const HOTBAR_PLACEMENT = HOTBAR_ID + "/placement";
 export const HOTBAR_PLACEMENT_ERROR = HOTBAR_PLACEMENT + "/error";
 export const HOTBAR_PLACEMENT_OUTLINE = HOTBAR_PLACEMENT + "/outline";
 export const HOTBAR_PLACEMENT_FIELDS = ["bottom-placement", "top-placement", "left-placement"];
-export const MIN_HOTBAR_SLOTS = 10;
-export const MAX_HOTBAR_SLOTS = 15;
 const VIEWPORT_MARGIN = 8;
 
 function hotbarLength(left, viewport, slots, compact) {
@@ -126,7 +125,8 @@ export function sendHotbarCommand(obr, command, movement) {
 export function setupHotbar(obr, buildOutline) {
   let openedId;
   let pending = Promise.resolve();
-  let openedSlots = MIN_HOTBAR_SLOTS;
+  let openedSlots = DEFAULT_BAR_SLOTS;
+  let automaticHotbarSize = DEFAULT_BAR_SLOTS;
   let placement;
 
   async function geometry(slots = openedSlots) {
@@ -138,14 +138,18 @@ export function setupHotbar(obr, buildOutline) {
     return { viewport, position, compact, size };
   }
 
-  async function open(slots = openedSlots, id = HOTBAR_ID, placementFrame) {
+  function preferredSize() {
+    return hotbarMode(obr) === "quickbar" ? DEFAULT_BAR_SLOTS : savedHotbarSize(obr) ?? automaticHotbarSize;
+  }
+
+  async function open(slots = preferredSize(), id = HOTBAR_ID, placementFrame) {
     const { viewport, position, compact, size } = await geometry(slots);
     const left = position === "left";
     const free = readPlacement(obr, position);
-    const url = new URL("./hotbar.html?v=4.0.12", import.meta.url);
+    const url = new URL("./hotbar.html?v=4.0.13", import.meta.url);
     if (position !== "bottom") url.searchParams.set("position", position);
     if (compact) url.searchParams.set("labels", "off");
-    if (slots !== MIN_HOTBAR_SLOTS) url.searchParams.set("slots", String(slots));
+    if (slots !== DEFAULT_BAR_SLOTS) url.searchParams.set("slots", String(slots));
     if (placementFrame) url.searchParams.set("placement", JSON.stringify(placementFrame));
     await obr.popover.open({
       id, url: url.href, ...size,
@@ -169,7 +173,8 @@ export function setupHotbar(obr, buildOutline) {
 
   async function startPlacement() {
     if (placement) return;
-    const { viewport, position, size } = await geometry();
+    const displaySlots = openedId ? openedSlots : preferredSize();
+    const { viewport, position, size } = await geometry(displaySlots);
     const free = readPlacement(obr, position);
     const anchor = anchorPosition(obr, position, viewport, size);
     const distanceX = viewport.width - size.width;
@@ -183,7 +188,7 @@ export function setupHotbar(obr, buildOutline) {
     placement = { id, position, openedForPlacement, dispose };
     try {
       if (openedId) await reportPlacement(frame);
-      else await open(openedSlots, HOTBAR_ID, frame);
+      else await open(displaySlots, HOTBAR_ID, frame);
     } catch (error) {
       clearPlacement();
       throw error;
@@ -264,8 +269,14 @@ export function setupHotbar(obr, buildOutline) {
           await open();
         }
       } else if (command === "resize" && !placement && openedId && Number.isInteger(movement?.slots) &&
-          movement.slots >= MIN_HOTBAR_SLOTS && movement.slots !== openedSlots &&
+          movement.slots >= MIN_HOTBAR_SLOTS && movement.slots <= MAX_HOTBAR_SLOTS &&
+          (movement.mode === undefined || movement.mode === hotbarMode(obr)) &&
           (movement.position ?? positionName(movement.left)) === position && movement.compact === !hotbarShowsLabels(obr)) {
+        const mode = hotbarMode(obr);
+        const fixed = savedHotbarSize(obr);
+        if (movement.mode && (mode === "quickbar" ? movement.slots !== DEFAULT_BAR_SLOTS : fixed && fixed !== movement.slots)) return;
+        if (mode === "skills" && !fixed) automaticHotbarSize = movement.slots;
+        if (movement.slots === openedSlots) return;
         if (position === "left" || readPlacement(obr, position) || hotbarHorizontalPosition(obr, position) !== 50) {
           await close();
           await open(movement.slots);

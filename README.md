@@ -57,6 +57,8 @@ Click **Quickbar** or **Hotbar** to open, close, or switch the visible bar and s
 
 In the **Hotbar** editor, click a slot and press the key you want it to display. For example, pressing **W** on the first slot shows **Move / aim up** with the default keyboard layout. The editor reads your existing keyboard bindings and saves which key each slot displays.
 
+Use **+** to add an unassigned Hotbar slot at the bottom, up to 15. Use **−** beside slots 9 and higher to remove them. The visible Hotbar resizes to fit the edited list, with a minimum of eight slots.
+
 The bars start vertically on the left. Use the edge controls to **Move** the bar or **Rotate** it between left and bottom. In move placement, release the outline at the desired position or press **Escape** to keep the previous placement.
 
 Use the switch at the left of a horizontal bar or the top of a vertical bar to switch between Quickbar and Hotbar. Left-click a slot to use its action. Right-click a spell to use its alternate cast or choose from the available variants.

@@ -2,22 +2,23 @@ import { activeHotbarEffects } from "./hotbar-effects.js?v=4.0.3";
 import { barAlternateCasts, requestBarAction } from "./bar-actions.js?v=4.0.12";
 import { conditionCatalog, mayControlConditions } from "./conditions.js?v=4.0.3";
 import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js?v=4.0.3";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.0.12";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.0.13";
 import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=3.6.8";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.0.11";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.0.13";
 import { tokenProfile } from "./token-profile.js?v=4.0.3";
 import OBR from "./obr.js";
 import { AVATAR, canSpeak, isPublicToken } from "./rules.js?v=4.0.0";
 import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=4.0.3";
 import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills } from "./skills.js?v=4.0.0";
-import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=4.0.12";
-import { hudHotbarSlots, ICONS, SHORT_NAMES } from "./hud-hotbar-slots.js?v=4.0.12";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.0.12";
+import { hotbarMode, sendHotbarCommand } from "./hotbar.js?v=4.0.13";
+import { DEFAULT_BAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.0.13";
+import { hudHotbarSlots, ICONS, SHORT_NAMES } from "./hud-hotbar-slots.js?v=4.0.13";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.0.13";
 import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
 
 import { bindingLabel, keyboardProfile, KEY_ACTIONS, syncConditionActions } from "./key-bindings.js?v=4.0.3";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.0.12";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.12";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.0.13";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.13";
 
 const list = document.querySelector("#hotbar");
 const switchBar = document.querySelector("#switch-bar");
@@ -204,15 +205,17 @@ OBR.onReady(() => {
   let activeGM;
   let partyGms;
   let revision = 0;
-  let appliedLength = Number(params.get("slots")) || MIN_HOTBAR_SLOTS;
+  let appliedLength = Number(params.get("slots")) || DEFAULT_BAR_SLOTS;
   let initialLoadout = params.has("slots");
   let resizing = Promise.resolve();
   let closed = false;
   const redraw = () => {
     const length = render(loadout, role, tokens, tokens.get(avatarId), effects, permissions);
+    const mode = hotbarMode(OBR);
     resizing = resizing.then(async () => {
-      if (closed || initialLoadout || appliedLength === length) return;
-      await sendHotbarCommand(OBR, "resize", { position, compact, slots: length });
+      if (closed || mode !== hotbarMode(OBR) || appliedLength === length ||
+          (initialLoadout && mode === "skills" && !savedHotbarSize(OBR))) return;
+      await sendHotbarCommand(OBR, "resize", { mode, position, compact, slots: length });
       appliedLength = length;
     }).catch(console.error);
   };

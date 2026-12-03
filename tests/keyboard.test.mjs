@@ -8,7 +8,8 @@ import {
   eventChord, keyLabel, legacyOverrides, resolveBindings, setKeyboardLayout, syncConditionActions, syncKeyboardLayout, syncWeaponActions, weaponActionId, writeKeyboard,
 } from "../key-bindings.js";
 import { handleRoomKey, KEYBOARD_MODAL, registerKeyboardTool } from "../keyboard-shortcuts.js";
-import { hudHotbarSlots, setHotbarSlotKey } from "../hud-hotbar-slots.js";
+import { hudHotbarSlots } from "../hud-hotbar-slots.js";
+import { resizeHotbarSlotLayout, setHotbarSlotKey } from "../hotbar-slot-layout.js";
 
 import { hotbarHorizontalPosition, hotbarMode, hotbarOrientation, hotbarVerticalPosition,
   setHotbarHorizontalPosition, setHotbarOrientation, setHotbarVerticalPosition, setupHotbar } from "../hotbar.js";
@@ -403,6 +404,55 @@ test("the HUD displays the action already on a selected key without rebinding it
   assert.equal(actionForEvent(keyboardProfile(obr).bindings, event("KeyZ", "z")).id, "target");
   writeKeyboard(obr, { overrides: assignBinding({}, "look-mode", eventChord(w)) });
   assert.equal(hudHotbarSlots(obr, null, [])[0].name, "Toggle look mode");
+});
+
+test("Hotbar rows can grow to fifteen and shrink to eight while preserving the surviving keys", (t) => {
+  const { obr } = client(t, "hud-row-count");
+  setHotbarSlotKey(obr, 8, eventChord(event("KeyW", "w")));
+  setHotbarSlotKey(obr, 9, eventChord(event("KeyA", "a")));
+  const slots = () => hudHotbarSlots(obr, null, []);
+  assert.equal(slots().length, 10);
+  resizeHotbarSlotLayout(obr, slots().length, 8);
+  assert.equal(slots().length, 9);
+  assert.equal(slots()[8].name, "Move / aim left");
+  resizeHotbarSlotLayout(obr, slots().length);
+  assert.deepEqual(slots().at(-1), {});
+  while (slots().length < 15) resizeHotbarSlotLayout(obr, slots().length);
+  resizeHotbarSlotLayout(obr, slots().length);
+  assert.equal(slots().length, 15);
+  while (slots().length > 8) resizeHotbarSlotLayout(obr, slots().length, 8);
+  resizeHotbarSlotLayout(obr, slots().length, 7);
+  assert.equal(slots().length, 8);
+  assert.equal(slots()[0].name, "target");
+});
+
+test("the vertical Hotbar resizes to the edited row count and the Quickbar stays at ten", async (t) => {
+  const { obr } = client(t, "hud-window-size");
+  const session = new Map();
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
+    getItem: key => session.get(key), setItem: (key, value) => session.set(key, value),
+  } });
+  t.after(() => previous ? Object.defineProperty(globalThis, "sessionStorage", previous) : delete globalThis.sessionStorage);
+  const opened = [];
+  Object.assign(obr.player, { getConnectionId: async () => "connection" });
+  Object.assign(obr, {
+    broadcast: { onMessage() {} },
+    viewport: { getWidth: async () => 1000, getHeight: async () => 950 },
+    popover: { async open(options) { opened.push(options); }, async close() {} },
+  });
+  const dispatch = setupHotbar(obr);
+  await dispatch("toggle");
+  assert.equal(opened.at(-1).height, 450);
+  resizeHotbarSlotLayout(obr, 10, 9);
+  resizeHotbarSlotLayout(obr, 9, 8);
+  await dispatch("resize", { mode: "skills", position: "left", compact: false, slots: 8 });
+  assert.equal(opened.at(-1).height, 360);
+  await dispatch("switch");
+  await dispatch("resize", { mode: "quickbar", position: "left", compact: false, slots: 10 });
+  assert.equal(opened.at(-1).height, 450);
+  await dispatch("resize", { mode: "skills", position: "left", compact: false, slots: 8 });
+  assert.equal(opened.at(-1).height, 450);
 });
 
 test("assigned melee and ranged weapons start unbound and resolve to an explicit weapon", (t) => {
