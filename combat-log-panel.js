@@ -2,10 +2,11 @@ import { ABILITIES } from "./stats.js?v=4.0.0";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.0.0";
 import OBR from "./obr.js";
-import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=4.0.1";
+import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=4.0.2";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.0.0";
 import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.0.0";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
+import { rollDetailsButton } from "./roll-details.js?v=4.0.2";
 
 let focusRoot;
 let transcript;
@@ -15,6 +16,7 @@ let mixed;
 let latest = [];
 const displayed = new Map();
 const collapsedEntries = new Set();
+const inlineCollapse = new Map();
 let role;
 let permissions;
 let hpKey;
@@ -323,16 +325,22 @@ function damageLine(entry) {
 }
 
 function rollResult(label, { total, notation, detail, effects = [] }) {
-  const value = document.createElement("span");
-  value.textContent = total;
   const tooltip = [notation, detail, ...effects].filter(Boolean).join("\n");
   if (tooltip) {
-    value.className = "log-roll-result";
-    value.tabIndex = 0;
-    value.title = tooltip;
-    value.setAttribute("aria-label", label + ": " + total + ". " + tooltip);
+    return rollDetailsButton(String(total), tooltip, "log-roll-result", label + ": " + total);
   }
+  const value = document.createElement("span");
+  value.textContent = total;
   return value;
+}
+
+function chatRollHeading(actor, text) {
+  const line = paragraph("", "roll-heading");
+  const name = document.createElement("strong");
+  name.className = "name";
+  name.textContent = actor;
+  line.append(name, text);
+  return line;
 }
 
 function collapsedOutcomes(entry) {
@@ -345,16 +353,17 @@ function collapsedOutcomes(entry) {
   return [];
 }
 
-function createEntry(entry) {
+function createEntry(entry, inline) {
   const item = document.createElement("li");
-  item.className = "combat-log-entry";
+  item.className = inline ? "combat-log-entry combat-log-entry--inline roll-message" : "combat-log-entry";
   if (entry.saveRoll) {
     const { ability } = entry.saveRoll;
     const label = ABILITIES[ability];
-    const line = paragraph(entry.actor + " rolled " + (/^[aeiou]/.test(label) ? "an " : "a ") + label + " save: ", "action");
+    const action = " rolled " + (/^[aeiou]/.test(label) ? "an " : "a ") + label + " save: ";
+    const line = inline ? chatRollHeading(entry.actor, action) : paragraph(entry.actor + action, "action");
     line.append(rollResult(label + " save", entry.saveRoll));
     item.append(line);
-    return { item, controls: [], targets: [], saves: new Map(), hasDamage: false };
+    return { item, inline, controls: [], targets: [], saves: new Map(), hasDamage: false };
   }
   const level = entry.level > 0 ? " (level " + entry.level + ")" : "";
   const multiple = entry.hits.length > 1;
@@ -363,9 +372,10 @@ function createEntry(entry) {
     : entry.actor + " uses " + entry.action + level;
   const header = document.createElement("div");
   header.className = "combat-entry-heading";
-  header.append(paragraph(heading, "action"));
+  header.append(inline ? chatRollHeading(entry.actor, " uses " + entry.action) : paragraph(heading, "action"));
   const details = document.createElement("div");
   item.append(header, details);
+  if (inline && level) details.append(paragraph("Level " + entry.level, "outcome"));
   const controls = [];
   const effect = validAppliedEffect(entry.appliedEffect) && typeof entry.appliedEffect.name === "string" &&
     entry.appliedEffect.name.length <= 60 ? entry.appliedEffect : undefined;
@@ -410,7 +420,7 @@ function createEntry(entry) {
   for (const hit of entry.hits) {
     const hitSection = document.createElement("section");
     if (multiple) hitSection.className = "target-line";
-    if (multiple || hit.id !== entry.selected?.id || !entry.attack || entry.saveAbility || effect?.target === "hit") {
+    if (inline || multiple || hit.id !== entry.selected?.id || !entry.attack || entry.saveAbility || effect?.target === "hit") {
       const text = "it hits " + hit.name + "!";
       const line = paragraph(multiple ? "" : text, "outcome");
       if (multiple) {
@@ -434,16 +444,23 @@ function createEntry(entry) {
   }
 
   let toggle;
+  let updateExpansion;
   if (details.childElementCount) {
-    const summary = document.createElement("div");
-    for (const outcome of collapsedOutcomes(entry)) summary.append(paragraph(outcome, "outcome"));
-    item.append(summary);
+    const summary = inline ? null : document.createElement("div");
+    if (summary) {
+      for (const outcome of collapsedOutcomes(entry)) summary.append(paragraph(outcome, "outcome"));
+      item.append(summary);
+    }
     toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "combat-entry-toggle";
-    const update = () => {
-      const collapsed = collapsedEntries.has(entry.id);
-      summary.hidden = !collapsed;
+    const isCollapsed = () => inline
+      ? inlineCollapse.get(entry.id) ?? mixed.collapseByDefault()
+      : collapsedEntries.has(entry.id);
+    updateExpansion = () => {
+      const collapsed = isCollapsed();
+      if (summary) summary.hidden = !collapsed;
+      if (collapsed) details.querySelector(".roll-details-popover:popover-open")?.hidePopover();
       details.hidden = collapsed;
       toggle.textContent = collapsed ? "▸" : "▾";
       toggle.title = collapsed ? "Expand combat entry" : "Collapse combat entry";
@@ -451,20 +468,21 @@ function createEntry(entry) {
       toggle.setAttribute("aria-expanded", String(!collapsed));
     };
     toggle.addEventListener("click", () => {
-      if (!collapsedEntries.delete(entry.id)) collapsedEntries.add(entry.id);
-      update();
+      if (inline) inlineCollapse.set(entry.id, !isCollapsed());
+      else if (!collapsedEntries.delete(entry.id)) collapsedEntries.add(entry.id);
+      updateExpansion();
     });
     toggle.addEventListener("keydown", (event) => {
       if (event.key === " " || event.key === "Enter") event.stopPropagation();
     });
     header.append(toggle);
-    update();
+    updateExpansion();
   }
-  return { item, toggle, controls, targets: [entry.casterId, ...entry.hits.map(hit => hit.id)], saves,
+  return { item, inline, toggle, updateExpansion, controls, targets: [entry.casterId, ...entry.hits.map(hit => hit.id)], saves,
     hasDamage: Boolean(entry.damage), hasAttackRoll: Boolean(entry.attackRoll) };
 }
 
-function render(log) {
+function render(log, defaultChanged) {
   const ids = new Set(log.map(({ id }) => id));
   for (const [id, { item }] of displayed) {
     if (ids.has(id)) continue;
@@ -474,13 +492,16 @@ function render(log) {
   }
   const atTop = !mixed && transcript.scrollTop < 12;
   const atBottom = mixed && transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop < 32;
+  const inline = mixed?.inline() === true;
   for (const entry of log) {
     const previous = displayed.get(entry.id);
-    if (previous?.hasDamage === Boolean(entry.damage) && Boolean(previous.hasAttackRoll) === Boolean(entry.attackRoll)) {
+    if (previous?.inline === inline && previous.hasDamage === Boolean(entry.damage) &&
+        Boolean(previous.hasAttackRoll) === Boolean(entry.attackRoll)) {
       for (const [id, update] of previous.saves) update(entry.saves?.[id]);
+      if (inline && defaultChanged) previous.updateExpansion?.();
       continue;
     }
-    const row = createEntry(entry);
+    const row = createEntry(entry, inline);
     row.item.dataset.activityAt = entry.receivedAt ?? 0;
     displayed.set(entry.id, row);
     if (previous) {
@@ -533,13 +554,18 @@ export function setupCombatLogPanel(options) {
   focusRoot.append(saveMenu);
   if (mixed) document.body.append(customDialog);
   else document.querySelector("#combat-close").addEventListener("click", () => void closeCombatLog(OBR).catch(console.error));
+  let previousDefault = mixed?.collapseByDefault();
   const refresh = () => {
     const visible = !mixed || mixed.visible();
+    const collapseDefault = mixed?.collapseByDefault();
+    const defaultChanged = collapseDefault !== previousDefault;
+    if (defaultChanged) inlineCollapse.clear();
+    previousDefault = collapseDefault;
     if (!visible) {
       if (customDialog.open) customDialog.close();
       if (saveMenu.matches(":popover-open")) saveMenu.hidePopover();
     }
-    render(visible ? latest : []);
+    render(visible ? latest : [], defaultChanged);
   };
   OBR.player.onChange((player) => {
     if (role === player.role) return;
@@ -578,6 +604,7 @@ export function setupCombatLogPanel(options) {
     updateItems([]);
     latest = [];
     collapsedEntries.clear();
+    inlineCollapse.clear();
     refresh();
     if (ready) void loadItems().catch(console.error);
   });
@@ -592,6 +619,7 @@ export function setupCombatLogPanel(options) {
       latest = data.entries;
       const activeIds = new Set(latest.map(({ id }) => id));
       for (const id of collapsedEntries) if (!activeIds.has(id)) collapsedEntries.delete(id);
+      for (const id of inlineCollapse.keys()) if (!activeIds.has(id)) inlineCollapse.delete(id);
       refresh();
     };
     channel.postMessage({ type: "history" });

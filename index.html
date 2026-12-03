@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=4.0.1">
-  <link rel="stylesheet" href="./combat-log.css?v=3.6.34">
-  <script type="module" src="./chat.js?v=4.0.1"></script>
+  <link rel="stylesheet" href="./chat.css?v=4.0.2">
+  <link rel="stylesheet" href="./combat-log.css?v=4.0.2">
+  <script type="module" src="./chat.js?v=4.0.2"></script>
   <link rel="stylesheet" href="./action-groups.css">
 </head>
 <body>
@@ -34,15 +34,12 @@
       </nav>
     </header>
     <div id="chat-panel">
-    <div class="chat-room-controls">
-      <select id="chat-room" aria-label="public chat tab" aria-controls="transcript">
-        <option value="general" selected>general</option>
-        <option value="rin">rin's room</option>
-        <option value="kim">kim's room</option>
-        <option value="combat-log" hidden disabled>Combat log</option>
-      </select>
-      <label class="discord-enabled" id="hide-combat-setting" hidden><input id="hide-combat" type="checkbox"> Hide combat log</label>
-    </div>
+    <select id="chat-room" aria-label="public chat tab" aria-controls="transcript">
+      <option value="general" selected>general</option>
+      <option value="rin">rin's room</option>
+      <option value="kim">kim's room</option>
+      <option value="combat-log" hidden disabled>Combat log</option>
+    </select>
     <section id="transcript" aria-label="session chat" role="log" tabindex="0">
       <button type="button" id="older-messages" hidden>load older messages</button>
       <p id="empty">No messages yet.</p>
@@ -94,6 +91,8 @@
           <button id="reset-appearance" type="button">Reset to default</button>
           <button id="export-appearance" type="button">export color settings</button>
         </div>
+        <label class="discord-enabled"><input id="hide-combat" type="checkbox"> Hide combat log</label>
+        <label class="discord-enabled"><input id="collapse-combat" type="checkbox" checked> Collapse combat log entries</label>
       </form>
       <section class="settings-group" aria-labelledby="movement-settings-heading">
         <h2 id="movement-settings-heading">movement and targeting</h2>
@@ -246,47 +245,76 @@
     <section id="gm-panel" aria-label="gm settings" hidden>
       <section class="gm-settings-card" aria-labelledby="gm-combat-heading">
         <h2 id="gm-combat-heading">Combat</h2>
+        <div class="gm-setting gm-select-row">
+          <div class="gm-option-row">
+            <label for="friendly-fire">Friendly fire</label>
+            <button type="button" class="gm-help-toggle" aria-controls="friendly-fire-help" aria-expanded="false" aria-label="About Friendly fire">?</button>
+          </div>
+          <select id="friendly-fire" aria-describedby="friendly-fire-help" disabled>
+            <option value="enabled">Enabled</option>
+            <option value="disabled">Disabled</option>
+            <option value="aoe">Area effects only</option>
+          </select>
+          <p id="friendly-fire-help" hidden>Choose whether attacks can hit allies. Area effects only allows area attacks to hit allies.</p>
+        </div>
         <div id="gm-skill-settings" class="gm-setting">
-          <label class="discord-enabled"><input type="checkbox" id="enable-skills" disabled> Enable skill hotkeys</label>
-          <label class="gm-select-row">Friendly fire
-            <select id="friendly-fire" disabled>
-              <option value="enabled">Enabled</option>
-              <option value="disabled">Disabled</option>
-              <option value="aoe">Area effects only</option>
-            </select>
-          </label>
+          <div class="gm-option-row">
+            <label class="discord-enabled"><input type="checkbox" id="enable-skills" aria-describedby="skill-hotkeys-help" disabled> Enable skill hotkeys</label>
+            <button type="button" class="gm-help-toggle" aria-controls="skill-hotkeys-help" aria-expanded="false" aria-label="About Enable skill hotkeys">?</button>
+          </div>
+          <p id="skill-hotkeys-help" hidden>Lets players use keyboard shortcuts for actions granted to their current token.</p>
           <p role="status"></p>
         </div>
         <div id="gm-combat-damage-settings" class="gm-setting" hidden>
-          <label class="discord-enabled"><input type="checkbox" disabled> Roll from combat log</label>
+          <div class="gm-option-row">
+            <label class="discord-enabled"><input type="checkbox" aria-describedby="roll-from-log-help" disabled> Roll from combat log</label>
+            <button type="button" class="gm-help-toggle" aria-controls="roll-from-log-help" aria-expanded="false" aria-label="About Roll from combat log">?</button>
+          </div>
+          <p id="roll-from-log-help" hidden>Shows a roll-to-hit button and lets you roll eligible damage manually from the combat entry.</p>
           <p role="status"></p>
         </div>
         <div id="gm-combine-combat-settings" class="gm-setting" hidden>
-          <label class="discord-enabled"><input type="checkbox" disabled> Show combat log in general chat</label>
+          <div class="gm-option-row">
+            <label class="discord-enabled"><input type="checkbox" aria-describedby="combine-combat-help" disabled> Show combat log in general chat</label>
+            <button type="button" class="gm-help-toggle" aria-controls="combine-combat-help" aria-expanded="false" aria-label="About Show combat log in general chat">?</button>
+          </div>
+          <p id="combine-combat-help" hidden>Adds combat entries to General chat and a Combat log room to the dropdown. Each player can hide combat entries in Chat Appearance.</p>
           <p role="status"></p>
         </div>
         <div id="gm-monster-roll-settings" class="gm-setting" hidden>
-          <label class="discord-enabled"><input type="checkbox" aria-describedby="monster-roll-help" disabled> Hide monster rolls</label>
-          <p id="monster-roll-help">Show blank dice and final results for tokens that aren’t registered as player characters.</p>
+          <div class="gm-option-row">
+            <label class="discord-enabled"><input type="checkbox" aria-describedby="monster-roll-help" disabled> Hide monster rolls</label>
+            <button type="button" class="gm-help-toggle" aria-controls="monster-roll-help" aria-expanded="false" aria-label="About Hide monster rolls">?</button>
+          </div>
+          <p id="monster-roll-help" hidden>Shows players blank dice and final results for tokens that aren’t registered as player characters.</p>
           <p role="status"></p>
         </div>
         <div id="gm-rumble-settings" class="gm-setting" hidden>
-          <label class="discord-enabled"><input type="checkbox" aria-describedby="rumble-help" disabled> Use Rumble! for dice rolls</label>
-          <p id="rumble-help">Use Rumble! instead of the built-in 3D dice tray.</p>
+          <div class="gm-option-row">
+            <label class="discord-enabled"><input type="checkbox" aria-describedby="rumble-help" disabled> Use Rumble! for dice rolls</label>
+            <button type="button" class="gm-help-toggle" aria-controls="rumble-help" aria-expanded="false" aria-label="About Use Rumble! for dice rolls">?</button>
+          </div>
+          <p id="rumble-help" hidden>Uses Rumble! in place of the built-in 3D dice tray.</p>
           <p role="status"></p>
         </div>
       </section>
       <section class="gm-settings-card" aria-labelledby="gm-bubbles-heading">
         <h2 id="gm-bubbles-heading">Chat bubbles</h2>
         <div id="gm-fog-settings" class="gm-setting" hidden>
-          <label class="discord-enabled"><input type="checkbox" aria-describedby="above-fog-help" disabled> Show bubbles above fog</label>
-          <p id="above-fog-help">Bubbles can reveal a speaker’s position through fog.</p>
+          <div class="gm-option-row">
+            <label class="discord-enabled"><input type="checkbox" aria-describedby="above-fog-help" disabled> Show bubbles above fog</label>
+            <button type="button" class="gm-help-toggle" aria-controls="above-fog-help" aria-expanded="false" aria-label="About Show bubbles above fog">?</button>
+          </div>
+          <p id="above-fog-help" hidden>Displays speech bubbles above fog. This can reveal the speaker’s position.</p>
           <p role="status"></p>
         </div>
         <div id="gm-habbo-settings" class="gm-setting" hidden>
-          <label class="discord-enabled"><input type="checkbox" aria-describedby="habbo-help" disabled> Habbo Hotel mode</label>
+          <div class="gm-option-row">
+            <label class="discord-enabled"><input type="checkbox" aria-describedby="habbo-help" disabled> Habbo Hotel mode</label>
+            <button type="button" class="gm-help-toggle" aria-controls="habbo-help" aria-expanded="false" aria-label="About Habbo Hotel mode">?</button>
+          </div>
+          <p id="habbo-help" hidden>Makes pixel-style bubbles rise and stack above tokens. Bubble scale changes their size.</p>
           <label class="habbo-scale">Bubble scale <input id="habbo-scale" type="number" min="0.5" max="5" step="0.1" required disabled> ×</label>
-          <p id="habbo-help">Pixel-style bubbles rise and stack above tokens.</p>
           <p role="status"></p>
           <p id="habbo-scale-status" role="status"></p>
         </div>

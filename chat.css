@@ -77,9 +77,7 @@ main > header > nav svg {
 nav button { min-height: 32px; background: #312940; color: #e2d4f6; }
 nav button[aria-pressed="true"], nav button:hover { background: #c7b6f8; color: #271c3a; }
 #chat-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
-.chat-room-controls { display: flex; flex: none; align-items: center; gap: 10px; }
-#chat-room { flex: 1; min-width: 0; min-height: 32px; }
-#hide-combat-setting { margin: 0; white-space: normal; }
+#chat-room { flex: none; min-height: 32px; }
 #settings-panel { flex: 1; min-height: 0; overflow-y: auto; }
 .settings-group { display: grid; gap: 8px; padding: 10px; border: 1px solid #544762; border-radius: 8px; }
 .settings-group + .settings-group, #open-keyboard + .settings-group { margin-top: 10px; }
@@ -173,9 +171,18 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 #gm-panel .gm-settings-card { border: 1px solid #544762; border-radius: 9px; padding: 10px 12px; }
 #gm-panel .gm-settings-card + .gm-settings-card { margin-top: 9px; }
 #gm-panel .gm-settings-card h2 { margin: 0 0 9px; font-size: 13px; color: #e3d7f4; }
-#gm-panel .gm-setting + .gm-setting { border-top: 1px solid #453952; margin-top: 8px; padding-top: 8px; }
-#gm-panel .gm-select-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px; }
+#gm-panel .gm-setting + .gm-setting { margin-top: 8px; }
+.gm-option-row { display: flex; align-items: center; gap: 6px; }
+#gm-panel .gm-option-row label { margin: 0; }
+#gm-panel .gm-help-toggle {
+  flex: none; inline-size: 20px; min-height: 20px; padding: 0;
+  color: #e6daff; background: #312940; border: 1px solid #8975ab; border-radius: 50%;
+  font-size: 12px; line-height: 1;
+}
+#gm-panel .gm-help-toggle:hover, #gm-panel .gm-help-toggle[aria-expanded="true"] { background: #493b5c; }
+#gm-panel .gm-select-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
 #gm-panel .gm-select-row select { min-width: 8em; }
+#gm-panel .gm-select-row p { flex-basis: 100%; }
 #character-placement { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-block: 5px; }
 #character-placement p { margin: 0; }
 #character-placement p:empty { display: none; }
@@ -216,7 +223,8 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 #gm-panel > section p { margin: 4px 0 0; color: #ab9dbb; font-size: 11px; }
 #gm-panel p:empty { display: none; }
 
-.chat-roll { padding: 0 4px; border-radius: 4px; background: #4c3a67; color: #fff; font-weight: 700; cursor: help; }
+.chat-roll { padding: 0 4px; border-radius: 4px; background: #4c3a67; color: #fff; font-weight: 700; }
+.chat-roll:enabled:hover, .chat-roll[aria-expanded="true"] { background: #634d83; }
 
 .roll-status { color: #ab9dbb; font-style: italic; }
 .roll-heading .message-text { display: inline; }

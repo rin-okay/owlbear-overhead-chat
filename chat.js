@@ -3,11 +3,11 @@ import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.0.0";
 import { quickbarAttack } from "./quickbar-actions.js?v=4.0.0";
 import { savingThrowNotation } from "./saving-throws.js?v=4.0.0";
 import { resolveRoll } from "./roll-resolution.js?v=4.0.0";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.0.1";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.0.2";
 import { callHost } from "./hosting-rpc.js?v=4.0.0";
 import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.0.0";
-import { preferenceKeys } from "./player-profiles.js?v=4.0.1";
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=4.0.1";
+import { preferenceKeys } from "./player-profiles.js?v=4.0.2";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=4.0.2";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -22,21 +22,22 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupGMTab } from "./discord-panel.js?v=4.0.1";
-import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.0.1";
+import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.0.2";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.0.0";
 import { ABILITIES, readTokenStats } from "./stats.js?v=4.0.0";
-import { setupSkillPanel } from "./skill-panel.js?v=4.0.1";
+import { setupSkillPanel } from "./skill-panel.js?v=4.0.2";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.0.1";
+import { setupTargeting } from "./targeting.js?v=4.0.2";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.0.0";
 
 import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=3.6.26";
 import { rollSpans, validateRollSpans } from "./dice.js";
+import { rollDetailsButton } from "./roll-details.js?v=4.0.2";
 import { hotbarHorizontalPosition, hotbarOrientation, hotbarShowsLabels, hotbarVerticalPosition, hotbarVerticalRange, sendHotbarCommand,
-  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=4.0.1";
+  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=4.0.2";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=4.0.0";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.1";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.2";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -57,8 +58,10 @@ const status = document.querySelector("#status");
 const COMBAT_LOG_ROOM = "combat-log";
 const combatRoomSelected = () => chatRoom.value === COMBAT_LOG_ROOM;
 const hideCombat = document.querySelector("#hide-combat");
+const collapseCombat = document.querySelector("#collapse-combat");
 const combatRoomOption = chatRoom.querySelector(`[value="${COMBAT_LOG_ROOM}"]`);
 let combinedCombatEnabled = false;
+let refreshCombatTranscript;
 
 function configureCombinedCombat(enabled) {
   if (combinedCombatEnabled === enabled) return;
@@ -68,7 +71,7 @@ function configureCombinedCombat(enabled) {
     chatRoom.value = GENERAL_CHAT_ROOM;
     chatRoom.dispatchEvent(new Event("change"));
   } else {
-    hideCombat.dispatchEvent(new Event("change"));
+    refreshCombatTranscript?.();
   }
 }
 
@@ -155,13 +158,9 @@ function appendLine(entry, target) {
       continue;
     }
 
-    const result = document.createElement("span");
-    result.className = "chat-roll";
-    result.tabIndex = 0;
-    result.title = `${part.notation}\n${part.detail}\nTotal: ${part.total}`;
-    result.setAttribute("aria-label", result.title);
-    result.textContent = entry.standaloneRoll ? String(part.total) : `${part.notation}: ${part.total}`;
-    message.append(result);
+    const text = entry.standaloneRoll ? String(part.total) : `${part.notation}: ${part.total}`;
+    const details = [part.notation, part.detail, "Total: " + part.total].filter(Boolean).join("\n");
+    message.append(rollDetailsButton(text, details, "chat-roll"));
   }
   if (entry.standaloneRoll) {
     line.className = "roll-message";
@@ -207,7 +206,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.0.1");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.0.2");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -243,7 +242,6 @@ function connectTranscript() {
     const sendRequest = () => channel.postMessage({ type: "request", ...request });
 
     function updateCombat() {
-      hideCombat.closest("label").hidden = !combinedCombatEnabled || chatRoom.value !== GENERAL_CHAT_ROOM;
       const showing = showCombat();
       if (showing && !wasCombined) {
         const ordered = Array.from(entries.children).sort((a, b) => Number(a.dataset.activityAt) - Number(b.dataset.activityAt));
@@ -257,6 +255,8 @@ function connectTranscript() {
       if (combatPanel || !showing) return;
       combatPanel = openCombatPanel({
         transcript, entries, visible: showCombat,
+        inline: () => !combatRoomSelected(),
+        collapseByDefault: () => collapseCombat.checked,
         insert: (row) => insertActivity(entries, row),
         onChange(count) {
           combatCount = count;
@@ -353,7 +353,7 @@ function connectTranscript() {
         if (inSelectedRoom && (nearBottom || (entry.own && data.type === "line"))) scrollToLatest();
       }
     };
-    hideCombat.addEventListener("change", updateCombat);
+    refreshCombatTranscript = updateCombat;
     updateCombat();
     requestHistory();
   }).catch((error) => console.error("Overhead Chat transcript unavailable", error));
@@ -1470,6 +1470,26 @@ function setupSettings() {
   const cameraFollow = cameraFollowPreference(OBR, (enabled) => { followCamera.checked = enabled; });
   followCamera.addEventListener("change", () => cameraFollow.set(followCamera.checked));
   const playerKeys = preferenceKeys(OBR);
+  if (!combatWindow) {
+    for (const [checkbox, key, initial] of [
+      [hideCombat, playerKeys.hideCombat, false],
+      [collapseCombat, playerKeys.collapseCombat, true],
+    ]) {
+      function read(value) {
+        checkbox.checked = value === "on" || (value !== "off" && initial);
+      }
+      try { read(localStorage.getItem(key)); } catch {}
+      checkbox.addEventListener("change", () => {
+        try { localStorage.setItem(key, checkbox.checked ? "on" : "off"); } catch {}
+        refreshCombatTranscript?.();
+      });
+      window.addEventListener("storage", (event) => {
+        if (event.storageArea !== localStorage || (event.key !== key && event.key !== null)) return;
+        read(event.newValue);
+        refreshCombatTranscript?.();
+      });
+    }
+  }
   const moveMode = settingsPanel.querySelector("#movement-mode");
   const mirrorSettings = settingsPanel.querySelectorAll("[data-directional-setting]");
   const setMoveMode = (value) => {
@@ -1768,8 +1788,16 @@ function setupSettings() {
   setupPanelKeys(cameraFollow, openFromShortcut);
   if (!welcome && !combatWindow) listenForChatShortcut(OBR, openFromShortcut);
   setupGMTab(() => select(0), () => select(2));
+  for (const button of document.querySelectorAll("#gm-panel .gm-help-toggle")) {
+    const help = document.getElementById(button.getAttribute("aria-controls"));
+    button.addEventListener("click", () => {
+      help.hidden = !help.hidden;
+      button.setAttribute("aria-expanded", String(!help.hidden));
+    });
+  }
   fields.addEventListener("submit", (event) => event.preventDefault());
-  fields.addEventListener("input", () => {
+  fields.addEventListener("input", (event) => {
+    if (!event.target.name) return;
     const values = Object.fromEntries(new FormData(fields));
     values.size = Number(values.size);
     drawPreview(saveAppearance(normalizeAppearance(values, playerRole ?? null)));

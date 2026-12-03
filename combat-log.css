@@ -90,7 +90,9 @@ body.combat-view { text-transform: none; }
 #combat-window #combat-close { padding: 2px 6px; }
 body.combat-view > main[hidden] { display: none; }
 
-.combat-log-entry .log-roll-result { cursor: help; text-decoration: underline dotted; text-underline-offset: .2em; }
+.combat-log-entry .log-roll-result {
+  padding: 0 2px; border: 0; background: transparent; text-decoration: underline dotted; text-underline-offset: .2em;
+}
 .combat-log-entry .attack-result { margin-top: 3px; font-variant-numeric: tabular-nums; }
 
 #entries .combat-log-entry {
@@ -99,5 +101,19 @@ body.combat-view > main[hidden] { display: none; }
   border: 1px solid #483c59;
   border-radius: 5px;
   text-transform: none;
+}
+#entries .combat-log-entry--inline {
+  padding: 0; border: 0; border-radius: 0; background: transparent; text-transform: inherit;
+}
+.combat-log-entry--inline .combat-entry-heading { align-items: center; }
+.combat-log-entry--inline .combat-entry-toggle {
+  inline-size: 20px; min-height: 20px; background: transparent; border-color: transparent;
+}
+button.roll-detail-trigger { min-height: 0; line-height: inherit; cursor: pointer; }
+.roll-details-popover {
+  position: fixed; inset: auto; margin: 0; padding: 7px 9px;
+  max-width: calc(100vw - 12px); max-height: calc(100dvh - 12px); overflow: auto;
+  color: #f5efff; background: #292136; border: 1px solid #645775; border-radius: 5px;
+  white-space: pre-wrap; overflow-wrap: anywhere; text-transform: none;
 }
 #custom-damage, .save-menu { text-transform: none; }

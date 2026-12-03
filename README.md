@@ -73,9 +73,9 @@ Under **Settings → Movement and targeting**, choose **Directional** or **Forwa
 
 Click **combat log** in Overhead Chat to open the bottom-right panel. It stays open while you use the map. The avatar has the same move-mode controls while the log has focus. Press Space to focus chat, or use it to confirm a map target while targeting. The log shows recent casts, targets, misses, blocks, and the dice behind rolled damage. Each GM’s browser keeps the last 20 combat entries for the room and restores the ones for the open scene. Player combat logs are session-only.
 
-Enable **GM → Combat → Show combat log in general chat** to show combat entries alongside regular messages for everyone in the room. Anyone can check **Hide combat log** beside the room dropdown or select **Combat log** in the dropdown to see combat entries on their own. The roll, save, effect, and damage controls work in each view.
+Enable **GM → Combat → Show combat log in general chat** to show combat entries alongside regular messages for everyone in the room. Go to **Settings → Chat Appearance** to hide combat entries from General or control whether they start collapsed. Collapsed entries in General show only the actor and action. Select **Combat log** in the room dropdown to see combat entries on their own.
 
-Use the arrow in a combat entry to collapse its details. The action and each target’s damage summary stay visible. Expand the entry to see the rolls and controls again.
+Use the arrow to expand or collapse an individual entry. The dedicated combat log shows a target summary when an entry is collapsed. Click or hover over a roll result to see its breakdown.
 
 Overhead Chat 4 reduces background checks while the room is idle and saves registered character changes without reacting to movement alone. Open **GM Assign → Host** to see how much browser storage the campaign, hosting copies, and cached skills use. New large hosting copies are compressed and existing copies can still be restored.
 
