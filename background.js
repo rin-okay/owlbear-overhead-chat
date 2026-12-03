@@ -26,10 +26,10 @@ import { chatParts, isRollCommand, rollSpans } from "./dice.js";
 import { queueDiscord } from "./discord.js?v=2.3.9";
 import { parseTray } from "./dice-replay.js";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=3.6.26";
-import { setupSkillHost } from "./skill-host.js?v=3.6.29";
+import { setupSkillHost } from "./skill-host.js?v=3.6.30";
 import { setupProjectilePlayback } from "./projectile-playback.js?v=3.6.29";
 import { setupHotbar } from "./hotbar.js?v=3.6.29";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.29";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=3.6.30";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=3.6.28";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=2.7.22";
 import { setupHeartProjectiles } from "./heart-spells.js?v=2.11.12";
@@ -351,7 +351,8 @@ async function acceptSpeech(event, speech, version, receivedAt, masked = false) 
     }
     if (combatRoll) {
       await combatLog?.acceptRoll({
-        id: combatRoll.id, kind: combatRoll.kind, token, tokenId, notation: rollSpans(speech.text)[0]?.notation,
+        id: combatRoll.id, kind: combatRoll.kind, attackMode: combatRoll.mode, token, tokenId,
+        notation: rollSpans(speech.text)[0]?.notation,
         roll: parts[0], phase, chatId: id, saveAbility, expectedNotation: saveNotation, sender: event.connectionId, privateRoll,
       }).catch(report);
       if (version !== sceneVersion) return;
@@ -685,7 +686,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=3.6.29&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=3.6.30&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

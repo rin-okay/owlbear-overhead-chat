@@ -2,7 +2,7 @@ import { ABILITIES } from "./stats.js?v=3.6.25";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=3.6.28";
 import OBR from "./obr.js";
-import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.29";
+import { closeCombatLog, damageNotation, formatCombatDamage, openCombatChannel } from "./combat-log.js?v=3.6.30";
 import { appliedCombatDamage, applyForgeDamage, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=3.6.25";
 import { combatConditionActive, mayControlConditions, setCombatCondition } from "./conditions.js?v=3.6.28";
 import { validAppliedEffect } from "./combat-catalog.js?v=3.6.28";
@@ -194,13 +194,37 @@ function showRollError(error, fallback) {
   void OBR.notification.show(error.message || fallback).catch(console.error);
 }
 
+function bindRollModes(button, roll) {
+  button.setAttribute("aria-haspopup", "true");
+  function openMenu(event) {
+    event.preventDefault();
+    if (button.disabled || button.hidden) return;
+    menuRoll = roll;
+    const bounds = button.getBoundingClientRect();
+    if (!saveMenu.matches(":popover-open")) saveMenu.showPopover();
+    const left = Math.max(4, Math.min(bounds.left, window.innerWidth - saveMenu.offsetWidth - 4));
+    const top = bounds.bottom + saveMenu.offsetHeight + 4 > window.innerHeight
+      ? Math.max(4, bounds.top - saveMenu.offsetHeight - 3) : bounds.bottom + 3;
+    saveMenu.style.left = left + "px";
+    saveMenu.style.top = top + "px";
+    saveMenu.firstElementChild.focus({ preventScroll: true });
+  }
+  button.addEventListener("click", () => roll("normal"));
+  button.addEventListener("contextmenu", openMenu);
+  button.addEventListener("keydown", (event) => {
+    if (actionForEvent(keyboardProfile(OBR).bindings, event)?.id === "save-options") {
+      event.stopPropagation();
+      openMenu(event);
+    }
+  });
+}
+
 function saveControl(entry, hit) {
   const button = document.createElement("button");
   const label = entry.saveAbility + " save";
   button.className = "compact-button save-button";
   button.type = "button";
   button.title = "Click to roll. Right-click for advantage or disadvantage.";
-  button.setAttribute("aria-haspopup", "true");
   const update = (total) => {
     button.textContent = total === undefined ? label : label + ": " + total;
     button.setAttribute("aria-label", button.textContent + " for " + hit.name);
@@ -219,27 +243,7 @@ function saveControl(entry, hit) {
       button.disabled = false;
     }
   }
-  function openMenu(event) {
-    event.preventDefault();
-    if (button.disabled) return;
-    menuRoll = roll;
-    const bounds = button.getBoundingClientRect();
-    saveMenu.showPopover();
-    const left = Math.max(4, Math.min(bounds.left, window.innerWidth - saveMenu.offsetWidth - 4));
-    const top = bounds.bottom + saveMenu.offsetHeight + 4 > window.innerHeight
-      ? Math.max(4, bounds.top - saveMenu.offsetHeight - 3) : bounds.bottom + 3;
-    saveMenu.style.left = left + "px";
-    saveMenu.style.top = top + "px";
-    saveMenu.firstElementChild.focus({ preventScroll: true });
-  }
-  button.addEventListener("click", () => roll("normal"));
-  button.addEventListener("contextmenu", openMenu);
-  button.addEventListener("keydown", (event) => {
-    if (actionForEvent(keyboardProfile(OBR).bindings, event)?.id === "save-options") {
-      event.stopPropagation();
-      openMenu(event);
-    }
-  });
+  bindRollModes(button, roll);
   return { button, update };
 }
 
@@ -361,12 +365,12 @@ function createEntry(entry) {
     attackRoll.type = "button";
     attackRoll.className = "compact-button log-attack-roll";
     attackRoll.textContent = "Roll to hit";
-    attackRoll.title = "Includes current buffs and debuffs";
-    attackRoll.addEventListener("click", async () => {
-      if (!rollFromLog || !rollAttack || attackRoll.disabled) return;
+    attackRoll.title = "Click to use current buffs and debuffs. Right-click to choose advantage or disadvantage.";
+    bindRollModes(attackRoll, async (mode) => {
+      if (!rollFromLog || !rollAttack || attackRoll.disabled || !attackRoll.isConnected) return;
       restoreMovementFocus(attackRoll);
       attackRoll.disabled = true;
-      try { await rollAttack(entry); }
+      try { await rollAttack(entry, mode); }
       catch (error) { showRollError(error, "Couldn’t roll to hit."); }
       finally { attackRoll.disabled = false; }
     });

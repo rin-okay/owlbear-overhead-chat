@@ -22,7 +22,7 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupDiscordPanel } from "./discord-panel.js?v=3.3.3";
-import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.29";
+import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.30";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, writeSkills } from "./skills.js?v=3.6.28";
 import { ABILITIES, readTokenStats } from "./stats.js?v=3.6.25";
 import { setupAvatarPanel } from "./avatar-panel.js?v=3.6.29";
@@ -65,7 +65,7 @@ if (combatWindow) {
   stylesheet.rel = "stylesheet";
   stylesheet.href = new URL("./combat-log.css?v=3.6.23", import.meta.url).href;
   document.head.append(stylesheet);
-  void import("./combat-log-panel.js?v=3.6.29")
+  void import("./combat-log-panel.js?v=3.6.30")
     .then(({ setCombatRollers }) => setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack)).catch(console.error);
 }
 
@@ -1052,8 +1052,10 @@ async function rollCombatDamage(entry) {
   }), entry.hiddenRoll);
 }
 
-async function rollCombatAttack(entry) {
-  return rollFromCombatLog(entry.id, entry.casterId, "attack", (token) => attackCheck(entry.hitBonus, token), entry.hiddenRoll);
+async function rollCombatAttack(entry, mode) {
+  return rollFromCombatLog(entry.id, entry.casterId, "attack", (token) => ({
+    notation: attackCheck(entry.hitBonus, token, mode).notation, mode,
+  }), entry.hiddenRoll);
 }
 
 async function rollStatSave(tokenId, ability, mode = "normal") {
@@ -1071,12 +1073,12 @@ async function rollFromCombatLog(entryId, tokenId, kind, prepare, forceHidden) {
   if (!canSpeak({ id: OBR.player.id, role }, token, permissions)) {
     throw Error("You can only roll for a token you control.");
   }
-  const { notation, fields } = prepare(token);
+  const { notation, fields, mode } = prepare(token);
   const speech = parseSpeech({ tokenId, text: "/r " + notation, roomId: chatRoom.value });
   if (!speech) throw Error("Couldn’t prepare this roll.");
   const { completion } = await sendChatRoll({
     ...speech, appearance: normalizeAppearance(savedAppearance(), role), messageId: crypto.randomUUID(),
-    ...(kind ? { combatRoll: { id: entryId.split(".")[0], kind } } : {}), ...fields,
+    ...(kind ? { combatRoll: { id: entryId.split(".")[0], kind, ...(mode ? { mode } : {}) } } : {}), ...fields,
   }, rollSpans(speech.text), token, role, forceHidden);
   const result = await completion;
   if (result.rollPhase !== "resolved") throw Error(result.rollError || "Couldn’t share this roll.");

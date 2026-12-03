@@ -1,7 +1,7 @@
 import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=3.6.29";
 import { parseDice } from "./dice.js";
 import { CUSTOM_ID, damageFromDice, damageModifier, diceGroups, validAppliedEffect } from "./combat-catalog.js?v=3.6.28";
-import { activeConditions, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=3.6.28";
+import { activeConditions, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=3.6.28";
 import { SKILLS } from "./skills.js?v=3.6.28";
 import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=3.6.26";
 
@@ -59,7 +59,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=3.6.29&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=3.6.30&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -147,13 +147,18 @@ export function validSavingThrowResult(expectedNotation, roll) {
   return roll.total >= minimum && roll.total <= maximum;
 }
 
-export function attackCheck(hitBonus, token) {
+export function attackCheck(hitBonus, token, mode = "normal") {
   const effects = activeConditions(token).flatMap(({ definition: { name, attack } }) => {
     const modifier = formatConditionDice(attack.dice) + (attack.flat > 0 ? "+" + attack.flat : attack.flat || "");
     const parts = [attack.mode === "normal" ? "" : attack.mode, modifier].filter(Boolean);
     return parts.length ? [name + ": " + parts.join(", ")] : [];
   });
-  return { notation: d20Notation(hitBonus, conditionAdjustment(token, "attack")), effects };
+  const adjustment = conditionAdjustment(token, "attack");
+  if (mode === "advantage" || mode === "disadvantage") {
+    adjustment.mode = mode;
+    effects.unshift("Roll override: " + mode);
+  }
+  return { notation: d20Notation(hitBonus, adjustment), effects };
 }
 
 export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHiddenRoll = async () => {}) {
@@ -285,7 +290,8 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
     } catch (error) { console.error("Overhead Chat combat log", error); }
   }
 
-  async function acceptRoll({ id, kind, token, tokenId, notation, roll, phase, chatId, saveAbility, expectedNotation, sender, privateRoll }) {
+  async function acceptRoll({ id, kind, token, tokenId, notation, roll, phase, chatId, saveAbility, expectedNotation,
+    sender, privateRoll, attackMode = "normal" }) {
     if (!combatId(id) || !["attack", "damage", "save"].includes(kind)) return;
     const version = sceneVersion;
     const authority = await gameplayConnections(obr);
@@ -318,8 +324,8 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
       const claim = attackClaims.get(id);
       const now = Date.now();
       if (phase === "pending") {
-        if (claim?.expires > now) return;
-        const check = attackCheck(entry.hitBonus, token);
+        if (claim?.expires > now || !CONDITION_MODES.includes(attackMode)) return;
+        const check = attackCheck(entry.hitBonus, token, attackMode);
         if (notation === check.notation) attackClaims.set(id, { ...check, chatId, expires: now + ROLL_TIMEOUT });
         return;
       }
