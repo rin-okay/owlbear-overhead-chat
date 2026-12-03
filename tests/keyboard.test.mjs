@@ -327,7 +327,6 @@ test("Free placement previews the current bar, commits one move without snapping
       async open(options) { (idIsFrame(options.id) ? overlays : opened).push(options); },
       async close(id) { closed.push(id); },
     },
-    modal: { async close() {} },
   });
   const dispatch = setupHotbar(obr);
   await dispatch("open-quickbar");
@@ -339,34 +338,34 @@ test("Free placement previews the current bar, commits one move without snapping
   assert.equal(Number(preview.get("left")), 120);
   assert.equal(Number(preview.get("top")), 631);
   assert.equal(opened.length, 1);
-  assert.deepEqual(closed, []);
+  assert.deepEqual(closed, [opened[0].id]);
 
   // Dismissing the overlay leaves the original bar in place.
   await dispatch("cancel-placement", { id: preview.get("id") });
   await dispatch("place");
   const id = new URL(overlays[1].url).searchParams.get("id");
   await dispatch("move", { id: preview.get("id"), x: 0, y: 0 });
-  assert.equal(opened.length, 1);
+  assert.equal(opened.length, 2);
   const point = { id, x: 137.25 / 240, y: 264.375 / 643 };
   const originalOpen = obr.popover.open;
+  const beforeDrop = [...closed];
   obr.popover.open = async () => { throw new Error("Popover unavailable"); };
   await assert.rejects(dispatch("move", point), /Popover unavailable/);
-  assert.equal(opened.length, 1);
-  assert.deepEqual(closed, [overlays[0].id]);
+  assert.equal(opened.length, 2);
+  assert.deepEqual(closed, beforeDrop);
   obr.popover.open = async (options) => {
-    assert.deepEqual(closed, [overlays[0].id]);
+    assert.deepEqual(closed, beforeDrop);
     await originalOpen(options);
   };
   await dispatch("move", point);
   obr.popover.open = originalOpen;
   await dispatch("move", point);
-  assert.equal(opened.length, 2);
-  assert.notEqual(opened[1].id, opened[0].id);
+  assert.equal(opened.length, 3);
   assert.equal(hotbarMode(obr), "quickbar");
-  assert.deepEqual(opened[1].anchorPosition, { left: 137.25, top: 264.375 });
-  assert.deepEqual(opened[1].transformOrigin, { horizontal: "LEFT", vertical: "TOP" });
-  assert.equal(opened[1].marginThreshold, 0);
-  assert.deepEqual(closed, [overlays[0].id, opened[0].id, overlays[1].id]);
+  assert.deepEqual(opened[2].anchorPosition, { left: 137.25, top: 264.375 });
+  assert.deepEqual(opened[2].transformOrigin, { horizontal: "LEFT", vertical: "TOP" });
+  assert.equal(opened[2].marginThreshold, 0);
+  assert.deepEqual(closed, [...beforeDrop, overlays[1].id]);
 
   await dispatch("resize", { position: "bottom", compact: false, slots: 11 });
   assert.equal(opened.at(-1).anchorPosition.left, point.x * (1000 - opened.at(-1).width));

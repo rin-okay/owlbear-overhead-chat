@@ -27,5 +27,4 @@ body { margin: 0; overflow: hidden; user-select: none; }
   border-radius: 4px;
   cursor: pointer;
 }
-.dragging #cancel, .outline #cancel { display: none; }
-.outline { pointer-events: none; }
+.dragging #cancel { display: none; }
