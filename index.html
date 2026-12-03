@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=4.0.13">
+  <link rel="stylesheet" href="./chat.css?v=4.0.14">
   <link rel="stylesheet" href="./combat-log.css?v=4.0.4">
-  <script type="module" src="./chat.js?v=4.0.13"></script>
+  <script type="module" src="./chat.js?v=4.0.14"></script>
   <link rel="stylesheet" href="./action-groups.css">
 </head>
 <body>
@@ -146,12 +146,17 @@
         <p role="status"></p>
       </div>
       <div id="avatar-change-panel">
-        <div class="quickbar-toolbar">
-          <button id="hud-quickbar" type="button" aria-pressed="true" aria-controls="hud-quickbar-panel">Quickbar</button>
-          <button id="hud-hotbar" type="button" aria-pressed="false" aria-controls="hud-hotbar-panel">Hotbar</button>
-          <button id="quickbar-help-toggle" class="gm-help-toggle" type="button" aria-controls="quickbar-help" aria-expanded="false" aria-label="About the Quickbar and Hotbar">?</button>
-        </div>
-        <p id="quickbar-help" hidden>The Quickbar’s slots are saved on the token and change when you switch tokens. Hotbar slots display the actions on your chosen keys. Changing a slot leaves your keyboard bindings intact.</p>
+        <section class="settings-group hud-bar-controls" aria-label="Bar controls">
+          <div class="quickbar-toolbar">
+            <button id="hud-quickbar" type="button" aria-pressed="true" aria-controls="hud-quickbar-panel">Quickbar</button>
+            <button id="hud-hotbar" type="button" aria-pressed="false" aria-controls="hud-hotbar-panel">Hotbar</button>
+          </div>
+          <div class="hud-bar-options">
+            <label class="discord-enabled"><input id="hotbar-labels" type="checkbox" checked> Show bar labels</label>
+            <button id="quickbar-help-toggle" class="gm-help-toggle" type="button" aria-controls="quickbar-help" aria-expanded="false" aria-label="About the Quickbar and Hotbar">?</button>
+          </div>
+          <p id="quickbar-help" hidden>The Quickbar’s slots are saved on the token and change when you switch tokens. Hotbar slots display the actions on your chosen keys. Changing a slot leaves your keyboard bindings intact.</p>
+        </section>
         <section id="hud-quickbar-panel" aria-label="Quickbar assignments">
           <div id="avatar-scene-art" hidden>
             <label for="avatar-art-source">choose an image from one of your scene items</label>
@@ -167,7 +172,6 @@
           <ol id="hud-hotbar-slots"></ol>
           <button id="hud-hotbar-add" class="hotbar-entry-control" type="button" aria-label="Add Hotbar slot" title="Add Hotbar slot">+</button>
         </section>
-        <label class="discord-enabled"><input id="hotbar-labels" type="checkbox" checked> Show bar labels</label>
       </div>
       <section id="avatar-creator-panel" aria-label="create or choose an avatar" hidden>
         <section class="settings-group" aria-labelledby="avatar-create-heading">

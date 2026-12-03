@@ -152,6 +152,10 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 .quickbar-toolbar { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
 .quickbar-toolbar > button:not(.gm-help-toggle) { min-height: 30px; padding-inline: 10px; text-transform: none; }
 .quickbar-toolbar > button[aria-pressed="true"] { background: #cbb5ff; color: #201735; }
+.hud-bar-controls { margin-bottom: 10px; }
+.hud-bar-controls .quickbar-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.hud-bar-controls .quickbar-toolbar button { min-width: 0; overflow-wrap: anywhere; }
+.hud-bar-options { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #hud-hotbar-slots { list-style: none; padding: 0; display: grid; gap: 4px; margin: 6px 0 10px; }
 #hud-hotbar-slots .hotbar-key-row { grid-template-columns: 7.5em auto minmax(0, 1fr) 24px; }
 .hotbar-key-row button[data-slot] { justify-self: start; min-width: 3.5em; max-width: 100%; text-align: center; overflow-wrap: anywhere; }
@@ -160,6 +164,7 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 #hud-hotbar-panel .hotbar-entry-control { width: 24px; min-height: 24px; padding: 0; background: #312940; color: #e2d4f6; }
 #hud-hotbar-panel .hotbar-entry-control:hover { background: #493958; }
 #quickbar-help { margin: 0 0 8px; color: #c8bbd5; font-size: 12px; }
+.hud-bar-controls #quickbar-help { margin: 0; }
 .avatar-modes button, .avatar-art-slot button { min-height: 28px; background: #312940; color: #e2d4f6; padding-inline: 8px; }
 .avatar-modes button[aria-pressed="true"] { background: #c7b6f8; color: #271c3a; }
 #avatar-scene-art { margin-bottom: 10px; }
