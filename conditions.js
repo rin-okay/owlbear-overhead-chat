@@ -1,5 +1,5 @@
 import { readChronicleToken } from "./chronicle-source.js?v=3.6.20";
-import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=3.6.25";
+import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=3.6.28";
 import { canSpeak } from "./rules.js";
 import { ABILITIES } from "./stats.js?v=3.6.25";
 
@@ -312,9 +312,11 @@ export async function setCombatCondition(obr, { tokenId, casterId, entryId, id, 
   }, current);
 }
 
-export async function applySpellCondition(obr, spell, casterId, targets, visualAt, current, metadata, actor, permissions) {
-  const link = linkedSpellCondition(metadata ?? await obr.room.getMetadata(), spell);
-  if (!link || !current()) return;
+export async function applySpellCondition(obr, spell, casterId, targets, visualAt, current, metadata, actor, permissions, selection) {
+  if (selection === null) return;
+  metadata ??= await obr.room.getMetadata();
+  const link = selection ? { ...selection, definition: conditionCatalog(metadata)[selection.id] } : linkedSpellCondition(metadata, spell);
+  if (!link?.definition || !current()) return;
   const ids = [...new Set(link.target === "caster" ? [casterId] : targets)];
   if (!ids.length) return;
   await obr.scene.items.updateItems(ids, (items) => {

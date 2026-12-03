@@ -1,34 +1,35 @@
-import { setupFormulaEditor } from "./formula-editor.js?v=3.6.25";
+import { setupFormulaEditor } from "./formula-editor.js?v=3.6.28";
 import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=3.6.20";
-import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=3.6.25";
-import { setupGameplayPanel } from "./gameplay-panel.js?v=3.6.27";
-import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=3.6.25";
-import { setupChronicleImport } from "./chronicle-panel.js?v=3.6.25";
-import { gmScene } from "./gm-actions.js?v=3.6.25";
-import { setupHostingPanel } from "./hosting-panel.js?v=3.6.27";
-import { callHost } from "./hosting-rpc.js?v=3.6.25";
+import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=3.6.28";
+import { setupGameplayPanel } from "./gameplay-panel.js?v=3.6.28";
+import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=3.6.28";
+import { setupChronicleImport } from "./chronicle-panel.js?v=3.6.28";
+import { gmScene } from "./gm-actions.js?v=3.6.28";
+import { setupHostingPanel } from "./hosting-panel.js?v=3.6.28";
+import { callHost } from "./hosting-rpc.js?v=3.6.28";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
-import { setupTokenLoadout } from "./gm-token-loadout.js?v=3.6.25";
-import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=3.6.25";
-import { setupCharacterAssignment } from "./character-assignment.js?v=3.6.25";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.6.27";
-import { setupPlayerRoster } from "./profile-roster.js?v=3.6.27";
+import { setupTokenLoadout } from "./gm-token-loadout.js?v=3.6.28";
+import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=3.6.28";
+import { setupCharacterAssignment } from "./character-assignment.js?v=3.6.28";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=3.6.28";
+import { setupPlayerRoster } from "./profile-roster.js?v=3.6.28";
 import OBR from "./obr.js";
-import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.6.25";
-import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.6.25";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.6.27";
-import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=3.6.25";
-import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=3.6.25";
-import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=3.6.25";
+import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=3.6.28";
+import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=3.6.28";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=3.6.28";
+import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=3.6.28";
+import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=3.6.28";
+import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=3.6.28";
+import { spellTemplate } from "./spell-template.js?v=3.6.28";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=3.2.9";
 import {
-  DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SPELLS, TEAMS, WEAPONS,
+  DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SPELLS, TEAMS, WEAPONS, canCloneSpell,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons,
   readSkills, skillConnections, spellParameter, tokenTeams, validSpellParameter, weaponNames, writeSkills,
-} from "./skills.js?v=3.6.25";
+} from "./skills.js?v=3.6.28";
 import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=3.6.25";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=3.2.15";
-import { setupStatsEditor } from "./stats-panel.js?v=3.6.25";
+import { setupStatsEditor } from "./stats-panel.js?v=3.6.28";
 
 const labels = { spell: "Spell", weapon: "Weapon", "ranged-weapon": "Ranged weapon", skill: "Skill", ability: "Special ability" };
 const byId = (id) => document.getElementById(id);
@@ -118,6 +119,12 @@ function initialize(obr) {
   const teams = byId("teams");
   let config = {};
   let effects = conditionCatalog();
+  let conditionMetadata = {};
+  let spellBase;
+
+  function spellCanBeCloned(entry) {
+    return entry?.kind === "spell" ? canCloneSpell(entry.id) : entry?.category === "spell";
+  }
   let tokens = new Map();
   let allowed = false;
   let isHost = false;
@@ -366,7 +373,8 @@ function initialize(obr) {
         row.addEventListener("contextmenu", (event) => {
           event.preventDefault();
           menuEntry = { entry, trigger: edit };
-          template.hidden = !isWeapon(kind);
+          template.hidden = !isWeapon(kind) && !spellCanBeCloned(entry);
+          template.textContent = spellCanBeCloned(entry) ? "Clone spell" : "Create from template";
           deleteDefinition.hidden = !custom || !isHost;
           deleteDefinition.disabled = !allowed || saving || restoringBackup;
           menu.hidden = false;
@@ -453,6 +461,7 @@ function initialize(obr) {
 
   function effectTargetControl() {
     byId("skill-effect-target").hidden = fields.effectTarget.disabled = !fields.appliedEffect.value;
+    byId("skill-effect-auto").hidden = fields.autoApplyEffect.disabled = !spellBase || !fields.appliedEffect.value;
   }
 
   function targetingControls() {
@@ -460,9 +469,21 @@ function initialize(obr) {
     const area = mode === "area";
     byId("area-origin").hidden = fields.areaOrigin.disabled = !area;
     byId("area-radius").hidden = fields.radius.disabled = !area;
+    const inherited = !mode && spellBase && SKILLS[spellBase];
+    const nativeToggle = Boolean(inherited && ["bless", "shield"].includes(spellBase));
+    byId("skill-animation-source").hidden = fields.animationClone.disabled = nativeToggle;
+    const areaCue = areaSound(inherited);
+    byId("skill-miss-label").textContent = areaCue ? "AoE" : "On miss";
+    byId("skill-miss-delay-label").textContent = areaCue ? "AoE delay after burst (ms)" : "On miss delay after impact (ms)";
+    const spellArea = byId("inherited-spell-area");
+    spellArea.hidden = fields.spellArea.disabled = !inherited?.parameter;
+    spellArea.querySelector("span").textContent = inherited?.parameter?.label ?? "Area (cells)";
+    byId("inherited-spell-targets").hidden = fields.spellTargets.disabled = !inherited?.targetLimit;
     const range = byId("cast-range");
-    range.hidden = fields.range.disabled = area ? fields.areaOrigin.value === "caster" : !mode && fields.uses.value !== "none";
+    range.hidden = fields.range.disabled = area ? fields.areaOrigin.value === "caster" :
+      !mode && (fields.uses.value !== "none" || Boolean(inherited && !inherited.range));
     range.querySelector("span").textContent = mode === "melee" ? "Reach (cells)" : "Range (cells)";
+    fields.targeting.options[0].textContent = spellBase ? "Original spell targeting" : "Default for attack used";
   }
 
   const editorTabs = [...editor.querySelectorAll(".editor-tabs button")];
@@ -488,6 +509,7 @@ function initialize(obr) {
     fields.uses.disabled = customSpell;
     if (customSpell) fields.uses.value = "none";
     byId("custom-spell-level").hidden = fields.spellLevel.disabled = !customSpell;
+    byId("skill-loop-sound").hidden = fields.skillLoopSound.disabled = !customSpell;
     const usesWeapon = !weapon && fields.uses.value !== "none";
     byId("weapon-timing-help").hidden = !weapon;
     byId("weapon-effects").hidden = byId("weapon-effects").disabled = !weapon;
@@ -511,8 +533,10 @@ function initialize(obr) {
     gmConditions.showSpell();
     editor.reset();
     selectEditorPane("definition-stats");
-    const definition = entry && (isWeapon(entry.kind) ? weaponDefinition(config, entry.kind, entry.id) : config.catalog?.[entry.id]);
-    fields.kind.disabled = Boolean(editing);
+    const definition = entry && (isWeapon(entry.kind) ? weaponDefinition(config, entry.kind, entry.id) :
+      entry.kind === "spell" ? spellTemplate(config, token.value, entry.id, conditionMetadata) : config.catalog?.[entry.id]);
+    spellBase = definition?.spellBase;
+    fields.kind.disabled = Boolean(editing || spellBase);
     fields.kind.value = Number.isInteger(definition?.spellLevel) ? "custom-spell" : definition?.kind ?? "weapon";
     fields.spellLevel.value = definition?.spellLevel ?? 0;
     byId("editor-title").textContent = fromTemplate ? "Create from " + definition.name :
@@ -531,17 +555,21 @@ function initialize(obr) {
     soundChoices(fields.castSound, definition?.castSound);
     soundChoices(fields.skillHitSound, definition?.hitSound);
     soundChoices(fields.skillMissSound, definition?.missSound);
+    soundChoices(fields.skillLoopSound, definition?.loopSound);
     fields.uses.value = definition?.uses ?? "none";
     fields.saveAbility.value = definition?.saveAbility ?? "";
     fields.targeting.value = definition?.targeting ?? "";
     fields.range.value = definition?.range ?? (definition?.uses === "ranged-weapon" ? 30 : 6);
     fields.radius.value = definition?.radius ?? 2;
     fields.areaOrigin.value = definition?.areaOrigin ?? "target";
+    fields.spellArea.value = definition?.spellArea ?? 2;
+    fields.spellTargets.value = definition?.spellTargets ?? 3;
     fields.animationClone.value = definition?.animationClone ? JSON.stringify({
       kind: definition.animationClone.kind, id: definition.animationClone.id,
     }) : "";
     effectChoices(definition?.appliedEffect?.id ?? "");
     fields.effectTarget.value = definition?.appliedEffect?.target ?? "hit";
+    fields.autoApplyEffect.checked = definition?.autoApplyEffect === true;
     editorType(definition?.animation);
     editorBaseline = formValues(editor);
   }
@@ -566,6 +594,7 @@ function initialize(obr) {
       byId("spell-miss-label").textContent = area ? "AoE" : "On miss";
       byId("spell-miss-delay-label").textContent = area ? "AoE delay after burst (ms)" : "On miss delay after impact (ms)";
       byId("spell-sound-title").textContent = "Edit " + entry.name;
+      byId("clone-stock-spell").hidden = !spellCanBeCloned(entry);
       editorBaseline = formValues(spellEditor);
       showCreatePane("create-attack");
       showView("create");
@@ -632,15 +661,17 @@ function initialize(obr) {
       message: entry.name + " deleted.",
     });
   });
-  template.addEventListener("click", () => {
-    const entry = menuEntry?.entry;
-    if (!isWeapon(entry?.kind)) return;
+  function openTemplate(entry) {
+    if (!isWeapon(entry?.kind) && !spellCanBeCloned(entry)) return;
+    closeMenu();
     startDefinition(entry, true);
     showCreatePane("create-attack");
     showView("create");
     fields.name.focus();
     fields.name.select();
-  });
+  }
+  template.addEventListener("click", () => openTemplate(menuEntry?.entry));
+  byId("clone-stock-spell").addEventListener("click", () => openTemplate(editingSpell));
   byId("new-definition").addEventListener("click", () => { startDefinition(); fields.name.focus(); });
   fields.kind.addEventListener("change", () => {
     const draft = definitionFormulaEditor.draft();
@@ -684,14 +715,19 @@ function initialize(obr) {
           castSound: fields.castSound.value, castDelay: fields.castDelay.valueAsNumber,
           hitSound: fields.skillHitSound.value, missSound: fields.skillMissSound.value, missDelay: fields.skillMissDelay.valueAsNumber,
           ...(spell ? { spellLevel: fields.spellLevel.valueAsNumber } : {}),
+          ...(spell && fields.skillLoopSound.value ? { loopSound: fields.skillLoopSound.value } : {}),
+          ...(spellBase ? { spellBase } : {}),
           ...(fields.uses.value === "none" && previous?.attackKind ? { attackKind: previous.attackKind } : {}),
           uses: fields.uses.value, saveAbility: fields.saveAbility.value || undefined,
           ...(fields.targeting.value ? { targeting: fields.targeting.value } : {}),
-          ...(!fields.range.disabled ? { range: fields.range.valueAsNumber } : {}),
+          ...(!fields.range.disabled || spellBase && !fields.targeting.value ? { range: fields.range.valueAsNumber } : {}),
           ...(fields.targeting.value === "area" ? { areaOrigin: fields.areaOrigin.value, radius: fields.radius.valueAsNumber } : {}),
+          ...(!fields.spellArea.disabled ? { spellArea: fields.spellArea.valueAsNumber } : {}),
+          ...(!fields.spellTargets.disabled ? { spellTargets: fields.spellTargets.valueAsNumber } : {}),
           ...(fields.appliedEffect.value ? { appliedEffect: { id: fields.appliedEffect.value, target: fields.effectTarget.value } } : {}),
+          ...(!fields.autoApplyEffect.disabled && fields.autoApplyEffect.checked ? { autoApplyEffect: true } : {}),
         });
-        if (fields.animationClone.value) {
+        if (!fields.animationClone.disabled && fields.animationClone.value) {
           const animation = JSON.parse(fields.animationClone.value);
           if (!skillAnimationSource(animation.kind, animation.id)) throw Error("Choose an available animation.");
           definition.animationClone = animation;
@@ -904,7 +940,7 @@ function initialize(obr) {
     showOtherImports.checked = state.showOtherImports === true;
     renderResults();
     if (entry) editDefinition(entry, false);
-    else if (template && isWeapon(template.kind)) startDefinition(template, true);
+    else if (template && (isWeapon(template.kind) || spellCanBeCloned(template))) startDefinition(template, true);
     if (!state.entry || entry) {
       if (editingSpell) {
         restoreForm(spellEditor, state.draft, soundChoices);
@@ -1023,6 +1059,7 @@ function initialize(obr) {
   obr.player.onChange(({ role }) => { if (role !== "GM" || !allowed) reload(); });
   obr.party.onChange(reload);
   obr.room.onMetadataChange(metadata => {
+    conditionMetadata = metadata;
     effects = conditionCatalog(metadata);
     effectChoices();
     const state = hostingRecord(metadata);
@@ -1055,6 +1092,7 @@ function initialize(obr) {
   });
   startDefinition();
   void obr.room.getMetadata().then(metadata => {
+    conditionMetadata = metadata;
     effects = conditionCatalog(metadata);
     effectChoices();
   }).catch(console.error);

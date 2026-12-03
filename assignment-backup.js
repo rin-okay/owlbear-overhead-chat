@@ -1,14 +1,14 @@
 import { normalizeEquipment, normalizeQuickbar, quickbarSlots, tokenEquipment, tokenProfile, withTokenGrants } from "./token-profile.js?v=3.6.15";
-import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, defaultSpellFormulas, isWeapon, validCombatFormulas, validDice } from "./combat-catalog.js?v=3.6.25";
+import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, defaultSpellFormulas, isWeapon, validCombatFormulas, validDice } from "./combat-catalog.js?v=3.6.28";
 import {
   DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, RANGED_WEAPONS, SKILLS, SPELLS, TEAMS, WEAPONS,
-  availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons,
+  availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons, canCloneSpell,
   friendlyFireMode, tokenTeams, validSpellParameter,
-} from "./skills.js?v=3.6.25";
+} from "./skills.js?v=3.6.28";
 import { ABILITIES, COMBAT_STATS, readTokenStats, validAbilityScore, validAbilitySaves } from "./stats.js?v=3.6.25";
-import { weaponDefinition } from "./melee-damage.js?v=3.6.25";
-import { skillAnimationSource } from "./skill-animation.js?v=3.6.25";
-import { validWeaponDelay } from "./weapon-timing.js?v=3.6.25";
+import { weaponDefinition } from "./melee-damage.js?v=3.6.28";
+import { skillAnimationSource } from "./skill-animation.js?v=3.6.28";
+import { validWeaponDelay } from "./weapon-timing.js?v=3.6.28";
 
 export const CATALOG_BACKUP = "overhead-chat-catalog";
 export const TOKEN_BACKUP = "overhead-chat-token";
@@ -62,9 +62,10 @@ function checkCatalog(catalog) {
         "Invalid weapon definition: " + name);
     } else {
       requireValid(CUSTOM_ID.test(id) && customSkill(definition) &&
+        (definition.spellBase === undefined || canCloneSpell(definition.spellBase)) &&
         (!definition.animationClone || skillAnimationSource(definition.animationClone.kind, definition.animationClone.id)) &&
         (definition.dice == null || validDice(definition.dice)) &&
-        ["castSound", "hitSound", "missSound"].every(key => definition[key] === undefined || sound(definition[key])) &&
+        ["castSound", "hitSound", "missSound", "loopSound"].every(key => definition[key] === undefined || sound(definition[key])) &&
         ["castDelay", "missDelay"].every(key => definition[key] === undefined || bounded(definition[key], 0, 10000)), "Invalid skill definition: " + name);
     }
   }

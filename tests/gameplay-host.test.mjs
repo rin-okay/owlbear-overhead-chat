@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GAMEPLAY, GAMEPLAY_MEMBER, decodeGameplay, encodeGameplay } from "../gameplay-format.js?v=3.6.8";
-import { acceptGameplayCast, gameplayConnections, publishGameplay, skillExecutor } from "../gameplay.js?v=3.6.25";
+import { acceptGameplayCast, gameplayConnections, publishGameplay, skillExecutor } from "../gameplay.js?v=3.6.28";
 import { setupSkillHost } from "../skill-host.js";
 import { TOKEN_PROFILE } from "../token-profile.js?v=3.2.15";
 import { TOKEN_STATS } from "../stats.js?v=3.6.25";
 import { activeConditions } from "../conditions.js";
 import { HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG } from "../rules.js";
 import { HIT_MARKERS } from "../hit-markers.js";
+import { spellTemplate } from "../spell-template.js";
 import { HOSTING } from "../hosting-state.js?v=3.5.0";
-import { EMBERS_EFFECTS, SKILL_REQUEST, SKILL_RESULT } from "../skills.js?v=3.6.25";
+import { EMBERS_EFFECTS, SKILL_REQUEST, SKILL_RESULT } from "../skills.js?v=3.6.28";
 
 const revision = "01234567-89ab-4cde-8fab-0123456789ab";
 const combat = { enabled: true, friendlyFire: "disabled", catalog: {}, spellSounds: {} };
@@ -204,4 +205,35 @@ test("edited Magic Missile damage applies to each dart without changing projecti
   assert.equal(caster.sends.find(entry => entry.data.shots).data.shots.length, 4);
   assert.equal(records[0].damage.components.find(part => part.type === "psychic").amount, 4);
   assert.equal(records[0].damage.components.find(part => part.type === "force").modifier, 8);
+});
+
+test("an independently granted Eldritch Blast clone keeps scaling beams and uses its edited formula", async () => {
+  const share = await shareFixture();
+  const id = "custom-00000000-0000-4000-8000-000000000059";
+  const variant = { ...spellTemplate(combat, "caster", "eldritch-blast"),
+    name: "Frozen Blast", range: 6, toHit: "+DEX+PROF",
+    damageRows: [{ expression: "4", type: "cold" }],
+  };
+  share.metadata[GAMEPLAY].data = await encodeGameplay({ ...dataset, combat: { ...combat, catalog: { [id]: variant } } });
+  const caster = harness(share.party[1], share);
+  caster.token.metadata[TOKEN_PROFILE].grants.skills = [id];
+  caster.token.metadata[TOKEN_STATS] = { scores: { dex: 16 }, details: { level: 11, proficiency: 4 } };
+  caster.other.position = { x: 150, y: 0 };
+  const records = [];
+  setupSkillHost(caster.obr, undefined, entry => records.push(entry));
+  await caster.handlers.get(SKILL_REQUEST)({ connectionId: "b", data: {
+    requestId: crypto.randomUUID(), type: "cast", skill: id, facing: 0,
+    tokenId: "caster", executor: "b", gameplayRevision: revision,
+  } });
+  const flight = caster.sends.find(entry => entry.data.shots)?.data;
+  assert.equal(flight?.effect, "eldritch_blast");
+  assert.equal(flight.shots.length, 3);
+  assert.equal(records[0].skill, id);
+  assert.equal(records[0].definition.name, "Frozen Blast");
+  assert.equal(records[0].hitBonus, 7);
+  assert.equal(records[0].damage.amount, 12);
+  assert.equal(records[0].damage.type, "cold");
+  const reply = caster.sends.find(entry => entry.type === SKILL_RESULT).data;
+  assert.ok(reply.skills.includes(id));
+  assert.ok(!reply.skills.includes("eldritch-blast"));
 });

@@ -1,10 +1,15 @@
-import { DAMAGE_TYPES, rollAttackDamage } from "./combat-catalog.js?v=3.6.25";
-import { applyConditionDamage } from "./conditions.js?v=3.6.25";
+import { DAMAGE_TYPES, rollAttackDamage } from "./combat-catalog.js?v=3.6.28";
+import { applyConditionDamage } from "./conditions.js?v=3.6.28";
 import { readTokenStats } from "./stats.js?v=3.6.25";
 
 export const MAGIC_MISSILE_INTERVAL = 200;
 export const MAGIC_MISSILE_MAX_LEVEL = 9;
 export const BLOCKED_MAGIC_MISSILE = { amount: 0, type: "force", maxRoll: false, blocked: true };
+
+export function eldritchBeamCount(token) {
+  const { level } = readTokenStats(token).details;
+  return 1 + Number(level >= 5) + Number(level >= 11) + Number(level >= 17);
+}
 
 export function rollMagicMissileDart(random = Math.random) {
   const amount = 2 + Math.floor(random() * 4);

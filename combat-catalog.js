@@ -161,6 +161,12 @@ export function customSkill(definition) {
         (definition.targeting === "area" &&
           (!validReach(definition.radius) || !["caster", "target"].includes(definition.areaOrigin))))) ||
       (definition.appliedEffect !== undefined && !validAppliedEffect(definition.appliedEffect)) ||
+      (definition.spellBase !== undefined && (typeof definition.spellBase !== "string" ||
+        !/^[a-z-]{1,40}$/.test(definition.spellBase) || !Number.isInteger(definition.spellLevel))) ||
+      (definition.spellArea !== undefined && (!Number.isFinite(definition.spellArea) ||
+        definition.spellArea < 1 || definition.spellArea > 120)) ||
+      (definition.spellTargets !== undefined && !validReach(definition.spellTargets)) ||
+      (definition.autoApplyEffect !== undefined && (definition.autoApplyEffect !== true || !definition.spellBase || !definition.appliedEffect)) ||
       (definition.animationClone !== undefined && (!["weapon", "ranged-weapon", "spell"].includes(definition.animationClone?.kind) ||
         typeof definition.animationClone.id !== "string" || !/^[a-z0-9_.-]{1,80}$/.test(definition.animationClone.id))) ||
       (definition.attackKind !== undefined && (!isWeapon(definition.attackKind) || definition.uses !== "none")) ||
@@ -171,7 +177,7 @@ export function customSkill(definition) {
     : (definition.dice && !validDice(definition.dice)) || !DAMAGE_TYPES.includes(definition.damageType)) return;
   if (definition.uses === "none" &&
       ((definition.targeting === undefined && !validReach(definition.range)) ||
-       (!definition.dice && !definition.damageRows?.length && !definition.saveAbility && !definition.appliedEffect &&
+       (!definition.dice && !definition.damageRows?.length && !definition.saveAbility && !definition.appliedEffect && !definition.spellBase &&
         definition.kind !== "ability"))) return;
   const { name, uses, dice, saveAbility, damageType, damageRows, toHit, spellLevel, attackKind } = definition;
   const { targeting, range, radius, areaOrigin, appliedEffect, animationClone } = definition;

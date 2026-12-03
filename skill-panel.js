@@ -1,20 +1,20 @@
 import { quickbarActions } from "./quickbar-actions.js";
 import { groupedActions, setActionLabel } from "./action-groups.js";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=3.6.27";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=3.6.28";
 import { GAMEPLAY } from "./gameplay-format.js?v=3.6.8";
-import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=3.6.25";
+import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=3.6.28";
 import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=3.2.15";
 import {
   KEY_ACTIONS, actionForChord, assignBinding, bindingLabel, bindingStorageKey,
   eventChord, keyboardProfile, keyIdentity, syncConditionActions, syncWeaponActions, weaponActionId, writeKeyboard,
-} from "./key-bindings.js?v=3.6.25";
+} from "./key-bindings.js?v=3.6.28";
 import { isProjectileToken } from "./projectile-collision.js?v=2.9.10";
-import { spellDamageFormula } from "./spell-damage.js?v=3.6.25";
+import { eldritchBeamCount } from "./spell-damage.js?v=3.6.28";
 import { readTokenStats } from "./stats.js?v=3.6.25";
 import {
   DEFAULT_WEAPON, FACINGS, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, WEAPONS,
   aimsAtLocation, rememberCustomSkills, skillConnections, syncClientSkills,
-} from "./skills.js?v=3.6.25";
+} from "./skills.js?v=3.6.28";
 
 function characterLabel(token) {
   return token.name || "unnamed character";
@@ -234,19 +234,21 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
     const { self, state } = authority;
     const gm = skillExecutor(authority, self, type);
     const candidates = selection?.filter((itemId) => itemId !== token.id);
-    let targetIds = id === "bless" ? selection?.slice(0, 100) : undefined;
+    const skill = SKILLS[id];
+    const nativeSpell = skill?.custom ? skill.nativeSpell : id;
+    let targetIds = nativeSpell === "bless" ? selection?.slice(0, 100) : undefined;
     let projectileCounts;
-    if ((id === "eldritch-blast" || id === "missile") && !location && candidates?.length > 1 && available.includes(id)) {
+    if ((nativeSpell === "eldritch-blast" || nativeSpell === "missile") && !location && candidates?.length > 1 && available.includes(id)) {
       const ids = new Set(candidates);
       const items = await obr.scene.items.getItems((item) => ids.has(item.id) && isProjectileToken(item));
       const byId = new Map(items.map((item) => [item.id, item]));
       const targets = [...ids].filter((id) => byId.has(id)).slice(0, 100).map((id) => byId.get(id));
       targetIds = targets.map(({ id }) => id);
-      const level = spellLevel ?? SKILLS[id].spellLevel;
-      const count = id === "missile" ? level + 2 : spellDamageFormula(SKILLS[id], token).count;
+      const level = spellLevel ?? skill.spellLevel;
+      const count = nativeSpell === "missile" ? level + 2 : eldritchBeamCount(token);
       if (targets.length > 1 && targets.length < count &&
-          (id !== "missile" || level >= 1 && level <= readTokenStats(token).details.spellLevel)) {
-        projectileCounts = await chooseCounts(targets, count, id === "missile" ? "missiles" : "beams");
+          (nativeSpell !== "missile" || level >= skill.spellLevel && level <= readTokenStats(token).details.spellLevel)) {
+        projectileCounts = await chooseCounts(targets, count, nativeSpell === "missile" ? "missiles" : "beams");
         if (!projectileCounts) return;
       }
     }
@@ -257,7 +259,6 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
       showStatus("No gameplay host is available.");
       return;
     }
-    const skill = SKILLS[id];
     const melee = id === "spear" || skill?.uses === "weapon";
     const ranged = id === "ranged" || skill?.uses === "ranged-weapon";
     const requestId = crypto.randomUUID();

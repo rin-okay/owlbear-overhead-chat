@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
   <link rel="stylesheet" href="./assignment.css?v=3.6.16">
-  <script type="module" src="./assignment.js?v=3.6.27"></script>
+  <script type="module" src="./assignment.js?v=3.6.28"></script>
 </head>
 <body>
 <main>
@@ -169,8 +169,11 @@
               <label id="cast-range"><span>Range (cells)</span> <input name="range" type="number" min="1" max="120" value="6" required></label>
               <label id="area-origin" hidden>Area centered on <select name="areaOrigin"><option value="caster">Caster</option><option value="target" selected>Target</option></select></label>
               <label id="area-radius" hidden>Area radius (cells) <input name="radius" type="number" min="1" max="120" value="2" required></label>
+              <label id="inherited-spell-area" hidden><span>Area (cells)</span> <input name="spellArea" type="number" min="1" max="120" step="any" required></label>
+              <label id="inherited-spell-targets" hidden>Maximum targets <input name="spellTargets" type="number" min="1" max="120" required></label>
               <label>Applies buff or debuff <select name="appliedEffect"></select></label>
               <label id="skill-effect-target" hidden>Apply to <select name="effectTarget"><option value="hit">Tokens hit</option><option value="caster">Caster</option></select></label>
+              <label id="skill-effect-auto" class="check" hidden><input name="autoApplyEffect" type="checkbox"> Apply automatically</label>
             </fieldset>
           </section>
           <section id="definition-effects" aria-label="Animation and sound" hidden>
@@ -184,12 +187,13 @@
               <label>On miss delay (%) <input name="missDelay" type="number" min="0" max="100" step="1" value="45" required></label>
             </fieldset>
             <fieldset id="skill-effects" class="editor" aria-label="Skill animation and sounds" hidden>
-              <label>Clone animation <select name="animationClone"></select></label>
+              <label id="skill-animation-source">Clone animation <select name="animationClone"></select></label>
               <label>Cast sound effect <select name="castSound"></select></label>
               <label>Cast sound delay (ms) <input name="castDelay" type="number" min="0" max="10000" value="0" required></label>
               <label>On hit <select name="skillHitSound"></select></label>
-              <label>On miss <select name="skillMissSound"></select></label>
-              <label>On miss delay after impact (ms) <input name="skillMissDelay" type="number" min="0" max="10000" value="0" required></label>
+              <label><span id="skill-miss-label">On miss</span> <select name="skillMissSound"></select></label>
+              <label><span id="skill-miss-delay-label">On miss delay after impact (ms)</span> <input name="skillMissDelay" type="number" min="0" max="10000" value="0" required></label>
+              <label id="skill-loop-sound" hidden>Loop sound effect <select name="skillLoopSound"></select></label>
             </fieldset>
             <p id="weapon-timing-help">0% is the start of the animation. 100% is the end.</p>
           </section>
@@ -197,7 +201,8 @@
         </form>
         <section id="spell-editor" aria-label="Edit spell" hidden>
           <form id="spell-sounds">
-            <div class="editor-heading"><h2 id="spell-sound-title"></h2></div>
+            <div class="editor-heading"><h2 id="spell-sound-title"></h2><button id="clone-stock-spell" type="button">Clone spell</button></div>
+            <p class="campaign-note">These settings apply to everyone granted this spell. Clone it to make a separate version.</p>
             <fieldset id="spell-formulas" class="formula-editor" aria-label="Combat formulas">
               <label>To hit <input data-to-hit maxlength="80" placeholder="+STR+PROF"></label>
               <div data-damage-rows></div>

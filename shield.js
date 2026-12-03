@@ -1,6 +1,7 @@
-import { skillConnections } from "./skills.js?v=3.6.25";
+import { skillConnections } from "./skills.js?v=3.6.28";
 
 const SHIELD = "chat.overhead.shield.v1";
+const SHIELD_SPELL = SHIELD + "/spell";
 const SHIELD_INTRO_END = "chat.overhead.shield.intro-end.v1";
 const SHIELD_INTRO_MS = 1530;
 const SHIELD_IMAGE = {
@@ -18,8 +19,9 @@ export function isShieldGraphic(item) {
     (item.image?.url === SHIELD_IMAGE.url || item.image?.url === SHIELD_INTRO.url);
 }
 
-export function readShieldGraphics(obr, tokenId) {
-  return obr.scene.items.getItems((item) => isShieldGraphic(item) && item.attachedTo === tokenId);
+export function readShieldGraphics(obr, tokenId, spellId = "shield") {
+  return obr.scene.items.getItems((item) => isShieldGraphic(item) && item.attachedTo === tokenId &&
+    (item.metadata[SHIELD_SPELL] ?? "shield") === spellId);
 }
 
 export function setupShield(obr, buildImage) {
@@ -66,11 +68,11 @@ export function setupShield(obr, buildImage) {
   });
   void resumeIntros();
 
-  return async (caster, canActivate, current) => {
+  return async (caster, canActivate, current, spellId = "shield") => {
     if (updating.has(caster.id)) return "Shield is still updating.";
     updating.add(caster.id);
     try {
-      const active = await readShieldGraphics(obr, caster.id);
+      const active = await readShieldGraphics(obr, caster.id, spellId);
       if (!current()) return;
       if (active.length) {
         await obr.scene.items.deleteItems(active.map(({ id }) => id));
@@ -91,7 +93,7 @@ export function setupShield(obr, buildImage) {
       const effect = buildImage(SHIELD_INTRO, { dpi: 200, offset: { x: 200, y: 200 } })
         .position(bounds.center).scale({ x: scale, y: scale }).layer("ATTACHMENT")
         .attachedTo(caster.id).disableHit(true).locked(true)
-        .metadata({ [SHIELD]: true, [SHIELD_INTRO_END]: deadline }).build();
+        .metadata({ [SHIELD]: true, [SHIELD_INTRO_END]: deadline, ...(spellId !== "shield" ? { [SHIELD_SPELL]: spellId } : {}) }).build();
       effect.disableAttachmentBehavior = ["COPY", "ROTATION"];
       await obr.scene.items.addItems([effect]);
       if (current()) finishIntro(effect.id, deadline, current);

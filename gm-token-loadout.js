@@ -1,8 +1,8 @@
-import { conditionCatalog } from "./conditions.js?v=3.6.25";
+import { conditionCatalog } from "./conditions.js?v=3.6.28";
 import { gmQuickbarActions, QUICKBAR_TYPES, quickbarActionKey, quickbarActionName } from "./quickbar-actions.js";
 import { BUILTIN_EMOTES } from "./emotes.js?v=2.7.21";
-import { catalogEntries, grantedIds } from "./gm-combat.js?v=3.6.25";
-import { DEFAULT_WEAPON } from "./skills.js?v=3.6.25";
+import { catalogEntries, grantedIds } from "./gm-combat.js?v=3.6.28";
+import { DEFAULT_WEAPON } from "./skills.js?v=3.6.28";
 import { quickbarSlots, tokenEquipment, tokenProfile } from "./token-profile.js?v=3.6.15";
 
 export function setupTokenLoadout(obr, byId, send) {

@@ -1,5 +1,5 @@
 import { connectedHost, readHosting } from "./hosting-state.js?v=3.5.0";
-import { CUSTOM_ID, DAMAGE_TYPES, customSkill, validCombatFormulas, validDice } from "./combat-catalog.js?v=3.6.25";
+import { CUSTOM_ID, DAMAGE_TYPES, customSkill, validCombatFormulas, validDice } from "./combat-catalog.js?v=3.6.28";
 
 export const SKILL_REQUEST = "chat.overhead.skills/request.v1";
 export const SKILL_RESULT = "chat.overhead.skills/result.v1";
@@ -133,8 +133,33 @@ export const SKILLS = {
   },
 };
 export const SPELLS = Object.keys(SKILLS).filter((id) => id !== "spear" && id !== "ranged");
+export const canCloneSpell = (id) => id !== "sleep" && SPELLS.includes(id);
+
+function resolveCustomSkill(definition) {
+  const skill = customSkill(definition);
+  if (!skill || !definition.spellBase) return skill;
+  const id = definition.spellBase;
+  if (!canCloneSpell(id)) return;
+  const base = SKILLS[id];
+  const inherited = !definition.targeting;
+  return {
+    ...skill,
+    spellBase: id,
+    upcast: base.upcast,
+    maxCastLevel: base.maxCastLevel === undefined ? undefined : Math.max(base.maxCastLevel, skill.spellLevel),
+    autoApplyEffect: definition.autoApplyEffect,
+    ...(inherited ? {
+      nativeSpell: id, effect: base.effect, damage: base.damage,
+      range: base.range ? skill.range : undefined, location: base.location, cone: base.cone,
+      impact: base.impact, heartMarker: base.heartMarker, hitDelay: base.hitDelay,
+      spellArea: definition.spellArea ?? base.parameter?.defaultValue,
+      spellTargets: definition.spellTargets ?? base.targetLimit?.defaultValue,
+    } : {}),
+  };
+}
+
 export function configuredSkill(config, id) {
-  if (CUSTOM_ID.test(id)) return customSkill(config.catalog?.[id]);
+  if (CUSTOM_ID.test(id)) return resolveCustomSkill(config.catalog?.[id]);
   return Object.hasOwn(SKILLS, id) ? SKILLS[id] : undefined;
 }
 
@@ -154,7 +179,7 @@ export function syncClientSkills(obr) {
   for (const id of clientSkillIds) delete SKILLS[id];
   clientSkillIds.clear();
   for (const [id, definition] of Object.entries(readSkills(obr, "known-custom-skills"))) {
-    const skill = CUSTOM_ID.test(id) && customSkill(definition);
+    const skill = CUSTOM_ID.test(id) && resolveCustomSkill(definition);
     if (!skill) continue;
     SKILLS[id] = skill;
     clientSkillIds.add(id);
@@ -167,7 +192,7 @@ export function rememberCustomSkills(obr, definitions) {
   let changed = false;
   const known = readSkills(obr, "known-custom-skills");
   for (const [id, definition] of Object.entries(definitions ?? {})) {
-    const skill = CUSTOM_ID.test(id) && customSkill(definition);
+    const skill = CUSTOM_ID.test(id) && resolveCustomSkill(definition);
     if (!skill || JSON.stringify(known[id]) === JSON.stringify(definition)) continue;
     known[id] = definition;
     SKILLS[id] = skill;

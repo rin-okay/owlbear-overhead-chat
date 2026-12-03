@@ -1,14 +1,14 @@
-import { applyAvatarStep } from "./avatar-mirroring.js?v=3.6.26";
+import { applyAvatarStep } from "./avatar-mirroring.js?v=3.6.28";
 import { beginRoll, publishRollResult } from "./roll-presentation.js?v=3.6.26";
 import { quickbarAttack } from "./quickbar-actions.js";
-import { savingThrowNotation } from "./saving-throws.js?v=3.6.25";
+import { savingThrowNotation } from "./saving-throws.js?v=3.6.28";
 import { resolveRoll } from "./roll-resolution.js?v=3.6.26";
-import { openSavingThrow } from "./saving-throw-window.js?v=3.6.27";
-import { setupConditionControls } from "./condition-panel.js?v=3.6.25";
-import { callHost } from "./hosting-rpc.js?v=3.6.25";
-import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.6.25";
-import { preferenceKeys } from "./player-profiles.js?v=3.6.27";
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.6.27";
+import { openSavingThrow } from "./saving-throw-window.js?v=3.6.28";
+import { setupConditionControls } from "./condition-panel.js?v=3.6.28";
+import { callHost } from "./hosting-rpc.js?v=3.6.28";
+import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=3.6.28";
+import { preferenceKeys } from "./player-profiles.js?v=3.6.28";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=3.6.28";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, SPEECH,
@@ -22,23 +22,23 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupDiscordPanel } from "./discord-panel.js?v=3.3.3";
-import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.27";
-import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, writeSkills } from "./skills.js?v=3.6.25";
+import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=3.6.28";
+import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, writeSkills } from "./skills.js?v=3.6.28";
 import { ABILITIES, readTokenStats } from "./stats.js?v=3.6.25";
 import { setupAvatarPanel } from "./avatar-panel.js?v=3.6.15";
-import { setupSkillPanel } from "./skill-panel.js?v=3.6.27";
-import { setupStatsEditor } from "./stats-panel.js?v=3.6.25";
+import { setupSkillPanel } from "./skill-panel.js?v=3.6.28";
+import { setupStatsEditor } from "./stats-panel.js?v=3.6.28";
 import { EMOTE } from "./emotes.js?v=2.7.21";
-import { setupTargeting } from "./targeting.js?v=3.6.27";
+import { setupTargeting } from "./targeting.js?v=3.6.28";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=3.6.24";
 
 import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=3.6.26";
 import { rollSpans, validateRollSpans } from "./dice.js";
 import { hotbarHorizontalPosition, hotbarOrientation, hotbarShowsLabels, hotbarVerticalPosition, hotbarVerticalRange, sendHotbarCommand,
-  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.6.27";
-import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.6.25";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.27";
+  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=3.6.28";
+import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=3.6.28";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=3.6.28";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -65,7 +65,7 @@ if (combatWindow) {
   stylesheet.rel = "stylesheet";
   stylesheet.href = new URL("./combat-log.css?v=3.6.23", import.meta.url).href;
   document.head.append(stylesheet);
-  void import("./combat-log-panel.js?v=3.6.27")
+  void import("./combat-log-panel.js?v=3.6.28")
     .then(({ setCombatRollers }) => setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack)).catch(console.error);
 }
 
