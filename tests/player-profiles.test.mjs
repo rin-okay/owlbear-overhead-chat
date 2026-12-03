@@ -21,6 +21,7 @@ test("restore keeps device keyboard detection and applies the named profile's sa
     appearance: { name: "   Lantern   Fox " }, keyboard: { overrides: {}, layoutMode: "fr" },
     motif: { music: .4, effect: .6 }, "bottom-height": "20", mirrorY: "on", movement: "forward",
     hideCombat: "on", collapseCombat: "off", sessionCookie: "ignored",
+    position: "top", "top-height": "10", "top-horizontal": "75",
   }, storage);
   const settings = readPlayerPreferences(obr, storage);
   assert.equal(settings.appearance.name, "Lantern Fox");
@@ -31,6 +32,9 @@ test("restore keeps device keyboard detection and applies the named profile's sa
   assert.equal(settings.movement, "forward");
   assert.equal(settings.hideCombat, "on");
   assert.equal(settings.collapseCombat, "off");
+  assert.equal(settings.position, "top");
+  assert.equal(settings["top-height"], "10");
+  assert.equal(settings["top-horizontal"], "75");
   assert.equal(settings["bottom-height"], "20");
   assert.deepEqual(settings.motif, { music: .4, effect: .6 });
   assert.equal(settings.sessionCookie, undefined);

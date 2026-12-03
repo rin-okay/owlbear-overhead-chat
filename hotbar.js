@@ -10,38 +10,39 @@ function hotbarLength(left, viewport, slots, compact) {
 }
 
 const key = (obr, field) => JSON.stringify([HOTBAR_ID, obr.room.id, obr.player.id, field]);
+const positionName = value => value === "top" ? "top" : value === "left" || value === true ? "left" : "bottom";
 
-export const hotbarVerticalRange = (left) => left ? 100 : 30;
-const clampValue = (left, value) => Math.min(hotbarVerticalRange(left), Math.max(0, Math.round(value)));
-const verticalKey = (obr, left) => key(obr, left ? "left-height" : "bottom-height");
+export const hotbarVerticalRange = position => positionName(position) === "left" ? 100 : 30;
+const clampValue = (position, value) => Math.min(hotbarVerticalRange(position), Math.max(0, Math.round(value)));
+const verticalKey = (obr, position) => key(obr, positionName(position) + "-height");
 
-export function hotbarVerticalPosition(obr, left) {
+export function hotbarVerticalPosition(obr, position) {
   try {
-    const saved = localStorage.getItem(verticalKey(obr, left));
-    if (saved !== null && Number.isFinite(Number(saved))) return clampValue(left, Number(saved));
+    const saved = localStorage.getItem(verticalKey(obr, position));
+    if (saved !== null && Number.isFinite(Number(saved))) return clampValue(position, Number(saved));
   } catch {}
-  return left ? 50 : 0;
+  return positionName(position) === "left" ? 50 : 0;
 }
 
-export function setHotbarVerticalPosition(obr, left, value) {
+export function setHotbarVerticalPosition(obr, position, value) {
   if (!Number.isFinite(value)) return;
-  try { localStorage.setItem(verticalKey(obr, left), String(clampValue(left, value))); } catch {}
+  try { localStorage.setItem(verticalKey(obr, position), String(clampValue(position, value))); } catch {}
 }
 
-const horizontalKey = (obr, left) => key(obr, left ? "left-horizontal" : "bottom-horizontal");
+const horizontalKey = (obr, position) => key(obr, positionName(position) + "-horizontal");
 const clampHorizontal = (value) => Math.min(100, Math.max(0, Math.round(value)));
 
-export function hotbarHorizontalPosition(obr, left) {
+export function hotbarHorizontalPosition(obr, position) {
   try {
-    const saved = localStorage.getItem(horizontalKey(obr, left));
+    const saved = localStorage.getItem(horizontalKey(obr, position));
     if (saved !== null && Number.isFinite(Number(saved))) return clampHorizontal(Number(saved));
   } catch {}
-  return left ? 0 : 50;
+  return positionName(position) === "left" ? 0 : 50;
 }
 
-export function setHotbarHorizontalPosition(obr, left, value) {
+export function setHotbarHorizontalPosition(obr, position, value) {
   if (!Number.isFinite(value)) return;
-  try { localStorage.setItem(horizontalKey(obr, left), String(clampHorizontal(value))); } catch {}
+  try { localStorage.setItem(horizontalKey(obr, position), String(clampHorizontal(value))); } catch {}
 }
 
 function dimensions(left, compact, slots, viewport) {
@@ -51,12 +52,15 @@ function dimensions(left, compact, slots, viewport) {
   };
 }
 
-function anchorPosition(obr, left, viewport, size) {
-  const value = hotbarVerticalPosition(obr, left);
-  const horizontal = (viewport.width - size.width) * hotbarHorizontalPosition(obr, left) / 100;
-  if (!left) {
+function anchorPosition(obr, position, viewport, size) {
+  const value = hotbarVerticalPosition(obr, position);
+  const horizontal = (viewport.width - size.width) * hotbarHorizontalPosition(obr, position) / 100;
+  if (position !== "left") {
     const margin = Math.min(12, Math.max(0, viewport.height - size.height));
-    return { left: horizontal + size.width / 2, top: Math.max(size.height, viewport.height - margin - viewport.height * value / 100) };
+    const offset = margin + viewport.height * value / 100;
+    const top = position === "top" ? Math.min(viewport.height - size.height, offset)
+      : Math.max(size.height, viewport.height - offset);
+    return { left: horizontal + size.width / 2, top };
   }
   const available = Math.max(0, viewport.height - size.height);
   const margin = Math.min(VIEWPORT_MARGIN, available / 2);
@@ -68,13 +72,13 @@ function anchorPosition(obr, left, viewport, size) {
 
 export function hotbarOrientation(obr) {
   try {
-    if (localStorage.getItem(key(obr, "position")) === "left") return "left";
+    return positionName(localStorage.getItem(key(obr, "position")));
   } catch {}
   return "bottom";
 }
 
 export function setHotbarOrientation(obr, value) {
-  try { localStorage.setItem(key(obr, "position"), value === "left" ? "left" : "bottom"); } catch {}
+  try { localStorage.setItem(key(obr, "position"), positionName(value)); } catch {}
 }
 
 export function hotbarShowsLabels(obr) {
@@ -105,18 +109,20 @@ export function setupHotbar(obr) {
   async function open(slots = openedSlots) {
     const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
     const viewport = { width: Math.max(1, width), height: Math.max(1, height) };
-    const left = hotbarOrientation(obr) === "left";
+    const position = hotbarOrientation(obr);
+    const left = position === "left";
     const compact = !hotbarShowsLabels(obr);
     const size = dimensions(left, compact, slots, viewport);
-    const url = new URL("./hotbar.html?v=4.0.4", import.meta.url);
-    if (left) url.searchParams.set("position", "left");
+    const url = new URL("./hotbar.html?v=4.0.5", import.meta.url);
+    if (position !== "bottom") url.searchParams.set("position", position);
     if (compact) url.searchParams.set("labels", "off");
     if (slots !== MIN_HOTBAR_SLOTS) url.searchParams.set("slots", String(slots));
     await obr.popover.open({
       id: HOTBAR_ID, url: url.href, ...size,
-      anchorReference: "POSITION", anchorPosition: anchorPosition(obr, left, viewport, size),
+      anchorReference: "POSITION", anchorPosition: anchorPosition(obr, position, viewport, size),
       anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
-      transformOrigin: left ? { horizontal: "LEFT", vertical: "CENTER" } : { horizontal: "CENTER", vertical: "BOTTOM" },
+      transformOrigin: left ? { horizontal: "LEFT", vertical: "CENTER" } :
+        { horizontal: "CENTER", vertical: position === "top" ? "TOP" : "BOTTOM" },
       disableClickAway: true, hidePaper: true,
     });
     visible = true;
@@ -130,6 +136,7 @@ export function setupHotbar(obr) {
 
   function change(command, movement) {
     const result = pending.then(async () => {
+      const position = hotbarOrientation(obr);
       if (command === "toggle" || command === "mode" || command === "open-quickbar") {
         const mode = command === "toggle" ? "skills" : "quickbar";
         if (visible && hotbarMode(obr) === mode) {
@@ -143,8 +150,8 @@ export function setupHotbar(obr) {
         await open();
       } else if (command === "resize" && visible && Number.isInteger(movement?.slots) &&
           movement.slots >= MIN_HOTBAR_SLOTS && movement.slots !== openedSlots &&
-          movement.left === (hotbarOrientation(obr) === "left") && movement.compact === !hotbarShowsLabels(obr)) {
-        if (movement.left || hotbarHorizontalPosition(obr, false) !== 50) {
+          (movement.position ?? positionName(movement.left)) === position && movement.compact === !hotbarShowsLabels(obr)) {
+        if (position === "left" || hotbarHorizontalPosition(obr, position) !== 50) {
           await close();
           await open(movement.slots);
         } else {

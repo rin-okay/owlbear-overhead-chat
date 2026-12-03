@@ -9,7 +9,8 @@ import {
 } from "../key-bindings.js";
 import { handleRoomKey, KEYBOARD_MODAL, registerKeyboardTool } from "../keyboard-shortcuts.js";
 
-import { hotbarMode, setupHotbar } from "../hotbar.js";
+import { hotbarHorizontalPosition, hotbarMode, hotbarOrientation, hotbarVerticalPosition,
+  setHotbarHorizontalPosition, setHotbarOrientation, setHotbarVerticalPosition, setupHotbar } from "../hotbar.js";
 
 const event = (code, key, props = {}) => ({ code, key, ...props });
 const command = (code, key, props, overrides) => actionForEvent(resolveBindings(overrides), event(code, key, props))?.id;
@@ -270,6 +271,39 @@ test("minus opens, switches to, and closes the quickbar while equals controls th
   await dispatch("open-quickbar");
   assert.equal(hotbarMode(obr), "quickbar");
   assert.deepEqual(calls.slice(6), ["open quickbar"]);
+});
+
+test("Top uses its own offsets and stays anchored when the open hotbar resizes", async t => {
+  const { obr } = client(t, "top-layout");
+  const session = new Map();
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
+    getItem: key => session.get(key), setItem: (key, value) => session.set(key, value),
+  } });
+  t.after(() => previous ? Object.defineProperty(globalThis, "sessionStorage", previous) : delete globalThis.sessionStorage);
+  const opened = [];
+  Object.assign(obr.player, { getConnectionId: async () => "connection" });
+  Object.assign(obr, {
+    broadcast: { onMessage() {} },
+    viewport: { getWidth: async () => 1000, getHeight: async () => 700 },
+    popover: { async open(options) { opened.push(options); }, async close() {} },
+  });
+  setHotbarHorizontalPosition(obr, "bottom", 25);
+  setHotbarOrientation(obr, "top");
+  setHotbarHorizontalPosition(obr, "top", 75);
+  setHotbarVerticalPosition(obr, "top", 10);
+  assert.equal(hotbarOrientation(obr), "top");
+  assert.equal(hotbarHorizontalPosition(obr, "bottom"), 25);
+  assert.equal(hotbarVerticalPosition(obr, "bottom"), 0);
+  const dispatch = setupHotbar(obr);
+  await dispatch("open-quickbar");
+  assert.equal(new URL(opened[0].url).searchParams.get("position"), "top");
+  assert.deepEqual(opened[0].transformOrigin, { horizontal: "CENTER", vertical: "TOP" });
+  assert.deepEqual(opened[0].anchorPosition, { left: 560, top: 82 });
+  await dispatch("resize", { position: "bottom", compact: false, slots: 12 });
+  assert.equal(opened.length, 1);
+  await dispatch("resize", { position: "top", compact: false, slots: 12 });
+  assert.deepEqual(opened[1].anchorPosition, { left: 522, top: 82 });
 });
 
 test("assigned melee and ranged weapons start unbound and resolve to an explicit weapon", (t) => {

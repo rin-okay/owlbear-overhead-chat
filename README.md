@@ -55,6 +55,8 @@ The **quickbar** subtab saves artwork, emotes, spells, skills, weapon attacks, a
 
 Click **Open Quickbar** to show the selected token’s bar. Newly granted actions fill the first empty slots in order from 1 through 9, then 0 if you have cleared its default Sleep action. An action already on the bar keeps its slot.
 
+Under **Character → Bindings → Hotbar position**, choose **Bottom**, **Top**, or **Left**. Each position keeps its own horizontal and vertical offsets.
+
 Assignments, teams, spell parameters, equipment, and facing use token metadata. Shared catalogs are saved in the active GM’s browser for the room. Existing token stats and Motif listener settings keep their original metadata keys.
 
 The GM can turn on **habbo hotel mode** in the **gm** tab for pixel-style bubbles. They rise from the spot where each message was spoken, stack above newer bubbles, and disappear after roughly six lines of travel. Set **bubble scale** to resize new bubbles and scale the distance they rise per step. The room default is 2×.

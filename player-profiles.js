@@ -1,4 +1,4 @@
-import { sendHotbarCommand } from "./hotbar.js?v=4.0.4";
+import { sendHotbarCommand } from "./hotbar.js?v=4.0.5";
 import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=3.2.15";
 import { readSkills, skillConnections } from "./skills.js?v=4.0.0";
 import { KEYBOARD_LAYOUTS, legacyOverrides } from "./key-bindings.js?v=4.0.3";
@@ -11,9 +11,9 @@ const record = (value) => value && typeof value === "object" && !Array.isArray(v
 const profileId = (value) => typeof value === "string" && /^[a-z0-9-]{1,80}$/i.test(value);
 const userId = (value) => typeof value === "string" && value.length > 0 && value.length <= 128;
 const cleanName = (name) => normalizeAppearance({ name }).name;
-const positionFields = ["left-height", "bottom-height", "left-horizontal", "bottom-horizontal"];
+const positionFields = ["left-height", "bottom-height", "top-height", "left-horizontal", "bottom-horizontal", "top-horizontal"];
 const flags = { camera: ["true", "false"], quickcast: ["on", "off"], mirror: ["on", "off"], mirrorY: ["on", "off"], labels: ["on", "off"],
-  position: ["left", "bottom"], movement: ["directional", "forward"], hideCombat: ["on", "off"], collapseCombat: ["on", "off"] };
+  position: ["left", "bottom", "top"], movement: ["directional", "forward"], hideCombat: ["on", "off"], collapseCombat: ["on", "off"] };
 
 export function preferenceKeys(obr) {
   const hotbar = (field) => roomKey(obr, "chat.overhead.hotbar.v1", field);
@@ -51,7 +51,7 @@ function cleanPreference(field, value) {
   }
   if (Object.hasOwn(flags, field) && flags[field].includes(value)) return value;
   if (positionFields.includes(field) && typeof value === "string" && /^\d{1,3}$/.test(value) &&
-      Number(value) <= (field === "bottom-height" ? 30 : 100)) return value;
+      Number(value) <= (field === "bottom-height" || field === "top-height" ? 30 : 100)) return value;
 }
 
 function cleanPreferences(values) {
@@ -390,7 +390,7 @@ export function setupPlayerProfiles(obr) {
     } else if (data.kind === "offer" && cleanName(data.name) && (data.automatic !== true || !Object.keys(readPlayerPreferences(obr)).length)) {
       if (activeOffer?.id === data.id) return;
       activeOffer = { id: data.id, host: connectionId };
-      const url = new URL("./profile-restore.html?v=4.0.4", import.meta.url);
+      const url = new URL("./profile-restore.html?v=4.0.5", import.meta.url);
       url.searchParams.set("id", data.id);
       url.searchParams.set("name", cleanName(data.name));
       if (data.automatic === true) url.searchParams.set("missing", "1");

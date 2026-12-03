@@ -6,8 +6,8 @@ import { resolveRoll } from "./roll-resolution.js?v=4.0.4";
 import { openSavingThrow } from "./saving-throw-window.js?v=4.0.4";
 import { callHost } from "./hosting-rpc.js?v=4.0.0";
 import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.0.3";
-import { preferenceKeys } from "./player-profiles.js?v=4.0.4";
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=4.0.4";
+import { preferenceKeys } from "./player-profiles.js?v=4.0.5";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=4.0.5";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -22,12 +22,12 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupGMTab } from "./discord-panel.js?v=4.0.3";
-import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.0.4";
+import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.0.5";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.0.0";
 import { ABILITIES, readTokenStats } from "./stats.js?v=4.0.0";
-import { setupSkillPanel } from "./skill-panel.js?v=4.0.4";
+import { setupSkillPanel } from "./skill-panel.js?v=4.0.5";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.0.4";
+import { setupTargeting } from "./targeting.js?v=4.0.5";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.0.3";
 
@@ -35,9 +35,9 @@ import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } f
 import { rollSpans, validateRollSpans } from "./dice.js";
 import { rollDetailsButton } from "./roll-details.js?v=4.0.4";
 import { hotbarHorizontalPosition, hotbarOrientation, hotbarShowsLabels, hotbarVerticalPosition, hotbarVerticalRange, sendHotbarCommand,
-  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=4.0.4";
+  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=4.0.5";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=4.0.3";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.4";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.5";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -206,7 +206,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.0.4");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.0.5");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -1551,7 +1551,7 @@ function setupSettings() {
   const horizontal = document.querySelector("#hotbar-horizontal-position");
   const horizontalValue = document.querySelector("#hotbar-horizontal-value");
   function updateHorizontal() {
-    horizontal.value = hotbarHorizontalPosition(OBR, hotbarOrientation(OBR) === "left");
+    horizontal.value = hotbarHorizontalPosition(OBR, hotbarOrientation(OBR));
     showHorizontalValue();
   }
   function showHorizontalValue() {
@@ -1561,16 +1561,16 @@ function setupSettings() {
     updateHorizontal();
     horizontal.addEventListener("input", showHorizontalValue);
     horizontal.addEventListener("change", () => {
-      setHotbarHorizontalPosition(OBR, hotbarOrientation(OBR) === "left", horizontal.valueAsNumber);
+      setHotbarHorizontalPosition(OBR, hotbarOrientation(OBR), horizontal.valueAsNumber);
       void sendHotbarCommand(OBR, "layout").catch(console.error);
     });
   }
   const vertical = document.querySelector("#hotbar-vertical-position");
   const verticalValue = document.querySelector("#hotbar-vertical-value");
   function updateVertical() {
-    const left = hotbarOrientation(OBR) === "left";
-    vertical.max = hotbarVerticalRange(left);
-    vertical.value = hotbarVerticalPosition(OBR, left);
+    const position = hotbarOrientation(OBR);
+    vertical.max = hotbarVerticalRange(position);
+    vertical.value = hotbarVerticalPosition(OBR, position);
     showVerticalValue();
   }
   function showVerticalValue() {
@@ -1580,7 +1580,7 @@ function setupSettings() {
     updateVertical();
     vertical.addEventListener("input", showVerticalValue);
     vertical.addEventListener("change", () => {
-      setHotbarVerticalPosition(OBR, hotbarOrientation(OBR) === "left", vertical.valueAsNumber);
+      setHotbarVerticalPosition(OBR, hotbarOrientation(OBR), vertical.valueAsNumber);
       void sendHotbarCommand(OBR, "layout").catch(console.error);
     });
   }
@@ -1610,7 +1610,7 @@ function setupSettings() {
   let latestActions;
   refreshAvatarPanel = () => {};
   function loadAvatarView() {
-    avatarView ??= import("./avatar-panel.js?v=4.0.4").then(({ setupAvatarPanel }) => {
+    avatarView ??= import("./avatar-panel.js?v=4.0.5").then(({ setupAvatarPanel }) => {
       const { refresh: updateAvatarPanel, showActions, setQuickbarToken } = setupAvatarPanel(avatarPanel, openPanelDialog);
       updateQuickbarToken = setQuickbarToken;
       refreshAvatarPanel = items => updateAvatarPanel(items, playerRole);
@@ -1703,7 +1703,7 @@ function setupSettings() {
   }
 
   showAppearance(visibleAppearance());
-  const hotbarKeys = new Set(["position", "labels", "left-height", "bottom-height", "left-horizontal", "bottom-horizontal"]
+  const hotbarKeys = new Set(["position", "labels", "left-height", "bottom-height", "top-height", "left-horizontal", "bottom-horizontal", "top-horizontal"]
     .map((field) => playerKeys[field]));
   window.addEventListener("storage", ({ key }) => {
     if (key === playerKeys.appearance || key === null) showAppearance(visibleAppearance());

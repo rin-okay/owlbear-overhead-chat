@@ -1,7 +1,7 @@
 import { activeHotbarEffects, boundEffectSlots } from "./hotbar-effects.js?v=4.0.3";
 import { conditionCatalog, mayControlConditions } from "./conditions.js?v=4.0.3";
 import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js?v=4.0.3";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.0.4";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.0.5";
 import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=3.6.8";
 import { openSavingThrow } from "./saving-throw-window.js?v=4.0.4";
 import { tokenProfile } from "./token-profile.js?v=4.0.3";
@@ -9,12 +9,12 @@ import OBR from "./obr.js";
 import { AVATAR, canSpeak, isPublicToken } from "./rules.js?v=4.0.0";
 import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=4.0.3";
 import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills } from "./skills.js?v=4.0.0";
-import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=4.0.4";
+import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=4.0.5";
 import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
 
 import { bindingLabel, keyboardProfile, syncConditionActions } from "./key-bindings.js?v=4.0.3";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.0.4";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.4";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.0.5";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.5";
 
 const PRIORITY = "fghjklxcvbnmtyuiop";
 const ICONS = {
@@ -25,7 +25,8 @@ const ICONS = {
 const SHORT_NAMES = { spear: "melee attack", ranged: "ranged attack" };
 const list = document.querySelector("#hotbar");
 const params = new URLSearchParams(location.search);
-const left = params.get("position") === "left";
+const position = params.get("position") ?? "bottom";
+const left = position === "left";
 const compact = params.get("labels") === "off";
 document.documentElement.classList.toggle("left", left);
 document.documentElement.classList.toggle("compact", compact);
@@ -140,7 +141,7 @@ OBR.onReady(() => {
     const length = render(loadout, role, tokens, tokens.get(avatarId), effects, permissions);
     resizing = resizing.then(async () => {
       if (closed || initialLoadout || appliedLength === length) return;
-      await sendHotbarCommand(OBR, "resize", { left, compact, slots: length });
+      await sendHotbarCommand(OBR, "resize", { position, compact, slots: length });
       appliedLength = length;
     }).catch(console.error);
   };
