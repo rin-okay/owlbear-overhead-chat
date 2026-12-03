@@ -71,7 +71,7 @@ Under **Settings → Movement and targeting**, choose **Directional** or **Forwa
 
 ## Combat log
 
-Click **combat log** in Overhead Chat to open the bottom-right panel. It stays open while you use the map. The avatar has the same move-mode controls while the log has focus. Press Space to focus chat, or use it to confirm a map target while targeting. The log shows recent casts, targets, misses, blocks, and the dice behind rolled damage. Combat history starts when you join the scene and clears on a scene change.
+Click **combat log** in Overhead Chat to open the bottom-right panel. It stays open while you use the map. The avatar has the same move-mode controls while the log has focus. Press Space to focus chat, or use it to confirm a map target while targeting. The log shows recent casts, targets, misses, blocks, and the dice behind rolled damage. Each GM’s browser keeps the last 20 combat entries for the room and restores the ones for the open scene. Player combat logs are session-only.
 
 Right-click **Roll to hit** to choose advantage or disadvantage. This replaces the advantage state from buffs and debuffs for that roll while preserving all flat and dice modifiers. Click normally to use the usual advantage and disadvantage rules.
 

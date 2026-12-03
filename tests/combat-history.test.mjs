@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { setImmediate } from "node:timers/promises";
+import { setupCombatLog } from "../combat-log.js";
+
+test("a GM restores only the latest 20 local entries for the room and sees the current scene's entries", async context => {
+  const storage = new Map();
+  const channels = [];
+  for (const [key, value] of Object.entries({
+    localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, data) => storage.set(key, data) },
+    BroadcastChannel: class {
+      constructor() { channels.push(this); }
+      postMessage(message) { this.entries = message.entries; }
+    },
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true });
+    context.after(() => previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]);
+  }
+  const scenes = [{}, {}];
+  const shared = [];
+  let scene = 0;
+  const open = (role = "GM", playerId = "gm", roomId = "room") => {
+    let ready, metadataChanged;
+    const obr = {
+      room: { id: roomId, getMetadata: async () => ({}) },
+      player: { id: playerId, getRole: async () => role, getConnectionId: async () => playerId },
+      party: { getPlayers: async () => [] },
+      scene: {
+        isReady: async () => true,
+        onReadyChange(callback) { ready = callback; },
+        onMetadataChange(callback) { metadataChanged = callback; },
+        getMetadata: async () => ({ ...scenes[scene] }),
+        setMetadata: async patch => {
+          shared.push(patch);
+          Object.assign(scenes[scene], patch);
+          metadataChanged(scenes[scene]);
+        },
+      },
+      broadcast: { onMessage() {}, sendMessage: async () => { sends++; } },
+    };
+    let sends = 0;
+    const log = setupCombatLog(obr);
+    return {
+      log, get sends() { return sends; },
+      switchScene(next) { ready(false); scene = next; ready(true); },
+    };
+  };
+  const record = (log, requestId, action, hitBonus) =>
+    log.record({ requestId, caster: { id: "actor", name: "Scout" }, skill: "spear", action, hitBonus });
+
+  const first = open();
+  await setImmediate();
+  for (let i = 1; i <= 23; i++) await record(first.log, crypto.randomUUID(), "attack " + i);
+  const last = crypto.randomUUID();
+  await record(first.log, last, "attack 24", 4);
+  const check = { id: last, kind: "attack", tokenId: "actor", notation: "1d20+4", chatId: "gm:attack", sender: "gm" };
+  await first.log.acceptRoll({ ...check, phase: "pending" });
+  await first.log.acceptRoll({ ...check, phase: "resolved", roll: { notation: check.notation, total: 17, detail: "13+4" } });
+  assert.equal(channels[0].entries.length, 24);
+  assert.equal(JSON.parse([...storage.values()][0]).length, 20);
+  assert.equal(shared.length, 1);
+  assert.deepEqual(Object.keys(shared[0]), ["chat.overhead.combat-history-scene.v1"]);
+
+  const reload = open();
+  await setImmediate();
+  assert.equal(reload.sends, 0);
+  assert.equal(channels[1].entries.length, 20);
+  assert.equal(channels[1].entries[0].action, "attack 5");
+  assert.equal(channels[1].entries.at(-1).attackRoll.total, 17);
+
+  reload.switchScene(1);
+  await setImmediate();
+  assert.deepEqual(channels[1].entries, []);
+  await record(reload.log, crypto.randomUUID(), "other scene");
+  reload.switchScene(0);
+  await setImmediate();
+  assert.equal(channels[1].entries.length, 19);
+  assert.equal(channels[1].entries[0].action, "attack 6");
+
+  open("PLAYER");
+  open("GM", "other-gm");
+  open("GM", "gm", "other-room");
+  await setImmediate();
+  assert.ok(channels.slice(2).every(channel => channel.entries.length === 0));
+  assert.equal(JSON.parse([...storage.values()][0]).length, 20);
+});

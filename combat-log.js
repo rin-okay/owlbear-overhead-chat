@@ -2,13 +2,16 @@ import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gam
 import { parseDice } from "./dice.js";
 import { CUSTOM_ID, damageFromDice, damageModifier, diceGroups, validAppliedEffect } from "./combat-catalog.js?v=3.6.28";
 import { activeConditions, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=3.6.28";
-import { SKILLS } from "./skills.js?v=3.6.28";
+import { SKILLS, skillConnections } from "./skills.js?v=3.6.28";
 import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=3.6.26";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
 const COMBAT_EVENT = "chat.overhead.combat-event.v1";
 const LOG_LIMIT = 100;
 const ROLL_TIMEOUT = 70_000;
+const HISTORY_LIMIT = 20;
+const HISTORY_SCENE = "chat.overhead.combat-history-scene.v1";
+const historyKey = obr => JSON.stringify(["chat.overhead.combat-history.v1", obr.room.id, obr.player.id]);
 const combatId = (value) => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
 const name = (value) => String(value || "unnamed token").slice(0, 80);
 
@@ -59,7 +62,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=3.6.30&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=3.6.31&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -162,14 +165,69 @@ export function attackCheck(hitBonus, token, mode = "normal") {
 }
 
 export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHiddenRoll = async () => {}) {
-  const log = new Map();
+  let log = new Map();
   const damageClaims = new Map();
   const attackClaims = new Map();
   const automaticReveals = new Map();
   let channel;
   let sceneVersion = 0;
+  let historyScene;
+  let historyRole;
+  let historyGeneration = 0;
   let incoming = Promise.resolve();
   const publish = () => channel?.postMessage({ type: "entries", entries: [...log.values()] });
+
+  function readHistory() {
+    try {
+      const records = JSON.parse(localStorage.getItem(historyKey(obr)));
+      return Array.isArray(records) ? records.slice(-HISTORY_LIMIT).filter(({ scene, entry } = {}) =>
+        combatId(scene) && typeof entry?.id === "string" && entry.id.length <= 256 &&
+        (Array.isArray(entry.hits) || entry.saveRoll && typeof entry.saveRoll.ability === "string")) : [];
+    } catch { return []; }
+  }
+
+  function remember(entries, add = false) {
+    if (!historyScene || !entries.length) return;
+    const records = readHistory();
+    for (let entry of entries) {
+      const rolled = automaticReveals.get(entry.id.split(".")[0]);
+      if (rolled && entry.damagePending) entry = { ...entry, damagePending: false, damage: rolled };
+      const index = records.findIndex(record => record.scene === historyScene && record.entry.id === entry.id);
+      const record = { scene: historyScene, entry };
+      if (index >= 0) records[index] = record;
+      else if (add) records.push(record);
+    }
+    try { localStorage.setItem(historyKey(obr), JSON.stringify(records.slice(-HISTORY_LIMIT))); } catch {}
+  }
+
+  async function loadHistory() {
+    const generation = ++historyGeneration;
+    const current = () => generation === historyGeneration;
+    if (!obr.scene.getMetadata || !await obr.scene.isReady?.()) return;
+    const role = await obr.player.getRole();
+    if (!current()) return;
+    historyRole = role;
+    if (role !== "GM") return;
+    let id = (await obr.scene.getMetadata())[HISTORY_SCENE];
+    if (!current()) return;
+    if (!combatId(id)) {
+      const { self, gm } = await skillConnections(obr);
+      if (!current() || gm?.connectionId !== self.connectionId || !obr.scene.setMetadata) return;
+      id = (await obr.scene.getMetadata())[HISTORY_SCENE];
+      if (!current()) return;
+      if (!combatId(id)) {
+        await obr.scene.setMetadata({ [HISTORY_SCENE]: crypto.randomUUID() });
+        id = (await obr.scene.getMetadata())[HISTORY_SCENE];
+      }
+    }
+    if (!current() || !combatId(id) || historyScene === id) return;
+    historyScene = id;
+    const live = [...log.values()];
+    const recovered = readHistory().filter(record => record.scene === id).map(({ entry }) => [entry.id, entry]);
+    log = new Map([...new Map([...recovered, ...log])].slice(-LOG_LIMIT));
+    remember(live.slice(-HISTORY_LIMIT), true);
+    publish();
+  }
 
   function receive(entry) {
     if (log.has(entry.id)) return;
@@ -191,6 +249,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
         automaticReveals.delete(cast);
       }
     }
+    remember([entry], true);
     publish();
   }
 
@@ -199,45 +258,72 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
   }
 
   function receivePublicEntry(entry) {
+    if (log.has(entry.id)) return;
     if (!entry.hiddenRoll || !entry.damage || entry.damage.blocked) return receive(entry);
     const id = entry.id.split(".")[0];
+    const alreadyRevealing = automaticReveals.has(id);
+    automaticReveals.set(id, entry.damage);
     receive({ ...entry, damage: undefined, damagePending: true });
-    if (automaticReveals.has(id)) return;
+    if (alreadyRevealing) return;
     const version = sceneVersion;
-    automaticReveals.set(id, true);
     void Promise.resolve(playHiddenRoll(entry)).catch(console.error).then(() => {
       if (version === sceneVersion) receiveResult({ id, damage: entry.damage });
     });
   }
 
   function receiveResult({ id, casterId, damage, save, attackRoll }) {
-    let changed = false;
-    for (const entry of entriesForCast(id)) {
+    const changed = [];
+    for (const original of entriesForCast(id)) {
+      let entry = original;
       if (damage && (entry.damageFormula || entry.damagePending) && !entry.damage) {
-        log.set(entry.id, { ...entry, damage, damagePending: false });
-        changed = true;
+        entry = { ...entry, damage, damagePending: false };
       }
       if (save && entry.saveAbility && entry.hits.some((hit) => hit.id === save.tokenId)) {
-        log.set(entry.id, { ...entry, saves: { ...entry.saves, [save.tokenId]: save.total } });
-        changed = true;
+        entry = { ...entry, saves: { ...entry.saves, [save.tokenId]: save.total } };
       }
       if (attackRoll && !entry.attackRoll && (entry.hiddenRoll || Number.isSafeInteger(entry.hitBonus)) &&
           (casterId === undefined || casterId === entry.casterId)) {
-        log.set(entry.id, { ...entry, attackRoll });
-        changed = true;
+        entry = { ...entry, attackRoll };
       }
+      if (entry === original) continue;
+      log.set(entry.id, entry);
+      changed.push(entry);
     }
-    if (changed) publish();
+    if (changed.length) {
+      remember(changed);
+      publish();
+    }
   }
 
-  obr.scene.onReadyChange(() => {
+  obr.scene.onReadyChange((ready) => {
     sceneVersion++;
+    historyGeneration++;
+    historyScene = undefined;
     log.clear();
     damageClaims.clear();
     attackClaims.clear();
     automaticReveals.clear();
     publish();
+    if (ready) void loadHistory().catch(console.error);
   });
+  obr.scene.onMetadataChange?.((metadata) => {
+    if (!historyScene && combatId(metadata[HISTORY_SCENE])) void loadHistory().catch(console.error);
+  });
+  obr.room.onMetadataChange?.(() => {
+    if (!historyScene && historyRole === "GM") void loadHistory().catch(console.error);
+  });
+  obr.player.onChange?.(({ role }) => {
+    if (role === historyRole) return;
+    historyGeneration++;
+    historyRole = role;
+    if (role === "GM") void loadHistory().catch(console.error);
+    else if (historyScene) {
+      historyScene = undefined;
+      log.clear();
+      publish();
+    }
+  });
+  void loadHistory().catch(console.error);
   void openCombatChannel(obr).then((result) => {
     channel = result;
     channel.onmessage = ({ data }) => { if (data?.type === "history") publish(); };
