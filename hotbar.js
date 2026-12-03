@@ -140,7 +140,7 @@ export function setupHotbar(obr) {
     const { viewport, position, compact, size } = await geometry(slots);
     const left = position === "left";
     const free = readPlacement(obr, position);
-    const url = new URL("./hotbar.html?v=4.0.7", import.meta.url);
+    const url = new URL("./hotbar.html?v=4.0.8", import.meta.url);
     if (position !== "bottom") url.searchParams.set("position", position);
     if (compact) url.searchParams.set("labels", "off");
     if (slots !== MIN_HOTBAR_SLOTS) url.searchParams.set("slots", String(slots));
@@ -173,7 +173,7 @@ export function setupHotbar(obr) {
     const left = free ? free.x * distanceX : anchor.left - (position === "left" ? 0 : size.width / 2);
     const top = free ? free.y * distanceY : anchor.top - (position === "top" ? 0 : position === "left" ? size.height / 2 : size.height);
     const id = crypto.randomUUID();
-    const url = new URL("./hotbar-placement.html?v=4.0.7", import.meta.url);
+    const url = new URL("./hotbar-placement.html?v=4.0.8", import.meta.url);
     url.search = new URLSearchParams({ id, ...size, left, top, viewportWidth: viewport.width, viewportHeight: viewport.height });
     if (placement) await closePlacement();
     await obr.popover.open({
