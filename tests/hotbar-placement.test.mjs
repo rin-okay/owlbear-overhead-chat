@@ -5,31 +5,30 @@ import { runInNewContext } from "node:vm";
 import { setImmediate } from "node:timers/promises";
 import { openHotbarOutline } from "../hotbar-outline.js";
 
-test("a quick drop commits directly from the drag frame without opening another window", async () => {
-  const source = readFileSync(new URL("../hotbar-placement.js", import.meta.url), "utf8").replace(/^import .*;$/gm, "");
+test("a quick drop commits directly from the visible bar", async () => {
+  const source = readFileSync(new URL("../hotbar-placement.js", import.meta.url), "utf8")
+    .replace(/^import .*;$/gm, "").replace(/^export /m, "");
   const listeners = new Map();
   const canvas = {
-    hidden: true,
-    style: {},
     classList: { add() {}, remove() {} },
     addEventListener: (type, listener) => listeners.set(type, listener),
     setPointerCapture(id) { this.captured = id; },
+    hasPointerCapture(id) { return this.captured === id; },
+    releasePointerCapture() { this.captured = undefined; },
   };
-  const cancel = { disabled: true, addEventListener() {} };
+  const button = { disabled: true, addEventListener() {}, setAttribute() {}, contains: () => false };
   const posts = [];
   const commands = [];
-  const location = new URL("https://extension.example/hotbar-placement.html?id=drag&left=120&top=631&width=760&height=57&viewportWidth=1000&viewportHeight=700");
-  runInNewContext(source, {
-    location, URL, URLSearchParams, console,
-    document: { querySelector: selector => selector === "#preview" ? canvas : cancel, addEventListener() {} },
+  runInNewContext(source + "\nsetupHotbarPlacement(OBR, button, frame);", {
+    console, button, frame: { id: "drag", left: 120, top: 631, travelX: 240, travelY: 643 },
+    document: { body: canvas, addEventListener() {} },
     window: { addEventListener() {} },
     setTimeout: () => 1, clearTimeout() {},
-    HOTBAR_PLACEMENT_OUTLINE: "outline", HOTBAR_PLACEMENT_ERROR: "error",
+    HOTBAR_PLACEMENT: "placement", HOTBAR_PLACEMENT_OUTLINE: "outline", HOTBAR_PLACEMENT_ERROR: "error",
     BroadcastChannel: class {
       postMessage(data) { posts.push(data); }
     },
     OBR: {
-      onReady: callback => callback(),
       player: { async getConnectionId() { return "client"; } },
       broadcast: { onMessage() {} },
     },
@@ -43,7 +42,7 @@ test("a quick drop commits directly from the drag frame without opening another 
     });
   }
 
-  assert.equal(canvas.hidden, false);
+  assert.equal(button.disabled, false);
   emit("pointerdown", 40, 10);
   assert.equal(canvas.captured, 4);
   emit("pointermove", 57.25, -356.625);

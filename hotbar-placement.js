@@ -1,103 +1,117 @@
-import OBR from "./obr.js";
-import { HOTBAR_PLACEMENT_ERROR, HOTBAR_PLACEMENT_OUTLINE, sendHotbarCommand } from "./hotbar.js?v=4.0.9";
+import { HOTBAR_PLACEMENT, HOTBAR_PLACEMENT_ERROR, HOTBAR_PLACEMENT_OUTLINE, sendHotbarCommand } from "./hotbar.js?v=4.0.10";
 
-const params = new URLSearchParams(location.search);
-const preview = document.querySelector("#preview");
-const cancel = document.querySelector("#cancel");
-const id = params.get("id");
-const channel = new BroadcastChannel(HOTBAR_PLACEMENT_OUTLINE + "/" + id);
-const origin = { left: Number(params.get("left")), top: Number(params.get("top")) };
-const width = Number(params.get("width"));
-const height = Number(params.get("height"));
-const travel = {
-  x: Math.max(0, Number(params.get("viewportWidth")) - width),
-  y: Math.max(0, Number(params.get("viewportHeight")) - height),
-};
-const clamp = (value, max) => Math.min(max, Math.max(0, value));
-let drag;
-let pending = false;
-let ready = false;
-let confirmation;
+export function setupHotbarPlacement(obr, button, initialFrame) {
+  const bar = document.body;
+  const ownConnection = obr.player.getConnectionId();
+  const clamp = (value, max) => Math.min(max, Math.max(0, value));
+  let frame;
+  let channel;
+  let drag;
+  let pending = false;
+  let confirmation;
 
-preview.style.width = width + "px";
-preview.style.height = height + "px";
-
-function pointAt(event) {
-  return {
-    left: clamp(origin.left + event.clientX - drag.gripX, travel.x),
-    top: clamp(origin.top + event.clientY - drag.gripY, travel.y),
-  };
-}
-
-function stopDrag() {
-  drag = undefined;
-  preview.classList.remove("dragging");
-  channel.postMessage("clear");
-}
-
-function close() {
-  if (ready && !pending) void sendHotbarCommand(OBR, "cancel-placement", { id }).catch(console.error);
-}
-
-function placementFailed() {
-  clearTimeout(confirmation);
-  pending = false;
-  cancel.disabled = false;
-  void OBR.notification.show("Couldn’t place the bar. Drag again to retry.").catch(console.error);
-}
-
-OBR.onReady(() => {
-  ready = true;
-  preview.hidden = false;
-  cancel.disabled = false;
-  const ownConnection = OBR.player.getConnectionId();
-  OBR.broadcast.onMessage(HOTBAR_PLACEMENT_ERROR, async ({ connectionId, data }) => {
-    if (pending && data === id && connectionId === await ownConnection) placementFailed();
-  });
-});
-
-cancel.addEventListener("click", close);
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") close();
-});
-
-preview.addEventListener("pointerdown", (event) => {
-  if (!ready || pending || drag || !event.isPrimary || event.button !== 0 || event.target.closest("button")) return;
-  preview.setPointerCapture(event.pointerId);
-  drag = { id: event.pointerId, gripX: event.clientX, gripY: event.clientY };
-  preview.classList.add("dragging");
-  event.preventDefault();
-});
-preview.addEventListener("pointermove", (event) => {
-  if (event.pointerId === drag?.id) channel.postMessage(pointAt(event));
-});
-for (const type of ["pointercancel", "lostpointercapture"]) {
-  preview.addEventListener(type, (event) => {
-    if (event.pointerId === drag?.id) stopDrag();
-  });
-}
-
-preview.addEventListener("pointerup", async (event) => {
-  if (event.pointerId !== drag?.id) return;
-  const point = pointAt(event);
-  stopDrag();
-  if (point.left === origin.left && point.top === origin.top) return;
-
-  pending = true;
-  cancel.disabled = true;
-  confirmation = setTimeout(placementFailed, 8000);
-  try {
-    await sendHotbarCommand(OBR, "move", {
-      id,
-      x: travel.x ? point.left / travel.x : 0,
-      y: travel.y ? point.top / travel.y : 0,
-    });
-  } catch (error) {
-    console.error("Overhead Chat hotbar placement", error);
-    placementFailed();
+  function arm(next) {
+    if (frame) return;
+    frame = next;
+    channel = new BroadcastChannel(HOTBAR_PLACEMENT_OUTLINE + "/" + frame.id);
+    bar.classList.add("placing-bar");
+    button.setAttribute("aria-pressed", "true");
+    button.title = "Cancel placement";
   }
-});
-window.addEventListener("pagehide", () => {
-  channel.postMessage("clear");
-  channel.close();
-}, { once: true });
+
+  function stopDrag() {
+    const captured = drag?.id;
+    drag = undefined;
+    if (captured !== undefined && bar.hasPointerCapture(captured)) bar.releasePointerCapture(captured);
+    bar.classList.remove("dragging-bar");
+    channel?.postMessage("clear");
+  }
+
+  function disarm() {
+    clearTimeout(confirmation);
+    stopDrag();
+    channel?.close();
+    channel = undefined;
+    frame = undefined;
+    pending = false;
+    button.disabled = false;
+    button.setAttribute("aria-pressed", "false");
+    button.title = "Place bar";
+    bar.classList.remove("placing-bar");
+  }
+
+  function pointAt(event) {
+    return {
+      left: clamp(frame.left + event.clientX - drag.gripX, frame.travelX),
+      top: clamp(frame.top + event.clientY - drag.gripY, frame.travelY),
+    };
+  }
+
+  function cancel() {
+    if (frame && !pending) void sendHotbarCommand(obr, "cancel-placement", { id: frame.id }).catch(console.error);
+  }
+
+  function placementFailed() {
+    clearTimeout(confirmation);
+    pending = false;
+    button.disabled = false;
+    void obr.notification.show("Couldn’t place the bar. Drag again to retry.").catch(console.error);
+  }
+
+  obr.broadcast.onMessage(HOTBAR_PLACEMENT, async ({ connectionId, data }) => {
+    if (connectionId !== await ownConnection || typeof data?.id !== "string") return;
+    if (data.cancel) {
+      if (frame?.id === data.id) disarm();
+    } else arm(data);
+  });
+  obr.broadcast.onMessage(HOTBAR_PLACEMENT_ERROR, async ({ connectionId, data }) => {
+    if (pending && data === frame?.id && connectionId === await ownConnection) placementFailed();
+  });
+  if (initialFrame) arm(initialFrame);
+
+  button.disabled = false;
+  button.addEventListener("click", () => {
+    if (frame) cancel();
+    else void sendHotbarCommand(obr, "place").catch(console.error);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") cancel();
+  });
+
+  bar.addEventListener("pointerdown", (event) => {
+    if (!frame || pending || drag || !event.isPrimary || event.button !== 0 || button.contains(event.target)) return;
+    bar.setPointerCapture(event.pointerId);
+    drag = { id: event.pointerId, gripX: event.clientX, gripY: event.clientY };
+    bar.classList.add("dragging-bar");
+    event.preventDefault();
+  });
+  bar.addEventListener("pointermove", (event) => {
+    if (event.pointerId === drag?.id) channel.postMessage(pointAt(event));
+  });
+  for (const type of ["pointercancel", "lostpointercapture"]) {
+    bar.addEventListener(type, (event) => {
+      if (event.pointerId === drag?.id) stopDrag();
+    });
+  }
+  bar.addEventListener("pointerup", async (event) => {
+    if (event.pointerId !== drag?.id) return;
+    const point = pointAt(event);
+    stopDrag();
+    if (point.left === frame.left && point.top === frame.top) return;
+
+    pending = true;
+    button.disabled = true;
+    confirmation = setTimeout(placementFailed, 8000);
+    try {
+      await sendHotbarCommand(obr, "move", {
+        id: frame.id,
+        x: frame.travelX ? point.left / frame.travelX : 0,
+        y: frame.travelY ? point.top / frame.travelY : 0,
+      });
+    } catch (error) {
+      console.error("Overhead Chat hotbar placement", error);
+      placementFailed();
+    }
+  });
+  window.addEventListener("pagehide", disarm, { once: true });
+}

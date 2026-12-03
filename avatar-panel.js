@@ -4,7 +4,7 @@ import { setupAvatarCreator } from "./avatar-creator.js?v=4.0.3";
 import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
 import { QUICKBAR_TYPES, quickbarActionKey, quickbarActionName, quickbarActionType } from "./quickbar-actions.js?v=4.0.3";
 import { isPublicToken } from "./rules.js?v=4.0.0";
-import { sendHotbarCommand } from "./hotbar.js?v=4.0.9";
+import { sendHotbarCommand } from "./hotbar.js?v=4.0.10";
 import {
   savedAvatarSlots, saveAvatarSlot, savedAvatarMode, saveAvatarMode,
   savedQuickbarSlots, saveQuickbarSlot,
