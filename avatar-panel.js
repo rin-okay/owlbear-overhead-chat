@@ -4,7 +4,9 @@ import { setupAvatarCreator } from "./avatar-creator.js?v=4.0.3";
 import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
 import { QUICKBAR_TYPES, quickbarActionKey, quickbarActionName, quickbarActionType } from "./quickbar-actions.js?v=4.0.3";
 import { isPublicToken } from "./rules.js?v=4.0.0";
-import { sendHotbarCommand } from "./hotbar.js?v=4.0.10";
+import { bindingStorageKey, eventChord } from "./key-bindings.js?v=4.0.3";
+import { hotbarSlotKeysStorageKey, hudHotbarSlots, setHotbarSlotKey } from "./hud-hotbar-slots.js?v=4.0.11";
+import { sendHotbarCommand } from "./hotbar.js?v=4.0.11";
 import {
   savedAvatarSlots, saveAvatarSlot, savedAvatarMode, saveAvatarMode,
   savedQuickbarSlots, saveQuickbarSlot,
@@ -20,11 +22,6 @@ export function setupAvatarPanel(panel, openDialog = (open) => open()) {
     ["talk", talkButton, talkPanel],
     ["change", changeButton, changePanel],
   ];
-  // A cached popover can still have the two-tab markup after the JavaScript updates.
-  const bindingsButton = panel.querySelector("#avatar-bindings");
-  const bindingsPanel = panel.querySelector("#avatar-bindings-panel");
-  if (bindingsButton && bindingsPanel) views.push(["bindings", bindingsButton, bindingsPanel]);
-
   const creatorButton = panel.querySelector("#avatar-creator");
   const creatorPanel = panel.querySelector("#avatar-creator-panel");
   if (creatorButton && creatorPanel) {
@@ -49,7 +46,7 @@ export function setupAvatarPanel(panel, openDialog = (open) => open()) {
   let revision = 0;
   let lastChoices;
 
-  const { setToken: setQuickbarToken, showActions } = setupQuickbar(changePanel, openDialog);
+  const { setToken: setQuickbarToken, showActions } = setupHud(changePanel, openDialog);
 
   let activeView = "change";
   function selectView(mode) {
@@ -110,19 +107,125 @@ export function setupAvatarPanel(panel, openDialog = (open) => open()) {
   }
 }
 
-function setupQuickbar(panel, openDialog) {
-  const list = panel.querySelector("#avatar-art-slots");
-  const status = panel.querySelector("[role=status]");
-  const openQuickbar = panel.querySelector("#open-quickbar");
-  openQuickbar?.addEventListener("click", () => {
-    void sendHotbarCommand(OBR, "open-quickbar").catch(() => { status.textContent = "Couldn’t open the Quickbar."; });
-  });
+function setupHud(panel, openDialog) {
+  const quickbarPanel = panel.querySelector("#hud-quickbar-panel");
   const helpToggle = panel.querySelector("#quickbar-help-toggle");
   const help = panel.querySelector("#quickbar-help");
   helpToggle?.addEventListener("click", () => {
     help.hidden = !help.hidden;
     helpToggle.setAttribute("aria-expanded", String(!help.hidden));
   });
+  if (!quickbarPanel) {
+    panel.querySelector("#open-quickbar")?.addEventListener("click", () => {
+      void sendHotbarCommand(OBR, "open-quickbar").catch(console.error);
+    });
+    return setupQuickbar(panel, openDialog);
+  }
+  const hotbarPanel = panel.querySelector("#hud-hotbar-panel");
+  const hotbarList = panel.querySelector("#hud-hotbar-slots");
+  const hotbarStatus = panel.querySelector("#hud-hotbar-status");
+  const quickbar = setupQuickbar(quickbarPanel, openDialog);
+  const quickbarButton = panel.querySelector("#hud-quickbar");
+  const hotbarButton = panel.querySelector("#hud-hotbar");
+  let token;
+  let actions = [];
+  let capture;
+  let signature;
+
+  function drawHotbar(focusSlot) {
+    if (hotbarPanel.hidden) return;
+    const slots = hudHotbarSlots(OBR, token, actions);
+    const next = JSON.stringify(slots);
+    if (signature === next) return;
+    signature = next;
+    hotbarList.replaceChildren(...slots.map(({ key, name }, index) => {
+      const row = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.slot = index;
+      const chord = document.createElement("kbd");
+      chord.textContent = key || "—";
+      const label = document.createElement("span");
+      label.textContent = name || "Choose a key";
+      button.setAttribute("aria-label", "Slot " + (index + 1) + ": " + [key, label.textContent].filter(Boolean).join(", "));
+      button.append(chord, label);
+      row.append(button);
+      return row;
+    }));
+    if (focusSlot !== undefined) hotbarList.querySelector(`button[data-slot="${focusSlot}"]`)?.focus();
+  }
+
+  function clearCapture() {
+    capture?.removeAttribute("data-capture");
+    capture = undefined;
+    hotbarStatus.textContent = "";
+  }
+
+  hotbarList.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-slot]");
+    if (!button) return;
+    clearCapture();
+    capture = button;
+    button.setAttribute("data-capture", "");
+    hotbarStatus.textContent = "Press the key to display in slot " + (Number(button.dataset.slot) + 1) + ".";
+  });
+  hotbarList.addEventListener("focusout", (event) => {
+    if (event.target === capture) clearCapture();
+  });
+  hotbarList.addEventListener("keydown", (event) => {
+    if (event.target !== capture || event.key === "Tab") return;
+    event.stopPropagation();
+    event.preventDefault();
+    if (event.key === "Escape") return clearCapture();
+    const chord = eventChord(event);
+    if (!chord || event.repeat) return;
+    const index = Number(capture.dataset.slot);
+    clearCapture();
+    try {
+      setHotbarSlotKey(OBR, index, chord);
+      drawHotbar(index);
+    } catch {
+      hotbarStatus.textContent = "Couldn’t save this Hotbar slot.";
+    }
+  });
+
+  function chooseHotbar(showHotbar) {
+    clearCapture();
+    quickbarPanel.hidden = showHotbar;
+    hotbarPanel.hidden = !showHotbar;
+    quickbarButton.setAttribute("aria-pressed", String(!showHotbar));
+    hotbarButton.setAttribute("aria-pressed", String(showHotbar));
+    drawHotbar();
+    const command = showHotbar ? "toggle" : "mode";
+    const status = showHotbar ? hotbarStatus : quickbarPanel.querySelector("[role=status]");
+    void sendHotbarCommand(OBR, command).catch(() => { status.textContent = "Couldn’t change the bar."; });
+  }
+
+  quickbarButton.addEventListener("click", () => chooseHotbar(false));
+  hotbarButton.addEventListener("click", () => chooseHotbar(true));
+  window.addEventListener("storage", ({ key }) => {
+    if (key === null || key === bindingStorageKey(OBR) || key === hotbarSlotKeysStorageKey(OBR)) {
+      clearCapture();
+      drawHotbar();
+    }
+  });
+  return {
+    setToken(next) {
+      token = next;
+      quickbar.setToken(next);
+      drawHotbar();
+    },
+    showActions(next) {
+      actions = next;
+      quickbar.showActions(next);
+      drawHotbar();
+    },
+  };
+}
+
+function setupQuickbar(panel, openDialog) {
+  const list = panel.querySelector("#avatar-art-slots");
+  const status = panel.querySelector("[role=status]");
   const picker = panel.querySelector("#avatar-scene-art");
   const source = panel.querySelector("#avatar-art-source");
   const use = panel.querySelector("#avatar-art-use");

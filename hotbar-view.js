@@ -1,54 +1,31 @@
-import { activeHotbarEffects, boundEffectSlots } from "./hotbar-effects.js?v=4.0.3";
+import { activeHotbarEffects } from "./hotbar-effects.js?v=4.0.3";
 import { conditionCatalog, mayControlConditions } from "./conditions.js?v=4.0.3";
 import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js?v=4.0.3";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.0.10";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.0.11";
 import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=3.6.8";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.0.4";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.0.11";
 import { tokenProfile } from "./token-profile.js?v=4.0.3";
 import OBR from "./obr.js";
 import { AVATAR, canSpeak, isPublicToken } from "./rules.js?v=4.0.0";
 import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=4.0.3";
 import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills } from "./skills.js?v=4.0.0";
-import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=4.0.10";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.0.10";
+import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=4.0.11";
+import { hudHotbarSlots, ICONS, SHORT_NAMES } from "./hud-hotbar-slots.js?v=4.0.11";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.0.11";
 import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
 
 import { bindingLabel, keyboardProfile, syncConditionActions } from "./key-bindings.js?v=4.0.3";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.0.10";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.10";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.0.11";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.11";
 
-const PRIORITY = "fghjklxcvbnmtyuiop";
-const ICONS = {
-  spear: "⚔", ranged: "🏹", bless: "✧", shield: "🛡", heart: "♥",
-  sleep: "💤", missile: "✴", "burning-hands": "♨", "fire-bolt": "🔥",
-  "eldritch-blast": "✷", "misty-step": "☁", shatter: "💥", fireball: "☄",
-};
-const SHORT_NAMES = { spear: "melee attack", ranged: "ranged attack" };
 const list = document.querySelector("#hotbar");
-const placeBar = document.querySelector("#place-bar");
+const moveBar = document.querySelector("#move-bar, #place-bar");
 const params = new URLSearchParams(location.search);
 const position = params.get("position") ?? "bottom";
 const left = position === "left";
 const compact = params.get("labels") === "off";
 document.documentElement.classList.toggle("left", left);
 document.documentElement.classList.toggle("compact", compact);
-
-function skillSlot(key, id, unavailable = false) {
-  return { key, name: SHORT_NAMES[id] ?? SKILLS[id].name, icon: ICONS[id] ?? "✦", unavailable };
-}
-
-function skillSlots(available, label, effects) {
-  const slots = [{ key: label("target"), name: "target", icon: "⊕" }];
-  const order = (id) => SKILLS[id].key ? PRIORITY.indexOf(SKILLS[id].key) : PRIORITY.length;
-  const ordered = Object.keys(SKILLS).sort((leftId, rightId) => order(leftId) - order(rightId));
-  for (const id of ordered) {
-    const key = label("skill-" + id);
-    if (key && available.includes(id)) slots.push(skillSlot(key, id));
-  }
-  slots.push(...effects);
-  while (slots.length < MIN_HOTBAR_SLOTS) slots.push({});
-  return slots;
-}
 
 function quickbarSlots(actions, talkIds, tokens, label, activeAvatar, active) {
   return savedQuickbarSlots(activeAvatar).map((slot, index) => {
@@ -83,11 +60,11 @@ function render(loadout, role, tokens, activeAvatar, effects, permissions) {
   const talkIds = role === "GM" && savedAvatarMode() === "talk" ? savedAvatarSlots() : null;
   const { bindings, layout } = keyboardProfile(OBR, activeAvatar);
   const label = (id) => bindings[id] ? bindingLabel(bindings[id], layout) : "";
-  const active = activeHotbarEffects(activeAvatar);
-  const boundEffects = !quickbar && mayControlConditions({ id: OBR.player.id, role }, activeAvatar, permissions)
-    ? boundEffectSlots(activeAvatar, effects, label, active) : [];
-  const slots = quickbar ? quickbarSlots(quickbarActions(loadout, activeAvatar, effects), talkIds, tokens, label, activeAvatar, active)
-    : skillSlots(loadout.skills, label, boundEffects);
+  const actions = quickbarActions(loadout, activeAvatar, effects);
+  const hotbarActions = mayControlConditions({ id: OBR.player.id, role }, activeAvatar, permissions)
+    ? actions : actions.filter(({ slot }) => slot.kind !== "effect");
+  const slots = quickbar ? quickbarSlots(actions, talkIds, tokens, label, activeAvatar, activeHotbarEffects(activeAvatar))
+    : hudHotbarSlots(OBR, activeAvatar, hotbarActions);
   const signature = JSON.stringify([quickbar, slots]);
   if (signature === lastRender) return slots.length;
   lastRender = signature;
@@ -127,7 +104,12 @@ function render(loadout, role, tokens, activeAvatar, effects, permissions) {
 OBR.onReady(() => {
   let placement;
   try { placement = JSON.parse(params.get("placement")); } catch {}
-  setupHotbarPlacement(OBR, placeBar, placement);
+  if (moveBar) setupHotbarPlacement(OBR, moveBar, placement);
+  const rotate = document.querySelector("#rotate-bar");
+  if (rotate) {
+    rotate.disabled = false;
+    rotate.addEventListener("click", () => void sendHotbarCommand(OBR, "rotate").catch(console.error));
+  }
 
   let loadout = { skills: [] };
   let effects = conditionCatalog();

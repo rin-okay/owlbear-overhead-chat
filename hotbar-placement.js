@@ -1,4 +1,4 @@
-import { HOTBAR_PLACEMENT, HOTBAR_PLACEMENT_ERROR, HOTBAR_PLACEMENT_OUTLINE, sendHotbarCommand } from "./hotbar.js?v=4.0.10";
+import { HOTBAR_PLACEMENT, HOTBAR_PLACEMENT_ERROR, HOTBAR_PLACEMENT_OUTLINE, sendHotbarCommand } from "./hotbar.js?v=4.0.11";
 
 export function setupHotbarPlacement(obr, button, initialFrame) {
   const bar = document.body;
@@ -36,7 +36,7 @@ export function setupHotbarPlacement(obr, button, initialFrame) {
     pending = false;
     button.disabled = false;
     button.setAttribute("aria-pressed", "false");
-    button.title = "Place bar";
+    button.title = "Move bar";
     bar.classList.remove("placing-bar");
   }
 
@@ -79,7 +79,7 @@ export function setupHotbarPlacement(obr, button, initialFrame) {
   });
 
   bar.addEventListener("pointerdown", (event) => {
-    if (!frame || pending || drag || !event.isPrimary || event.button !== 0 || button.contains(event.target)) return;
+    if (!frame || pending || drag || !event.isPrimary || event.button !== 0 || event.target.closest("button")) return;
     bar.setPointerCapture(event.pointerId);
     drag = { id: event.pointerId, gripX: event.clientX, gripY: event.clientY };
     bar.classList.add("dragging-bar");

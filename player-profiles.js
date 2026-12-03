@@ -1,7 +1,8 @@
-import { cleanHotbarPlacement, HOTBAR_PLACEMENT_FIELDS, sendHotbarCommand } from "./hotbar.js?v=4.0.10";
+import { cleanHotbarPlacement, HOTBAR_PLACEMENT_FIELDS, sendHotbarCommand } from "./hotbar.js?v=4.0.11";
 import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=3.2.15";
 import { readSkills, skillConnections } from "./skills.js?v=4.0.0";
 import { KEYBOARD_LAYOUTS, legacyOverrides } from "./key-bindings.js?v=4.0.3";
+import { cleanHotbarSlotKeys, hotbarSlotKeysStorageKey } from "./hud-hotbar-slots.js?v=4.0.11";
 
 export const PROFILE_CHANNEL = "chat.overhead.player-profile.v1";
 export const PROFILE_MODAL = PROFILE_CHANNEL + "/restore";
@@ -30,6 +31,7 @@ export function preferenceKeys(obr) {
     motif: "io.github.rin-okay.motif-v2/audio-settings",
     position: hotbar("position"),
     labels: hotbar("labels"),
+    hotbarSlotKeys: hotbarSlotKeysStorageKey(obr),
     ...Object.fromEntries([...positionFields, ...HOTBAR_PLACEMENT_FIELDS].map((field) => [field, hotbar(field)])),
   };
 }
@@ -50,6 +52,10 @@ function cleanPreference(field, value) {
     return { music: value.music, effect: value.effect };
   }
   if (Object.hasOwn(flags, field) && flags[field].includes(value)) return value;
+  if (field === "hotbarSlotKeys" && record(value)) {
+    const slots = cleanHotbarSlotKeys(value);
+    if (Object.keys(slots).length) return slots;
+  }
   if (HOTBAR_PLACEMENT_FIELDS.includes(field)) return cleanHotbarPlacement(value);
   if (positionFields.includes(field) && typeof value === "string" && /^\d{1,3}$/.test(value) &&
       Number(value) <= (field === "bottom-height" || field === "top-height" ? 30 : 100)) return value;
@@ -66,7 +72,7 @@ function cleanPreferences(values) {
 }
 
 function decode(field, raw) {
-  if (["appearance", "keyboard", "motif", ...HOTBAR_PLACEMENT_FIELDS].includes(field)) {
+  if (["appearance", "keyboard", "motif", "hotbarSlotKeys", ...HOTBAR_PLACEMENT_FIELDS].includes(field)) {
     try { return JSON.parse(raw); } catch { return undefined; }
   }
   return raw;
@@ -391,7 +397,7 @@ export function setupPlayerProfiles(obr) {
     } else if (data.kind === "offer" && cleanName(data.name) && (data.automatic !== true || !Object.keys(readPlayerPreferences(obr)).length)) {
       if (activeOffer?.id === data.id) return;
       activeOffer = { id: data.id, host: connectionId };
-      const url = new URL("./profile-restore.html?v=4.0.10", import.meta.url);
+      const url = new URL("./profile-restore.html?v=4.0.11", import.meta.url);
       url.searchParams.set("id", data.id);
       url.searchParams.set("name", cleanName(data.name));
       if (data.automatic === true) url.searchParams.set("missing", "1");

@@ -8,6 +8,7 @@ import {
   eventChord, keyLabel, legacyOverrides, resolveBindings, setKeyboardLayout, syncConditionActions, syncKeyboardLayout, syncWeaponActions, weaponActionId, writeKeyboard,
 } from "../key-bindings.js";
 import { handleRoomKey, KEYBOARD_MODAL, registerKeyboardTool } from "../keyboard-shortcuts.js";
+import { hudHotbarSlots, setHotbarSlotKey } from "../hud-hotbar-slots.js";
 
 import { hotbarHorizontalPosition, hotbarMode, hotbarOrientation, hotbarVerticalPosition,
   setHotbarHorizontalPosition, setHotbarOrientation, setHotbarVerticalPosition, setupHotbar } from "../hotbar.js";
@@ -237,6 +238,7 @@ test("the native toolbar registers F10 and opens Keyboard Controls without the c
 });
 
 test("minus opens, switches to, and closes the quickbar while equals controls the skill hotbar", async (t) => {
+  client(t, "bar-controls");
   const previous = globalThis.sessionStorage;
   const data = new Map();
   globalThis.sessionStorage = { getItem: (key) => data.get(key), setItem: (key, value) => data.set(key, value) };
@@ -272,6 +274,11 @@ test("minus opens, switches to, and closes the quickbar while equals controls th
   await dispatch("open-quickbar");
   assert.equal(hotbarMode(obr), "quickbar");
   assert.deepEqual(calls.slice(6), ["open quickbar"]);
+  assert.equal(hotbarOrientation(obr), "left");
+  await dispatch("rotate");
+  assert.equal(hotbarOrientation(obr), "bottom");
+  await dispatch("rotate");
+  assert.equal(hotbarOrientation(obr), "left");
 });
 
 test("Top uses its own offsets and stays anchored when the open hotbar resizes", async t => {
@@ -328,6 +335,7 @@ test("Free placement previews the current bar, commits one move without snapping
     },
   });
   const dispatch = setupHotbar(obr);
+  setHotbarOrientation(obr, "bottom");
   await dispatch("open-quickbar");
   await dispatch("place");
   const preview = placementEvents[0];
@@ -375,6 +383,20 @@ test("Free placement previews the current bar, commits one move without snapping
   setHotbarVerticalPosition(obr, "bottom", 10);
   await dispatch("layout");
   assert.equal(opened.at(-1).anchorPosition.top, 618);
+});
+
+test("the HUD displays the action already on a selected key without rebinding it", (t) => {
+  const { obr } = client(t, "hud-slots");
+  assert.equal(hudHotbarSlots(obr, null, [])[0].name, "target");
+  const w = event("KeyW", "w");
+  setHotbarSlotKey(obr, 0, eventChord(w));
+  assert.deepEqual(hudHotbarSlots(obr, null, []).slice(0, 1).map(({ key, name }) => [key, name]), [
+    ["W", "Move / aim up"],
+  ]);
+  assert.equal(actionForEvent(keyboardProfile(obr).bindings, w).id, "move-up");
+  assert.equal(actionForEvent(keyboardProfile(obr).bindings, event("KeyZ", "z")).id, "target");
+  writeKeyboard(obr, { overrides: assignBinding({}, "look-mode", eventChord(w)) });
+  assert.equal(hudHotbarSlots(obr, null, [])[0].name, "Toggle look mode");
 });
 
 test("assigned melee and ranged weapons start unbound and resolve to an explicit weapon", (t) => {
