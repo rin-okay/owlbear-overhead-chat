@@ -1,22 +1,23 @@
 import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
 import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=3.6.20";
 import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=4.0.0";
-import { setupGameplayPanel } from "./gameplay-panel.js?v=4.0.0";
+import { setupGameplayPanel } from "./gameplay-panel.js?v=4.0.1";
 import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.0.0";
 import { setupChronicleImport } from "./chronicle-panel.js?v=4.0.0";
 import { gmScene } from "./gm-actions.js?v=4.0.0";
-import { setupHostingPanel } from "./hosting-panel.js?v=4.0.0";
+import { setupHostingPanel } from "./hosting-panel.js?v=4.0.1";
+import { setupDiscordPanel } from "./discord-panel.js?v=4.0.1";
 import { callHost } from "./hosting-rpc.js?v=4.0.0";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
 import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.0.0";
 import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=4.0.0";
 import { setupCharacterAssignment } from "./character-assignment.js?v=4.0.0";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.0.0";
-import { setupPlayerRoster } from "./profile-roster.js?v=4.0.0";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.0.1";
+import { setupPlayerRoster } from "./profile-roster.js?v=4.0.1";
 import OBR from "./obr.js";
 import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=4.0.0";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.0.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.0.0";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.0.1";
 import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.0.0";
 import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.0.0";
 import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.0.0";
@@ -162,6 +163,7 @@ function initialize(obr) {
     refreshed: () => refresh(),
   });
   setupHostingPanel(obr, byId, { autoReclaim: params.has("reclaim") });
+  const openDiscordPanel = setupDiscordPanel(byId("discord-settings"));
   setupGameplayPanel(obr, byId);
   const editLoadout = setupTokenLoadout(obr, byId, async (action, data) => {
     await delegate(action, { ...data, tokenId: token.value });
@@ -236,6 +238,7 @@ function initialize(obr) {
   for (const tab of createTabs) tab.addEventListener("click", () => showCreatePane(tab.getAttribute("aria-controls")));
 
   const showView = (name) => {
+    const enteringHost = name === "host" && activeView !== "host";
     if (activeView === "token-panel" && activeTokenPane === "skills") resultsScroll = results.scrollTop;
     activeView = name;
     for (const tab of views) {
@@ -244,6 +247,7 @@ function initialize(obr) {
       byId(tab.getAttribute("aria-controls")).hidden = !active;
     }
     if (name === "token-panel" && activeTokenPane === "skills") results.scrollTop = resultsScroll;
+    if (enteringHost) openDiscordPanel();
     closeMenu();
   };
   for (const tab of views) tab.addEventListener("click", () => {

@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=4.0.0">
+  <link rel="stylesheet" href="./chat.css?v=4.0.1">
   <link rel="stylesheet" href="./combat-log.css?v=3.6.34">
-  <script type="module" src="./chat.js?v=4.0.0"></script>
+  <script type="module" src="./chat.js?v=4.0.1"></script>
   <link rel="stylesheet" href="./action-groups.css">
 </head>
 <body>
@@ -100,7 +100,7 @@
         <label>Move mode <select id="movement-mode"><option value="directional">Directional</option><option value="forward">Forward</option></select></label>
         <label class="discord-enabled"><input id="auto-mirror-token-x" data-directional-setting type="checkbox" checked> Auto mirror token X</label>
         <label class="discord-enabled"><input id="auto-mirror-token-y" data-directional-setting type="checkbox"> Auto mirror token Y</label>
-        <label class="discord-enabled" data-forward-setting inert><input id="follow-camera" type="checkbox" aria-keyshortcuts="F4"> camera follow mode</label>
+        <label class="discord-enabled"><input id="follow-camera" type="checkbox" aria-keyshortcuts="F4"> camera follow mode</label>
         <label class="discord-enabled"><input id="quickcast" type="checkbox" checked> quickcast at target marker</label>
         <div class="settings-actions">
           <button id="center-chat-avatar" type="button" aria-keyshortcuts="F3">center avatar</button>
@@ -207,11 +207,15 @@
       </section>
     </section>
     <section id="skills-panel" aria-label="skills" hidden>
-      <nav id="skills-views" aria-label="skills views">
-        <button type="button" id="skill-loadout-tab" aria-controls="player-skills" aria-pressed="true">loadout</button>
-        <button type="button" id="skill-stats-tab" aria-controls="player-stats" aria-pressed="false">stats</button>
-        <button type="button" hidden id="skill-grants-tab" aria-haspopup="dialog">assign</button>
-      </nav>
+      <div class="skills-toolbar">
+        <nav id="skills-views" aria-label="skills views">
+          <button type="button" id="skill-loadout-tab" aria-controls="player-skills" aria-pressed="true">loadout</button>
+          <button type="button" id="skill-stats-tab" aria-controls="player-stats" aria-pressed="false">stats</button>
+        </nav>
+        <button type="button" hidden id="skill-assign-open" aria-haspopup="dialog" aria-keyshortcuts="F8" title="Open GM Assign (F8)">
+          Open GM Assign <span aria-hidden="true">↗</span>
+        </button>
+      </div>
       <section id="player-skills" aria-label="skill loadout">
         <div class="skill-facing-controls">
           <div id="skill-avatar-preview" hidden aria-hidden="true"><img alt=""><span>➜</span></div>
@@ -286,23 +290,6 @@
           <p role="status"></p>
           <p id="habbo-scale-status" role="status"></p>
         </div>
-      </section>
-      <section class="gm-settings-card" id="discord-settings" aria-labelledby="discord-heading">
-        <h2 id="discord-heading">Discord mirroring</h2>
-        <p>Mirror new Overhead Chat messages to a Discord text channel while a configured GM has the Owlbear room open. Set up the relay on one GM browser per room.</p>
-        <form>
-          <label>Discord webhook URL
-            <input name="webhook" type="password" autocomplete="off" spellcheck="false" placeholder="Paste Discord webhook URL">
-          </label>
-          <label class="discord-enabled"><input name="enabled" type="checkbox"> Mirror new general messages</label>
-          <label class="discord-enabled"><input name="otherTabs" type="checkbox"> Also mirror the other public chat tabs</label>
-          <div class="discord-actions">
-            <button type="submit">Save</button>
-            <button id="discord-test" type="button">Send test</button>
-            <button id="discord-remove" type="button">Remove webhook</button>
-          </div>
-        </form>
-        <p id="discord-status" role="status"></p>
       </section>
       <footer id="extension-version" hidden></footer>
     </section>

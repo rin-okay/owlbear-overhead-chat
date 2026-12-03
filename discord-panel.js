@@ -1,19 +1,19 @@
 import OBR from "./obr.js";
 import { discordSettings, normalizeWebhook, saveDiscordSettings, sendDiscord } from "./discord.js?v=4.0.0";
 
-export function setupDiscordPanel(openChat, openGm) {
+export function setupGMTab(openChat, openGm) {
   const tab = document.querySelector("#gm-tab");
   const panel = document.querySelector("#gm-panel");
-  const discord = panel.querySelector("#discord-settings");
-  const form = discord.querySelector("form");
-  const field = form.elements.namedItem("webhook");
-  const enabled = form.elements.namedItem("enabled");
-  const otherTabs = form.elements.namedItem("otherTabs");
-  const status = discord.querySelector("#discord-status");
-  const test = discord.querySelector("#discord-test");
   const versionLabel = panel.querySelector("#extension-version");
-
-  async function showVersion() {
+  function updateRole(role) {
+    tab.hidden = role !== "GM";
+    if (tab.hidden && !panel.hidden) openChat();
+  }
+  OBR.player.getRole().then(updateRole).catch(() => updateRole("PLAYER"));
+  OBR.player.onChange(({ role }) => updateRole(role));
+  tab.addEventListener("click", async () => {
+    if (await OBR.player.getRole() !== "GM") return;
+    openGm();
     try {
       const response = await fetch(new URL("./manifest.json", import.meta.url), { cache: "no-store" });
       if (!response.ok) return;
@@ -22,9 +22,21 @@ export function setupDiscordPanel(openChat, openGm) {
       versionLabel.textContent = `version ${manifest.version}`;
       versionLabel.hidden = false;
     } catch {
-      // Version lookup is optional and can be retried when the tab opens again.
+      // The next open can retry the version lookup.
     }
-  }
+  });
+}
+
+export function setupDiscordPanel(discord) {
+  const form = discord.querySelector("form");
+  const field = form.elements.namedItem("webhook");
+  const enabled = form.elements.namedItem("enabled");
+  const otherTabs = form.elements.namedItem("otherTabs");
+  const status = discord.querySelector("#discord-status");
+  const relayStatus = discord.querySelector("#discord-relay-status");
+  const test = discord.querySelector("#discord-test");
+  let connection;
+  let closed = false;
 
   function load() {
     const saved = discordSettings();
@@ -40,24 +52,6 @@ export function setupDiscordPanel(openChat, openGm) {
     if (!url) throw new Error("Paste a Discord webhook URL from the channel’s Integrations settings.");
     return url;
   }
-
-  function updateRole(role) {
-    tab.hidden = role !== "GM";
-    if (!tab.hidden || panel.hidden) return;
-    field.value = "";
-    status.textContent = "";
-    openChat();
-  }
-
-  OBR.player.getRole().then(updateRole).catch(() => updateRole("PLAYER"));
-  OBR.player.onChange(({ role }) => updateRole(role));
-  tab.addEventListener("click", async () => {
-    if (await OBR.player.getRole() !== "GM") return;
-    load();
-    status.textContent = "";
-    openGm();
-    await showVersion();
-  });
 
   field.addEventListener("input", () => {
     if (!field.value.trim()) {
@@ -111,4 +105,32 @@ export function setupDiscordPanel(openChat, openGm) {
       test.disabled = false;
     }
   });
+
+  OBR.player.onChange(({ role }) => {
+    if (role === "GM") return;
+    field.value = "";
+    status.textContent = "";
+    relayStatus.textContent = "";
+  });
+  window.addEventListener("pagehide", () => {
+    closed = true;
+    void connection?.then(channel => channel?.close());
+  }, { once: true });
+  return () => {
+    load();
+    status.textContent = "";
+    connection ??= import("./session.js?v=4.0.0").then(({ openSessionChannel }) => openSessionChannel()).then(channel => {
+      if (closed) {
+        channel.close();
+        return;
+      }
+      channel.onmessage = ({ data }) => {
+        if (data?.type === "discord-status") relayStatus.textContent = data.message;
+      };
+      return channel;
+    }).catch(error => {
+      connection = undefined;
+      console.error("Overhead Chat Discord status unavailable", error);
+    });
+  };
 }

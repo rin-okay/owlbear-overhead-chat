@@ -3,11 +3,11 @@ import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.0.0";
 import { quickbarAttack } from "./quickbar-actions.js?v=4.0.0";
 import { savingThrowNotation } from "./saving-throws.js?v=4.0.0";
 import { resolveRoll } from "./roll-resolution.js?v=4.0.0";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.0.0";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.0.1";
 import { callHost } from "./hosting-rpc.js?v=4.0.0";
 import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.0.0";
-import { preferenceKeys } from "./player-profiles.js?v=4.0.0";
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=4.0.0";
+import { preferenceKeys } from "./player-profiles.js?v=4.0.1";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=4.0.1";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -21,22 +21,22 @@ import {
 } from "./session.js?v=4.0.0";
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
-import { setupDiscordPanel } from "./discord-panel.js?v=4.0.0";
-import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.0.0";
+import { setupGMTab } from "./discord-panel.js?v=4.0.1";
+import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.0.1";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.0.0";
 import { ABILITIES, readTokenStats } from "./stats.js?v=4.0.0";
-import { setupSkillPanel } from "./skill-panel.js?v=4.0.0";
+import { setupSkillPanel } from "./skill-panel.js?v=4.0.1";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.0.0";
+import { setupTargeting } from "./targeting.js?v=4.0.1";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.0.0";
 
 import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=3.6.26";
 import { rollSpans, validateRollSpans } from "./dice.js";
 import { hotbarHorizontalPosition, hotbarOrientation, hotbarShowsLabels, hotbarVerticalPosition, hotbarVerticalRange, sendHotbarCommand,
-  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=4.0.0";
+  setHotbarHorizontalPosition, setHotbarLabels, setHotbarOrientation, setHotbarVerticalPosition } from "./hotbar.js?v=4.0.1";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=4.0.0";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.0";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.1";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -207,7 +207,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.0.0");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.0.1");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -302,7 +302,6 @@ function connectTranscript() {
     channel.onmessage = ({ data }) => {
       if (data?.type === "ready" && request) sendRequest();
       if (data?.type === "resync") requestHistory();
-      if (data?.type === "discord-status") document.querySelector("#discord-status").textContent = data.message;
       if (data?.type === "history" && request && data.requestId === request.requestId) {
         const initial = request.before === undefined;
         request = undefined;
@@ -1473,13 +1472,11 @@ function setupSettings() {
   const playerKeys = preferenceKeys(OBR);
   const moveMode = settingsPanel.querySelector("#movement-mode");
   const mirrorSettings = settingsPanel.querySelectorAll("[data-directional-setting]");
-  const cameraSetting = followCamera.closest("label");
   const setMoveMode = (value) => {
     const next = value === "forward" ? "forward" : "directional";
     if (next !== movementMode) stopRotation(tokenControl);
     moveMode.value = movementMode = next;
     for (const checkbox of mirrorSettings) checkbox.disabled = next === "forward";
-    cameraSetting.inert = next !== "forward";
     updateMoveModeLabel();
   };
   try { setMoveMode(localStorage.getItem(playerKeys.movement)); } catch {}
@@ -1612,7 +1609,7 @@ function setupSettings() {
   }, (text) => sendChatNotice?.(text), updateMoveModeLabel);
   const loadoutTab = document.querySelector("#skill-loadout-tab");
   const statsTab = document.querySelector("#skill-stats-tab");
-  const grantsTab = document.querySelector("#skill-grants-tab");
+  const assignButton = document.querySelector("#skill-assign-open");
   const loadout = document.querySelector("#player-skills");
   const stats = document.querySelector("#player-stats");
   let statsView;
@@ -1645,10 +1642,10 @@ function setupSettings() {
     else void loadStatsView().catch(console.error);
   }
   showSkillsForRole = (role) => {
-    grantsTab.hidden = role !== "GM";
+    assignButton.hidden = role !== "GM";
   };
   skillViews.forEach(({ tab }, index) => tab.addEventListener("click", () => selectSkillView(index)));
-  grantsTab.addEventListener("click", () => {
+  assignButton.addEventListener("click", () => {
     void openPanelDialog(() => openAssignment(OBR)).catch((error) => {
       console.error("Overhead Chat assignment", error);
       status.textContent = "Couldn’t open GM assignment.";
@@ -1770,7 +1767,7 @@ function setupSettings() {
   }
   setupPanelKeys(cameraFollow, openFromShortcut);
   if (!welcome && !combatWindow) listenForChatShortcut(OBR, openFromShortcut);
-  setupDiscordPanel(() => select(0), () => select(2));
+  setupGMTab(() => select(0), () => select(2));
   fields.addEventListener("submit", (event) => event.preventDefault());
   fields.addEventListener("input", () => {
     const values = Object.fromEntries(new FormData(fields));

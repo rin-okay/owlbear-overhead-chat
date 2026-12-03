@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
   <link rel="stylesheet" href="./assignment.css?v=3.6.16">
-  <script type="module" src="./assignment.js?v=4.0.0"></script>
+  <script type="module" src="./assignment.js?v=4.0.1"></script>
 </head>
 <body>
 <main>
@@ -352,12 +352,32 @@
           </div>
         </dialog>
       </div>
+      <section class="campaign-card" id="discord-settings" aria-labelledby="discord-heading">
+        <h2 id="discord-heading">Discord mirroring</h2>
+        <p class="campaign-note">Mirror new messages while this GM browser has the Owlbear room open. Set up mirroring on one GM browser per room.</p>
+        <form>
+          <div class="editor">
+            <label>Discord webhook URL
+              <input name="webhook" type="password" autocomplete="off" spellcheck="false" placeholder="Paste Discord webhook URL">
+            </label>
+          </div>
+          <label class="check"><input name="enabled" type="checkbox"> Mirror new general messages</label>
+          <label class="check"><input name="otherTabs" type="checkbox"> Also mirror the other public chat tabs</label>
+          <div class="form-actions">
+            <button type="submit">Save</button>
+            <button id="discord-test" type="button">Send test</button>
+            <button id="discord-remove" type="button">Remove webhook</button>
+          </div>
+        </form>
+        <p id="discord-status" role="status"></p>
+        <p id="discord-relay-status" role="status"></p>
+      </section>
       <div class="campaign-card">
         <h2>Automatic player handoff</h2>
         <form id="player-hosting-form">
           <label class="check"><input id="player-hosting-enabled" type="checkbox"> Let a player host gameplay while the GM is disconnected</label>
           <label class="check"><input id="player-hosting-discord" type="checkbox"> Relay general chat to Discord through Cloudflare while the GM is disconnected</label>
-          <p class="campaign-note">Shares combat and custom Motif definitions with the room. Connect your Worker in Data and save your Discord webhook in Overhead Chat’s GM settings before enabling the relay.</p>
+          <p class="campaign-note">Shares combat and custom Motif definitions with the room. Connect your Worker in Data and save your webhook under Discord mirroring before enabling the relay.</p>
           <div class="form-actions"><button type="submit" id="player-hosting-save">Save host settings</button></div>
         </form>
         <p id="player-hosting-status" role="status"></p>

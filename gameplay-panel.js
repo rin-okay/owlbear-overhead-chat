@@ -1,7 +1,7 @@
 import { discordSettings } from "./discord.js?v=4.0.0";
 import { GAMEPLAY } from "./gameplay-format.js?v=3.6.8";
-import { gameplayConnections, publishGameplay } from "./gameplay.js?v=4.0.0";
-import { configureGameplayRelay } from "./gameplay-relay.js?v=4.0.0";
+import { gameplayConnections, publishGameplay } from "./gameplay.js?v=4.0.1";
+import { configureGameplayRelay } from "./gameplay-relay.js?v=4.0.1";
 
 export function setupGameplayPanel(obr, byId) {
   const form = byId("player-hosting-form");
@@ -54,7 +54,7 @@ export function setupGameplayPanel(obr, byId) {
       let connection;
       if (enabled && relay.checked) {
         const { url: webhook } = discordSettings();
-        if (!webhook) throw Error("Save the Discord webhook in Overhead Chat’s GM settings first.");
+        if (!webhook) throw Error("Save the webhook under Discord mirroring in this Host tab first.");
         connection = await configureGameplayRelay(obr, { enabled: true, webhook });
       }
       await publishGameplay(obr, { enabled, relay: connection });
