@@ -4,10 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Overhead Chat hotbar</title>
-  <link rel="stylesheet" href="./hotbar.css?v=4.0.11">
-  <script type="module" src="./hotbar-view.js?v=4.0.11"></script>
+  <link rel="stylesheet" href="./hotbar.css?v=4.0.12">
+  <script type="module" src="./hotbar-view.js?v=4.0.12"></script>
 </head>
 <body>
+  <button id="switch-bar" type="button" aria-label="Switch bar" title="Switch bar" disabled>
+    <span aria-hidden="true">⇄</span>
+  </button>
   <ol id="hotbar" aria-label="Skill hotbar"></ol>
   <div class="bar-controls">
     <button id="move-bar" type="button" aria-label="Move bar" aria-pressed="false" title="Move bar" disabled>
@@ -17,5 +20,6 @@
       <span aria-hidden="true">↻</span>
     </button>
   </div>
+  <div id="bar-alternatives" role="group" aria-label="Alternate cast" hidden></div>
 </body>
 </html>

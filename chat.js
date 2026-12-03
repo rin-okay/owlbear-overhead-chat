@@ -1,13 +1,14 @@
 import { applyAvatarStep } from "./avatar-mirroring.js?v=4.0.0";
 import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.0.0";
 import { quickbarAttack } from "./quickbar-actions.js?v=4.0.3";
+import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.0.12";
 import { savingThrowNotation } from "./saving-throws.js?v=4.0.3";
 import { resolveRoll } from "./roll-resolution.js?v=4.0.4";
 import { openSavingThrow } from "./saving-throw-window.js?v=4.0.11";
 import { callHost } from "./hosting-rpc.js?v=4.0.0";
 import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.0.3";
-import { preferenceKeys } from "./player-profiles.js?v=4.0.11";
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=4.0.11";
+import { preferenceKeys } from "./player-profiles.js?v=4.0.12";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=4.0.12";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -22,21 +23,21 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupGMTab } from "./discord-panel.js?v=4.0.3";
-import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.0.11";
+import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.0.12";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.0.0";
 import { ABILITIES, readTokenStats } from "./stats.js?v=4.0.0";
-import { setupSkillPanel } from "./skill-panel.js?v=4.0.11";
+import { setupSkillPanel } from "./skill-panel.js?v=4.0.12";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.0.11";
+import { setupTargeting } from "./targeting.js?v=4.0.12";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.0.3";
 
 import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=3.6.26";
 import { rollSpans, validateRollSpans } from "./dice.js";
 import { rollDetailsButton } from "./roll-details.js?v=4.0.4";
-import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.0.11";
-import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, modifierMask } from "./key-bindings.js?v=4.0.3";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.11";
+import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.0.12";
+import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.0.3";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.12";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -205,7 +206,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.0.11");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.0.12");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -754,11 +755,10 @@ function askProjectileCounts(mode, targets, count, unit) {
   });
 }
 
-function handleProjectileCount(event) {
+function handleProjectileCount(event, action) {
   const mode = tokenControl;
   const prompt = mode?.projectilePrompt;
   if (!prompt) return false;
-  const action = controlAction(event);
   const digit = choiceDigit(action);
   if (event.repeat) return true;
   if (action?.id === "cancel") {
@@ -817,11 +817,10 @@ function updateMoveModeLabel() {
     : targeting?.location() ? moveMode + " · target set" : moveMode + " enabled");
 }
 
-function handleSpellLevelKey(event) {
+function handleSpellLevelKey(event, action) {
   const mode = tokenControl;
   const upcast = mode?.upcast;
   if (!upcast) return false;
-  let action = controlAction(event);
   // The modifiers that began an upcast can stay held while deciding its level.
   if (!choiceDigit(action) && action?.id !== "cancel") {
     const pressed = eventChord(event);
@@ -936,14 +935,14 @@ function handleControlKeyUp(event) {
   if (tokenControl?.heldRotation?.key === physicalKey) stopRotation(tokenControl);
 }
 
-function handleControlKeyDown(event) {
+function handleControlKeyDown(event, fromBar) {
   if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
   const physicalKey = keyIdentity(event);
   if (physicalKey && event.repeat && tokenControl?.heldRotation?.key === physicalKey) {
     event.preventDefault();
     return;
   }
-  const action = controlAction(event);
+  const action = fromBar ?? controlAction(event);
   const mode = tokenControl;
   if (mode && (action?.id === "look-mode" || mode.looking && (physicalKey === "Escape" || action?.id === "cancel"))) {
     event.preventDefault();
@@ -960,7 +959,7 @@ function handleControlKeyDown(event) {
     if (!mode.switching && mode.actions.length < 4) queueAvatarAction(mode, { cameraOffset });
     return;
   }
-  if (handleProjectileCount(event) || handleSpellLevelKey(event) || handleAimKey(event, action) || handleTargetKey(event, action)) {
+  if (handleProjectileCount(event, action) || handleSpellLevelKey(event, action) || handleAimKey(event, action) || handleTargetKey(event, action)) {
     event.preventDefault();
     return;
   }
@@ -990,7 +989,7 @@ function handleControlKeyDown(event) {
       if (tokenControl.switching || event.repeat &&
           (turns || motion.mirror || tokenControl.actions.length >= 4)) return;
       queueAvatarAction(tokenControl, motion);
-      if (turns) holdRotation(tokenControl, physicalKey, motion);
+      if (turns && physicalKey) holdRotation(tokenControl, physicalKey, motion);
     } else if (action?.condition) {
       if (tokenControl.switching) return;
       event.preventDefault();
@@ -1556,7 +1555,7 @@ function setupSettings() {
   let latestActions;
   refreshAvatarPanel = () => {};
   function loadAvatarView() {
-    avatarView ??= import("./avatar-panel.js?v=4.0.11").then(({ setupAvatarPanel }) => {
+    avatarView ??= import("./avatar-panel.js?v=4.0.12").then(({ setupAvatarPanel }) => {
       const { refresh: updateAvatarPanel, showActions, setQuickbarToken } = setupAvatarPanel(avatarPanel, openPanelDialog);
       updateQuickbarToken = setQuickbarToken;
       refreshAvatarPanel = items => updateAvatarPanel(items, playerRole);
@@ -1726,7 +1725,40 @@ function setupSettings() {
     void refresh();
   }
   setupPanelKeys(cameraFollow, openFromShortcut);
-  if (!welcome && !combatWindow) listenForChatShortcut(OBR, openFromShortcut);
+  if (!welcome && !combatWindow) {
+    listenForChatShortcut(OBR, openFromShortcut);
+    let barWork = Promise.resolve();
+    listenForBarActions(OBR, ({ tokenId, actionId, variant }) => {
+      barWork = barWork.then(async () => {
+        select(0);
+        if (avatar?.id !== tokenId) await refresh();
+        if (avatar?.id !== tokenId || avatar.locked) return;
+        let action = KEY_ACTIONS[actionId];
+        if (!action || action.skill || action.weapon || action.digit || action.condition) {
+          await skillPanel.whenLoadoutReady();
+          if (avatar?.id !== tokenId || avatar.locked) return;
+          const { bindings } = keyboardProfile(OBR, avatar);
+          action = KEY_ACTIONS[actionId];
+          if (!action?.digit && !bindings[actionId]) return;
+        }
+        if (!action) return;
+        const skill = boundSkill(action);
+        if (variant !== "default") {
+          if (!barAlternateCasts(skill).some(option => option.id === variant)) return;
+          action = { id: "bar-cast", skill, aim: variant !== "upcast", upcast: variant !== "aim" };
+        }
+        if (skill && !tokenControl?.projectilePrompt && !tokenControl?.upcast && !skillPanel.hasSkill(skill)) {
+          status.textContent = "This avatar doesn’t have that action available.";
+          return;
+        }
+        if (!tokenControl) {
+          window.focus();
+          startTokenControl();
+        }
+        if (tokenControl?.tokenId === tokenId) handleControlKeyDown({ preventDefault() {} }, action);
+      }).catch(console.error);
+    });
+  }
   setupGMTab(() => select(0), () => select(2));
   for (const button of document.querySelectorAll("#gm-panel .gm-help-toggle")) {
     const help = document.getElementById(button.getAttribute("aria-controls"));

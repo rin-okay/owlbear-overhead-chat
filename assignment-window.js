@@ -6,7 +6,7 @@ const ASSIGN_SHORTCUT = "F8";
 export async function openAssignment(obr, tokenId, { resume = false, reclaim = false } = {}) {
   if (await obr.player.getRole() !== "GM") return;
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
-  const url = new URL("./assignment.html?v=4.0.11", import.meta.url);
+  const url = new URL("./assignment.html?v=4.0.12", import.meta.url);
   if (tokenId) url.searchParams.set("token", tokenId);
   if (resume) url.searchParams.set("resume", "1");
   if (reclaim) { url.searchParams.set("host", "1"); url.searchParams.set("reclaim", "1"); }

@@ -5,8 +5,8 @@ import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
 import { QUICKBAR_TYPES, quickbarActionKey, quickbarActionName, quickbarActionType } from "./quickbar-actions.js?v=4.0.3";
 import { isPublicToken } from "./rules.js?v=4.0.0";
 import { bindingStorageKey, eventChord } from "./key-bindings.js?v=4.0.3";
-import { hotbarSlotKeysStorageKey, hudHotbarSlots, setHotbarSlotKey } from "./hud-hotbar-slots.js?v=4.0.11";
-import { sendHotbarCommand } from "./hotbar.js?v=4.0.11";
+import { hotbarSlotKeysStorageKey, hudHotbarSlots, setHotbarSlotKey } from "./hud-hotbar-slots.js?v=4.0.12";
+import { sendHotbarCommand } from "./hotbar.js?v=4.0.12";
 import {
   savedAvatarSlots, saveAvatarSlot, savedAvatarMode, saveAvatarMode,
   savedQuickbarSlots, saveQuickbarSlot,

@@ -142,7 +142,7 @@ export function setupHotbar(obr, buildOutline) {
     const { viewport, position, compact, size } = await geometry(slots);
     const left = position === "left";
     const free = readPlacement(obr, position);
-    const url = new URL("./hotbar.html?v=4.0.11", import.meta.url);
+    const url = new URL("./hotbar.html?v=4.0.12", import.meta.url);
     if (position !== "bottom") url.searchParams.set("position", position);
     if (compact) url.searchParams.set("labels", "off");
     if (slots !== MIN_HOTBAR_SLOTS) url.searchParams.set("slots", String(slots));
@@ -237,6 +237,10 @@ export function setupHotbar(obr, buildOutline) {
         await cancelPlacement();
       } else if (command === "move") {
         await finishPlacement(position, movement);
+      } else if (command === "switch" && openedId) {
+        if (placement) await cancelPlacement();
+        sessionStorage.setItem(key(obr, "mode"), hotbarMode(obr) === "quickbar" ? "skills" : "quickbar");
+        if (!openedId) await open();
       } else if (command === "rotate" && openedId) {
         if (placement) await cancelPlacement();
         setHotbarOrientation(obr, position === "left" ? "bottom" : "left");

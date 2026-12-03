@@ -1,6 +1,6 @@
 import { quickbarActions } from "./quickbar-actions.js?v=4.0.3";
 import { groupedActions, setActionLabel } from "./action-groups.js";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.0.11";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.0.12";
 import { GAMEPLAY } from "./gameplay-format.js?v=3.6.8";
 import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.0.3";
 import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.0.3";
@@ -49,6 +49,8 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
   let enabled = false;
   let castStatusTimer;
   let listRevision = 0;
+  let loadoutReady = Promise.resolve(false);
+  let finishLoadout;
   let effectCatalog = conditionCatalog();
   let effectInFlight = false;
 
@@ -257,6 +259,7 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
     const showStatus = type === "cast" ? setCastStatus : (text) => { playerStatus.textContent = text; };
     if (!gm) {
       showStatus("No gameplay host is available.");
+      if (type === "list") finishLoadout?.(false);
       return;
     }
     const melee = id === "spear" || skill?.uses === "weapon";
@@ -269,6 +272,7 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
         if (pending.get(type)?.requestId !== requestId) return;
         clearPending(type);
         showStatus("No reply from the gameplay host. Check that Overhead Chat is up to date.");
+        if (type === "list") finishLoadout?.(false);
       }, 3000),
     };
     clearPending(type);
@@ -306,6 +310,9 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
     syncClientSkills(obr);
     avatar = token;
     const revision = ++listRevision;
+    finishLoadout?.(false);
+    finishLoadout = undefined;
+    loadoutReady = avatar ? new Promise(resolve => { finishLoadout = resolve; }) : Promise.resolve(false);
     clearPending("list");
     if (changed) {
       available = [];
@@ -325,7 +332,10 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
     }
     playerStatus.textContent = "Checking skills for " + characterLabel(avatar) + "…";
     void request("list", avatar, undefined, revision).catch(() => {
-      if (revision === listRevision) playerStatus.textContent = "Couldn’t load this avatar’s skills.";
+      if (revision === listRevision) {
+        playerStatus.textContent = "Couldn’t load this avatar’s skills.";
+        finishLoadout?.(false);
+      }
     });
   }
 
@@ -346,7 +356,10 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
           setCastStatus(data.error || "");
         }
       }
-      if (data.tokenId !== avatar?.id || !Array.isArray(data.skills)) return;
+      if (data.tokenId !== avatar?.id || !Array.isArray(data.skills)) {
+        if (type === "list") finishLoadout?.(false);
+        return;
+      }
       rememberCustomSkills(obr, data.customSkills);
       available = data.skills.filter((id) => Object.hasOwn(SKILLS, id));
       enabled = data.enabled === true;
@@ -357,6 +370,7 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
       syncWeaponActions(obr, weapons, rangedWeapons, weaponLabels);
       playerStatus.textContent = (!targetingRequested && data.error) || (enabled ? "" : "The GM hasn’t enabled skill hotkeys.");
       render();
+      if (type === "list") finishLoadout?.(true);
     }
   });
   obr.broadcast.onMessage(SKILL_CHANGED, async ({ connectionId }) => {
@@ -420,6 +434,7 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
 
   return {
     refresh, cast, toggleCondition, hasWeapon, hasSkill: (id) => available.includes(id),
+    whenLoadoutReady: () => loadoutReady,
     facingFor: (token) => facingFor(token),
   };
 }

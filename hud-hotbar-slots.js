@@ -1,5 +1,5 @@
 import { actionForChord, bindingLabel, keyboardProfile, KEYBOARD_KEYS, INTERNATIONAL_KEYS } from "./key-bindings.js?v=4.0.3";
-import { MIN_HOTBAR_SLOTS } from "./hotbar.js?v=4.0.11";
+import { MIN_HOTBAR_SLOTS } from "./hotbar.js?v=4.0.12";
 import { activeHotbarEffects } from "./hotbar-effects.js?v=4.0.3";
 import { SKILLS } from "./skills.js?v=4.0.0";
 
@@ -46,7 +46,7 @@ export function hudHotbarSlots(obr, token, actions) {
       : weapon ? !actions.some(({ slot }) => slot.weapon === weapon && id.startsWith(slot.kind + ":"))
       : skill ? !grantedSkills.has(skill) : false;
     return {
-      key, name: id === "target" ? "target" : plainSkill ? SHORT_NAMES[skill] ?? label : label,
+      key, actionId: id, name: id === "target" ? "target" : plainSkill ? SHORT_NAMES[skill] ?? label : label,
       icon: id === "target" ? "⊕" : condition ? "✧" : ICONS[skill] ?? "✦",
       unavailable,
       activeEffect: condition && !unavailable ? active.get(condition) : undefined,
@@ -54,7 +54,7 @@ export function hudHotbarSlots(obr, token, actions) {
   };
   const slotFor = (chord) => chord ? namedSlot(actionForChord(bindings, chord), bindingLabel(chord, layout)) : {};
   const slots = [
-    { key: bindingLabel(bindings.target, layout), name: "target", icon: "⊕" },
+    { key: bindingLabel(bindings.target, layout), actionId: "target", name: "target", icon: "⊕" },
     ...[...grantedSkills].sort((a, b) => order(a) - order(b)).map(id => bindings["skill-" + id]).filter(Boolean).map(slotFor),
     ...[...grantedEffects].map(id => bindings["effect-" + id]).filter(Boolean).map(slotFor),
   ];

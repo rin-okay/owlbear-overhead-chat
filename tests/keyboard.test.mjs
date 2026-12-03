@@ -274,6 +274,12 @@ test("minus opens, switches to, and closes the quickbar while equals controls th
   await dispatch("open-quickbar");
   assert.equal(hotbarMode(obr), "quickbar");
   assert.deepEqual(calls.slice(6), ["open quickbar"]);
+  const beforeSwitch = [...calls];
+  await dispatch("switch");
+  assert.equal(hotbarMode(obr), "skills");
+  await dispatch("switch");
+  assert.equal(hotbarMode(obr), "quickbar");
+  assert.deepEqual(calls, beforeSwitch);
   assert.equal(hotbarOrientation(obr), "left");
   await dispatch("rotate");
   assert.equal(hotbarOrientation(obr), "bottom");

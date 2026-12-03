@@ -59,6 +59,8 @@ In the **Hotbar** editor, click a slot and press the key you want it to display.
 
 The bars start vertically on the left. Use the edge controls to **Move** the bar or **Rotate** it between left and bottom. In move placement, release the outline at the desired position or press **Escape** to keep the previous placement.
 
+Use the switch at the left of a horizontal bar or the top of a vertical bar to switch between Quickbar and Hotbar. Left-click a slot to use its action. Right-click a spell to use its alternate cast or choose from the available variants.
+
 Assignments, teams, spell parameters, equipment, and facing use token metadata. Shared catalogs are saved in the active GM’s browser for the room. Existing token stats and Motif listener settings keep their original metadata keys.
 
 The GM can turn on **habbo hotel mode** in the **gm** tab for pixel-style bubbles. They rise from the spot where each message was spoken, stack above newer bubbles, and disappear after roughly six lines of travel. Set **bubble scale** to resize new bubbles and scale the distance they rise per step. The room default is 2×.

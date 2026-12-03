@@ -1,7 +1,8 @@
 import { activeHotbarEffects } from "./hotbar-effects.js?v=4.0.3";
+import { barAlternateCasts, requestBarAction } from "./bar-actions.js?v=4.0.12";
 import { conditionCatalog, mayControlConditions } from "./conditions.js?v=4.0.3";
 import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js?v=4.0.3";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.0.11";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.0.12";
 import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=3.6.8";
 import { openSavingThrow } from "./saving-throw-window.js?v=4.0.11";
 import { tokenProfile } from "./token-profile.js?v=4.0.3";
@@ -9,16 +10,18 @@ import OBR from "./obr.js";
 import { AVATAR, canSpeak, isPublicToken } from "./rules.js?v=4.0.0";
 import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=4.0.3";
 import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills } from "./skills.js?v=4.0.0";
-import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=4.0.11";
-import { hudHotbarSlots, ICONS, SHORT_NAMES } from "./hud-hotbar-slots.js?v=4.0.11";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.0.11";
+import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=4.0.12";
+import { hudHotbarSlots, ICONS, SHORT_NAMES } from "./hud-hotbar-slots.js?v=4.0.12";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.0.12";
 import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
 
-import { bindingLabel, keyboardProfile, syncConditionActions } from "./key-bindings.js?v=4.0.3";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.0.11";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.11";
+import { bindingLabel, keyboardProfile, KEY_ACTIONS, syncConditionActions } from "./key-bindings.js?v=4.0.3";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.0.12";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.12";
 
 const list = document.querySelector("#hotbar");
+const switchBar = document.querySelector("#switch-bar");
+const alternateMenu = document.querySelector("#bar-alternatives");
 const moveBar = document.querySelector("#move-bar, #place-bar");
 const params = new URLSearchParams(location.search);
 const position = params.get("position") ?? "bottom";
@@ -29,11 +32,12 @@ document.documentElement.classList.toggle("compact", compact);
 
 function quickbarSlots(actions, talkIds, tokens, label, activeAvatar, active) {
   return savedQuickbarSlots(activeAvatar).map((slot, index) => {
-    const key = label("slot-" + (index + 1) % 10);
+    const actionId = "slot-" + (index + 1) % 10;
+    const key = label(actionId);
     if (talkIds && index < 9) {
       const id = talkIds[index];
       const token = tokens.get(id);
-      return id ? { key, name: token?.name || "avatar", icon: "♙", image: token?.image?.url, unavailable: !token } : { key };
+      return id ? { key, actionId, name: token?.name || "avatar", icon: "♙", image: token?.image?.url, unavailable: !token } : { key };
     }
     const actionKey = quickbarActionKey(slot);
     if (actionKey) {
@@ -41,22 +45,81 @@ function quickbarSlots(actions, talkIds, tokens, label, activeAvatar, active) {
       const icon = slot.kind === "effect" ? "✧" : slot.kind === "weapon" ? ICONS.spear
         : slot.kind === "ranged-weapon" ? ICONS.ranged : ICONS[slot.skill] ?? "✦";
       const name = SHORT_NAMES[slot.skill] ?? quickbarActionName(slot, actions);
-      return { key, name, icon, unavailable, activeEffect: slot.kind === "effect" ? active.get(slot.effect) : undefined };
+      return { key, actionId, name, icon, unavailable, activeEffect: slot.kind === "effect" ? active.get(slot.effect) : undefined };
     }
     if (slot?.kind === "emote") {
-      return { key, name: slot.name || slot.emote.id || "emote", icon: BUILTIN_EMOTES[slot.emote.id] || "☺",
+      return { key, actionId, name: slot.name || slot.emote.id || "emote", icon: BUILTIN_EMOTES[slot.emote.id] || "☺",
         image: slot.emote.image?.url };
     }
     if (slot?.kind === "avatar") {
-      return { key, name: slot.artwork.name, icon: "♙", image: slot.artwork.image.url };
+      return { key, actionId, name: slot.artwork.name, icon: "♙", image: slot.artwork.image.url };
     }
     return { key };
+  });
+}
+
+function dismissAlternates(restoreFocus = false) {
+  if (!alternateMenu || alternateMenu.hidden) return;
+  alternateMenu.hidden = true;
+  const anchor = list.querySelector(".slot-action[aria-expanded=true]");
+  anchor?.setAttribute("aria-expanded", "false");
+  if (restoreFocus) anchor?.focus();
+}
+
+function dispatchBarAction(tokenId, actionId, variant) {
+  if (document.body.classList.contains("placing-bar")) return;
+  dismissAlternates();
+  void requestBarAction(OBR, tokenId, actionId, variant).catch((error) => {
+    console.error("Overhead Chat bar action", error);
+    void OBR.notification.show("Couldn’t use this bar action.").catch(console.error);
+  });
+}
+
+function connectSlotAction(button, action, token, talkIds) {
+  const index = action.digit === "0" ? 9 : Number(action.digit) - 1;
+  const quickbarSpell = action.digit && (!talkIds || index === 9) ? savedQuickbarSlots(token)[index] : undefined;
+  const alternates = barAlternateCasts(action.skill ?? (quickbarSpell?.kind === "spell" ? quickbarSpell.skill : undefined));
+  button.addEventListener("pointerdown", event => event.preventDefault());
+  button.addEventListener("click", () => dispatchBarAction(token.id, action.id));
+  if (!alternates.length) return;
+  if (alternateMenu && alternates.length > 1) {
+    button.setAttribute("aria-controls", alternateMenu.id);
+    button.setAttribute("aria-expanded", "false");
+  }
+  button.addEventListener("contextmenu", (event) => {
+    if (document.body.classList.contains("placing-bar")) return;
+    event.preventDefault();
+    if (alternates.length === 1) return dispatchBarAction(token.id, action.id, alternates[0].id);
+    if (!alternateMenu) return;
+    const toggle = button.getAttribute("aria-expanded") !== "true";
+    dismissAlternates();
+    if (!toggle) return;
+    const choices = alternates.map(({ id, label }) => {
+      const choice = document.createElement("button");
+      choice.type = "button";
+      choice.textContent = label;
+      choice.addEventListener("click", () => dispatchBarAction(token.id, action.id, id));
+      return choice;
+    });
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = "×";
+    cancel.setAttribute("aria-label", "Cancel alternate cast");
+    cancel.addEventListener("click", () => dismissAlternates(true));
+    alternateMenu.replaceChildren(...choices, cancel);
+    alternateMenu.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    if (document.activeElement === button) choices[0].focus();
   });
 }
 
 let lastRender;
 function render(loadout, role, tokens, activeAvatar, effects, permissions) {
   const quickbar = hotbarMode(OBR) === "quickbar";
+  if (switchBar) {
+    switchBar.title = quickbar ? "Switch to Hotbar" : "Switch to Quickbar";
+    switchBar.setAttribute("aria-label", switchBar.title);
+  }
   const talkIds = role === "GM" && savedAvatarMode() === "talk" ? savedAvatarSlots() : null;
   const { bindings, layout } = keyboardProfile(OBR, activeAvatar);
   const label = (id) => bindings[id] ? bindingLabel(bindings[id], layout) : "";
@@ -65,12 +128,13 @@ function render(loadout, role, tokens, activeAvatar, effects, permissions) {
     ? actions : actions.filter(({ slot }) => slot.kind !== "effect");
   const slots = quickbar ? quickbarSlots(actions, talkIds, tokens, label, activeAvatar, activeHotbarEffects(activeAvatar))
     : hudHotbarSlots(OBR, activeAvatar, hotbarActions);
-  const signature = JSON.stringify([quickbar, slots]);
+  const signature = JSON.stringify([quickbar, activeAvatar?.id, slots]);
   if (signature === lastRender) return slots.length;
   lastRender = signature;
+  dismissAlternates();
   list.style.setProperty("--slot-count", slots.length);
   list.setAttribute("aria-label", quickbar ? "Quickbar slots" : "Skill hotbar");
-  list.replaceChildren(...slots.map(({ key, name, icon, image, unavailable, activeEffect }) => {
+  list.replaceChildren(...slots.map(({ key, actionId, name, icon, image, unavailable, activeEffect }) => {
     const slot = document.createElement("li");
     slot.className = "slot" + (!name ? " empty" : unavailable ? " unavailable" : "");
     if (activeEffect) slot.dataset.activeEffect = activeEffect;
@@ -96,12 +160,31 @@ function render(loadout, role, tokens, activeAvatar, effects, permissions) {
     title.className = "name";
     title.textContent = name || "";
     slot.append(graphic, title);
+    const action = KEY_ACTIONS[actionId];
+    if (activeAvatar && name && !unavailable && action &&
+        (action.skill || action.condition || action.digit || action.offset || action.cameraOffset || action.rotation ||
+         action.mirror || ["target", "look-mode", "confirm", "cancel", "send"].includes(action.id))) {
+      const button = document.createElement("button");
+      button.className = "slot-action";
+      button.type = "button";
+      button.setAttribute("aria-label", name);
+      slot.append(button);
+      connectSlotAction(button, action, activeAvatar, talkIds);
+    }
     return slot;
   }));
   return slots.length;
 }
 
 OBR.onReady(() => {
+  if (switchBar) {
+    switchBar.disabled = false;
+    switchBar.addEventListener("click", () => void sendHotbarCommand(OBR, "switch").catch(console.error));
+  }
+  alternateMenu?.addEventListener("pointerdown", event => event.preventDefault());
+  alternateMenu?.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") dismissAlternates(true);
+  });
   let placement;
   try { placement = JSON.parse(params.get("placement")); } catch {}
   if (moveBar) setupHotbarPlacement(OBR, moveBar, placement);
