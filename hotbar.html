@@ -4,11 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Overhead Chat hotbar</title>
-  <link rel="stylesheet" href="./hotbar.css?v=3.6.19">
-  <script type="module" src="./hotbar-view.js?v=4.0.6"></script>
+  <link rel="stylesheet" href="./hotbar.css?v=4.0.7">
+  <script type="module" src="./hotbar-view.js?v=4.0.7"></script>
 </head>
 <body>
   <ol id="hotbar" aria-label="Skill hotbar"></ol>
-  <!-- The hotbar drag handle is disabled while positioning uses the Bindings slider. -->
+  <button id="place-bar" type="button" aria-label="Place bar" aria-haspopup="dialog" title="Place bar" disabled>
+    <span aria-hidden="true">✥</span>
+  </button>
 </body>
 </html>

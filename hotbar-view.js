@@ -1,7 +1,7 @@
 import { activeHotbarEffects, boundEffectSlots } from "./hotbar-effects.js?v=4.0.3";
 import { conditionCatalog, mayControlConditions } from "./conditions.js?v=4.0.3";
 import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js?v=4.0.3";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.0.6";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.0.7";
 import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=3.6.8";
 import { openSavingThrow } from "./saving-throw-window.js?v=4.0.4";
 import { tokenProfile } from "./token-profile.js?v=4.0.3";
@@ -9,12 +9,12 @@ import OBR from "./obr.js";
 import { AVATAR, canSpeak, isPublicToken } from "./rules.js?v=4.0.0";
 import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=4.0.3";
 import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills } from "./skills.js?v=4.0.0";
-import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=4.0.6";
+import { hotbarMode, MIN_HOTBAR_SLOTS, sendHotbarCommand } from "./hotbar.js?v=4.0.7";
 import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
 
 import { bindingLabel, keyboardProfile, syncConditionActions } from "./key-bindings.js?v=4.0.3";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.0.6";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.6";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.0.7";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.0.7";
 
 const PRIORITY = "fghjklxcvbnmtyuiop";
 const ICONS = {
@@ -24,6 +24,7 @@ const ICONS = {
 };
 const SHORT_NAMES = { spear: "melee attack", ranged: "ranged attack" };
 const list = document.querySelector("#hotbar");
+const placeBar = document.querySelector("#place-bar");
 const params = new URLSearchParams(location.search);
 const position = params.get("position") ?? "bottom";
 const left = position === "left";
@@ -123,6 +124,9 @@ function render(loadout, role, tokens, activeAvatar, effects, permissions) {
 }
 
 OBR.onReady(() => {
+  placeBar.disabled = false;
+  placeBar.addEventListener("click", () => void sendHotbarCommand(OBR, "place").catch(console.error));
+
   let loadout = { skills: [] };
   let effects = conditionCatalog();
   let role;

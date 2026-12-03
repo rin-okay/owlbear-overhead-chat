@@ -1,5 +1,5 @@
 :root { color-scheme: dark; font: 14px/1.25 system-ui, sans-serif; color: #fff0d8; }
-body { margin: 0; height: 100dvh; overflow: hidden; user-select: none; }
+body { margin: 0; overflow: hidden; user-select: none; }
 #preview {
   position: fixed;
   box-sizing: border-box;
@@ -7,35 +7,24 @@ body { margin: 0; height: 100dvh; overflow: hidden; user-select: none; }
   max-height: 100dvh;
   border: 2px dashed #f1cf99;
   border-radius: 6px;
-  background: #33263388;
+  inset: 0 auto auto 0;
   cursor: grab;
   touch-action: none;
 }
-#preview.dragging { cursor: grabbing; }
-aside {
-  position: fixed;
-  inset: 12px 0 auto;
-  width: max-content;
-  max-width: calc(100vw - 24px);
-  box-sizing: border-box;
-  margin: auto;
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 6px 10px;
-  background: #231a24;
-  border: 1px solid #957651;
-  border-radius: 6px;
-  pointer-events: none;
-}
-body[data-position="top"] aside { inset: auto 0 12px; }
-button {
-  font: inherit;
+#preview.dragging { border-color: transparent; cursor: grabbing; }
+#cancel {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font: 17px/1 system-ui, sans-serif;
   color: inherit;
-  background: #493449;
+  background: #332633;
   border: 1px solid #957651;
   border-radius: 4px;
-  padding: 4px 8px;
   cursor: pointer;
-  pointer-events: auto;
 }
+.dragging #cancel, .outline #cancel { display: none; }
+.outline { pointer-events: none; }

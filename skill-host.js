@@ -1,18 +1,18 @@
-import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.0.6";
+import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.0.7";
 import { activeConditions, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions } from "./conditions.js?v=4.0.3";
-import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.0.6";
+import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.0.7";
 import { withTokenGrants } from "./token-profile.js?v=4.0.3";
-import { reachableTargets, targetGeometry } from "./target-cycle.js?v=4.0.6";
+import { reachableTargets, targetGeometry } from "./target-cycle.js?v=4.0.7";
 import { addHeartEffects } from "./heart-spells.js?v=4.0.0";
 import { setupBless } from "./bless.js?v=4.0.3";
-import { combatDamage, damageNotation } from "./combat-log.js?v=4.0.6";
+import { combatDamage, damageNotation } from "./combat-log.js?v=4.0.7";
 import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=4.0.0";
 import { setupSleep } from "./sleep.js?v=3.2.3";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
 } from "./projectile-collision.js?v=4.0.0";
-import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.0.6";
+import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.0.7";
 import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.0.0";
 import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage } from "./combat-catalog.js?v=4.0.0";
 import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=4.0.0";

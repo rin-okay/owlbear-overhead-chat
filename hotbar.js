@@ -1,6 +1,8 @@
 const HOTBAR_ID = "chat.overhead.hotbar.v1";
 const HOTBAR_COMMAND = HOTBAR_ID + "/command";
 export const HOTBAR_PLACEMENT = HOTBAR_ID + "/placement";
+export const HOTBAR_PLACEMENT_ERROR = HOTBAR_PLACEMENT + "/error";
+export const HOTBAR_PLACEMENT_OUTLINE = HOTBAR_PLACEMENT + "/outline";
 export const HOTBAR_PLACEMENT_FIELDS = ["bottom-placement", "top-placement", "left-placement"];
 export const MIN_HOTBAR_SLOTS = 10;
 export const MAX_HOTBAR_SLOTS = 15;
@@ -120,7 +122,7 @@ export function sendHotbarCommand(obr, command, movement) {
 }
 
 export function setupHotbar(obr) {
-  let visible = false;
+  let openedId;
   let pending = Promise.resolve();
   let openedSlots = MIN_HOTBAR_SLOTS;
   let placement;
@@ -134,16 +136,16 @@ export function setupHotbar(obr) {
     return { viewport, position, compact, size };
   }
 
-  async function open(slots = openedSlots) {
+  async function open(slots = openedSlots, id = HOTBAR_ID) {
     const { viewport, position, compact, size } = await geometry(slots);
     const left = position === "left";
     const free = readPlacement(obr, position);
-    const url = new URL("./hotbar.html?v=4.0.6", import.meta.url);
+    const url = new URL("./hotbar.html?v=4.0.7", import.meta.url);
     if (position !== "bottom") url.searchParams.set("position", position);
     if (compact) url.searchParams.set("labels", "off");
     if (slots !== MIN_HOTBAR_SLOTS) url.searchParams.set("slots", String(slots));
     await obr.popover.open({
-      id: HOTBAR_ID, url: url.href, ...size,
+      id, url: url.href, ...size,
       anchorReference: "POSITION",
       anchorPosition: free ? { left: free.x * (viewport.width - size.width), top: free.y * (viewport.height - size.height) }
         : anchorPosition(obr, position, viewport, size),
@@ -153,58 +155,63 @@ export function setupHotbar(obr) {
       ...(free && { marginThreshold: 0 }),
       disableClickAway: true, hidePaper: true,
     });
-    visible = true;
+    openedId = id;
     openedSlots = slots;
   }
 
   async function close() {
-    await obr.popover.close(HOTBAR_ID);
-    visible = false;
+    await obr.popover.close(openedId);
+    openedId = undefined;
   }
 
   async function startPlacement() {
     const { viewport, position, size } = await geometry();
     const free = readPlacement(obr, position);
     const anchor = anchorPosition(obr, position, viewport, size);
-    const left = anchor.left - (position === "left" ? 0 : size.width / 2);
-    const top = anchor.top - (position === "top" ? 0 : position === "left" ? size.height / 2 : size.height);
+    const distanceX = viewport.width - size.width;
+    const distanceY = viewport.height - size.height;
+    const left = free ? free.x * distanceX : anchor.left - (position === "left" ? 0 : size.width / 2);
+    const top = free ? free.y * distanceY : anchor.top - (position === "top" ? 0 : position === "left" ? size.height / 2 : size.height);
     const id = crypto.randomUUID();
-    const url = new URL("./hotbar-placement.html?v=4.0.6", import.meta.url);
-    url.search = new URLSearchParams({
-      id, position, ...size,
-      x: free?.x ?? (left / (viewport.width - size.width) || 0),
-      y: free?.y ?? (top / (viewport.height - size.height) || 0),
+    const url = new URL("./hotbar-placement.html?v=4.0.7", import.meta.url);
+    url.search = new URLSearchParams({ id, ...size, left, top, viewportWidth: viewport.width, viewportHeight: viewport.height });
+    if (placement) await closePlacement();
+    await obr.popover.open({
+      id: HOTBAR_PLACEMENT, url: url.href, ...size,
+      anchorReference: "POSITION", anchorPosition: { left, top },
+      transformOrigin: { horizontal: "LEFT", vertical: "TOP" },
+      marginThreshold: 0, disableClickAway: true, hidePaper: true,
     });
-    await obr.modal.open({ id: HOTBAR_PLACEMENT, url: url.href, ...viewport, fullScreen: true, hidePaper: true });
     placement = { id, position };
+  }
+
+  async function closePlacement() {
+    const outline = HOTBAR_PLACEMENT_OUTLINE + "/" + placement.id;
+    placement = undefined;
+    await obr.modal.close(outline).catch(console.error);
+    await obr.popover.close(HOTBAR_PLACEMENT);
   }
 
   async function finishPlacement(position, movement) {
     const point = cleanHotbarPlacement(movement);
     if (!point || !placement || movement.id !== placement.id) return;
-    const samePosition = position === placement.position;
-    placement = undefined;
+    if (position !== placement.position) throw new Error("Bar orientation changed during placement");
     const storageKey = placementKey(obr, position);
-    const wasVisible = visible;
-    let previous;
-    let saved = false;
+    const previous = localStorage.getItem(storageKey);
+    const previousId = openedId;
+    const replacementId = HOTBAR_ID + "/" + placement.id;
+    localStorage.setItem(storageKey, JSON.stringify(point));
     try {
-      if (!samePosition) throw new Error("Bar orientation changed during placement");
-      previous = localStorage.getItem(storageKey);
-      localStorage.setItem(storageKey, JSON.stringify(point));
-      saved = true;
-      if (visible) await close();
-      await open();
+      await open(openedSlots, replacementId);
+      if (previousId) await obr.popover.close(previousId);
     } catch (error) {
-      if (saved) {
-        if (previous === null) localStorage.removeItem(storageKey);
-        else localStorage.setItem(storageKey, previous);
-      }
-      if (wasVisible && !visible) await open().catch(console.error);
+      if (openedId === replacementId) await close().catch(console.error);
+      openedId = previousId;
+      if (previous === null) localStorage.removeItem(storageKey);
+      else localStorage.setItem(storageKey, previous);
       throw error;
-    } finally {
-      await obr.modal.close(HOTBAR_PLACEMENT);
     }
+    await closePlacement();
   }
 
   function change(command, movement) {
@@ -212,20 +219,22 @@ export function setupHotbar(obr) {
       const position = hotbarOrientation(obr);
       if (command === "place") {
         await startPlacement();
+      } else if (command === "cancel-placement" && placement && movement?.id === placement.id) {
+        await closePlacement();
       } else if (command === "move") {
         await finishPlacement(position, movement);
       } else if (command === "toggle" || command === "mode" || command === "open-quickbar") {
         const mode = command === "toggle" ? "skills" : "quickbar";
-        if (visible && hotbarMode(obr) === mode) {
+        if (openedId && hotbarMode(obr) === mode) {
           if (command !== "open-quickbar") await close();
         } else {
           sessionStorage.setItem(key(obr, "mode"), mode);
-          if (!visible) await open();
+          if (!openedId) await open();
         }
-      } else if (command === "layout" && visible) {
+      } else if (command === "layout" && openedId) {
         await close();
         await open();
-      } else if (command === "resize" && visible && Number.isInteger(movement?.slots) &&
+      } else if (command === "resize" && openedId && Number.isInteger(movement?.slots) &&
           movement.slots >= MIN_HOTBAR_SLOTS && movement.slots !== openedSlots &&
           (movement.position ?? positionName(movement.left)) === position && movement.compact === !hotbarShowsLabels(obr)) {
         if (position === "left" || readPlacement(obr, position) || hotbarHorizontalPosition(obr, position) !== 50) {
@@ -233,7 +242,7 @@ export function setupHotbar(obr) {
           await open(movement.slots);
         } else {
           const width = await obr.viewport.getWidth();
-          await obr.popover.setWidth(HOTBAR_ID, hotbarLength(false, width, movement.slots, movement.compact));
+          await obr.popover.setWidth(openedId, hotbarLength(false, width, movement.slots, movement.compact));
           openedSlots = movement.slots;
         }
       }
@@ -248,8 +257,10 @@ export function setupHotbar(obr) {
       if (connectionId === await ownConnection) await change(data?.command, data?.movement);
     } catch (error) {
       console.error("Overhead Chat hotbar", error);
-      if (data?.command === "place" || data?.command === "move") {
-        await obr.notification.show("Couldn’t place the hotbar. Try again.").catch(console.error);
+      if (data?.command === "move") {
+        await obr.broadcast.sendMessage(HOTBAR_PLACEMENT_ERROR, data.movement?.id, { destination: "LOCAL" }).catch(console.error);
+      } else if (data?.command === "place") {
+        await obr.notification.show("Couldn’t open bar placement. Try again.").catch(console.error);
       }
     }
   });
