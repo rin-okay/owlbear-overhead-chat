@@ -2,11 +2,11 @@ import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.0.0";
 import OBR from "./obr.js";
 import { GENERAL_CHAT_ROOM, SPEECH } from "./rules.js?v=4.0.0";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
-import { openSessionChannel, savedAppearance, savedAvatar } from "./session.js?v=4.0.3";
+import { openSessionChannel, savedAppearance, savedAvatar } from "./session.js?v=4.1.2";
 import { ABILITIES } from "./stats.js?v=4.0.0";
-import { bindSaveOptions, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=4.0.3";
+import { bindSaveOptions, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=4.1.2";
 import { resolveRoll } from "./roll-resolution.js?v=4.0.4";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.1.1";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.1.2";
 
 OBR.onReady(() => {
   const choice = document.querySelector("#save-ability");

@@ -1,5 +1,5 @@
 import { buildPath, Command } from "./obr.js";
-import { fetchSpellTargets, nextTarget, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.1.1";
+import { fetchSpellTargets, genericTargets, nextTarget, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.1.2";
 
 const report = (error) => console.warn("Overhead Chat target selection", error);
 const validPoint = (point) => Number.isFinite(point?.x) && Number.isFinite(point?.y);
@@ -77,8 +77,13 @@ export function setupTargeting(obr, onChange) {
     if (!state?.editing || state.consuming) return;
     const cast = state.pendingCast;
     void enqueue(state, async () => {
-      if (!state.point || state.pendingCast !== cast) return;
+      if (state.pendingCast !== cast) return;
       try {
+        if (cast?.generic) {
+          await pickGeneric(state, direction);
+          return;
+        }
+        if (!state.point) return;
         const [geometry, allowed] = await Promise.all([
           targetGeometry(obr, state.tokenId),
           cast ? fetchSpellTargets(obr, state.tokenId, cast) : undefined,
@@ -102,6 +107,33 @@ export function setupTargeting(obr, onChange) {
         onChange();
       }
     });
+  }
+
+  async function pickGeneric(state, direction) {
+    const { source, targets } = await genericTargets(obr, state.tokenId);
+    if (current !== state) return;
+    const others = targets.filter(target => target.id !== state.tokenId);
+    const target = !state.snappedTarget
+      ? nextTarget(others.length ? others : targets, source, undefined, direction)
+      : nextTarget(targets, source, state.snappedTarget, direction);
+    state.snappedTarget = target?.id;
+    if (target) place(state, target.center);
+    else {
+      state.feedback = "No visible targets. With fog active, select a visible token first.";
+      onChange();
+    }
+  }
+
+  async function consumeGenericTarget() {
+    const state = current;
+    if (!state?.pendingCast?.generic || state.consuming) return;
+    state.consuming = true;
+    await state.work;
+    if (current !== state) return;
+    const id = state.snappedTarget;
+    if (id) clear();
+    else state.consuming = false;
+    return id;
   }
 
   async function confirm() {
@@ -143,6 +175,10 @@ export function setupTargeting(obr, onChange) {
           throw Error("The scene grid or avatar is unavailable.");
         }
         state.dpi = dpi;
+        if (pendingCast?.generic) {
+          await pickGeneric(state, 1);
+          return;
+        }
         if (!ahead) {
           await setPoint(state, bounds.center);
           return;
@@ -181,7 +217,7 @@ export function setupTargeting(obr, onChange) {
   window.addEventListener("pagehide", clear, { once: true });
 
   return {
-    start, aim, toggle, clear, confirm, consumeLocation, cycle,
+    start, aim, toggle, clear, confirm, consumeLocation, consumeGenericTarget, cycle,
     feedback: () => current?.feedback,
     editing: () => Boolean(current?.editing),
     pendingCast: () => current?.pendingCast,

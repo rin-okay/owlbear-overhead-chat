@@ -1,14 +1,15 @@
-import { conditionCatalog } from "./conditions.js?v=4.0.3";
-import { gmQuickbarActions, quickbarActionKey } from "./quickbar-actions.js?v=4.0.3";
+import { conditionCatalog } from "./conditions.js?v=4.1.2";
+import { gmQuickbarActions, quickbarActionKey } from "./quickbar-actions.js?v=4.1.2";
 import { ABOVE_FOG, COMBINE_COMBAT_CHAT, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, normalizeHabboScale } from "./rules.js?v=4.0.0";
-import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.0.3";
+import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.1.2";
 import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.0.0";
-import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.0.3";
+import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=3.6.20";
+import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.1.2";
 import { DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, readSkills, skillConnections, SKILL_CHANGED, TEAMS, validSpellParameter,
   writeSkills } from "./skills.js?v=4.0.0";
 import { writeTokenStats } from "./stats.js?v=4.0.0";
 import { addedQuickbarGrants, fillQuickbar, isCharacter, normalizeQuickbar, quickbarSlots, roomCombatSettings, tokenEquipment, tokenGrants, tokenProfile,
-  updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.0.3";
+  updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.1.2";
 
 const checked = (ok, message = "That GM action is unavailable.") => { if (!ok) throw Error(message); };
 const record = (value) => value && typeof value === "object" && !Array.isArray(value);
@@ -42,7 +43,7 @@ export function setupGMActions(obr, buildImage) {
         characters: readCharacterLibrary(obr).characters.map(({ id, owner, art }) => ({ id, owner, art: { token: { name: art.token.name } } })) };
     }
     checked(record(data), "Invalid GM action.");
-    const tokenAction = ["grant", "team", "stats", "equipment", "quickbar", "register-character", "set-entry"].includes(action);
+    const tokenAction = ["grant", "token-definition", "team", "stats", "equipment", "quickbar", "register-character", "set-entry"].includes(action);
     const roomAction = ["definition", "spell-sounds", "combat", "room-setting"].includes(action);
     const sceneAction = tokenAction || ["character-owner", "place-character", "disable-entry"].includes(action);
     checked(roomAction || sceneAction);
@@ -116,13 +117,32 @@ export function setupGMActions(obr, buildImage) {
     const before = tokenProfile(item);
     const next = withTokenGrants(room, [item]);
     let patch, grant;
-    if (action === "grant") {
+    if (action === "token-definition") {
+      const previous = before.combatDefinitions?.[data.id] ?? room.catalog?.[data.id];
+      const source = readChronicleToken(previous?.chronicleToken);
+      checked(source?.id === item.id && previous?.kind === data.definition?.kind, "Choose a definition owned by this token.");
+      const definition = { ...data.definition, chronicleToken: source };
+      importCatalog({ ...room }, { ...catalogSnapshot(room), spellSounds: {}, catalog: { [data.id]: definition } });
+      patch = { combatDefinitions: { ...before.combatDefinitions, [data.id]: definition } };
+    } else if (action === "grant") {
+      let imported;
+      if (data.granted && id(data.sourceId) && !Object.hasOwn(before.combatDefinitions ?? {}, data.id)) {
+        const [source] = await obr.scene.items.getItems([data.sourceId]);
+        const previous = tokenProfile(source).combatDefinitions?.[data.id] ?? room.catalog?.[data.id];
+        const tag = readChronicleToken(previous?.chronicleToken);
+        if (isCharacter(source) && tag?.id === source.id) {
+          imported = { ...previous, chronicleToken: chronicleTokenTag(item, tag.source) };
+          next.catalog = { ...next.catalog, [data.id]: imported };
+        }
+      }
       const entry = catalogEntries(next).find(entry => entry.id === data.id && entry.kind === data.kind);
       checked(entry && !entry.always && entry.id !== DEFAULT_WEAPON && typeof data.granted === "boolean", "Choose a grant to change.");
       checked(data.parameters === undefined || record(data.parameters) && Object.entries(data.parameters).every(([key, value]) =>
         entry.fields?.includes(key) && validSpellParameter(entry.id, value, key)), "Invalid spell parameters.");
       grant = updateGrant(next, item.id, entry, data.granted, data.parameters);
-      patch = { grants: tokenGrants(next, item.id) };
+      patch = { grants: tokenGrants(next, item.id), ...(imported ? {
+        combatDefinitions: { ...before.combatDefinitions, [data.id]: imported },
+      } : {}) };
     } else if (action === "team") {
       checked(TEAMS.includes(data.team) && typeof data.assigned === "boolean", "Choose a valid team.");
       const teams = (tokenGrants(next, item.id).teams ?? []).filter(value => value !== data.team);

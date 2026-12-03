@@ -1,24 +1,24 @@
-import { activeHotbarEffects } from "./hotbar-effects.js?v=4.0.3";
+import { activeHotbarEffects } from "./hotbar-effects.js?v=4.1.2";
 import { barAlternateCasts, requestBarAction } from "./bar-actions.js?v=4.0.12";
-import { conditionCatalog, mayControlConditions } from "./conditions.js?v=4.0.3";
-import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js?v=4.0.3";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.1";
+import { conditionCatalog, mayControlConditions } from "./conditions.js?v=4.1.2";
+import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js?v=4.1.2";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.2";
 import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=3.6.8";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.1.1";
-import { tokenProfile } from "./token-profile.js?v=4.0.3";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.1.2";
+import { tokenProfile } from "./token-profile.js?v=4.1.2";
 import OBR from "./obr.js";
 import { AVATAR, canSpeak, isPublicToken } from "./rules.js?v=4.0.0";
-import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=4.0.3";
+import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=4.1.2";
 import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills } from "./skills.js?v=4.0.0";
-import { hotbarMode, sendHotbarCommand } from "./hotbar.js?v=4.1.1";
-import { DEFAULT_BAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.0.13";
-import { hudHotbarSlots, ICONS, SHORT_NAMES } from "./hud-hotbar-slots.js?v=4.0.13";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.1.1";
+import { hotbarMode, sendHotbarCommand } from "./hotbar.js?v=4.1.2";
+import { DEFAULT_BAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.1.2";
+import { hudHotbarSlots, ICONS, SHORT_NAMES } from "./hud-hotbar-slots.js?v=4.1.2";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.1.2";
 import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
 
-import { bindingLabel, keyboardProfile, KEY_ACTIONS, syncConditionActions } from "./key-bindings.js?v=4.0.3";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.1.1";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.1.1";
+import { bindingLabel, keyboardProfile, KEY_ACTIONS, syncConditionActions } from "./key-bindings.js?v=4.1.2";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.1.2";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.1.2";
 
 const list = document.querySelector("#hotbar");
 const switchBar = document.querySelector("#switch-bar");
@@ -163,7 +163,7 @@ function render(loadout, role, tokens, activeAvatar, effects, permissions) {
     slot.append(graphic, title);
     const action = KEY_ACTIONS[actionId];
     if (activeAvatar && name && !unavailable && action &&
-        (action.skill || action.condition || action.digit || action.offset || action.cameraOffset || action.rotation ||
+        (action.skill || action.condition || action.generic || action.digit || action.offset || action.cameraOffset || action.rotation ||
          action.mirror || ["target", "look-mode", "confirm", "cancel", "send"].includes(action.id))) {
       const button = document.createElement("button");
       button.className = "slot-action";
@@ -309,7 +309,8 @@ OBR.onReady(() => {
     const previous = tokens;
     tokens = next;
     if (before?.locked !== after?.locked || Boolean(before) !== Boolean(after)) reload();
-    else if (JSON.stringify(tokenProfile(before).grants) !== JSON.stringify(tokenProfile(after).grants)) reload();
+    else if (JSON.stringify([tokenProfile(before).grants, tokenProfile(before).combatDefinitions]) !==
+        JSON.stringify([tokenProfile(after).grants, tokenProfile(after).combatDefinitions])) reload();
     else if (JSON.stringify([tokenProfile(before).quickbar, quickbarActions(loadout, before, effects), [...activeHotbarEffects(before)]]) !==
         JSON.stringify([tokenProfile(after).quickbar, quickbarActions(loadout, after, effects), [...activeHotbarEffects(after)]])) redraw();
     else if (role === "GM" && hotbarMode(OBR) === "quickbar" && savedAvatarMode() === "talk" &&

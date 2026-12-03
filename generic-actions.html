@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Generic Actions</title>
+  <link rel="stylesheet" href="./assignment.css?v=3.6.16">
+  <style>
+    main { max-width: 920px; margin: auto; padding: 16px; }
+    header, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    header { justify-content: space-between; }
+    .generic-editor { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(0, 2fr); gap: 16px; }
+    #definitions { display: grid; align-content: start; gap: 6px; }
+    #definition { display: grid; align-content: start; gap: 8px; }
+    #definition label { display: grid; gap: 4px; }
+    #import-rows { max-height: 50dvh; overflow: auto; margin-block: 10px; }
+    #import-rows label { display: flex; gap: 6px; align-items: baseline; padding-block: 4px; }
+    [hidden] { display: none !important; }
+    @media (max-width: 560px) { .generic-editor { grid-template-columns: 1fr; } }
+  </style>
+  <script type="module" src="./generic-actions-panel.js?v=4.1.2"></script>
+</head>
+<body>
+  <main>
+    <header><h1>Generic Actions</h1><button id="close" type="button">Close</button></header>
+    <p id="token-name"></p>
+    <p id="status" role="status"></p>
+    <div class="actions">
+      <button id="new" type="button" disabled>New action</button>
+      <button id="import" type="button" disabled>Import Chronicle</button>
+      <input id="file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
+    </div>
+    <section id="import-preview" class="assignment-card" aria-label="Chronicle actions" hidden>
+      <div id="import-rows"></div>
+      <div class="actions">
+        <button id="save-import" type="button">Import selected actions</button>
+        <button id="cancel-import" type="button">Cancel</button>
+      </div>
+    </section>
+    <div class="generic-editor">
+      <nav id="definitions" aria-label="Actions on this token"></nav>
+      <form id="definition" class="assignment-card" hidden>
+        <label>Name <input name="label" required maxlength="80"></label>
+        <label>Output <select name="output"></select></label>
+        <label>Message or note <textarea name="note" rows="2" maxlength="150"></textarea></label>
+        <label id="check-fields" hidden>Roll formula <input name="formula" maxlength="80" placeholder="1d20+5"></label>
+        <fieldset id="combat-fields" class="formula-editor" hidden>
+          <legend>Combat log controls</legend>
+          <label>To hit <input data-to-hit maxlength="80" placeholder="+STR+PROF"></label>
+          <div data-damage-rows></div>
+          <button data-add-damage type="button">Add another damage type</button>
+          <label>Saving throw <select name="saveAbility"></select></label>
+        </fieldset>
+        <div class="actions"><button type="submit">Save action</button><button id="remove" type="button">Delete action</button></div>
+      </form>
+    </div>
+  </main>
+</body>
+</html>

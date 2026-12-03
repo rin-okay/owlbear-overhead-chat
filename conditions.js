@@ -1,10 +1,10 @@
-import { readChronicleToken } from "./chronicle-source.js?v=3.6.20";
+import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=3.6.20";
 import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.0.0";
 import { canSpeak } from "./rules.js?v=4.0.0";
 import { ABILITIES } from "./stats.js?v=4.0.0";
-import { fillQuickbar, TOKEN_PROFILE, tokenProfile } from "./token-profile.js?v=4.0.3";
+import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.1.2";
 
-const CONDITION_KEY = "chat.overhead.condition-definition.v1/";
+export const CONDITION_KEY = "chat.overhead.condition-definition.v1/";
 const SPELL_CONDITION = "chat.overhead.spell-condition.v1/";
 export const TOKEN_CONDITIONS = "chat.overhead.conditions.v1";
 export const CONDITION_ANIMATION = "chat.overhead.condition-animation.v1";
@@ -77,7 +77,7 @@ export function normalizeCondition(value) {
     attack: adjustment(value.attack), damage: { ...adjustment(damage), scope, consume, ...(type ? { type } : {}) }, saves };
 }
 
-export function conditionCatalog(metadata) {
+export function conditionCatalog(metadata, tokens = []) {
   const catalog = Object.fromEntries(Object.entries(builtinConditions).map(([id, value]) => [id, normalizeCondition(value)]));
   for (const [key, value] of Object.entries(metadata ?? {})) {
     if (!key.startsWith(CONDITION_KEY)) continue;
@@ -85,7 +85,18 @@ export function conditionCatalog(metadata) {
     if (!textId.test(id) || (!Object.hasOwn(builtinConditions, id) && !id.startsWith("condition-"))) continue;
     try { catalog[id] = normalizeCondition(value); } catch { /* Ignore an unreadable definition. */ }
   }
-  return catalog;
+  return withTokenConditions(catalog, tokens);
+}
+
+export function withTokenConditions(catalog, tokens) {
+  let combined = catalog;
+  for (const token of tokens) {
+    for (const [id, definition] of Object.entries(tokenProfile(token).conditionDefinitions ?? {})) {
+      if (!id.startsWith("condition-") || !textId.test(id)) continue;
+      try { combined = { ...combined, [id]: normalizeCondition(definition) }; } catch {}
+    }
+  }
+  return combined;
 }
 
 export function linkedSpellCondition(metadata, spell, catalog) {
@@ -109,10 +120,15 @@ export async function saveSpellCondition(obr, spell, id, target, current = () =>
   await obr.room.setMetadata({ [SPELL_CONDITION + spell]: id ? { id, target } : undefined });
 }
 
-export async function saveCondition(obr, id, value, { current = () => true } = {}) {
+export async function saveCondition(obr, id, value, { current = () => true, token } = {}) {
   if (await obr.player.getRole() !== "GM" || !current()) throw Error("GM access is required.");
   if (!textId.test(id) || (!Object.hasOwn(builtinConditions, id) && !id.startsWith("condition-"))) throw Error("Invalid effect ID.");
   const definition = normalizeCondition(value);
+  if (token && Object.hasOwn(tokenProfile(token).conditionDefinitions ?? {}, id)) {
+    return updateTokenProfile(obr, token.id, { gm: true, current }, profile => ({
+      ...profile, conditionDefinitions: { ...profile.conditionDefinitions, [id]: definition },
+    }));
+  }
   const metadata = await obr.room.getMetadata();
   if (!current()) throw Error("The room changed. Open the editor again.");
   const key = CONDITION_KEY + id;
@@ -127,7 +143,7 @@ function readGrants(token) {
 }
 
 export function planConditionImport(metadata, token, entries) {
-  const catalog = conditionCatalog(metadata);
+  const catalog = conditionCatalog(metadata, [token]);
   const beforeGrants = readGrants(token);
   const grants = { ...beforeGrants };
   const definitions = {};
@@ -186,6 +202,7 @@ export async function writeConditionImport(obr, { definitions, previous }, curre
 }
 
 export function conditionGrants(token, catalog) {
+  catalog = withTokenConditions(catalog, [token]);
   return Object.entries(readGrants(token)).flatMap(([id, settings]) => {
     if (!Object.hasOwn(catalog, id) || !isRecord(settings)) return [];
     try { return [{ id, definition: normalizeCondition({ ...catalog[id], ...settings }) }]; } catch { return []; }
@@ -227,17 +244,18 @@ async function editToken(obr, id, change, current = () => true) {
   if (!changed) throw Error("You can only manage effects on a token you own.");
 }
 
-export async function grantCondition(obr, tokenId, id, settings, current) {
+export async function grantCondition(obr, tokenId, id, settings, current, importedDefinition) {
   if (await obr.player.getRole() !== "GM") throw Error("GM access is required.");
   const catalog = conditionCatalog(await obr.room.getMetadata());
-  const definition = Object.hasOwn(catalog, id) ? catalog[id] : undefined;
-  if (!definition) throw Error("This effect is unavailable.");
-  const overrides = settings === null ? null : {
-    ...(settings?.duration === undefined ? {} : { duration: settings.duration }),
-    ...(settings?.damage === undefined ? {} : { damage: { ...definition.damage, ...settings.damage } }),
-  };
-  if (overrides) normalizeCondition({ ...definition, ...overrides });
   return editToken(obr, tokenId, (token) => {
+    const local = tokenProfile(token).conditionDefinitions?.[id];
+    const definition = local ?? importedDefinition ?? catalog[id];
+    if (!definition && settings !== null) throw Error("This effect is unavailable.");
+    const overrides = settings === null ? null : {
+      ...(settings?.duration === undefined ? {} : { duration: settings.duration }),
+      ...(settings?.damage === undefined ? {} : { damage: { ...definition.damage, ...settings.damage } }),
+    };
+    if (overrides) normalizeCondition({ ...definition, ...overrides });
     const grants = { ...readGrants(token) };
     const added = overrides && !Object.hasOwn(grants, id);
     if (overrides) grants[id] = overrides;
@@ -249,7 +267,13 @@ export async function grantCondition(obr, tokenId, id, settings, current) {
       const profile = tokenProfile(token);
       if (stored !== undefined && stored !== profile) return;
       const quickbar = fillQuickbar(profile.quickbar, [{ kind: "effect", effect: id }]);
-      if (quickbar !== profile.quickbar) token.metadata[TOKEN_PROFILE] = { ...profile, quickbar };
+      if (quickbar !== profile.quickbar || importedDefinition && !local) token.metadata[TOKEN_PROFILE] = {
+        ...profile, quickbar, ...(importedDefinition && !local ? { conditionDefinitions: {
+          ...profile.conditionDefinitions, [id]: normalizeCondition({
+            ...importedDefinition, chronicleToken: chronicleTokenTag(token, importedDefinition.chronicleToken?.source),
+          }),
+        } } : {}),
+      };
     }
   }, current);
 }
@@ -305,7 +329,7 @@ export function combatConditionActive(token, entryId, id) {
 
 export async function setCombatCondition(obr, { tokenId, casterId, entryId, id, apply }, current) {
   const instance = "combat:" + entryId + ":" + tokenId;
-  const catalog = apply ? conditionCatalog(await obr.room.getMetadata()) : undefined;
+  const catalog = apply ? conditionCatalog(await obr.room.getMetadata(), await obr.scene.items.getItems([casterId])) : undefined;
   await editToken(obr, tokenId, token => {
     const active = activeConditions(token);
     if (!apply) {
@@ -324,7 +348,8 @@ export async function setCombatCondition(obr, { tokenId, casterId, entryId, id, 
 export async function applySpellCondition(obr, spell, casterId, targets, visualAt, current, metadata, actor, permissions, selection) {
   if (selection === null) return;
   metadata ??= await obr.room.getMetadata();
-  const link = selection ? { ...selection, definition: conditionCatalog(metadata)[selection.id] } : linkedSpellCondition(metadata, spell);
+  const link = selection ? { ...selection, definition: conditionCatalog(metadata,
+    await obr.scene.items.getItems([casterId]))[selection.id] } : linkedSpellCondition(metadata, spell);
   if (!link?.definition || !current()) return;
   const ids = [...new Set(link.target === "caster" ? [casterId] : targets)];
   if (!ids.length) return;

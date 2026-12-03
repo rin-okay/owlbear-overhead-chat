@@ -1,6 +1,6 @@
-import { actionForChord, bindingLabel, keyboardProfile } from "./key-bindings.js?v=4.0.3";
-import { hotbarSlotLayout } from "./hotbar-slot-layout.js?v=4.0.13";
-import { activeHotbarEffects } from "./hotbar-effects.js?v=4.0.3";
+import { actionForChord, bindingLabel, keyboardProfile } from "./key-bindings.js?v=4.1.2";
+import { hotbarSlotLayout } from "./hotbar-slot-layout.js?v=4.1.2";
+import { activeHotbarEffects } from "./hotbar-effects.js?v=4.1.2";
 import { SKILLS } from "./skills.js?v=4.0.0";
 
 const PRIORITY = "fghjklxcvbnmtyuiop";
@@ -16,12 +16,13 @@ export function hudHotbarSlots(obr, token, actions) {
   const active = activeHotbarEffects(token);
   const grantedSkills = new Set(actions.flatMap(({ slot }) => slot.kind === "spell" ? [slot.skill] : []));
   const grantedEffects = new Set(actions.flatMap(({ slot }) => slot.kind === "effect" ? [slot.effect] : []));
+  const grantedGeneric = new Set(actions.flatMap(({ slot }) => slot.kind === "generic" ? [slot.action] : []));
   const order = id => SKILLS[id]?.key ? PRIORITY.indexOf(SKILLS[id].key) : PRIORITY.length;
   const namedSlot = (action, key) => {
     if (!action) return { key, name: "Unassigned key", unavailable: true };
     const { id, skill, condition, weapon, label } = action;
     const plainSkill = skill && id === "skill-" + skill;
-    const unavailable = condition ? !grantedEffects.has(condition)
+    const unavailable = action.generic ? !grantedGeneric.has(id) : condition ? !grantedEffects.has(condition)
       : weapon ? !actions.some(({ slot }) => slot.weapon === weapon && id.startsWith(slot.kind + ":"))
       : skill ? !grantedSkills.has(skill) : false;
     return {
@@ -36,6 +37,7 @@ export function hudHotbarSlots(obr, token, actions) {
     { key: bindingLabel(bindings.target, layout), actionId: "target", name: "target", icon: "⊕" },
     ...[...grantedSkills].sort((a, b) => order(a) - order(b)).map(id => bindings["skill-" + id]).filter(Boolean).map(slotFor),
     ...[...grantedEffects].map(id => bindings["effect-" + id]).filter(Boolean).map(slotFor),
+    ...[...grantedGeneric].map(id => bindings[id]).filter(Boolean).map(slotFor),
   ];
   return hotbarSlotLayout(obr, slots.length).map(entry =>
     Number.isInteger(entry) ? slots[entry] ?? {} : slotFor(entry));

@@ -35,6 +35,12 @@ export function roomCombatSettings(config) {
 export function withTokenGrants(config, items) {
   const combined = roomCombatSettings(config);
   for (const item of items) {
+    const definitions = tokenProfile(item).combatDefinitions;
+    if (record(definitions) && Object.keys(definitions).length) {
+      combined.catalog = { ...combined.catalog, ...Object.fromEntries(Object.entries(definitions).filter(
+        ([id, definition]) => /^custom-[a-f0-9-]{36}$/i.test(id) && record(definition),
+      )) };
+    }
     const grants = tokenProfile(item).grants;
     if (!record(grants)) continue;
     for (const [map, field] of Object.entries(grantKeys)) {
@@ -92,6 +98,9 @@ export function normalizeQuickbar(slot) {
   }
   if (slot?.kind === "effect" && typeof slot.effect === "string" && /^[a-z0-9][a-z0-9-]{0,79}$/.test(slot.effect)) {
     return { kind: "effect", effect: slot.effect };
+  }
+  if (slot?.kind === "generic" && typeof slot.action === "string" && /^generic-[a-f0-9-]{36}$/i.test(slot.action)) {
+    return { kind: "generic", action: slot.action };
   }
   return null;
 }

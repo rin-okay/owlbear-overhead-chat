@@ -1,8 +1,9 @@
-import { importToken, tokenSnapshot } from "./assignment-backup.js?v=4.0.3";
+import { importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.1.2";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.1.2";
 import { canSpeak, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.0.0";
 import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.0.0";
 import { TOKEN_STATS } from "./stats.js?v=4.0.0";
-import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.0.3";
+import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.1.2";
 import { ARRIVAL, linkKey } from "./discord-arrivals/model.mjs";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
 
@@ -227,13 +228,15 @@ async function adoptArrivals(obr, items, room, current) {
   }
 }
 
-function restoredState(obr, entry, itemId) {
+function restoredState(obr, entry, itemId, token) {
   const room = roomCombatSettings(readSkills(obr, "gm"));
   const next = { ...room };
-  const { stats, setup } = importToken(next, itemId, entry.art.token);
+  const { stats, setup, conditionGrants } = importToken(next, itemId, entry.art.token);
+  const conditions = restoredConditions(token, conditionGrants);
   return {
     room, next: roomCombatSettings(next),
-    metadata: { [CHARACTER_ID]: tag(entry), [TOKEN_STATS]: stats, [TOKEN_PROFILE]: { grants: tokenGrants(next, itemId), ...setup } },
+    metadata: { [CHARACTER_ID]: tag(entry), [TOKEN_STATS]: stats, [TOKEN_PROFILE]: { grants: tokenGrants(next, itemId), ...setup },
+      ...(conditions ? { [TOKEN_CONDITIONS]: conditions } : {}) },
   };
 }
 
@@ -253,7 +256,7 @@ function applySavedCharacter(obr, buildImage, character, token, spawn, current) 
 async function applyCharacter(obr, buildImage, character, token, spawn, current) {
   const id = token?.id ?? character.id;
   const restore = !token || token.metadata[CHARACTER_ID].revision !== character.revision;
-  const state = restore ? restoredState(obr, character, id) : null;
+  const state = restore ? restoredState(obr, character, id, token) : null;
   const catalogChanged = state && !equal(state.room.catalog ?? {}, state.next.catalog ?? {});
   if (!current()) throw Error("The scene changed. Try again.");
   if (catalogChanged) writeSkills(obr, "gm", state.next);
@@ -539,7 +542,7 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar, activity 
         if (!meta[CHARACTER_ID] && !meta[ARRIVAL]) return [];
         return [[item.id, item.name, item.createdUserId, item.type, item.layer, item.image, item.grid,
           Math.abs(item.scale?.x ?? 1), Math.abs(item.scale?.y ?? 1),
-          meta[CHARACTER_ID], meta[ARRIVAL], meta[TOKEN_PROFILE], meta[TOKEN_STATS]]];
+          meta[CHARACTER_ID], meta[ARRIVAL], meta[TOKEN_PROFILE], meta[TOKEN_STATS], meta[TOKEN_CONDITIONS]?.grants]];
       }));
       if (next !== itemSignature) { itemSignature = next; scheduleSync(); }
     }

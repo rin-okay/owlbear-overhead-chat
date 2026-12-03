@@ -1,4 +1,4 @@
-import { normalizeEquipment, normalizeQuickbar, quickbarSlots, tokenEquipment, tokenProfile, withTokenGrants } from "./token-profile.js?v=4.0.3";
+import { normalizeEquipment, normalizeQuickbar, quickbarSlots, tokenEquipment, tokenProfile, withTokenGrants } from "./token-profile.js?v=4.1.2";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, defaultSpellFormulas, isWeapon, validCombatFormulas, validDice } from "./combat-catalog.js?v=4.0.0";
 import {
   DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, RANGED_WEAPONS, SKILLS, SPELLS, TEAMS, WEAPONS,
@@ -9,6 +9,9 @@ import { ABILITIES, COMBAT_STATS, readTokenStats, validAbilityScore, validAbilit
 import { weaponDefinition } from "./melee-damage.js?v=4.0.0";
 import { skillAnimationSource } from "./skill-animation.js?v=4.0.0";
 import { validWeaponDelay } from "./weapon-timing.js?v=4.0.0";
+import { normalizeCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.1.2";
+import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=3.6.20";
+import { genericActions } from "./generic-actions.js?v=4.1.2";
 
 export const CATALOG_BACKUP = "overhead-chat-catalog";
 export const TOKEN_BACKUP = "overhead-chat-token";
@@ -118,7 +121,8 @@ export function tokenSnapshot(config, token) {
   };
   const { scores, details, editable, saves } = readTokenStats(token);
   const equipment = tokenEquipment(token);
-  const quickbar = quickbarSlots(tokenProfile(token).quickbar);
+  const profile = tokenProfile(token);
+  const quickbar = quickbarSlots(profile.quickbar);
   const catalog = Object.fromEntries([
     ...grants.weaponsByToken.map(id => [id, weaponDefinition(config, "weapon", id)]),
     ...grants.rangedWeaponsByToken.map(id => [id, weaponDefinition(config, "ranged-weapon", id)]),
@@ -126,7 +130,14 @@ export function tokenSnapshot(config, token) {
     ...setupReferences({ equipment, quickbar }).flatMap(id => Object.hasOwn(config.catalog ?? {}, id) ? [[id, config.catalog[id]]] : []),
   ]);
   return { name: token.name || "Character", stats: { scores, details, editable, ...(Object.keys(saves).length ? { saves } : {}) }, grants, catalog,
-    spellParameters: spellParameters(config.spellParametersByToken?.[id] ?? {}, grants.spellsByToken), setup: { equipment, quickbar } };
+    spellParameters: spellParameters(config.spellParametersByToken?.[id] ?? {}, grants.spellsByToken), setup: {
+      equipment, quickbar,
+      ...(profile.genericActions ? { genericActions: genericActions(profile.genericActions) } : {}),
+      ...(profile.combatDefinitions ? { combatDefinitions: profile.combatDefinitions } : {}),
+      ...(profile.conditionDefinitions ? { conditionDefinitions: profile.conditionDefinitions,
+        conditionGrants: Object.fromEntries(Object.entries(token.metadata?.[TOKEN_CONDITIONS]?.grants ?? {}).filter(([id]) =>
+          Object.hasOwn(profile.conditionDefinitions, id))) } : {}),
+    } };
 }
 
 function setupReferences({ equipment = {}, quickbar = [] } = {}) {
@@ -152,11 +163,31 @@ function readTokenSetup(setup) {
       "This token backup has an invalid quickbar slot.");
     return slot;
   });
-  return { equipment, quickbar };
+  const actions = setup.genericActions && genericActions(setup.genericActions);
+  if (actions) requireValid(record(setup.genericActions) && Object.keys(actions).length === Object.keys(setup.genericActions).length,
+    "This token backup has invalid generic actions.");
+  const combat = setup.combatDefinitions && checkCatalog(setup.combatDefinitions);
+  let conditions, conditionGrants;
+  if (setup.conditionDefinitions !== undefined) {
+    requireValid(record(setup.conditionDefinitions) && Object.keys(setup.conditionDefinitions).length <= 100 &&
+      record(setup.conditionGrants ?? {}), "This token backup has invalid effects.");
+    conditions = Object.fromEntries(Object.entries(setup.conditionDefinitions).map(([id, value]) => {
+      requireValid(/^condition-[a-z0-9-]{1,70}$/.test(id), "This token backup has an invalid effect ID.");
+      return [id, normalizeCondition(value)];
+    }));
+    conditionGrants = Object.fromEntries(Object.entries(setup.conditionGrants ?? {}).map(([id, options]) => {
+      requireValid(Object.hasOwn(conditions, id) && record(options), "This token backup has an invalid effect grant.");
+      normalizeCondition({ ...conditions[id], ...options });
+      return [id, options];
+    }));
+  }
+  return { equipment, quickbar, ...(actions ? { genericActions: actions } : {}),
+    ...(combat ? { combatDefinitions: combat } : {}),
+    ...(conditions ? { conditionDefinitions: conditions, conditionGrants } : {}) };
 }
 
 export function importToken(config, tokenId, data) {
-  const catalog = checkCatalog(data.catalog);
+  const catalog = { ...checkCatalog(data.catalog), ...data.setup?.combatDefinitions };
   const { stats, grants } = data;
   const setup = readTokenSetup(data.setup);
   requireValid(record(stats?.scores) && record(stats?.details) && typeof stats.editable === "boolean" &&
@@ -175,11 +206,17 @@ export function importToken(config, tokenId, data) {
 
   const params = spellParameters(data.spellParameters, spells);
   const definitions = { ...config.catalog };
+  const owned = setup?.combatDefinitions ? { ...setup.combatDefinitions } : {};
+  const owner = { id: tokenId, name: data.name };
   const remap = new Map();
   const used = new Set([...weapons, ...ranged, ...skills, ...setupReferences(setup)]);
   const sameDefinition = (a, b) => a && Object.keys(a).length === Object.keys(b).length &&
     Object.entries(b).every(([key, value]) => JSON.stringify(value) === JSON.stringify(a[key]));
   for (const [id, definition] of Object.entries(catalog)) {
+    if (Object.hasOwn(owned, id) || readChronicleToken(definition.chronicleToken)) {
+      owned[id] = { ...definition, chronicleToken: chronicleTokenTag(owner, definition.chronicleToken?.source) };
+      continue;
+    }
     if (!used.has(id)) continue;
     const previous = definitions[id] ?? (isWeapon(definition.kind)
       ? weaponDefinition({ catalog: definitions }, definition.kind, id) : undefined);
@@ -198,6 +235,9 @@ export function importToken(config, tokenId, data) {
   }
   config.spellParametersByToken = { ...config.spellParametersByToken, [tokenId]: params };
   if (setup) {
+    if (Object.keys(owned).length || setup.combatDefinitions) setup.combatDefinitions = owned;
+    if (setup.conditionDefinitions) setup.conditionDefinitions = Object.fromEntries(Object.entries(setup.conditionDefinitions).map(([id, value]) =>
+      [id, { ...value, chronicleToken: chronicleTokenTag(owner, value.chronicleToken?.source) }]));
     for (const field of ["weapon", "rangedWeapon"]) {
       const mapped = remap.get(setup.equipment[field]);
       if (mapped) setup.equipment[field] = mapped;
@@ -213,5 +253,16 @@ export function importToken(config, tokenId, data) {
     ...(stats.saves && Object.keys(stats.saves).length ? { saves: stats.saves } : {}),
     editable: stats.editable,
   };
-  return { stats: restoredStats, setup };
+  const conditionGrants = setup?.conditionGrants;
+  if (setup) delete setup.conditionGrants;
+  return { stats: restoredStats, setup: !setup && Object.keys(owned).length ? { combatDefinitions: owned } : setup,
+    ...(conditionGrants !== undefined ? { conditionGrants } : {}) };
+}
+
+export function restoredConditions(item, scopedGrants) {
+  if (scopedGrants === undefined) return;
+  const current = item?.metadata?.[TOKEN_CONDITIONS] ?? {};
+  const owned = tokenProfile(item).conditionDefinitions ?? {};
+  const grants = Object.fromEntries(Object.entries(current.grants ?? {}).filter(([id]) => !Object.hasOwn(owned, id)));
+  return { ...current, grants: { ...grants, ...scopedGrants } };
 }

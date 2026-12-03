@@ -1,27 +1,28 @@
 import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
-import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=3.6.20";
-import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=4.0.3";
-import { setupGameplayPanel } from "./gameplay-panel.js?v=4.1.1";
-import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.0.3";
-import { setupChronicleImport } from "./chronicle-panel.js?v=4.0.3";
-import { gmScene } from "./gm-actions.js?v=4.0.3";
-import { setupHostingPanel } from "./hosting-panel.js?v=4.1.1";
-import { setupDiscordPanel } from "./discord-panel.js?v=4.0.3";
+import { chronicleTokenLabel, chronicleTokenTag, matchesGrantFilters } from "./chronicle-source.js?v=3.6.20";
+import { planImportMigration, splitTokenCombat, writeMigratedImports } from "./token-import-migration.js?v=4.1.2";
+import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=4.1.2";
+import { setupGameplayPanel } from "./gameplay-panel.js?v=4.1.2";
+import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.1.2";
+import { setupChronicleImport } from "./chronicle-panel.js?v=4.1.2";
+import { gmScene } from "./gm-actions.js?v=4.1.2";
+import { setupHostingPanel } from "./hosting-panel.js?v=4.1.2";
+import { setupDiscordPanel } from "./discord-panel.js?v=4.1.2";
 import { callHost } from "./hosting-rpc.js?v=4.0.0";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
-import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.0.3";
+import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.1.2";
 import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=4.0.0";
-import { setupCharacterAssignment } from "./character-assignment.js?v=4.0.3";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.1.1";
-import { setupPlayerRoster } from "./profile-roster.js?v=4.1.1";
+import { setupCharacterAssignment } from "./character-assignment.js?v=4.1.2";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.1.2";
+import { setupPlayerRoster } from "./profile-roster.js?v=4.1.2";
 import OBR from "./obr.js";
-import { TOKEN_BACKUP, importToken, readBackup, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=4.0.3";
+import { TOKEN_BACKUP, importToken, readBackup, restoredConditions, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=4.1.2";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.0.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.1.1";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.1.2";
 import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.0.0";
 import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.0.0";
 import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.0.0";
-import { spellTemplate } from "./spell-template.js?v=4.0.3";
+import { spellTemplate } from "./spell-template.js?v=4.1.2";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=4.0.0";
 import {
   DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SPELLS, TEAMS, WEAPONS, canCloneSpell,
@@ -29,8 +30,8 @@ import {
   readSkills, skillConnections, spellParameter, tokenTeams, validSpellParameter, weaponNames, writeSkills,
 } from "./skills.js?v=4.0.0";
 import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=4.0.0";
-import { addedQuickbarGrants, fillQuickbar, isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.0.3";
-import { setupStatsEditor } from "./stats-panel.js?v=4.0.3";
+import { addedQuickbarGrants, fillQuickbar, isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.1.2";
+import { setupStatsEditor } from "./stats-panel.js?v=4.1.2";
 
 const labels = { spell: "Spell", weapon: "Weapon", "ranged-weapon": "Ranged weapon", skill: "Skill", ability: "Special ability" };
 const byId = (id) => document.getElementById(id);
@@ -274,6 +275,8 @@ function initialize(obr) {
     return [name, input];
   }));
   function render() {
+    const local = tokenProfile(tokens.get(token.value)).combatDefinitions;
+    if (local) config.catalog = { ...config.catalog, ...local };
     chronicle.render();
     gmConditions.render(tokens.get(token.value), allowed && !saving);
     showConditions(tokens.get(token.value));
@@ -299,6 +302,11 @@ function initialize(obr) {
   }
 
   function renderResults() {
+    const migrate = byId("migrate-import-definitions");
+    if (migrate) {
+      migrate.hidden = !isHost || !allowed;
+      migrate.disabled = saving || restoringBackup;
+    }
     const scroll = results.scrollTop;
     const filter = filters.find((input) => input.checked).value;
     const words = search.value.trim().toLowerCase().split(/\s+/);
@@ -345,7 +353,14 @@ function initialize(obr) {
       check.setAttribute("aria-label", (fixed ? "Always available: " : "Grant ") + name);
       check.addEventListener("change", () => {
         const checked = check.checked;
-        void save((next, targetId) => updateGrant(next, targetId, entry, checked), { tokenRequired: true, request: ["grant", { id, kind, granted: checked }] });
+        const imported = entry.chronicleToken && config.catalog[id];
+        void save((next, targetId, item) => {
+          if (checked && imported && !Object.hasOwn(tokenProfile(item).combatDefinitions ?? {}, id)) {
+            next.catalog = { ...next.catalog, [id]: { ...imported, chronicleToken: chronicleTokenTag(item, entry.chronicleToken.source) } };
+          }
+          return updateGrant(next, targetId, entry, checked);
+        }, { tokenRequired: true, request: ["grant", { id, kind, granted: checked,
+          ...(imported ? { sourceId: entry.chronicleToken.id } : {}) }] });
       });
       const label = entry.fields?.length
         ? button(name, () => openCustomization(entry), "entry-name")
@@ -379,7 +394,7 @@ function initialize(obr) {
           menuEntry = { entry, trigger: edit };
           template.hidden = !isWeapon(kind) && !spellCanBeCloned(entry);
           template.textContent = spellCanBeCloned(entry) ? "Clone spell" : "Create from template";
-          deleteDefinition.hidden = !custom || !isHost;
+          deleteDefinition.hidden = !custom || !isHost || Boolean(entry.chronicleToken && entry.chronicleToken.id !== token.value);
           deleteDefinition.disabled = !allowed || saving || restoringBackup;
           menu.hidden = false;
           menu.style.left = Math.max(0, Math.min(event.clientX || edit.getBoundingClientRect().left, innerWidth - menu.offsetWidth - 4)) + "px";
@@ -455,9 +470,11 @@ function initialize(obr) {
   }
 
   function effectChoices(selected = fields.appliedEffect.value) {
-    const options = Object.entries(effects).sort(([, a], [, b]) => a.name.localeCompare(b.name))
+    const available = editing?.chronicleToken?.id === token.value
+      ? conditionCatalog(conditionMetadata, [tokens.get(token.value)]) : effects;
+    const options = Object.entries(available).sort(([, a], [, b]) => a.name.localeCompare(b.name))
       .map(([id, value]) => [id, value.name]);
-    if (selected && !Object.hasOwn(effects, selected)) options.push([selected, selected + " (unavailable)"]);
+    if (selected && !Object.hasOwn(available, selected)) options.push([selected, selected + " (unavailable)"]);
     choices(fields.appliedEffect, [["", "None"], ...options]);
     fields.appliedEffect.value = selected;
     effectTargetControl();
@@ -578,6 +595,14 @@ function initialize(obr) {
     editorBaseline = formValues(editor);
   }
   function editDefinition(entry, focus = true) {
+    if (entry.chronicleToken && entry.chronicleToken.id !== token.value) {
+      if (!tokens.has(entry.chronicleToken.id)) {
+        feedback.textContent = "Open the imported definition’s token before editing it.";
+        return;
+      }
+      token.value = entry.chronicleToken.id;
+      render();
+    }
     if (entry.kind === "spell") {
       editingSpell = entry;
       showEditNavigation(entry.name);
@@ -657,6 +682,7 @@ function initialize(obr) {
       return;
     }
     void save(next => deleteCustomDefinition(next, entry.id, expected), {
+      tokenRequired: Boolean(tokenProfile(tokens.get(token.value)).combatDefinitions?.[entry.id]),
       after: () => {
         if (editing?.id === entry.id || templateEntry?.id === entry.id) exitEdit();
         if (customEntry?.id === entry.id) hideCustomization();
@@ -746,7 +772,8 @@ function initialize(obr) {
     const baseline = editorBaseline;
     void save((next) => {
       next.catalog = { ...next.catalog, [id]: definition };
-    }, { request: ["definition", { id, definition }], after: () => {
+    }, { tokenRequired: Boolean(definition.chronicleToken?.id === token.value),
+      request: [definition.chronicleToken?.id === token.value ? "token-definition" : "definition", { id, definition }], after: () => {
       if (editorBaseline !== baseline) return;
       const pane = activePane;
       const scroll = document.scrollingElement.scrollTop;
@@ -781,23 +808,31 @@ function initialize(obr) {
       if (!current()) throw Error("The scene or your GM access changed.");
       const room = roomCombatSettings(readSkills(obr, "gm"));
       const next = withTokenGrants(room, item ? [item] : []);
+      const beforeCatalog = next.catalog;
       const changeResult = change(next, id, item);
       const grant = changeResult instanceof Promise ? await changeResult : changeResult;
       if (!current()) throw Error("The scene or your GM access changed.");
       if (item) {
         const grants = tokenGrants(next, id);
         const expected = tokenProfile(item);
-        const { stats, setup, conditions } = restoredToken?.() ?? {};
+        const { stats, setup, conditions, conditionGrants } = restoredToken?.() ?? {};
         const patch = { grants, ...setup };
+        const { catalog, combatDefinitions } = splitTokenCombat(room, beforeCatalog, next.catalog, item);
+        if (JSON.stringify(expected.combatDefinitions ?? {}) !== JSON.stringify(combatDefinitions) && !setup?.combatDefinitions) {
+          patch.combatDefinitions = combatDefinitions;
+        }
         const actions = autoQuickbar ? addedQuickbarGrants(expected.grants, grants) : [];
+        if (autoQuickbar) for (const action of Object.keys(setup?.genericActions ?? {})) {
+          if (!Object.hasOwn(expected.genericActions ?? {}, action)) actions.push({ kind: "generic", action });
+        }
         if (autoQuickbar && conditions) {
           for (const effect of Object.keys(conditions.grants)) {
             if (!Object.hasOwn(conditions.beforeGrants, effect)) actions.push({ kind: "effect", effect });
           }
         }
         const expectedStats = JSON.stringify(item.metadata[TOKEN_STATS]);
-        const catalogChanged = next.catalog !== room.catalog;
-        const global = catalogChanged ? { ...room, catalog: next.catalog } : room;
+        const catalogChanged = catalog !== room.catalog;
+        const global = catalogChanged ? { ...room, catalog } : room;
         if (catalogChanged) writeSkills(obr, "gm", global);
         let rollbackEffects, conditionState, filledQuickbar;
         try {
@@ -810,6 +845,10 @@ function initialize(obr) {
             if (conditions) {
               applyConditionImport(latest, conditions);
               conditionState = latest.metadata[TOKEN_CONDITIONS];
+            }
+            if (conditionGrants !== undefined) {
+              conditionState = restoredConditions(latest, conditionGrants);
+              latest.metadata[TOKEN_CONDITIONS] = conditionState;
             }
             if (stats) latest.metadata[TOKEN_STATS] = stats;
             const quickbar = fillQuickbar(profile.quickbar, actions);
@@ -849,6 +888,7 @@ function initialize(obr) {
   const showConditions = setupConditionControls(obr, document.querySelector("[data-condition-controls]"));
   const gmConditions = setupGMConditionPanel(obr, {
     findToken: id => tokens.get(id),
+    getTokens: () => tokens.values(),
     onCreate: (name) => { showEditNavigation(name); showCreatePane("create-effect"); showView("create"); },
     current: () => {
       const version = scene;
@@ -864,6 +904,42 @@ function initialize(obr) {
     roomMetadata: () => obr.room.getMetadata(),
     report: (message) => { feedback.textContent = message; },
     save,
+  });
+
+  byId("migrate-import-definitions")?.addEventListener("click", async () => {
+    if (!isHost || !allowed || saving || restoringBackup) return;
+    const version = scene;
+    const current = () => isHost && allowed && scene === version;
+    saving = true;
+    render();
+    try {
+      const { self, gm } = await skillConnections(obr);
+      if (self.role !== "GM" || self.connectionId !== gm?.connectionId) throw Error("Only the active GM can migrate definitions.");
+      const [items, metadata] = await Promise.all([obr.scene.items.getItems(isCharacter), obr.room.getMetadata()]);
+      if (!current()) throw Error("The scene changed. Run the migration again.");
+      const room = readSkills(obr, "gm");
+      const plan = planImportMigration(room, metadata, items);
+      await writeMigratedImports(obr, items, plan, current);
+      if (!current() || JSON.stringify(readSkills(obr, "gm")) !== JSON.stringify(room)) {
+        throw Error("The catalog changed. Token copies were kept. Run the migration again.");
+      }
+      if (Object.keys(plan.roomEffects).length) {
+        const latest = await obr.room.getMetadata();
+        if (!current() || Object.keys(plan.roomEffects).some(key => JSON.stringify(latest[key]) !== JSON.stringify(metadata[key]))) {
+          throw Error("The room’s effects changed. Token copies were kept. Run the migration again.");
+        }
+        await obr.room.setMetadata(plan.roomEffects);
+      }
+      if (!current() || JSON.stringify(readSkills(obr, "gm")) !== JSON.stringify(room)) {
+        throw Error("The catalog changed. Token copies were kept. Run the migration again.");
+      }
+      if (plan.count) writeSkills(obr, "gm", { ...room, catalog: plan.catalog });
+      await refresh();
+      await obr.broadcast.sendMessage(SKILL_CHANGED, {}, { destination: "ALL" }).catch(console.error);
+      feedback.textContent = plan.count + " definitions moved to tokens." +
+        (plan.pending.length ? " " + plan.pending.length + " left for other scenes or shared spell links." : "");
+    } catch (error) { feedback.textContent = error.message || "Couldn’t migrate definitions."; }
+    finally { saving = false; render(); }
   });
 
   const tokenFile = byId("token-file");

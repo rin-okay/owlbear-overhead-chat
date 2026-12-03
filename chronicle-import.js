@@ -1,6 +1,6 @@
 import { chronicleTokenTag } from "./chronicle-source.js?v=3.6.20";
-import { conditionCatalog, planConditionImport } from "./conditions.js?v=4.0.3";
-import { detectChronicleEffect } from "./chronicle-effects.js?v=4.0.3";
+import { conditionCatalog, planConditionImport } from "./conditions.js?v=4.1.2";
+import { detectChronicleEffect } from "./chronicle-effects.js?v=4.1.2";
 import { CUSTOM_ID, DAMAGE_TYPES, customSkill, isWeapon, validCombatFormulas, parseCombatFormula, parseDamageDice } from "./combat-catalog.js?v=4.0.0";
 import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.0.0";
 import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.0.0";
@@ -112,7 +112,7 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
   for (const row of mappings) {
     const { action, mapping, override, id } = row;
     const target = targets.get(mapping);
-    if (mapping === "skip" || isEffectMapping(mapping)) continue;
+    if (mapping === "skip" || mapping === "generic" || isEffectMapping(mapping)) continue;
     const imported = config.catalog?.[id];
     if (imported && !imported.chronicleToken && CUSTOM_ID.test(id)) {
       config.catalog = { ...config.catalog, [id]: { ...imported, chronicleToken: chronicleTokenTag(token, origin) } };
@@ -203,7 +203,7 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
 export function planChronicleEffects(metadata, token, mappings, origin) {
   const effectRows = mappings.filter(row => isEffectMapping(row.mapping));
   if (!effectRows.length) return;
-  const catalog = conditionCatalog(metadata);
+  const catalog = conditionCatalog(metadata, [token]);
   const entries = effectRows.map(({ action, id, mapping, definition, effectOverride }) => {
     const [kind, target] = mapping.split(":");
     const { duration, hasDuration, damage } = action.effect ?? {};

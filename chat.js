@@ -1,14 +1,18 @@
 import { applyAvatarStep } from "./avatar-mirroring.js?v=4.0.0";
 import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.0.0";
-import { quickbarAttack } from "./quickbar-actions.js?v=4.0.3";
+import { quickbarAttack } from "./quickbar-actions.js?v=4.1.2";
+import { genericActions } from "./generic-actions.js?v=4.1.2";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.2";
+import { genericTargets } from "./target-cycle.js?v=4.1.2";
+import { tokenProfile } from "./token-profile.js?v=4.1.2";
 import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.0.12";
-import { savingThrowNotation } from "./saving-throws.js?v=4.0.3";
+import { savingThrowNotation } from "./saving-throws.js?v=4.1.2";
 import { resolveRoll } from "./roll-resolution.js?v=4.0.4";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.1.1";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.1.2";
 import { callHost } from "./hosting-rpc.js?v=4.0.0";
-import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.0.3";
-import { preferenceKeys } from "./player-profiles.js?v=4.1.1";
-import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=4.1.1";
+import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.1.2";
+import { preferenceKeys } from "./player-profiles.js?v=4.1.2";
+import { handleAssignmentShortcut, openAssignment, openSelectedAssignment } from "./assignment-window.js?v=4.1.2";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -19,25 +23,25 @@ import {
 import {
   openSessionChannel, savedAvatar, saveAvatar, savedAvatarSlots, savedAvatarMode, savedQuickbarSlots,
   savedAppearance, saveAppearance,
-} from "./session.js?v=4.0.3";
+} from "./session.js?v=4.1.2";
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
-import { setupGMTab } from "./discord-panel.js?v=4.0.3";
-import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.1.1";
-import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.0.0";
+import { setupGMTab } from "./discord-panel.js?v=4.1.2";
+import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.1.2";
+import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.0.0";
 import { ABILITIES, readTokenStats } from "./stats.js?v=4.0.0";
-import { setupSkillPanel } from "./skill-panel.js?v=4.1.1";
+import { setupSkillPanel } from "./skill-panel.js?v=4.1.2";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.1.1";
+import { setupTargeting } from "./targeting.js?v=4.1.2";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
-import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.0.3";
+import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.1.2";
 
 import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=3.6.26";
 import { rollSpans, validateRollSpans } from "./dice.js";
 import { rollDetailsButton } from "./roll-details.js?v=4.0.4";
-import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.1.1";
-import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.0.3";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.1.1";
+import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.1.2";
+import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.1.2";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.1.2";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -206,7 +210,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.1.1");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.1.2");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -808,10 +812,12 @@ function updateMoveModeLabel() {
   }
   const spell = SKILLS[tokenControl?.upcast?.skill];
   const aimedSpell = SKILLS[targeting?.pendingCast()?.skill];
+  const generic = genericActions(tokenProfile(avatar).genericActions)[targeting?.pendingCast()?.generic];
   const moveMode = movementMode === "forward" ? "forward move mode" : "move mode";
   moveModeLabel.textContent = controlsInactive ? "controls inactive · press F1 to chat or F2 to move"
     : tokenControl?.looking ? "look mode · movement keys pan · esc to return"
-    : question || targeting?.feedback() || (spell ? `${spell.name} level · choices ${spell.spellLevel}–${spell.maxCastLevel ?? MAX_CAST_LEVEL} · ${cancel} to cancel`
+    : question || targeting?.feedback() || (generic ? generic.name + " · Tab to cycle · Space, Enter, or the same key to use"
+    : spell ? `${spell.name} level · choices ${spell.spellLevel}–${spell.maxCastLevel ?? MAX_CAST_LEVEL} · ${cancel} to cancel`
     : aimedSpell ? `${aimedSpell.name} · move marker · ${confirm} to cast`
     : targeting?.editing() ? `target · move marker · ${confirm} to set${quickcastEnabled ? " or press a skill key" : ""}`
     : targeting?.location() ? moveMode + " · target set" : moveMode + " enabled");
@@ -850,6 +856,66 @@ function boundSkill(action) {
   }
 }
 
+function genericFor(action) {
+  if (action?.generic) return action.generic;
+  if (!choiceDigit(action) || usesTalkSlots(action.digit)) return;
+  const slot = savedQuickbarSlots(avatar)[slotIndex(action.digit)];
+  if (slot?.kind === "generic") return slot.action;
+}
+
+async function executeGeneric(mode, id, targetId) {
+  const { token, role } = await getAvatar();
+  if (mode !== tokenControl || token?.id !== mode.tokenId || token.locked) return;
+  const definition = genericActions(tokenProfile(token).genericActions)[id];
+  if (!definition) throw Error("That action is no longer on this token.");
+  const { targets } = await genericTargets(OBR, token.id, { role });
+  const target = targets.find(({ id }) => id === targetId)?.token;
+  if (mode !== tokenControl || !target) throw Error("That target is no longer visible.");
+  if (definition.output === "combat") {
+    const authority = await gameplayConnections(OBR);
+    const executor = skillExecutor(authority, authority.self, "generic");
+    if (!executor) throw Error("A gameplay host is needed for this combat action.");
+    const selectedInScene = (await OBR.player.getSelection())?.includes(targetId) === true;
+    if (mode !== tokenControl) return;
+    const requestId = crypto.randomUUID();
+    let timer;
+    const unsubscribe = OBR.broadcast.onMessage(SKILL_RESULT, ({ connectionId, data }) => {
+      if (connectionId !== executor.connectionId || data?.requestId !== requestId ||
+          data.connectionId !== authority.self.connectionId) return;
+      clearTimeout(timer);
+      unsubscribe();
+      if (data.error) status.textContent = data.error;
+    });
+    timer = setTimeout(() => {
+      unsubscribe();
+      status.textContent = "The gameplay host didn’t answer.";
+    }, 3000);
+    try {
+      await OBR.broadcast.sendMessage(SKILL_REQUEST, {
+        type: "generic", requestId, tokenId: token.id, skill: id, targetId, selectedInScene,
+        executor: executor.connectionId, ...(authority.gm ? {} : { gameplayRevision: authority.state.revision }),
+      }, { destination: "ALL" });
+    } catch (error) {
+      clearTimeout(timer);
+      unsubscribe();
+      throw error;
+    }
+    return;
+  }
+  if (definition.output === "check" && rollInProgress) throw Error("Your previous roll is still resolving.");
+  const roomId = combatRoomSelected() ? GENERAL_CHAT_ROOM : chatRoom.value;
+  const text = (definition.name + " → " + (target.name || "target") + (definition.text ? " · " + definition.text : "")).slice(0, 180);
+  const message = {
+    ...parseSpeech({ tokenId: token.id, text, roomId }),
+    appearance: normalizeAppearance(savedAppearance(), role), messageId: crypto.randomUUID(),
+  };
+  await OBR.broadcast.sendMessage(SPEECH, message, { destination: "ALL" });
+  if (definition.output === "check") {
+    const rollText = "/r " + definition.formula;
+    await sendChatRoll({ ...message, text: rollText, messageId: crypto.randomUUID() }, rollSpans(rollText), token, role);
+  }
+}
+
 function handleAimKey(event, action) {
   const mode = tokenControl;
   if (!action?.aim || !mode || mode.switching || !targeting) return false;
@@ -863,6 +929,22 @@ function handleAimKey(event, action) {
 function handleTargetKey(event, action) {
   const mode = tokenControl;
   if (!mode || mode.switching || !targeting) return false;
+  const generic = genericFor(action);
+  const pending = targeting.pendingCast()?.generic;
+  if (pending || generic) {
+    if (event.repeat) return true;
+    if (action?.id === "cancel" || event.key === "Escape") targeting.clear();
+    else if (pending && (pending === generic || ["confirm", "send"].includes(action?.id) || [" ", "Enter"].includes(event.key))) {
+      void targeting.consumeGenericTarget().then(target => {
+        if (target) return executeGeneric(mode, pending, target);
+      }).catch(error => { status.textContent = error.message || "Couldn’t use this action."; });
+    } else if (generic) {
+      stopRotation(mode);
+      targeting.clear();
+      targeting.start(mode.tokenId, undefined, { generic });
+    }
+    return true;
+  }
   if (action?.id === "target") {
     if (!event.repeat) {
       stopRotation(mode);
@@ -1555,7 +1637,7 @@ function setupSettings() {
   let latestActions;
   refreshAvatarPanel = () => {};
   function loadAvatarView() {
-    avatarView ??= import("./avatar-panel.js?v=4.1.1").then(({ setupAvatarPanel }) => {
+    avatarView ??= import("./avatar-panel.js?v=4.1.2").then(({ setupAvatarPanel }) => {
       const { refresh: updateAvatarPanel, showActions, setQuickbarToken } = setupAvatarPanel(avatarPanel, openPanelDialog);
       updateQuickbarToken = setQuickbarToken;
       refreshAvatarPanel = items => updateAvatarPanel(items, playerRole);
@@ -1579,7 +1661,7 @@ function setupSettings() {
   const stats = document.querySelector("#player-stats");
   let statsView;
   function loadStatsView() {
-    statsView ??= Promise.all([import("./stats-panel.js?v=4.0.3"), import("./condition-panel.js?v=4.0.3")])
+    statsView ??= Promise.all([import("./stats-panel.js?v=4.1.2"), import("./condition-panel.js?v=4.1.2")])
       .then(([{ setupStatsEditor }, { setupConditionControls }]) => {
         const playerStats = setupStatsEditor(OBR, stats.querySelector("form"), { rollSave: rollStatSave });
         const showConditions = setupConditionControls(OBR, stats.querySelector("[data-condition-controls]"));
@@ -1713,6 +1795,19 @@ function setupSettings() {
     }).catch(console.error);
   });
   skillsTab.addEventListener("click", () => select(4));
+  document.querySelector("#open-generic-actions")?.addEventListener("click", () => {
+    if (!avatar) { select(0); status.textContent = "Choose an avatar first."; return; }
+    const url = new URL("./generic-actions.html?v=4.1.2", import.meta.url);
+    url.searchParams.set("token", avatar.id);
+    void openPanelDialog(async () => {
+      const [width, height] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+      await OBR.modal.open({
+        id: "chat.overhead.generic-actions", url: url.href,
+        width: Math.min(940, width), height: Math.min(740, height), hidePaper: true,
+        fullScreen: width < 620 || height < 500,
+      });
+    }).catch(console.error);
+  });
   function openFromShortcut(mode) {
     if (mode === "toggle-move") mode = tokenControl ? "chat" : "move";
     select(0);
@@ -1733,6 +1828,7 @@ function setupSettings() {
         select(0);
         if (avatar?.id !== tokenId) await refresh();
         if (avatar?.id !== tokenId || avatar.locked) return;
+        keyboardProfile(OBR, avatar);
         let action = KEY_ACTIONS[actionId];
         if (!action || action.skill || action.weapon || action.digit || action.condition) {
           await skillPanel.whenLoadoutReady();

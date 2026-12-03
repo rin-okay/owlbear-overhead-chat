@@ -1,7 +1,8 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.1.1";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.1.2";
+import { GENERIC_ID } from "./generic-actions.js?v=4.1.2";
 import { parseDice } from "./dice.js";
 import { CUSTOM_ID, damageFromDice, damageModifier, diceGroups, validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
-import { activeConditions, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.0.3";
+import { activeConditions, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.1.2";
 import { SKILLS, skillConnections } from "./skills.js?v=4.0.0";
 import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.0.0";
 
@@ -62,7 +63,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.1.1&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.1.2&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -352,7 +353,8 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
     const version = sceneVersion;
     const update = data?.type === "roll";
     const entry = typeof data?.id === "string" && /^[0-9a-f-]{36}(?:\.\d+)?$/i.test(data.id) &&
-      (Object.hasOwn(SKILLS, data.skill) || typeof data.skill === "string" && CUSTOM_ID.test(data.skill)) && Array.isArray(data.hits) && data.hits.length <= 20;
+      (Object.hasOwn(SKILLS, data.skill) || typeof data.skill === "string" && (CUSTOM_ID.test(data.skill) || GENERIC_ID.test(data.skill))) &&
+      Array.isArray(data.hits) && data.hits.length <= 20;
     if (update ? !combatId(data.id) : !entry) return;
     incoming = incoming.then(async () => {
       if (!await obr.scene.isReady() || !await acceptGameplayCast(obr, connectionId, data) || version !== sceneVersion) return;
@@ -366,7 +368,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
   });
 
   async function record({ requestId, caster, skill, level, selected, hits = [], damage, damageFormula, action,
-    attack = false, hitBonus, appliedEffect, hiddenRoll = false, definition = SKILLS[skill], gameplayRevision }) {
+    attack = false, hitBonus, appliedEffect, note, hiddenRoll = false, definition = SKILLS[skill], gameplayRevision }) {
     const version = sceneVersion;
     const targets = [...new Map(hits.map((token) => [token.id, { id: token.id, name: name(token.name) }])).values()];
     const groups = [];
@@ -381,6 +383,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
           actor: name(caster.name), casterId: caster.id, skill, action: action || definition.name, level, attack,
           selected: selected ? { id: selected.id, name: name(selected.name) } : undefined,
           hits: group, ...(gameplayRevision ? { gameplayRevision } : {}),
+          ...(note ? { note: String(note).slice(0, 150) } : {}),
           saveAbility: definition.saveAbility,
           appliedEffect: validAppliedEffect(appliedEffect) && (!index || appliedEffect.target === "hit") ? appliedEffect : undefined,
           hitBonus, hiddenRoll,

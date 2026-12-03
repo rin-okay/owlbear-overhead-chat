@@ -1,10 +1,11 @@
 import { ABILITIES } from "./stats.js?v=4.0.0";
+import { GENERIC_ID } from "./generic-actions.js?v=4.1.2";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.0.3";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.1.2";
 import OBR from "./obr.js";
-import { closeCombatLog, combatDamageParts, damageNotation, openCombatChannel } from "./combat-log.js?v=4.1.1";
+import { closeCombatLog, combatDamageParts, damageNotation, openCombatChannel } from "./combat-log.js?v=4.1.2";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.0.0";
-import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.0.3";
+import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.1.2";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
 import { rollDetailsButton } from "./roll-details.js?v=4.0.4";
 import { appendDieFace } from "./roll-display.js?v=4.0.4";
@@ -376,15 +377,18 @@ function createEntry(entry, inline) {
   }
   const level = entry.level > 0 ? " (level " + entry.level + ")" : "";
   const multiple = entry.hits.length > 1;
+  const generic = GENERIC_ID.test(entry.skill);
+  const actionLabel = entry.action + (generic && entry.selected ? " → " + entry.selected.name : "");
   const heading = !multiple && entry.selected && entry.attack
     ? entry.actor + " attacks " + entry.selected.name + " with " + entry.action + level
-    : entry.actor + " uses " + entry.action + level;
+    : entry.actor + " uses " + actionLabel + level;
   const header = document.createElement("div");
   header.className = "combat-entry-heading";
-  header.append(inline ? chatRollHeading(entry.actor, " uses " + entry.action) : paragraph(heading, "action"));
+  header.append(inline ? chatRollHeading(entry.actor, " uses " + actionLabel) : paragraph(heading, "action"));
   const details = document.createElement("div");
   details.className = "combat-entry-details";
   item.append(header, details);
+  if (entry.note) details.append(paragraph(entry.note, "outcome"));
   if (inline && level) details.append(paragraph("Level " + entry.level, "outcome"));
   const controls = [];
   const effect = validAppliedEffect(entry.appliedEffect) && typeof entry.appliedEffect.name === "string" &&
@@ -430,8 +434,9 @@ function createEntry(entry, inline) {
   for (const hit of entry.hits) {
     const hitSection = document.createElement("section");
     if (multiple) hitSection.className = "target-line";
-    if (inline || multiple || hit.id !== entry.selected?.id || !entry.attack || entry.saveAbility || effect?.target === "hit") {
-      const text = "it hits " + hit.name + "!";
+    if (generic ? entry.saveAbility : inline || multiple || hit.id !== entry.selected?.id || !entry.attack ||
+        entry.saveAbility || effect?.target === "hit") {
+      const text = generic ? hit.name : "it hits " + hit.name + "!";
       const line = paragraph(multiple ? "" : text, "outcome");
       if (multiple) {
         const label = document.createElement("span");
@@ -449,7 +454,9 @@ function createEntry(entry, inline) {
       hitSection.append(line);
     }
     if (!multiple && hasDamageLine) hitSection.append(damageLine(entry));
-    if (entry.attack && !entry.damage?.blocked) controls.push(...damageApplicationControls(entry, hit, hitSection));
+    if ((entry.attack || generic && hasDamageLine) && !entry.damage?.blocked) {
+      controls.push(...damageApplicationControls(entry, hit, hitSection));
+    }
     details.append(hitSection);
   }
 

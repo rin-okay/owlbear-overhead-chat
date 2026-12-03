@@ -1,5 +1,5 @@
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.1";
-import { withTokenGrants } from "./token-profile.js?v=4.0.3";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.2";
+import { withTokenGrants } from "./token-profile.js?v=4.1.2";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, projectileImpact, projectileTokenContainsPoint, tokenCircle,
 } from "./projectile-collision.js?v=4.0.0";
@@ -85,4 +85,22 @@ export function nextTarget(candidates, origin, previous, direction) {
   const ordered = [...candidates].sort((a, b) => distance(a) - distance(b) || a.id.localeCompare(b.id));
   const index = ordered.findIndex(({ id }) => id === previous);
   return ordered[index < 0 ? 0 : (index + direction + ordered.length) % ordered.length];
+}
+
+export async function genericTargets(obr, tokenId, { role, selection } = {}) {
+  const [geometry, actorRole, fogFilled, fogItems] = await Promise.all([
+    targetGeometry(obr, tokenId), role ?? obr.player.getRole(),
+    obr.scene.fog?.getFilled?.() ?? false,
+    obr.scene.items.getItems(item => item.layer === "FOG" && item.visible !== false),
+  ]);
+  const { source, dpi, items } = geometry;
+  if (![source?.x, source?.y, dpi].every(Number.isFinite) || dpi <= 0) return { source, targets: [] };
+  const selectedOnly = actorRole !== "GM" && (fogFilled || fogItems.length);
+  const selected = new Set(selectedOnly ? selection ?? await obr.player.getSelection() : []);
+  return { source, targets: items.flatMap(item => {
+    if (!isProjectileToken(item) || selectedOnly && !selected.has(item.id)) return [];
+    const center = tokenCircle(item, dpi)?.center;
+    if (!center || actorRole !== "GM" && !clearSpellPath(source, center, items)) return [];
+    return [{ id: item.id, center, token: item }];
+  }) };
 }

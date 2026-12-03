@@ -1,9 +1,11 @@
-import { readForge } from "./forge-import.js?v=4.0.3";
+import { readForge } from "./forge-import.js?v=4.1.2";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
-import { CONDITION_MARKERS, conditionCatalog } from "./conditions.js?v=4.0.3";
-import { setupEffectAdjustments } from "./condition-panel.js?v=4.0.3";
-import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.0.3";
-import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.0.3";
+import { CONDITION_KEY, CONDITION_MARKERS, conditionCatalog } from "./conditions.js?v=4.1.2";
+import { setupEffectAdjustments } from "./condition-panel.js?v=4.1.2";
+import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.1.2";
+import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.1.2";
+import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.1.2";
+import { tokenProfile } from "./token-profile.js?v=4.1.2";
 import { isWeapon } from "./combat-catalog.js?v=4.0.0";
 import { ABILITIES, TOKEN_STATS } from "./stats.js?v=4.0.0";
 
@@ -123,7 +125,7 @@ function actionRow(parent, action, id, entries, source) {
   }
   const mapping = element("select");
   mapping.append(new Option("Skip", "skip"), new Option("Create melee attack", "weapon"), new Option("Create ranged attack", "ranged-weapon"),
-    new Option("Create buff", "buff"), new Option("Create debuff", "debuff"));
+    new Option("Create buff", "buff"), new Option("Create debuff", "debuff"), new Option("Create generic action", "generic"));
   if (action.forge) mapping.add(new Option("Create skill", "skill"));
   for (const [kind, title] of [["spell", "Spells"], ["weapon", "Melee attacks"], ["ranged-weapon", "Ranged attacks"], ["skill", "Skills"], ["ability", "Abilities"], ["buff", "Buffs"], ["debuff", "Debuffs"]]) {
     const options = element("optgroup");
@@ -163,7 +165,8 @@ function actionRow(parent, action, id, entries, source) {
     if (showFormulas && !formulaEditor) formulaEditor = createImportEditor(group, action);
     formulaEditor?.show(showFormulas, Boolean(action.forge && kind === "skill"));
     note.textContent = mapping.value === "skip" ? (action.forge ? "Review the notes to map this action manually." : "") :
-      createEffect ? "Creates a room effect and grants it to the selected token." :
+      kind === "generic" ? "Adds a targetable action to the selected token." :
+      createEffect ? "Creates an effect on the selected token." :
       effect ? "Grants the existing effect. " + source + " overrides apply only to this token." :
       action.forge && showFormulas && target ? "Creates a custom copy with these formulas for the selected token." :
       !showFormulas && kind === "spell" ? "Grant with the spell’s current settings." :
@@ -227,7 +230,7 @@ export function setupChronicleImport({ active, selected, scene, entries, roomMet
         roomMetadata(),
       ]);
       if (version !== readVersion || !active() || selection !== scene() || selected()?.id !== item.id) return;
-      const options = [...entries(), ...Object.entries(conditionCatalog(metadata)).map(([id, definition]) =>
+      const options = [...entries(), ...Object.entries(conditionCatalog(metadata, [item])).map(([id, definition]) =>
         ({ id, name: definition.name, kind: definition.kind, chronicleToken: definition.chronicleToken, definition }))]
         .filter(entry => !entry.chronicleToken || entry.chronicleToken.id === item.id);
       const readRows = sheet.actions.map((action, i) => actionRow(actionList, action, ids[i], options, label));
@@ -263,7 +266,19 @@ export function setupChronicleImport({ active, selected, scene, entries, roomMet
       }
       const combat = applyChronicle(config, currentItem, sheet, rows, importStats);
       const conditions = planChronicleEffects(await roomMetadata(), currentItem, rows, sheet.source);
-      restored = { ...combat, conditions };
+      const profile = tokenProfile(currentItem);
+      const generic = await Promise.all(rows.filter(row => row.mapping === "generic").map(async ({ action }) => [
+        genericActionId(await chronicleDefinitionId("generic", action.id)), genericFromChronicle(action),
+      ]));
+      const definitions = Object.fromEntries(Object.entries(conditions?.definitions ?? {}).map(([key, definition]) =>
+        [key.slice(CONDITION_KEY.length), definition]));
+      const actions = { ...profile.genericActions, ...Object.fromEntries(generic) };
+      if (Object.keys(actions).length > 100) throw Error("This token already has 100 generic actions.");
+      restored = { ...combat,
+        setup: { ...(generic.length ? { genericActions: actions } : {}),
+          ...(Object.keys(definitions).length ? { conditionDefinitions: { ...profile.conditionDefinitions, ...definitions } } : {}) },
+        conditions: conditions && { ...conditions, definitions: {} },
+      };
     }, { tokenRequired: true, restoredToken: () => restored, after: clear, message: label + " import applied to " + (item.name || "the selected token") + "." });
   });
   return {

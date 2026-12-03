@@ -1,8 +1,10 @@
-import { conditionGrants } from "./conditions.js?v=4.0.3";
+import { conditionGrants } from "./conditions.js?v=4.1.2";
+import { genericActions } from "./generic-actions.js?v=4.1.2";
+import { tokenProfile } from "./token-profile.js?v=4.1.2";
 import { availableSkills, availableWeapons, availableRangedWeapons, SKILLS, weaponNames } from "./skills.js?v=4.0.0";
 
 export const QUICKBAR_TYPES = {
-  spell: "Spell", skill: "Skill", weapon: "Melee weapon", "ranged-weapon": "Ranged weapon", effect: "Buff or debuff",
+  spell: "Spell", skill: "Skill", weapon: "Melee weapon", "ranged-weapon": "Ranged weapon", effect: "Buff or debuff", generic: "Generic action",
 };
 
 export function quickbarActionType(slot) {
@@ -18,6 +20,7 @@ export function quickbarActionKey(slot) {
   if (slot?.kind === "spell") return "spell/" + slot.skill;
   if (slot?.kind === "weapon" || slot?.kind === "ranged-weapon") return slot.kind + "/" + slot.weapon;
   if (slot?.kind === "effect") return "effect/" + slot.effect;
+  if (slot?.kind === "generic") return "generic/" + slot.action;
   return "";
 }
 
@@ -46,6 +49,7 @@ export function quickbarActions({ skills = [], skillLabels = {}, spellIds = [], 
     for (const weapon of ids) if (weaponLabels[weapon]) add({ kind, weapon }, weaponLabels[weapon]);
   }
   for (const { id, definition } of conditionGrants(token, catalog)) add({ kind: "effect", effect: id }, definition.name);
+  for (const [id, action] of Object.entries(genericActions(tokenProfile(token).genericActions))) add({ kind: "generic", action: id }, action.name);
   return options;
 }
 

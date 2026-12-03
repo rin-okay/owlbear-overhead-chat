@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GAMEPLAY, GAMEPLAY_MEMBER, decodeGameplay, encodeGameplay } from "../gameplay-format.js?v=3.6.8";
-import { acceptGameplayCast, gameplayConnections, publishGameplay, skillExecutor } from "../gameplay.js?v=3.6.28";
+import { acceptGameplayCast, gameplayConnections, publishGameplay, skillExecutor } from "../gameplay.js?v=4.1.2";
 import { setupSkillHost } from "../skill-host.js";
-import { TOKEN_PROFILE } from "../token-profile.js?v=3.2.15";
+import { TOKEN_PROFILE } from "../token-profile.js?v=4.1.2";
 import { TOKEN_STATS } from "../stats.js?v=3.6.25";
 import { activeConditions } from "../conditions.js";
 import { HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG } from "../rules.js";
@@ -120,6 +120,35 @@ test("Bite centers its effect one square ahead while checking melee hits from th
   assert.equal(records[0].action, "bite");
   assert.equal(caster.token.metadata[TOKEN_PROFILE].equipment.weapon, "sword");
   assert.deepEqual(records[0].hits.map(token => token.id), ["protected"]);
+});
+
+test("a generic combat action reads the token definition during handoff and does not play an animation", async () => {
+  const share = await shareFixture();
+  share.metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] = true;
+  const caster = harness(share.party[1], share);
+  const records = [];
+  setupSkillHost(caster.obr, undefined, entry => records.push(entry));
+  const skill = "generic-00000000-0000-4000-8000-000000000001";
+  caster.token.metadata[TOKEN_PROFILE].genericActions = {
+    [skill]: { name: "Manual bite", output: "combat", text: "Use the usual contest.",
+      toHit: "+2", damageRows: [{ expression: "1d6", type: "piercing" }], saveAbility: "str" },
+  };
+  caster.other.position = { x: 9000, y: 0 };
+  const receive = caster.handlers.get(SKILL_REQUEST);
+  const data = { requestId: crypto.randomUUID(), type: "generic", skill, tokenId: "caster",
+    targetId: "protected", executor: "b", gameplayRevision: revision };
+  await receive({ connectionId: "b", data });
+  await receive({ connectionId: "b", data });
+  assert.equal(records.length, 1);
+  assert.equal(records[0].definition.name, "Manual bite");
+  assert.equal(records[0].hitBonus, 2);
+  assert.equal(records[0].damageFormula.type, "piercing");
+  assert.equal(records[0].selected.id, "protected");
+  assert.equal(records[0].definition.saveAbility, "str");
+  assert.ok(!caster.sends.some(entry => entry.type === EMBERS_EFFECTS));
+  caster.other.visible = false;
+  await receive({ connectionId: "b", data: { ...data, requestId: crypto.randomUUID() } });
+  assert.equal(records.length, 1);
 });
 
 test("player hosting resolves hidden monster damage and only shares the final hit-marker amount", async () => {

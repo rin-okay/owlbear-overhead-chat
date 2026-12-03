@@ -1,5 +1,6 @@
-import { tokenProfile } from "./token-profile.js?v=4.0.3";
-import { conditionCatalog } from "./conditions.js?v=4.0.3";
+import { tokenProfile } from "./token-profile.js?v=4.1.2";
+import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.1.2";
+import { conditionCatalog } from "./conditions.js?v=4.1.2";
 import { CUSTOM_ID } from "./combat-catalog.js?v=4.0.0";
 import { DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, WEAPONS, aimsAtLocation, readSkills, syncClientSkills } from "./skills.js?v=4.0.0";
 
@@ -239,10 +240,13 @@ export function syncConditionActions(obr, catalog) {
 export const KEY_ACTIONS = Object.fromEntries(commands.map((action) => [action.id, action]));
 const builtInCommands = [...commands];
 let customGeneration;
-function refreshCustomActions(obr) {
+function refreshCustomActions(obr, token) {
   const { conditions, signature } = conditionActions.get(obr.room?.id) ?? {};
+  const profile = tokenProfile(token);
+  const tokenEffects = Object.entries(profile.conditionDefinitions ?? {}).map(([id, effect]) => [id, effect.name]);
+  const generic = Object.entries(genericActions(profile.genericActions)).map(([id, action]) => [id, action.name]);
   const weapons = [...recordedWeaponActions(obr).labels];
-  const generation = JSON.stringify([syncClientSkills(obr), signature, weapons]);
+  const generation = JSON.stringify([syncClientSkills(obr), signature, weapons, tokenEffects, generic]);
   if (generation === customGeneration) return generation;
   customGeneration = generation;
   for (const action of commands.slice(builtInCommands.length)) delete KEY_ACTIONS[action.id];
@@ -254,11 +258,12 @@ function refreshCustomActions(obr) {
   for (const command of builtInCommands) {
     if (command.condition) command.label = conditions?.find(([id]) => id === command.condition)?.[1] ?? baseConditions[command.condition].name;
   }
-  for (const [id, label] of conditions ?? []) {
+  for (const [id, label] of new Map([...(conditions ?? []), ...tokenEffects])) {
     if (!Object.hasOwn(baseConditions, id)) customActions.push({
       id: "effect-" + id, label, defaultKey: null, group: "Buffs", condition: id,
     });
   }
+  for (const [id, label] of generic) customActions.push({ id, label, defaultKey: null, group: "Other", generic: id });
   for (const [id, name] of weapons) {
     const [kind, weapon] = id.split(":");
     const melee = kind === "weapon";
@@ -303,7 +308,7 @@ function isBaseBinding(binding) {
 function baseOverrides(overrides) {
   return Object.fromEntries(Object.entries(overrides ?? {}).filter(([id, binding]) =>
     (Object.hasOwn(KEY_ACTIONS, id) && !KEY_ACTIONS[id].base ||
-      id.startsWith("skill-") && CUSTOM_ID.test(id.slice(6)) || validWeaponAction(id) || /^effect-condition-[a-z0-9-]{1,70}$/.test(id)) && isBaseBinding(binding)));
+      id.startsWith("skill-") && CUSTOM_ID.test(id.slice(6)) || GENERIC_ID.test(id) || validWeaponAction(id) || /^effect-condition-[a-z0-9-]{1,70}$/.test(id)) && isBaseBinding(binding)));
 }
 
 export function legacyOverrides(legacy) {
@@ -371,8 +376,8 @@ export function bindingStorageKey(obr) {
   return JSON.stringify(["chat.overhead.keyboard.v1", obr.room.id, obr.player.id]);
 }
 
-export function readKeyboard(obr) {
-  refreshCustomActions(obr);
+export function readKeyboard(obr, token) {
+  refreshCustomActions(obr, token);
   let saved;
   try { saved = JSON.parse(localStorage.getItem(bindingStorageKey(obr))); } catch {}
   const layoutMode = Object.hasOwn(KEYBOARD_LAYOUTS, saved?.layoutMode) ? saved.layoutMode : "auto";
@@ -430,12 +435,12 @@ export function unassignedSpellDefaults(token) {
 export function keyboardProfile(obr, token) {
   const key = bindingStorageKey(obr);
   const unassignedSpells = unassignedSpellDefaults(token);
-  const skills = refreshCustomActions(obr) + ":" + [...unassignedSpells].sort().join(",");
+  const skills = refreshCustomActions(obr, token) + ":" + [...unassignedSpells].sort().join(",");
   let raw;
   try { raw = localStorage.getItem(key); } catch {}
   let profile = profiles.get(key);
   if (!profile || profile.raw !== raw || profile.skills !== skills) {
-    const settings = readKeyboard(obr);
+    const settings = readKeyboard(obr, token);
     profile = { raw, skills, ...settings, unassignedSpells, bindings: resolveBindings(settings.overrides, unassignedSpells) };
     profiles.set(key, profile);
   }

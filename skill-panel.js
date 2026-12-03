@@ -1,15 +1,16 @@
-import { quickbarActions } from "./quickbar-actions.js?v=4.0.3";
+import { quickbarActions } from "./quickbar-actions.js?v=4.1.2";
+import { genericActions } from "./generic-actions.js?v=4.1.2";
 import { groupedActions, setActionLabel } from "./action-groups.js";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.1";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.2";
 import { GAMEPLAY } from "./gameplay-format.js?v=3.6.8";
-import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.0.3";
-import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.0.3";
+import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.1.2";
+import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.1.2";
 import {
   KEY_ACTIONS, actionForChord, assignBinding, bindingLabel, bindingStorageKey,
   eventChord, keyboardProfile, keyIdentity, syncConditionActions, syncWeaponActions, weaponActionId, writeKeyboard,
-} from "./key-bindings.js?v=4.0.3";
+} from "./key-bindings.js?v=4.1.2";
 import { isProjectileToken } from "./projectile-collision.js?v=4.0.0";
-import { eldritchBeamCount } from "./spell-damage.js?v=4.0.3";
+import { eldritchBeamCount } from "./spell-damage.js?v=4.1.2";
 import { readTokenStats } from "./stats.js?v=4.0.0";
 import {
   DEFAULT_WEAPON, FACINGS, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, WEAPONS,
@@ -109,7 +110,8 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
     const ids = [...available.map(id => "skill-" + id),
       ...weapons.map(id => weaponActionId("weapon", id)),
       ...rangedWeapons.map(id => weaponActionId("ranged-weapon", id)),
-      ...conditionGrants(avatar, effectCatalog).map(({ id }) => "effect-" + id)];
+      ...conditionGrants(avatar, effectCatalog).map(({ id }) => "effect-" + id),
+      ...Object.keys(genericActions(tokenProfile(avatar).genericActions))];
     const actions = ids.map(id => KEY_ACTIONS[id]).filter(Boolean);
     renderGroups(actions, ({ id: action, label }) => {
       const button = document.createElement("button");
@@ -300,8 +302,12 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
     const equipmentChanged = JSON.stringify(tokenProfile(token).equipment) !==
       JSON.stringify(tokenProfile(avatar).equipment);
     if (!changed && !force) {
-      const grantsChanged = JSON.stringify([tokenProfile(token).grants?.spellParameters, token?.metadata?.[TOKEN_CONDITIONS]?.grants]) !==
-        JSON.stringify([tokenProfile(avatar).grants?.spellParameters, avatar?.metadata?.[TOKEN_CONDITIONS]?.grants]);
+      const grantSettings = item => {
+        const profile = tokenProfile(item);
+        return JSON.stringify([profile.grants?.spellParameters, profile.genericActions, profile.conditionDefinitions,
+          item?.metadata?.[TOKEN_CONDITIONS]?.grants]);
+      };
+      const grantsChanged = grantSettings(token) !== grantSettings(avatar);
       avatar = token;
       if (equipmentChanged) render();
       else if (grantsChanged) renderBindings();

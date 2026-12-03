@@ -1,9 +1,10 @@
-import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.0.3";
-import { catalogSnapshot, importCatalog, importToken, tokenSnapshot } from "./assignment-backup.js?v=4.0.3";
-import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.1.1";
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.1.2";
+import { catalogSnapshot, importCatalog, importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.1.2";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.1.2";
+import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.1.2";
 import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.0.0";
 import { TOKEN_STATS } from "./stats.js?v=4.0.0";
-import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile } from "./token-profile.js?v=4.0.3";
+import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile } from "./token-profile.js?v=4.1.2";
 
 const TYPE = "owlbear-campaign-backup";
 export const MAX_BACKUP_BYTES = 16 * 1024 * 1024;
@@ -131,7 +132,8 @@ const setting = (label, incoming, live, changed = incoming !== live) =>
 const tokenFields = {
   stats: "stats and player edit access", grants: "grants and teams", spellParameters: "spell options",
 };
-const setupFields = { equipment: "equipment and facing", quickbar: "quickbar" };
+const setupFields = { equipment: "equipment and facing", quickbar: "quickbar", genericActions: "generic actions",
+  combatDefinitions: "token combat definitions", conditionDefinitions: "token effect definitions" };
 
 function chatPlan(obr, incoming, snapshot, sourceRoom, parts) {
   const take = part => parts.includes(part);
@@ -172,17 +174,20 @@ function chatPlan(obr, incoming, snapshot, sourceRoom, parts) {
     }
     const currentToken = live.get(id);
     const item = itemById.get(id);
-    const { stats, setup } = importToken(next, id, token);
+    const { stats, setup, conditionGrants } = importToken(next, id, token);
     const before = tokenProfile(item);
     const candidate = { grants: tokenGrants(next, id), ...setup };
+    const conditions = restoredConditions(item, conditionGrants);
     const projected = tokenSnapshot(next, { ...item, metadata: {
       ...item.metadata, [TOKEN_PROFILE]: candidate, [TOKEN_STATS]: stats,
+      ...(conditions ? { [TOKEN_CONDITIONS]: conditions } : {}),
     } });
     const changed = (key) => !equal(projected[key], currentToken[key]);
     const changedSetup = (key) => !equal(projected.setup[key], currentToken.setup[key]);
     const fields = [
       ...Object.entries(tokenFields).filter(([key]) => changed(key)).map(([, label]) => label),
       ...Object.entries(setupFields).filter(([key]) => changedSetup(key)).map(([, label]) => label),
+      ...(conditions && changedSetup("conditionGrants") ? ["token effect grants"] : []),
     ];
     if (!fields.length) {
       unchanged++;
@@ -190,8 +195,9 @@ function chatPlan(obr, incoming, snapshot, sourceRoom, parts) {
     }
     const profile = {};
     if (changed("grants") || changed("spellParameters")) profile.grants = candidate.grants;
-    for (const key of Object.keys(setupFields)) if (changedSetup(key)) profile[key] = candidate[key];
-    updates.set(id, { stats: changed("stats") ? stats : undefined, profile, before, beforeStats: item.metadata[TOKEN_STATS] });
+    for (const key of Object.keys(setupFields)) if (changedSetup(key) && candidate[key] !== undefined) profile[key] = candidate[key];
+    updates.set(id, { stats: changed("stats") ? stats : undefined, profile, before, beforeStats: item.metadata[TOKEN_STATS],
+      conditions: conditions && changedSetup("conditionGrants") ? conditions : undefined, beforeConditions: item.metadata[TOKEN_CONDITIONS] });
     const target = item.name && item.name !== token.name ? token.name + " → " + item.name : token.name;
     replaced.push(target + (token.id === id ? "" : " (matched by name)") + " — " + fields.join(", "));
   }
@@ -311,10 +317,12 @@ export async function applyChatPlan(obr, plan, current) {
         for (const item of items) {
           const entry = plan.updates.get(item.id);
           fail(entry && isCharacter(item) && (!entry.stats || equal(item.metadata[TOKEN_STATS], entry.beforeStats)) &&
+            (!entry.conditions || equal(item.metadata[TOKEN_CONDITIONS], entry.beforeConditions)) &&
             Object.keys(entry.profile).every(key => equal(tokenProfile(item)[key], entry.before[key])),
           "A target token changed. Preview the backup again.");
           if (Object.keys(entry.profile).length) item.metadata[TOKEN_PROFILE] = { ...tokenProfile(item), ...entry.profile };
           if (entry.stats) item.metadata[TOKEN_STATS] = entry.stats;
+          if (entry.conditions) item.metadata[TOKEN_CONDITIONS] = entry.conditions;
         }
       });
     }

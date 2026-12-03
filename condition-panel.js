@@ -4,7 +4,7 @@ import {
   activeConditions, activateCondition, linkedSpellCondition, CONDITION_MARKERS, CONDITION_MODES, CONDITION_SCOPES,
   conditionCatalog, conditionGrants, decrementCondition, formatConditionDice, grantCondition, mayControlConditions,
   normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition,
-} from "./conditions.js?v=4.0.3";
+} from "./conditions.js?v=4.1.2";
 import { SKILLS, SPELLS } from "./skills.js?v=4.0.0";
 import { ABILITIES } from "./stats.js?v=4.0.0";
 
@@ -260,7 +260,7 @@ export function setupEffectAdjustments(editor, prefix = "effect") {
   };
 }
 
-export function setupGMConditionPanel(obr, { onCreate, current, report, findToken }) {
+export function setupGMConditionPanel(obr, { onCreate, current, report, findToken, getTokens = () => [] }) {
   const results = document.querySelector("#condition-results");
   const empty = document.querySelector("#empty-condition-grants");
   const assignedOnly = document.querySelector("#assigned-effects-only");
@@ -349,7 +349,8 @@ export function setupGMConditionPanel(obr, { onCreate, current, report, findToke
       });
       const id = editing ?? "condition-" + crypto.randomUUID();
       const stillHere = current();
-      await saveCondition(obr, id, value, { current: stillHere });
+      const sourceToken = findToken(catalog[editing]?.chronicleToken?.id);
+      await saveCondition(obr, id, value, { current: stillHere, token: sourceToken });
       editing = id;
       report(value.name + " saved.");
     });
@@ -410,7 +411,8 @@ export function setupGMConditionPanel(obr, { onCreate, current, report, findToke
       check.onchange = () => {
         void change(async () => {
           const tokenId = token.id;
-          try { await grantCondition(obr, tokenId, id, check.checked ? {} : null, () => enabled && token?.id === tokenId); }
+          try { await grantCondition(obr, tokenId, id, check.checked ? {} : null, () => enabled && token?.id === tokenId,
+            def.chronicleToken ? def : undefined); }
           catch (error) { check.checked = grants.has(id); throw error; }
         });
       };
@@ -450,7 +452,7 @@ export function setupGMConditionPanel(obr, { onCreate, current, report, findToke
 
   function readRoom(next) {
     metadata = next;
-    catalog = conditionCatalog(metadata);
+    catalog = conditionCatalog(metadata, getTokens());
     refresh();
   }
   assignedOnly.addEventListener("change", refresh);
@@ -462,6 +464,7 @@ export function setupGMConditionPanel(obr, { onCreate, current, report, findToke
     render(next, usable) {
       if (next?.id !== token?.id || !usable && enabled) sideId = undefined;
       token = next;
+      catalog = conditionCatalog(metadata, [...getTokens(), ...(token ? [token] : [])]);
       enabled = usable;
       if (!sideId) options.hidden = true;
       refresh();

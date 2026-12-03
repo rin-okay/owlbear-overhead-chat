@@ -1,5 +1,5 @@
 import { AVATAR, canSpeak } from "./rules.js?v=4.0.0";
-import { conditionAdjustment, d20Notation, CONDITION_MODES } from "./conditions.js?v=4.0.3";
+import { conditionAdjustment, d20Notation, CONDITION_MODES } from "./conditions.js?v=4.1.2";
 import { ABILITIES, abilitySaveModifier, readTokenStats } from "./stats.js?v=4.0.0";
 
 export function savingThrowNotation(token, ability, mode) {

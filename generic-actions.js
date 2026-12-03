@@ -1,0 +1,49 @@
+import { validCombatFormulas } from "./combat-catalog.js?v=4.0.0";
+import { parseDice } from "./dice.js";
+import { ABILITIES } from "./stats.js?v=4.0.0";
+
+export const GENERIC_ID = /^generic-[a-f0-9-]{36}$/i;
+export const genericActionId = id => "generic-" + id.replace(/^custom-/, "");
+export const GENERIC_OUTPUTS = { announce: "Chat message", check: "Chat roll", combat: "Combat log" };
+
+export function cleanGenericAction(value) {
+  const name = typeof value?.name === "string" ? value.name.trim() : "";
+  if (!name || name.length > 80 || !Object.hasOwn(GENERIC_OUTPUTS, value.output)) throw Error("Enter a name and choose an output.");
+  const text = typeof value.text === "string" ? value.text.trim().slice(0, 150) : "";
+  if (value.output === "check") {
+    const formula = typeof value.formula === "string" ? value.formula.trim() : "";
+    if (!formula || formula.length > 80) throw Error("Enter a dice formula.");
+    parseDice(formula);
+    return { name, output: "check", formula, text };
+  }
+  if (value.output === "combat") {
+    const toHit = value.toHit || "";
+    const damageRows = value.damageRows ?? [];
+    if (!validCombatFormulas({ toHit, damageRows })) throw Error("Enter valid attack and damage formulas.");
+    if (value.saveAbility && !Object.hasOwn(ABILITIES, value.saveAbility)) throw Error("Choose a valid saving throw.");
+    return { name, output: "combat", text, toHit, damageRows, ...(value.saveAbility ? { saveAbility: value.saveAbility } : {}) };
+  }
+  return { name, output: "announce", text };
+}
+
+export function genericActions(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).slice(0, 100).flatMap(([id, action]) => {
+    if (!GENERIC_ID.test(id)) return [];
+    try { return [[id, cleanGenericAction(action)]]; } catch { return []; }
+  }));
+}
+
+export function genericFromChronicle(action, formulas = action.forge ?? action.combat ?? {}) {
+  const damageRows = (formulas.damageRows ?? []).filter(row => row.type);
+  const toHit = formulas.toHit || "";
+  if ((damageRows.length || toHit) && validCombatFormulas({ toHit, damageRows })) {
+    return cleanGenericAction({ name: action.name, output: "combat", toHit, damageRows,
+      saveAbility: action.forge?.saves?.length === 1 ? action.forge.saves[0] : undefined });
+  }
+  const formula = formulas.damageRows?.[0]?.expression ?? action.source;
+  if (formula) {
+    try { return cleanGenericAction({ name: action.name, output: "check", formula }); } catch {}
+  }
+  return cleanGenericAction({ name: action.name, output: "announce" });
+}

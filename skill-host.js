@@ -1,18 +1,19 @@
-import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.1.1";
-import { activeConditions, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions } from "./conditions.js?v=4.0.3";
-import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.1.1";
-import { withTokenGrants } from "./token-profile.js?v=4.0.3";
-import { reachableTargets, targetGeometry } from "./target-cycle.js?v=4.1.1";
+import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.1.2";
+import { activeConditions, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions } from "./conditions.js?v=4.1.2";
+import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.1.2";
+import { tokenProfile, withTokenGrants } from "./token-profile.js?v=4.1.2";
+import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.1.2";
+import { genericTargets, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.1.2";
 import { addHeartEffects } from "./heart-spells.js?v=4.0.0";
-import { setupBless } from "./bless.js?v=4.0.3";
-import { combatDamage, damageNotation } from "./combat-log.js?v=4.1.1";
+import { setupBless } from "./bless.js?v=4.1.2";
+import { combatDamage, damageNotation } from "./combat-log.js?v=4.1.2";
 import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=4.0.0";
 import { setupSleep } from "./sleep.js?v=3.2.3";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
 } from "./projectile-collision.js?v=4.0.0";
-import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.1.1";
+import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.1.2";
 import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.0.0";
 import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage } from "./combat-catalog.js?v=4.0.0";
 import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=4.0.0";
@@ -22,7 +23,7 @@ import { BLANK_ROLL_DURATION, hideMonsterRoll, publicDamage } from "./monster-ro
 import { readTokenStats } from "./stats.js?v=4.0.0";
 import {
   BLOCKED_MAGIC_MISSILE, eldritchBeamCount, MAGIC_MISSILE_INTERVAL, rollAdjustedMagicMissile, rollMagicMissileDart, spellDamageFormula,
-} from "./spell-damage.js?v=4.0.3";
+} from "./spell-damage.js?v=4.1.2";
 import {
   DEFAULT_WEAPON, EMBERS_EFFECTS, MAX_CAST_LEVEL, SKILLS, SKILL_REQUEST, SKILL_RESULT,
   artworkFacingAngle, availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, friendlyFireMode,
@@ -91,7 +92,9 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
   obr.broadcast.onMessage(SKILL_REQUEST, async ({ connectionId, data }) => {
     if (typeof data?.requestId !== "string" || !/^[a-f0-9-]{36}$/i.test(data.requestId) ||
         typeof data.tokenId !== "string" || !data.tokenId || data.tokenId.length > 128 ||
-        (data.type !== "list" && (!["cast", "targets"].includes(data.type) || typeof data.skill !== "string" || (!Object.hasOwn(SKILLS, data.skill) && !CUSTOM_ID.test(data.skill))))) return;
+        (data.type !== "list" && (typeof data.skill !== "string" ||
+          !(data.type === "generic" ? GENERIC_ID.test(data.skill) :
+            ["cast", "targets"].includes(data.type) && (Object.hasOwn(SKILLS, data.skill) || CUSTOM_ID.test(data.skill)))))) return;
     const version = sceneVersion;
     const answer = (result) => obr.broadcast.sendMessage(SKILL_RESULT, {
       ...result, connectionId, requestId: data.requestId, tokenId: data.tokenId,
@@ -118,6 +121,37 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         return;
       }
       const hiddenRoll = hideMonsterRoll(roomSettings, token);
+      if (data.type === "generic") {
+        const definition = genericActions(tokenProfile(token).genericActions)[data.skill];
+        if (definition?.output !== "combat") {
+          await answer({ error: "That action is unavailable." });
+          return;
+        }
+        const { targets } = await genericTargets(obr, token.id, {
+          role: sender.role, selection: data.selectedInScene ? [data.targetId] : [],
+        });
+        const target = targets.find(({ id }) => id === data.targetId)?.token;
+        if (!target || version !== sceneVersion) {
+          await answer({ error: "That target is no longer available." });
+          return;
+        }
+        const now = Date.now();
+        for (const [id, expires] of seenCasts) if (now >= expires) seenCasts.delete(id);
+        if (seenCasts.has(data.requestId)) return;
+        seenCasts.set(data.requestId, now + 60_000);
+        const formula = evaluateDamageRows(definition.damageRows, token);
+        const dice = formula ? diceGroups(formula) : [];
+        const manual = roomSettings[ROLL_DAMAGE_FROM_COMBAT_LOG] === true && dice.length &&
+          dice.reduce((total, group) => total + group.count, 0) <= 100 && damageNotation(formula).length <= 80;
+        await recordCombat?.({
+          requestId: data.requestId, caster: token, skill: data.skill, definition, selected: target, hits: [target],
+          hitBonus: definition.toHit ? evaluateToHit(definition.toHit, token) : undefined,
+          ...(formula ? manual ? { damageFormula: formula } : { damage: rollAttackDamage(formula) } : {}),
+          note: definition.text, hiddenRoll, ...envelope,
+        });
+        await answer({});
+        return;
+      }
       const getLoadout = (config) => {
         const enabled = config.enabled === true;
         const skills = availableSkills(config, token.id);
@@ -196,7 +230,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       const cloneEffect = skill.spellBase ? skill.autoApplyEffect ? skill.appliedEffect : null : undefined;
       let appliedEffect;
       if (skill.appliedEffect && !skill.autoApplyEffect) {
-        const name = conditionCatalog(roomSettings)[skill.appliedEffect.id]?.name;
+        const name = conditionCatalog(roomSettings, [token])[skill.appliedEffect.id]?.name;
         if (name) appliedEffect = { ...skill.appliedEffect, name };
       }
       const logCast = (details) => version === sceneVersion && recordCombat?.({
@@ -301,7 +335,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       }
       const [latestToken] = await obr.scene.items.getItems([token.id]);
       if (version !== sceneVersion || !canSpeak(sender, latestToken, permissions) || latestToken.locked) return;
-      const latest = withTokenGrants(sharedConfig(), [latestToken, ...((obstacles ?? []).flat())]);
+      const latest = withTokenGrants(sharedConfig(), [...((obstacles ?? []).flat()), latestToken]);
       const latestLoadout = getLoadout(latest);
       if (!latestLoadout.skills.includes(data.skill)) {
         await answer({ ...latestLoadout, error: "This avatar no longer has that skill." });
