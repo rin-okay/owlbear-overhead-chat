@@ -77,7 +77,9 @@ main > header > nav svg {
 nav button { min-height: 32px; background: #312940; color: #e2d4f6; }
 nav button[aria-pressed="true"], nav button:hover { background: #c7b6f8; color: #271c3a; }
 #chat-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
-#chat-room { flex: none; min-height: 32px; }
+.chat-room-controls { display: flex; flex: none; align-items: center; gap: 10px; }
+#chat-room { flex: 1; min-width: 0; min-height: 32px; }
+#hide-combat-setting { margin: 0; white-space: normal; }
 #settings-panel { flex: 1; min-height: 0; overflow-y: auto; }
 .settings-group { display: grid; gap: 8px; padding: 10px; border: 1px solid #544762; border-radius: 8px; }
 .settings-group + .settings-group, #open-keyboard + .settings-group { margin-top: 10px; }

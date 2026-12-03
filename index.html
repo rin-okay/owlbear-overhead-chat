@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=3.6.27">
+  <link rel="stylesheet" href="./chat.css?v=3.6.33">
   <link rel="stylesheet" href="./combat-log.css?v=3.6.32">
   <script type="module" src="./chat.js?v=3.6.32"></script>
   <link rel="stylesheet" href="./action-groups.css">
@@ -34,12 +34,15 @@
       </nav>
     </header>
     <div id="chat-panel">
-    <select id="chat-room" aria-label="public chat tab" aria-controls="transcript">
-      <option value="general" selected>general</option>
-      <option value="rin">rin's room</option>
-      <option value="kim">kim's room</option>
-      <option value="combat-log" hidden disabled>Combat log</option>
-    </select>
+    <div class="chat-room-controls">
+      <select id="chat-room" aria-label="public chat tab" aria-controls="transcript">
+        <option value="general" selected>general</option>
+        <option value="rin">rin's room</option>
+        <option value="kim">kim's room</option>
+        <option value="combat-log" hidden disabled>Combat log</option>
+      </select>
+      <label class="discord-enabled" id="hide-combat-setting" hidden><input id="hide-combat" type="checkbox"> Hide combat log</label>
+    </div>
     <section id="transcript" aria-label="session chat" role="log" tabindex="0">
       <button type="button" id="older-messages" hidden>load older messages</button>
       <p id="empty">No messages yet.</p>
@@ -51,7 +54,6 @@
         <button type="button" id="place-character">Place my character</button>
         <p id="character-placement-status" role="status"></p>
       </div>
-      <label class="discord-enabled" id="hide-combat-setting" hidden><input id="hide-combat" type="checkbox"> Hide combat log</label>
       <div class="compose">
         <div class="message-field">
           <textarea id="message" rows="2" placeholder="message" maxlength="180" disabled aria-describedby="status"></textarea>
