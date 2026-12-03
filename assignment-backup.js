@@ -11,7 +11,7 @@ import { skillAnimationSource } from "./skill-animation.js?v=4.0.0";
 import { validWeaponDelay } from "./weapon-timing.js?v=4.0.0";
 import { normalizeCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.1.2";
 import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=3.6.20";
-import { genericActions } from "./generic-actions.js?v=4.1.2";
+import { genericActions } from "./generic-actions.js?v=4.1.3";
 
 export const CATALOG_BACKUP = "overhead-chat-catalog";
 export const TOKEN_BACKUP = "overhead-chat-token";

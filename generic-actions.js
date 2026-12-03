@@ -47,3 +47,15 @@ export function genericFromChronicle(action, formulas = action.forge ?? action.c
   }
   return cleanGenericAction({ name: action.name, output: "announce" });
 }
+
+export function genericActionRolls(action) {
+  if (action.output === "check") return [{ formula: action.formula || "No roll", type: "—" }];
+  const rows = [];
+  if (action.output === "combat") {
+    if (action.toHit?.trim()) rows.push({ formula: action.toHit.trim(), type: "to hit" });
+    for (const { expression, type } of action.damageRows ?? []) {
+      if (expression.trim() || type) rows.push({ formula: expression.trim() || "—", type: type || "—" });
+    }
+  }
+  return rows.length ? rows : [{ formula: "No roll", type: "—" }];
+}

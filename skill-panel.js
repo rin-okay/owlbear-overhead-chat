@@ -1,14 +1,14 @@
-import { quickbarActions } from "./quickbar-actions.js?v=4.1.2";
-import { genericActions } from "./generic-actions.js?v=4.1.2";
+import { quickbarActions } from "./quickbar-actions.js?v=4.1.3";
+import { genericActions } from "./generic-actions.js?v=4.1.3";
 import { groupedActions, setActionLabel } from "./action-groups.js";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.2";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.3";
 import { GAMEPLAY } from "./gameplay-format.js?v=3.6.8";
 import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.1.2";
 import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.1.2";
 import {
   KEY_ACTIONS, actionForChord, assignBinding, bindingLabel, bindingStorageKey,
   eventChord, keyboardProfile, keyIdentity, syncConditionActions, syncWeaponActions, weaponActionId, writeKeyboard,
-} from "./key-bindings.js?v=4.1.2";
+} from "./key-bindings.js?v=4.1.3";
 import { isProjectileToken } from "./projectile-collision.js?v=4.0.0";
 import { eldritchBeamCount } from "./spell-damage.js?v=4.1.2";
 import { readTokenStats } from "./stats.js?v=4.0.0";
@@ -36,6 +36,7 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
   const preview = document.querySelector("#skill-avatar-preview");
   const portrait = preview.querySelector("img");
   const arrow = preview.querySelector("span");
+  const panelBinding = playerPanel.querySelector("#generic-panel-binding");
   const bindingsList = playerPanel.querySelector("#skill-key-summary");
   const bindingStatus = playerPanel.querySelector("#skill-binding-status");
   const renderGroups = bindingsList && groupedActions(bindingsList);
@@ -113,7 +114,7 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
       ...conditionGrants(avatar, effectCatalog).map(({ id }) => "effect-" + id),
       ...Object.keys(genericActions(tokenProfile(avatar).genericActions))];
     const actions = ids.map(id => KEY_ACTIONS[id]).filter(Boolean);
-    renderGroups(actions, ({ id: action, label }) => {
+    function bindingButton({ id: action, label }) {
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.skillBinding = action;
@@ -136,8 +137,10 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
         showBindingStatus("Press a key for " + label + ". Escape cancels.");
       });
       return button;
-    });
-    if (focusedSkill) [...bindingsList.querySelectorAll("[data-skill-binding]")]
+    }
+    panelBinding?.replaceChildren(bindingButton(KEY_ACTIONS["generic-panel"]));
+    renderGroups(actions, bindingButton);
+    if (focusedSkill) [...playerPanel.querySelectorAll("[data-skill-binding]")]
       .find(button => button.dataset.skillBinding === focusedSkill)?.focus({ preventScroll: true });
   }
 

@@ -207,12 +207,6 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 .habbo-scale input { width: 5em; }
 .skills-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .skills-toolbar, .skill-grant-views { margin-bottom: 10px; }
-#skill-assign-open {
-  margin-inline-start: auto; min-height: 32px; padding-inline: 9px;
-  color: #e6daff; background: transparent; border: 1px solid #8975ab;
-  white-space: nowrap; text-transform: none;
-}
-#skill-assign-open:hover { background: #493b5c; }
 .stats-form fieldset { border: 0; margin: 0 0 10px; padding: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 6px 12px; }
 .stats-form fieldset label { display: grid; grid-template-columns: 3ch minmax(0, 1fr) 4ch; align-items: center; gap: 6px; margin: 0; }
 .stats-form input[type="number"] { min-height: 30px; padding: 0 4px; text-align: center; font-variant-numeric: tabular-nums; }

@@ -1,0 +1,30 @@
+.generic-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.generic-tile {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.generic-tile strong { color: #f1edf7; }
+.generic-tile-roll { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: 5px; }
+.generic-tile-roll small { color: var(--muted); }
+.generic-buttons { margin: 0; padding: 10px; font-size: 13px; }
+.generic-buttons header { align-items: center; margin-bottom: 8px; }
+.generic-buttons h1 { font-size: 16px; margin: 0; }
+.generic-buttons #status:not(:empty) { margin-bottom: 8px; }
+.generic-buttons #edit-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--card);
+  color: inherit;
+}

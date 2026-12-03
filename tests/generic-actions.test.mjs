@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { genericFromChronicle } from "../generic-actions.js";
+import { genericActionRolls, genericFromChronicle } from "../generic-actions.js";
 import { importToken, tokenSnapshot } from "../assignment-backup.js";
 import { conditionCatalog, conditionGrants, CONDITION_KEY, TOKEN_CONDITIONS } from "../conditions.js";
 import { actionForChord, assignBinding, keyboardProfile, writeKeyboard } from "../key-bindings.js";
+import { handleRoomKey } from "../keyboard-shortcuts.js";
 import { gmQuickbarActions, quickbarActionKey } from "../quickbar-actions.js";
 import { genericTargets, nextTarget } from "../target-cycle.js";
 import { planImportMigration, splitTokenCombat, writeMigratedImports } from "../token-import-migration.js";
@@ -108,4 +109,36 @@ test("generic targeting is distance-based and omits hidden tokens and unconfirme
   assert.equal(nextTarget(others, first.source, "near", 1).id, "far");
   fog = true;
   assert.deepEqual((await genericTargets(sdk, "Rin")).targets.map(target => target.id), ["far"]);
+});
+
+test("generic action buttons show each roll with its damage type", () => {
+  const definition = genericFromChronicle({ name: "Frost Bite", combat: {
+    toHit: "+STR+PROF",
+    damageRows: [{ expression: "1d6+STR", type: "piercing" }, { expression: "1d4", type: "cold" }],
+  } });
+  assert.deepEqual(genericActionRolls(definition), [
+    { formula: "+STR+PROF", type: "to hit" },
+    { formula: "1d6+STR", type: "piercing" },
+    { formula: "1d4", type: "cold" },
+  ]);
+  assert.deepEqual(genericActionRolls({ output: "check", formula: "1d20+5" }), [{ formula: "1d20+5", type: "—" }]);
+  assert.deepEqual(genericActionRolls({ output: "announce" }), [{ formula: "No roll", type: "—" }]);
+});
+
+test("the Generic Actions panel shortcut can be assigned without an avatar", t => {
+  const memory = new Map();
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: key => memory.get(key) ?? null, setItem: (key, value) => memory.set(key, value),
+  } });
+  t.after(() => original ? Object.defineProperty(globalThis, "localStorage", original) : delete globalThis.localStorage);
+  const obr = { room: { id: "room" }, player: { id: "player" } };
+  assert.equal(keyboardProfile(obr).bindings["generic-panel"], null);
+  writeKeyboard(obr, { overrides: assignBinding({}, "generic-panel", { code: "KeyY", modifiers: 0 }) });
+  let opened = 0;
+  const event = { code: "KeyY", preventDefault() {}, stopPropagation() {} };
+  const handlers = { "generic-panel": () => { opened++; } };
+  assert.equal(handleRoomKey(obr, event, handlers), true);
+  assert.equal(handleRoomKey(obr, { ...event, repeat: true }, handlers), true);
+  assert.equal(opened, 1);
 });

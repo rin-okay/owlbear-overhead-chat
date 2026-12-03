@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=4.1.1">
+  <link rel="stylesheet" href="./chat.css?v=4.1.3">
   <link rel="stylesheet" href="./combat-log.css?v=4.0.4">
-  <script type="module" src="./chat.js?v=4.1.2"></script>
+  <script type="module" src="./chat.js?v=4.1.3"></script>
   <link rel="stylesheet" href="./action-groups.css">
 </head>
 <body>
@@ -214,9 +214,6 @@
           <button type="button" id="skill-stats-tab" aria-controls="player-stats" aria-pressed="false">stats</button>
           <button type="button" id="open-generic-actions" aria-haspopup="dialog">Generic Actions</button>
         </nav>
-        <button type="button" hidden id="skill-assign-open" aria-haspopup="dialog" aria-keyshortcuts="F8" title="Open GM Assign (F8)">
-          Open GM Assign <span aria-hidden="true">↗</span>
-        </button>
       </div>
       <section id="player-skills" aria-label="skill loadout">
         <div class="skill-facing-controls">
@@ -226,6 +223,7 @@
         <label class="skill-field">melee weapon <select id="skill-weapon" disabled></select></label>
         <label class="skill-field" hidden>ranged weapon <select id="skill-ranged-weapon" disabled></select></label>
         <p id="skill-settings-status" class="skill-feedback" role="status"></p>
+        <div class="compact-actions"><div id="generic-panel-binding" class="action-group-rows"></div></div>
         <div id="skill-key-summary" class="compact-actions" role="group" aria-label="Available skills and shortcuts"></div>
         <p id="skill-binding-status" class="skill-feedback" role="status"></p>
         <button type="button" id="edit-skill-keys" aria-haspopup="dialog">edit skill shortcuts</button>

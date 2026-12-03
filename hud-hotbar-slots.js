@@ -1,5 +1,5 @@
-import { actionForChord, bindingLabel, keyboardProfile } from "./key-bindings.js?v=4.1.2";
-import { hotbarSlotLayout } from "./hotbar-slot-layout.js?v=4.1.2";
+import { actionForChord, bindingLabel, keyboardProfile } from "./key-bindings.js?v=4.1.3";
+import { hotbarSlotLayout } from "./hotbar-slot-layout.js?v=4.1.3";
 import { activeHotbarEffects } from "./hotbar-effects.js?v=4.1.2";
 import { SKILLS } from "./skills.js?v=4.0.0";
 

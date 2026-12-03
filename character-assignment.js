@@ -1,4 +1,4 @@
-import { characterEntry, characterLibraryKey, CHARACTER_ENTRY, characterForItem, readCharacterLibrary, requestGMCharacterPlacement, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.1.2";
+import { characterEntry, characterLibraryKey, CHARACTER_ENTRY, characterForItem, readCharacterLibrary, requestGMCharacterPlacement, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.1.3";
 import { skillConnections } from "./skills.js?v=4.0.0";
 
 export function setupCharacterAssignment(obr, byId, currentItem, sceneVersion, access = {}) {

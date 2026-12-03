@@ -1,5 +1,5 @@
 import { tokenProfile } from "./token-profile.js?v=4.1.2";
-import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.1.2";
+import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.1.3";
 import { conditionCatalog } from "./conditions.js?v=4.1.2";
 import { CUSTOM_ID } from "./combat-catalog.js?v=4.0.0";
 import { DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, WEAPONS, aimsAtLocation, readSkills, syncClientSkills } from "./skills.js?v=4.0.0";
@@ -105,6 +105,7 @@ function add(id, label, code, props = {}) {
   commands.push({ id, label, defaultKey: code ? chord(code) : null, ...props });
 }
 const room = { group: "Other" };
+add("generic-panel", "Open Generic Actions Panel", null, room);
 add("hotbar-toggle", "Show / hide hotbar", "Equal", room);
 add("hotbar-mode", "Show / hide quickbar", "Minus", room);
 add("keyboard", "Open keyboard settings", "Slash", room);
