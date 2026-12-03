@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reload Owlbear to place the bar</title>
+  <style>
+    body { margin: 0; padding: 6px 8px; font: 12px/1.25 system-ui, sans-serif; color: #fff0d8; background: #231a24; }
+  </style>
+  <script type="module">
+    import OBR from "./obr.js";
+    import { HOTBAR_PLACEMENT, sendHotbarCommand } from "./hotbar.js?v=4.0.10";
+
+    OBR.onReady(async () => {
+      const params = new URLSearchParams(location.search);
+      const id = params.get("id");
+      await OBR.notification.show("Reload Owlbear to use the updated bar placement.").catch(console.error);
+      if (id && params.has("viewportWidth")) {
+        await sendHotbarCommand(OBR, "cancel-placement", { id }).catch(console.error);
+      } else {
+        await OBR.modal.close(HOTBAR_PLACEMENT).catch(console.error);
+      }
+    });
+  </script>
+</head>
+<body>Reload Owlbear to use the updated bar placement.</body>
+</html>
