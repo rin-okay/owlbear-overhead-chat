@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Move hotbar</title>
-  <link rel="stylesheet" href="./hotbar-placement.css?v=3.2.2">
-  <script type="module" src="./hotbar-placement.js?v=4.0.5"></script>
+  <title>Place bar</title>
+  <link rel="stylesheet" href="./hotbar-placement.css?v=4.0.6">
+  <script type="module" src="./hotbar-placement.js?v=4.0.6"></script>
 </head>
 <body>
-  <div id="preview" hidden aria-hidden="true"></div>
-  <aside><span>Release or click to place the hotbar.</span><button type="button" id="cancel">Cancel</button></aside>
+  <div id="preview" aria-hidden="true"></div>
+  <aside><span id="placement-status" role="status">Drag the frame and release to place the bar.</span><button type="button" id="cancel" disabled>Cancel</button></aside>
 </body>
 </html>

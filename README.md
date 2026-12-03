@@ -56,6 +56,7 @@ The **quickbar** subtab saves artwork, emotes, spells, skills, weapon attacks, a
 Click **Open Quickbar** to show the selected token’s bar. Newly granted actions fill the first empty slots in order from 1 through 9, then 0 if you have cleared its default Sleep action. An action already on the bar keeps its slot.
 
 Under **Character → Bindings → Hotbar position**, choose **Bottom**, **Top**, or **Left**. Each position keeps its own horizontal and vertical offsets.
+Use **Place bar** to drag an empty frame and drop the Hotbar or Quickbar anywhere it fits on the screen. Use **Cancel** or **Escape** to keep its previous position. Adjust either position slider to return to the slider offsets for the selected layout.
 
 Assignments, teams, spell parameters, equipment, and facing use token metadata. Shared catalogs are saved in the active GM’s browser for the room. Existing token stats and Motif listener settings keep their original metadata keys.
 

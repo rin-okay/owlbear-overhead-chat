@@ -128,6 +128,7 @@ function client(t, id = "player") {
   const storage = new Map();
   Object.defineProperty(globalThis, "localStorage", { value: {
     getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value),
+    removeItem: (key) => storage.delete(key),
   }, configurable: true });
   t.after(() => {
     delete globalThis.localStorage;
@@ -304,6 +305,63 @@ test("Top uses its own offsets and stays anchored when the open hotbar resizes",
   assert.equal(opened.length, 1);
   await dispatch("resize", { position: "top", compact: false, slots: 12 });
   assert.deepEqual(opened[1].anchorPosition, { left: 522, top: 82 });
+});
+
+test("Free placement previews the current bar, commits one move without snapping and remembers each orientation", async t => {
+  const { obr } = client(t, "free-placement");
+  const session = new Map();
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
+    getItem: key => session.get(key), setItem: (key, value) => session.set(key, value),
+  } });
+  t.after(() => previous ? Object.defineProperty(globalThis, "sessionStorage", previous) : delete globalThis.sessionStorage);
+  const opened = [];
+  const overlays = [];
+  const closed = [];
+  Object.assign(obr.player, { getConnectionId: async () => "connection" });
+  Object.assign(obr, {
+    broadcast: { onMessage() {} },
+    viewport: { getWidth: async () => 1000, getHeight: async () => 700 },
+    popover: { async open(options) { opened.push(options); }, async close(id) { closed.push(id); } },
+    modal: { async open(options) { overlays.push(options); }, async close(id) { closed.push(id); } },
+  });
+  const dispatch = setupHotbar(obr);
+  await dispatch("open-quickbar");
+  await dispatch("place");
+  const preview = new URL(overlays[0].url).searchParams;
+  assert.equal(overlays[0].fullScreen, true);
+  assert.equal(Number(preview.get("x")) * (1000 - opened[0].width), 120);
+  assert.equal(Number(preview.get("y")) * (700 - opened[0].height), 631);
+  assert.equal(opened.length, 1);
+  assert.deepEqual(closed, []);
+
+  // Dismissing the overlay leaves the original bar in place.
+  await obr.modal.close(overlays[0].id);
+  await dispatch("place");
+  const id = new URL(overlays[1].url).searchParams.get("id");
+  await dispatch("move", { id: preview.get("id"), x: 0, y: 0 });
+  assert.equal(opened.length, 1);
+  const point = { id, x: 137.25 / 240, y: 264.375 / 643 };
+  await dispatch("move", point);
+  await dispatch("move", point);
+  assert.equal(opened.length, 2);
+  assert.equal(hotbarMode(obr), "quickbar");
+  assert.deepEqual(opened[1].anchorPosition, { left: 137.25, top: 264.375 });
+  assert.deepEqual(opened[1].transformOrigin, { horizontal: "LEFT", vertical: "TOP" });
+  assert.equal(opened[1].marginThreshold, 0);
+  assert.deepEqual(closed, [overlays[0].id, opened[0].id, overlays[1].id]);
+
+  await dispatch("resize", { position: "bottom", compact: false, slots: 11 });
+  assert.equal(opened.at(-1).anchorPosition.left, point.x * (1000 - opened.at(-1).width));
+  setHotbarOrientation(obr, "top");
+  await dispatch("layout");
+  assert.equal(opened.at(-1).anchorPosition.top, 12);
+  setHotbarOrientation(obr, "bottom");
+  await dispatch("layout");
+  assert.equal(opened.at(-1).anchorPosition.top, 264.375);
+  setHotbarVerticalPosition(obr, "bottom", 10);
+  await dispatch("layout");
+  assert.equal(opened.at(-1).anchorPosition.top, 618);
 });
 
 test("assigned melee and ranged weapons start unbound and resolve to an explicit weapon", (t) => {
