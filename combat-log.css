@@ -55,6 +55,7 @@ body.combat-view, #combat-window { display: flex; flex-direction: column; height
 .combat-log-entry .target-line { margin-top: 5px; }
 .combat-log-entry .target-line .outcome { display: flex; align-items: center; min-width: 0; margin: 0; }
 .combat-log-entry .target-controls .target-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.combat-log-entry .damage-target:not(:has(.apply-row:not([hidden]), .feedback:not([hidden], :empty))) { display: none; }
 .combat-log-entry .target-line .save-button { flex-shrink: 0; }
 .combat-log-entry .target-line .apply-row { gap: 5px; margin-top: 2px; }
 .combat-log-entry .feedback:empty { display: none; }

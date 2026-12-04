@@ -28,7 +28,7 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupGMTab } from "./discord-panel.js?v=4.2.15";
-import { attackD20Face, prepareCombatAttack, damageFormulaForRoll, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.2.15";
+import { attackD20Face, prepareCombatAttack, damageFormulaForRoll, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.2.16";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.2.15";
 import { ABILITIES, readTokenStats } from "./stats.js?v=4.2.15";
 import { setupSkillPanel } from "./skill-panel.js?v=4.2.15";
@@ -215,7 +215,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.2.15");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.2.16");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
