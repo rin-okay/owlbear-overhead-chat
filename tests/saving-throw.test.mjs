@@ -5,7 +5,7 @@ import { handleRoomKey } from "../keyboard-shortcuts.js";
 import { createRollQueue } from "../roll-presentation.js";
 import { setupCombatLog, validSavingThrowResult } from "../combat-log.js";
 import { openSavingThrow, registerSavingThrowTool } from "../saving-throw-window.js";
-import { savingThrowCharacter, savingThrowNotation } from "../saving-throws.js";
+import { checkNotation, matchingRollChoices, rollChoices, savingThrowCharacter, savingThrowNotation } from "../saving-throws.js";
 
 test("F6 opens the save popup and the player can bind a second shortcut", async () => {
   const overrides = assignBinding({}, "saving-throw", { code: "KeyY", modifiers: 0 });
@@ -95,13 +95,36 @@ test("saving throw popup has room for its menu and fits smaller viewports", asyn
     popover: { open: async options => options },
   };
   const { width, height, anchorPosition, transformOrigin } = await openSavingThrow(obr);
-  assert.deepEqual([width, height], [330, 192]);
+  assert.deepEqual([width, height], [360, 450]);
   assert.deepEqual(anchorPosition, { left: 512, top: 384 });
   assert.deepEqual(transformOrigin, { horizontal: "CENTER", vertical: "CENTER" });
   assert.equal(new URL((await openSavingThrow(obr, "clicked")).url).searchParams.get("token"), "clicked");
   viewport = [200, 100];
   const small = await openSavingThrow(obr);
   assert.deepEqual([small.width, small.height], [176, 76]);
+});
+
+test("F6 finds saves by abbreviation and lists checks with overrides and default ability bonuses", () => {
+  const token = { metadata: { "chat.overhead.token-stats.v1": {
+    scores: { str: 16, dex: 14, int: 14 },
+    saves: { str: 6 },
+    skillBonuses: { history: 7, arcana: 0 },
+  } } };
+  const choices = rollChoices(token);
+  assert.equal(choices.length, 30);
+  assert.deepEqual(matchingRollChoices(choices, "STR saving throw").map(({ label, bonus }) => [label, bonus]),
+    [["strength save", "+6"]]);
+  for (const [query, label, bonus] of [
+    ["history", "history check", "+7"], ["acrobatics", "acrobatics check", "+2"],
+    ["arcana", "arcana check", "+0"], ["str check", "strength check", "+3"],
+  ]) {
+    const [result] = matchingRollChoices(choices, query);
+    assert.equal(result.label, label);
+    assert.equal(result.bonus, bonus);
+  }
+  assert.equal(checkNotation(token, "history", "advantage"), "2d20kh1+7");
+  assert.equal(checkNotation(token, "acrobatics", "disadvantage"), "2d20kl1+2");
+  assert.throws(() => checkNotation(token, "unknown"), /valid check/);
 });
 
 test("the sender starts the next roll only after the previous local result is revealed", async () => {

@@ -1,78 +1,148 @@
 import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.2.7";
-import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.2.18";
+import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.2.22";
 import OBR from "./obr.js";
 import { GENERAL_CHAT_ROOM, SPEECH } from "./rules.js?v=4.2.15";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
-import { openSessionChannel, savedAppearance, savedAvatar } from "./session.js?v=4.2.15";
-import { ABILITIES } from "./stats.js?v=4.2.18";
-import { bindSaveOptions, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=4.2.18";
+import { savedAppearance, savedAvatar } from "./session.js?v=4.2.15";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.2.22";
+import { TOKEN_STATS } from "./stats.js?v=4.2.22";
+import { bindSaveOptions, checkNotation, matchingRollChoices, rollChoices, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=4.2.22";
 import { resolveRoll } from "./roll-resolution.js?v=4.2.15";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.2.21";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.2.22";
 
 OBR.onReady(() => {
   resumeMoveWhenClosed(OBR);
-  const choice = document.querySelector("#save-ability");
-  const button = document.querySelector("#roll-save");
+  const search = document.querySelector("#roll-search");
   const status = document.querySelector("#save-status");
+  const list = document.querySelector("#roll-options");
+  const empty = document.querySelector("#roll-empty");
+  const sight = document.querySelector("#roll-requires-sight");
   const menu = document.querySelector("#save-options");
-  choice.append(...Object.entries(ABILITIES).map(([id, name]) => new Option(name, id)));
   let busy = false;
   let token;
+  let tokenSignature;
+  let choices = [];
   let revision = 0;
 
   const requestedToken = new URLSearchParams(location.search).get("token");
   const currentToken = () => savingThrowCharacter(OBR, savedAvatar(), requestedToken);
+  const close = () => OBR.popover.close(SAVING_THROW_POPOVER);
+  const buttons = () => [...list.querySelectorAll("button:enabled")];
+
+  function render() {
+    const matches = matchingRollChoices(choices, search.value);
+    empty.hidden = !token || matches.length > 0;
+    if (menu.matches(":popover-open")) menu.hidePopover();
+    list.replaceChildren(...matches.map(choice => {
+      const button = document.createElement("button");
+      const label = document.createElement("span");
+      const bonus = document.createElement("span");
+      button.type = "button";
+      button.disabled = busy;
+      button.title = (choice.mode === "normal" ? "" : choice.mode + " · ") + "Right-click for advantage or disadvantage";
+      button.setAttribute("aria-haspopup", "true");
+      label.textContent = choice.label;
+      bonus.textContent = choice.bonus;
+      bonus.className = "roll-option-bonus";
+      button.append(label, bonus);
+      button.onclick = () => void roll(choice);
+      bindSaveOptions(button, menu, mode => roll(choice, mode), {
+        available: () => token && !busy && button.isConnected,
+        arrowDown: false,
+      });
+      return button;
+    }));
+  }
+
+  function updateToken(next) {
+    const signature = JSON.stringify([next?.id, next?.name, next?.metadata?.[TOKEN_STATS], next?.metadata?.[TOKEN_CONDITIONS]]);
+    token = next;
+    if (signature !== tokenSignature) {
+      tokenSignature = signature;
+      choices = token ? rollChoices(token) : [];
+      render();
+    }
+    if (!busy) status.textContent = token ? "Rolling for " + (token.name || "your avatar") + "."
+      : "Choose an avatar or select a character you control.";
+  }
 
   async function refresh() {
     const version = ++revision;
     try {
       const next = await currentToken();
-      if (version !== revision) return;
-      token = next.token;
-      choice.disabled = button.disabled = busy || !token;
-      if (!busy) status.textContent = token ? "Rolling for " + (token.name || "your avatar") + "."
-        : "Choose an avatar or select a character you control.";
+      if (version === revision) updateToken(next.token);
     } catch {
       if (version !== revision) return;
-      token = undefined;
-      choice.disabled = button.disabled = true;
+      updateToken(undefined);
       if (!busy) status.textContent = "Couldn’t load a character for the roll.";
     }
   }
 
-  async function roll(mode = "normal") {
-    if (busy) return;
+  async function roll({ kind, key }, mode = "normal") {
+    if (busy || !token) return;
+    const tokenId = token.id;
     busy = true;
-    choice.disabled = button.disabled = true;
+    const requiresSight = sight.checked;
+    for (const button of buttons()) button.disabled = true;
     status.textContent = "Rolling…";
+    let sent = false;
     try {
       const { token: current, role } = await currentToken();
-      if (!current) throw Error("Choose an avatar or select a character you control.");
-      const ability = choice.value;
-      const notation = savingThrowNotation(current, ability, mode);
+      if (current?.id !== tokenId) throw Error("The selected character changed. Choose the roll again.");
+      const isSave = kind === "save";
+      const notation = isSave ? savingThrowNotation(current, key, mode) : checkNotation(current, key, mode, requiresSight);
       const message = await beginRoll(OBR, SPEECH, {
         tokenId: current.id, text: "/r " + notation, roomId: GENERAL_CHAT_ROOM,
         rollId: crypto.randomUUID(), appearance: normalizeAppearance(savedAppearance(), role),
-        standaloneSave: true, saveAbility: ability, saveMode: mode,
+        ...(isSave ? { standaloneSave: true, saveAbility: key, saveMode: mode } : { abilityCheck: key }),
       }, current, role);
       const result = await resolveRoll(OBR, message, [{ notation }]);
-      const revealed = await publishRollResult(OBR, SPEECH, message, result, openSessionChannel);
+      await publishRollResult(OBR, SPEECH, message, result);
       if (result.rollPhase !== "resolved") throw Error(result.rollError);
-      status.textContent = revealed ? (current.name || "Your avatar") + " rolled " + result.rolls[0].total + "."
-        : "Roll sent to chat and the combat log.";
+      sent = true;
+      status.textContent = "Roll sent to chat.";
+      await close();
     } catch (error) {
-      status.textContent = error.message || "Couldn’t roll the saving throw.";
+      status.textContent = sent ? "Roll sent. Use Close to return to move mode." : error.message || "Couldn’t roll.";
     } finally {
-      busy = false;
-      choice.disabled = button.disabled = !token;
+      busy = sent;
+      if (!sent) {
+        render();
+        search.focus({ preventScroll: true });
+      }
     }
   }
 
-  document.querySelector("form").onsubmit = event => { event.preventDefault(); void roll(); };
-  document.querySelector("#close-save").onclick = () => void OBR.popover.close(SAVING_THROW_POPOVER).catch(console.error);
-  bindSaveOptions(button, menu, roll, { available: () => !button.disabled });
+  document.querySelector("#roll-search-form").onsubmit = event => {
+    event.preventDefault();
+    buttons()[0]?.click();
+  };
+  search.oninput = () => { list.scrollTop = 0; render(); };
+  search.onkeydown = event => {
+    if (event.key !== "ArrowDown") return;
+    event.preventDefault();
+    buttons()[0]?.focus();
+  };
+  list.onkeydown = event => {
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    const options = buttons();
+    const index = options.indexOf(event.target);
+    if (index < 0) return;
+    event.preventDefault();
+    const next = event.key === "ArrowUp" ? index - 1 : index + 1;
+    if (next < 0) search.focus();
+    else options[next]?.focus();
+  };
+  document.querySelector("#close-save").onclick = () => void close().catch(console.error);
   OBR.player.onChange(() => void refresh());
   OBR.room.onPermissionsChange(() => void refresh());
   OBR.scene.onReadyChange(() => void refresh());
+  OBR.scene.items.onChange(items => {
+    if (!token) return;
+    const next = items.find(item => item.id === token.id);
+    if (next?.locked !== token.locked || next?.visible !== token.visible || next?.createdUserId !== token.createdUserId) void refresh();
+    else updateToken(next);
+  });
+  search.focus();
   void refresh();
 });

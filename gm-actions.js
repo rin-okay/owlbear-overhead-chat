@@ -1,14 +1,14 @@
-import { writeGenericActions } from "./generic-action-profile.js?v=4.2.18";
-import { conditionCatalog } from "./conditions.js?v=4.2.18";
-import { gmQuickbarActions, quickbarActionKey } from "./quickbar-actions.js?v=4.2.18";
+import { writeGenericActions } from "./generic-action-profile.js?v=4.2.22";
+import { conditionCatalog } from "./conditions.js?v=4.2.22";
+import { gmQuickbarActions, quickbarActionKey } from "./quickbar-actions.js?v=4.2.22";
 import { ABOVE_FOG, COMBINE_COMBAT_CHAT, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS, HIT_CONFIRM_MODES, REQUIRE_HIT_CONFIRM, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, normalizeHabboScale } from "./rules.js?v=4.2.15";
-import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.2.18";
-import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.2.18";
-import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=3.6.20";
-import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.2.18";
+import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.2.22";
+import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.2.22";
+import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.2.22";
+import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.2.22";
 import { DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, readSkills, skillConnections, SKILL_CHANGED, TEAMS, validSpellParameter,
-  writeSkills } from "./skills.js?v=4.2.18";
-import { writeTokenStats } from "./stats.js?v=4.2.18";
+  writeSkills } from "./skills.js?v=4.2.22";
+import { writeTokenStats } from "./stats.js?v=4.2.22";
 import { addedQuickbarGrants, fillQuickbar, isCharacter, normalizeQuickbar, quickbarSlots, roomCombatSettings, tokenEquipment, tokenGrants, tokenProfile,
   updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.2.15";
 
@@ -84,7 +84,7 @@ export function setupGMActions(obr, buildImage) {
     if (action === "stats") {
       checked(typeof data.expected === "string" && data.expected.length <= 4000 && typeof data.editable === "boolean", "Invalid token stats.");
       return writeTokenStats(obr, item.id, data.scores, { gm: true, editable: data.editable, expected: data.expected,
-        current, details: data.details, saves: data.saves });
+        current, details: data.details, saves: data.saves, skillBonuses: data.skillBonuses });
     }
     if (action === "room-setting") {
       const { key, value } = data;

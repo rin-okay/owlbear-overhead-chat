@@ -5,7 +5,7 @@ export function chronicleTokenTag(token, source) {
 export function readChronicleToken(tag) {
   if (typeof tag?.id !== "string" || !tag.id || tag.id.length > 128 ||
       typeof tag.name !== "string" || !tag.name || tag.name.length > 80) return;
-  return { id: tag.id, name: tag.name, ...(tag.source === "Forge!" ? { source: tag.source } : {}) };
+  return { id: tag.id, name: tag.name, ...(["Forge!", "Clash!"].includes(tag.source) ? { source: tag.source } : {}) };
 }
 
 export function matchesGrantFilters(tag, tokenId, assigned, { showOtherImports, assignedOnly }) {

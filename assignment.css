@@ -84,6 +84,7 @@ aside summary { cursor: pointer; }
 .stats-form fieldset { margin-bottom: 18px; }
 .stats-form fieldset label { display: grid; grid-template-columns: 4ch minmax(0, 1fr) 4ch; align-items: center; gap: 7px; }
 .stats-form .stats-details label { grid-template-columns: minmax(0, 1fr) 5em; }
+.stats-form .stats-skill-bonuses label { grid-template-columns: minmax(0, 1fr) 5em; }
 .stats-form output { color: var(--accent); text-align: right; }
 .editor-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
 .editor-heading h2 { margin: 0; }

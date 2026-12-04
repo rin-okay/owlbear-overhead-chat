@@ -283,17 +283,44 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 #avatar-character-preview img { width: 44px; height: 44px; object-fit: contain; }
 #avatar-panel #avatar-creator-status { margin-top: 8px; }
 
-#player-stats .stats-saves { grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); margin-block: .4rem .8rem; }
-#player-stats .stats-save-value > label { display: grid; grid-template-columns: 3ch minmax(0, 1fr); }
-#player-stats .stats-saves input { width: 100%; min-width: 0; box-sizing: border-box; }
+#player-stats .stats-card {
+  min-width: 0; margin-bottom: 10px; padding: 8px;
+  border: 1px solid #544762; border-radius: 8px;
+}
+#player-stats .stats-card h2 { margin: 0 0 8px; font-size: 13px; }
+#player-stats .stats-card fieldset { margin-bottom: 0; }
+#player-stats .stats-ability-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 4px; }
+@media (max-width: 315px) {
+  #player-stats .stats-ability-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+#player-stats .stats-score-pair, #player-stats .stats-save-value {
+  display: grid; grid-template-columns: minmax(0, 1fr) 1.8em; align-items: stretch; gap: 0;
+  border: 1px solid #6e627c; border-radius: 6px; overflow: hidden; background: #211a31;
+}
+#player-stats .stats-score-pair input, #player-stats .stats-save-value input {
+  min-width: 0; min-height: 30px; padding: 0; border: 0; border-radius: 0;
+  font-size: 12px; color: #f5efff; background: transparent; appearance: textfield;
+}
+#player-stats .stats-ability-grid input::-webkit-inner-spin-button { appearance: none; }
+#player-stats .stats-ability-grid :is(button,input):focus-visible { outline-offset: -2px; }
+#player-stats .stats-score-pair output, #player-stats .stats-save-dice {
+  display: grid; place-items: center; min-width: 0; min-height: 30px; padding: 0; border-radius: 0;
+  background: #645487; color: white; font-size: 12px; font-weight: 700;
+}
+#player-stats .stats-save-dice { font-size: 17px; }
+#player-stats .stats-save-dice:enabled:hover { background: #8067a9; }
+#player-stats .stats-save-value > label { display: block; }
+#player-stats .stats-ability-label { display: block; margin: 3px 0; text-align: center; text-transform: uppercase; font-size: 11px; }
+#player-stats .stats-ability-grid .save-bonus { text-align: center; font-size: 9px; overflow-wrap: anywhere; }
+#player-stats .stats-card :is(.stats-details,.stats-skill-bonuses) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 10px; }
+#player-stats .stats-card :is(.stats-details,.stats-skill-bonuses) label {
+  grid-template-columns: minmax(0, 1fr) 3.4em; padding: 3px 4px; background: #2c233a; border-radius: 5px;
+}
+#player-stats .stats-card :is(.stats-details,.stats-skill-bonuses) label span { white-space: normal; font-size: 12px; }
 .save-bonus { display: block; }
 .save-bonus [data-tone="bonus"] { color: #8fdfad; }
 .save-bonus [data-tone="penalty"] { color: #ff929d; }
 
-#player-stats .stats-save-value { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; }
-#player-stats .stats-save-dice { inline-size: 26px; block-size: 26px; min-block-size: 0; padding: 0; font-size: 20px; line-height: 1; }
 .stats-save-menu { position: fixed; inset: auto; margin: 0; padding: 3px; color: inherit; background: #211c2b; border: 1px solid #645775; border-radius: 6px; }
 .stats-save-menu button { display: block; width: 100%; min-height: 26px; text-align: left; white-space: nowrap; font-size: 12px; }
 
-.stats-form .stats-checks { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
-.stats-form .stats-checks label { display: inline-flex; align-items: center; gap: 5px; }

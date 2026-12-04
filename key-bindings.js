@@ -1,8 +1,8 @@
 import { tokenProfile } from "./token-profile.js?v=4.2.15";
-import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.2.18";
-import { conditionCatalog } from "./conditions.js?v=4.2.18";
-import { CUSTOM_ID } from "./combat-catalog.js?v=4.2.18";
-import { DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, WEAPONS, aimsAtLocation, readSkills, syncClientSkills } from "./skills.js?v=4.2.18";
+import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.2.22";
+import { conditionCatalog } from "./conditions.js?v=4.2.22";
+import { CUSTOM_ID } from "./combat-catalog.js?v=4.2.22";
+import { DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, WEAPONS, aimsAtLocation, readSkills, syncClientSkills } from "./skills.js?v=4.2.22";
 
 const SHIFT = 1;
 const CTRL = 2;
@@ -111,7 +111,7 @@ add("hotbar-mode", "Show / hide quickbar", "Minus", room);
 add("keyboard", "Open keyboard settings", "Slash", room);
 add("move-mode", "Toggle move mode", null, room);
 add("combat-log", "Open combat log", null, room);
-add("saving-throw", "Saving throw", null, room);
+add("saving-throw", "Saves and checks", null, room);
 
 add("look-mode", "Toggle look mode", null, { group: "Other" });
 

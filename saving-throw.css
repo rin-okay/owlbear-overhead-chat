@@ -1,8 +1,21 @@
-main { padding: 9px 12px 10px; }
-header { justify-content: space-between; margin-bottom: 3px; }
+body { height: 100dvh; }
+main { height: 100%; padding: 10px 12px; gap: 6px; }
+header { flex: none; justify-content: space-between; margin: 0; }
 header h1 { margin: 0; font-size: 16px; }
 #close-save { min-height: 24px; inline-size: 24px; padding: 0; }
-#save-status { margin: 0 0 7px; color: #c5b8d6; font-size: 12px; overflow-wrap: anywhere; }
-form { display: flex; gap: .5rem; }
-#save-ability { flex: 1; min-width: 0; }
-#save-ability, #roll-save { min-height: 30px; }
+#save-status, #roll-empty { margin: 0; color: #c5b8d6; font-size: 12px; overflow-wrap: anywhere; }
+#roll-search { min-height: 34px; text-transform: none; }
+#roll-sight-option { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; }
+#roll-sight-option input { width: auto; min-height: 0; margin: 0; }
+#roll-options { min-height: 0; overflow: auto; display: grid; align-content: start; gap: 4px; padding: 3px; }
+#roll-options button {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; text-align: left;
+  min-height: 30px; padding: 0; background: #312940; color: #f5efff;
+  border: 1px solid #665778; border-radius: 6px; font-size: 13px;
+}
+#roll-options button:enabled:hover { background: #493b5c; }
+#roll-options button span { padding: 5px 8px; }
+.roll-option-bonus {
+  min-width: 3.5em; text-align: center; font-variant-numeric: tabular-nums;
+  border-inline-start: 1px solid #665778; background: #493b5c; border-radius: 0 5px 5px 0;
+}

@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=4.2.21">
+  <link rel="stylesheet" href="./chat.css?v=4.2.22">
   <link rel="stylesheet" href="./combat-log.css?v=4.2.18">
-  <script type="module" src="./chat.js?v=4.2.21"></script>
+  <script type="module" src="./chat.js?v=4.2.22"></script>
   <link rel="stylesheet" href="./action-groups.css">
 </head>
 <body>
@@ -223,12 +223,12 @@
     <section id="skills-panel" aria-label="skills" hidden>
       <div class="skills-toolbar">
         <nav id="skills-views" aria-label="skills views">
-          <button type="button" id="skill-loadout-tab" aria-controls="player-skills" aria-pressed="true">loadout</button>
-          <button type="button" id="skill-stats-tab" aria-controls="player-stats" aria-pressed="false">stats</button>
-          <button type="button" id="open-generic-actions" aria-haspopup="dialog">Generic Actions</button>
+          <button type="button" id="skill-stats-tab" aria-controls="player-stats" aria-pressed="true">Stats</button>
+          <button type="button" id="open-generic-actions" aria-haspopup="dialog">Actions</button>
+          <button type="button" id="skill-loadout-tab" aria-controls="player-skills" aria-pressed="false">Loadout</button>
         </nav>
       </div>
-      <section id="player-skills" aria-label="skill loadout">
+      <section id="player-skills" aria-label="skill loadout" hidden>
         <div class="skill-facing-controls">
           <div id="skill-avatar-preview" hidden aria-hidden="true"><img alt=""><span>➜</span></div>
           <label>forward at zero rotation <select id="skill-facing" disabled></select></label>
@@ -241,7 +241,7 @@
         <p id="skill-binding-status" class="skill-feedback" role="status"></p>
         <button type="button" id="edit-skill-keys" aria-haspopup="dialog">edit skill shortcuts</button>
       </section>
-      <section id="player-stats" aria-label="avatar stats" hidden>
+      <section id="player-stats" aria-label="avatar stats">
         <form class="stats-form">
           <fieldset aria-label="ability scores"></fieldset>
           <fieldset class="stats-details" aria-label="combat stats"></fieldset>

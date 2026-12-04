@@ -1,13 +1,14 @@
-import { readForge } from "./forge-import.js?v=4.2.18";
-import { setupFormulaEditor } from "./formula-editor.js?v=4.2.18";
-import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.2.18";
-import { setupEffectAdjustments } from "./condition-panel.js?v=4.2.18";
-import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.2.18";
-import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.2.18";
-import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.2.18";
+import { readForge } from "./forge-import.js?v=4.2.22";
+import { readClash } from "./clash-import.js?v=4.2.22";
+import { setupFormulaEditor } from "./formula-editor.js?v=4.2.22";
+import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.2.22";
+import { setupEffectAdjustments } from "./condition-panel.js?v=4.2.22";
+import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.2.22";
+import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.2.22";
+import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.2.22";
 import { tokenProfile } from "./token-profile.js?v=4.2.15";
-import { isWeapon } from "./combat-catalog.js?v=4.2.18";
-import { ABILITIES, TOKEN_STATS } from "./stats.js?v=4.2.18";
+import { isWeapon } from "./combat-catalog.js?v=4.2.22";
+import { ABILITIES, TOKEN_STATS } from "./stats.js?v=4.2.22";
 
 const byId = (id) => document.getElementById(id);
 function element(tag, text) {
@@ -201,6 +202,7 @@ function actionRow(parent, action, id, entries, source) {
 export function setupChronicleImport({ active, selected, scene, entries, roomMetadata, report, save }) {
   const sources = [
     { open: byId("chronicle-open"), file: byId("chronicle-file"), read: readChronicle, label: "Chronicle", id: "chronicle" },
+    { open: byId("clash-open"), file: byId("clash-file"), read: readClash, label: "Clash!", id: "clash" },
     { open: byId("forge-open"), file: byId("forge-file"), read: readForge, label: "Forge!", id: "forge" },
   ];
   const form = byId("chronicle-preview");
@@ -242,6 +244,7 @@ export function setupChronicleImport({ active, selected, scene, entries, roomMet
       const readRows = sheet.actions.map((action, i) => actionRow(actionList, action, ids[i], options, label));
       const statText = [...Object.entries(sheet.scores).map(([key, value]) => key.toUpperCase() + " " + value),
         ...Object.entries(sheet.saves).map(([key, value]) => key.toUpperCase() + " save " + (value >= 0 ? "+" : "") + value),
+        ...Object.entries(sheet.skillBonuses ?? {}).map(([key, value]) => key + " " + (value >= 0 ? "+" : "") + value),
         ...Object.entries(sheet.details).map(([key, value]) => ({ ac: "AC", level: "Level", proficiency: "Prof." })[key] + " " + value)];
       byId("chronicle-target").textContent = "Import from " + label + " to " + (item.name || "the selected token") + ". Review each action and choose what to grant.";
       byId("chronicle-stat-label").textContent = statText.length ? "Overwrite token stats · " + statText.join(" · ") : "No supported stats found";
@@ -262,7 +265,7 @@ export function setupChronicleImport({ active, selected, scene, entries, roomMet
     catch (error) { report(error.message); return; }
     const importStats = stats.checked;
     if (!rows.length && !importStats) {
-      report(sources[0].label === label && !stats.disabled ? "Choose at least one action or select the token stats." : "Choose at least one action to grant.");
+      report(!stats.disabled ? "Choose at least one action or select the token stats." : "Choose at least one action to grant.");
       return;
     }
     let restored;

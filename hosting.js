@@ -1,10 +1,10 @@
-import { catalogSnapshot } from "./assignment-backup.js?v=4.2.18";
+import { catalogSnapshot } from "./assignment-backup.js?v=4.2.22";
 import { claimAvailable, connectedHost, HOSTING, LEASE_MS, readHosting } from "./hosting-state.js?v=3.5.0";
 import { hostData, hostingRecovery, installHostData, mergeMissingCombat, packHostCopy, prepareHostData, savedCombatOffer, savedCombatSync,
-  savedHostSync, saveCombatOffer, saveCombatSync, saveHostingRecovery, saveHostSync, validatedCombat } from "./hosting-data.js?v=4.2.21";
-import { callHost, receiveHostRequests } from "./hosting-rpc.js?v=4.2.18";
+  savedHostSync, saveCombatOffer, saveCombatSync, saveHostingRecovery, saveHostSync, validatedCombat } from "./hosting-data.js?v=4.2.22";
+import { callHost, receiveHostRequests } from "./hosting-rpc.js?v=4.2.22";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
-import { readSkills, skillConnections, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.2.18";
+import { readSkills, skillConnections, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.2.22";
 
 const pause = () => new Promise(resolve => setTimeout(resolve, 650));
 const timestamp = (self, primary, ready) => ({ primary, host: self.id, connection: self.connectionId,

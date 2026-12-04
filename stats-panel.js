@@ -1,43 +1,39 @@
-import { ABILITIES, COMBAT_STATS, abilityModifier, readTokenStats, validAbilityScore, writeTokenStats } from "./stats.js?v=4.2.18";
-import { conditionAdjustment, formatConditionDice } from "./conditions.js?v=4.2.18";
+import { ABILITIES, COMBAT_STATS, SKILL_ABILITIES, abilityModifier, readTokenStats, signedBonus, validAbilityScore, writeTokenStats } from "./stats.js?v=4.2.22";
+import { conditionAdjustment, formatConditionDice } from "./conditions.js?v=4.2.22";
 
-export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, options) => writeTokenStats(obr, id, scores, options), rollSave, rollCheck } = {}) {
+function statCard(heading, fields) {
+  const card = document.createElement("section");
+  card.className = "stats-card";
+  const title = document.createElement("h2");
+  title.textContent = heading;
+  fields.before(card);
+  card.append(title, fields);
+  return card;
+}
+
+export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, options) => writeTokenStats(obr, id, scores, options), rollSave } = {}) {
   const fields = form.querySelector("fieldset");
   const details = form.querySelector(".stats-details");
-  const saveHeading = document.createElement("h2");
-  saveHeading.textContent = "Saving throws";
   const saves = document.createElement("fieldset");
   saves.className = "stats-saves";
   saves.setAttribute("aria-label", "Saving throws");
-  const checks = rollCheck ? document.createElement("fieldset") : undefined;
-  if (checks) {
-    checks.className = "stats-checks";
-    const legend = document.createElement("legend");
-    legend.textContent = "Ability check";
-    const ability = document.createElement("select");
-    ability.setAttribute("aria-label", "Ability to check");
-    ability.append(...Object.entries(ABILITIES).map(([key, name]) => new Option(name, key)));
-    const sightLabel = document.createElement("label");
-    const sight = document.createElement("input");
-    sight.type = "checkbox";
-    sightLabel.append(sight, "Requires sight");
-    const roll = document.createElement("button");
-    roll.type = "button";
-    roll.textContent = "Roll check";
-    roll.onclick = async () => {
-      if (!displayed || roll.disabled) return;
-      const id = displayed.id;
-      const check = ability.value;
-      const requiresSight = sight.checked;
-      roll.disabled = true;
-      status.textContent = "";
-      try { await rollCheck(id, check, requiresSight); }
-      catch (error) { if (displayed?.id === id) status.textContent = error.message; }
-      finally { roll.disabled = false; }
-    };
-    checks.append(legend, ability, sightLabel, roll);
-    fields.after(checks, saveHeading, saves);
-  } else fields.after(saveHeading, saves);
+  const skillFields = document.createElement("fieldset");
+  skillFields.className = "stats-skill-bonuses";
+  skillFields.setAttribute("aria-label", "Skill bonuses");
+  details.after(skillFields);
+  const skillCard = statCard("Skills", skillFields);
+  let abilityCard;
+  let saveCard;
+  let combatCard;
+  if (gm) {
+    fields.after(saves);
+    saveCard = statCard("Saving throws", saves);
+  } else {
+    fields.classList.add("stats-ability-grid");
+    fields.setAttribute("aria-label", "Ability scores and saving throws");
+    abilityCard = statCard("Ability scores and saves", fields);
+    combatCard = statCard("Combat stats", details);
+  }
   let displayed;
   let selectedSave;
   let rolling = false;
@@ -58,7 +54,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
       };
       rollMenu.append(option);
     }
-    saves.after(rollMenu);
+    (abilityCard ?? saveCard).after(rollMenu);
   }
 
   async function startRoll(key, mode = "normal") {
@@ -100,16 +96,26 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     input.setAttribute("aria-label", name);
     const modifier = document.createElement("output");
     modifier.setAttribute("aria-label", name + " modifier");
-    label.append(caption, input, modifier);
-    fields.append(label);
+    const column = gm ? undefined : document.createElement("div");
+    if (column) {
+      column.className = "stats-ability-column";
+      label.className = "stats-score-pair";
+      label.append(input, modifier);
+      caption.className = "stats-ability-label";
+      column.append(label, caption);
+      fields.append(column);
+    } else {
+      label.append(caption, input, modifier);
+      fields.append(label);
+    }
     input.addEventListener("input", () => showModifier(input, modifier));
-    return [key, { input, modifier }];
+    return [key, { input, modifier, column }];
   }));
 
   const saveControls = Object.fromEntries(Object.entries(ABILITIES).map(([key, name]) => {
     const row = document.createElement("div");
     const label = document.createElement("label");
-    label.textContent = key.toUpperCase();
+    if (gm) label.textContent = key.toUpperCase();
     const input = document.createElement("input");
     Object.assign(input, { type: "number", name: "save-" + key, min: -99, max: 99, step: 1 });
     input.setAttribute("aria-label", name + " saving throw bonus");
@@ -138,7 +144,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     const bonus = document.createElement("small");
     bonus.className = "save-bonus";
     row.append(bonus);
-    saves.append(row);
+    (controls[key].column ?? saves).append(row);
     return [key, { input, bonus }];
   }));
 
@@ -159,6 +165,18 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     return [key, input];
   }));
 
+  const skillControls = Object.fromEntries(Object.keys(SKILL_ABILITIES).map(name => {
+    const label = document.createElement("label");
+    const caption = document.createElement("span");
+    caption.textContent = name;
+    const input = document.createElement("input");
+    Object.assign(input, { type: "number", name: "skill-" + name, min: -99, max: 99, step: 1 });
+    input.setAttribute("aria-label", name + " bonus");
+    label.append(caption, input);
+    skillFields.append(label);
+    return [name, input];
+  }));
+
   let tokenId;
   let baseline;
   let permission = false;
@@ -168,7 +186,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
   function showModifier(input, output) {
     const score = input.valueAsNumber;
     const modifier = validAbilityScore(score) ? abilityModifier(score) : undefined;
-    output.value = modifier === undefined ? "—" : modifier >= 0 ? "+" + modifier : String(modifier);
+    output.value = modifier === undefined ? "—" : signedBonus(modifier);
   }
 
   function updateControls() {
@@ -176,6 +194,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     for (const { input } of Object.values(controls)) input.readOnly = locked;
     for (const input of Object.values(combatControls)) input.readOnly = locked;
     for (const { input } of Object.values(saveControls)) input.readOnly = locked;
+    for (const input of Object.values(skillControls)) input.readOnly = locked;
     if (editable) editable.disabled = locked;
     button.disabled = locked;
   }
@@ -201,7 +220,11 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
       for (const [key, input] of Object.entries(combatControls)) input.value = id ? stats.details[key] : "";
       for (const [key, { input }] of Object.entries(saveControls)) {
         input.value = stats.saves[key] ?? "";
-        input.placeholder = (stats.modifiers[key] >= 0 ? "+" : "") + stats.modifiers[key];
+        input.placeholder = signedBonus(stats.modifiers[key]);
+      }
+      for (const [key, input] of Object.entries(skillControls)) {
+        input.value = stats.skillBonuses[key] ?? "";
+        input.placeholder = signedBonus(stats.modifiers[SKILL_ABILITIES[key]]);
       }
       if (editable) editable.checked = stats.editable;
       if (changedToken || changedPermission) status.textContent = "";
@@ -220,8 +243,8 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
         return index ? [" · ", text] : [text];
       }));
     }
-    fields.hidden = details.hidden = saveHeading.hidden = saves.hidden = !id;
-    if (checks) checks.hidden = !id;
+    (abilityCard ?? fields).hidden = (combatCard ?? details).hidden = skillCard.hidden = !id;
+    if (saveCard) saveCard.hidden = !id;
     if (editable) editable.closest("label").hidden = !id;
     button.hidden = !id || (!gm && !permission);
     updateControls();
@@ -240,10 +263,12 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     const values = Object.fromEntries(Object.entries(combatControls).map(([key, input]) => [key, input.valueAsNumber]));
     const saveValues = Object.fromEntries(Object.entries(saveControls).flatMap(([key, { input }]) =>
       input.value === "" ? [] : [[key, input.valueAsNumber]]));
+    const skillBonuses = Object.fromEntries(Object.entries(skillControls).flatMap(([key, input]) =>
+      input.value === "" ? [] : [[key, input.valueAsNumber]]));
     busy = true;
     updateControls();
     try {
-      await save(id, scores, { gm, editable: editable?.checked, expected, current, details: values, saves: saveValues });
+      await save(id, scores, { gm, editable: editable?.checked, expected, current, details: values, saves: saveValues, skillBonuses });
       if (current()) status.textContent = "Stats saved.";
     } catch (error) {
       if (current()) status.textContent = error.message || "Couldn’t save stats.";

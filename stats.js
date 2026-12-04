@@ -5,6 +5,13 @@ export const ABILITIES = {
   str: "strength", dex: "dexterity", con: "constitution",
   int: "intelligence", wis: "wisdom", cha: "charisma",
 };
+export const SKILL_ABILITIES = {
+  acrobatics: "dex", "animal handling": "wis", arcana: "int", athletics: "str",
+  deception: "cha", history: "int", insight: "wis", intimidation: "cha",
+  investigation: "int", medicine: "wis", nature: "int", perception: "wis",
+  performance: "cha", persuasion: "cha", religion: "int", "sleight of hand": "dex",
+  stealth: "dex", survival: "wis",
+};
 
 export const COMBAT_STATS = {
   ac: { label: "armor class", minimum: 0, initial: 10 },
@@ -22,7 +29,14 @@ export const validAbilityScore = (score) => Number.isInteger(score) && score >= 
 export const validAbilitySave = (value) => Number.isInteger(value) && Math.abs(value) <= 99;
 export const validAbilitySaves = (saves) => saves !== null && typeof saves === "object" && !Array.isArray(saves) &&
   Object.entries(saves).every(([key, value]) => Object.hasOwn(ABILITIES, key) && validAbilitySave(value));
+export const validSkillBonuses = (bonuses) => bonuses !== null && typeof bonuses === "object" && !Array.isArray(bonuses) &&
+  Object.entries(bonuses).every(([key, value]) => Object.hasOwn(SKILL_ABILITIES, key) && validAbilitySave(value));
 export const abilitySaveModifier = (stats, key) => stats.saves?.[key] ?? stats.modifiers[key];
+export const checkModifier = (stats, key) => Object.hasOwn(SKILL_ABILITIES, key)
+  ? stats.skillBonuses[key] ?? stats.modifiers[SKILL_ABILITIES[key]] : stats.modifiers[key];
+export const isCheck = (key) => typeof key === "string" && (Object.hasOwn(ABILITIES, key) || Object.hasOwn(SKILL_ABILITIES, key));
+export const checkLabel = (key) => (Object.hasOwn(ABILITIES, key) ? ABILITIES[key] : key) + " check";
+export const signedBonus = value => (value >= 0 ? "+" : "") + value;
 export const abilityModifier = (score) => Math.floor((score - 10) / 2);
 
 export function readTokenStats(token) {
@@ -37,15 +51,18 @@ export function readTokenStats(token) {
     details: Object.fromEntries(Object.entries(COMBAT_STATS).map(([key, { initial }]) =>
       [key, validDetail(key, data?.details?.[key]) ? data.details[key] : initial])),
     saves: Object.fromEntries(keys.flatMap(key => validAbilitySave(data?.saves?.[key]) ? [[key, data.saves[key]]] : [])),
+    skillBonuses: Object.fromEntries(Object.keys(SKILL_ABILITIES).flatMap(key =>
+      validAbilitySave(data?.skillBonuses?.[key]) ? [[key, data.skillBonuses[key]]] : [])),
     editable: data?.editable === true,
   };
 }
 
-export async function writeTokenStats(obr, tokenId, scores, { gm, editable, expected, current, details, saves }) {
+export async function writeTokenStats(obr, tokenId, scores, { gm, editable, expected, current, details, saves, skillBonuses }) {
   if (!keys.every((key) => validAbilityScore(scores?.[key]))) {
     throw Error("Enter whole scores from 1 to 30.");
   }
   if (saves !== undefined && !validAbilitySaves(saves)) throw Error("Enter saving throw bonuses from −99 to 99.");
+  if (skillBonuses !== undefined && !validSkillBonuses(skillBonuses)) throw Error("Enter skill bonuses from −99 to 99.");
   if (details && !Object.keys(COMBAT_STATS).every(key =>
     key === "spellDC" && details[key] === undefined || validDetail(key, details[key]))) {
     throw Error("Enter valid whole numbers for the combat stats. Spell level must be 0 to 9.");
@@ -62,10 +79,12 @@ export async function writeTokenStats(obr, tokenId, scores, { gm, editable, expe
     if (!allowed) throw Error("You can’t edit stats for this token.");
     if (JSON.stringify(previous) !== expected) throw Error("The stats changed. Review the latest scores and try again.");
     const saveValues = saves ?? previous.saves;
+    const skillValues = skillBonuses ?? previous.skillBonuses;
     item.metadata[TOKEN_STATS] = {
       scores: Object.fromEntries(keys.map((key) => [key, scores[key]])),
       details: Object.fromEntries(Object.keys(COMBAT_STATS).map(key => [key, details?.[key] ?? previous.details[key]])),
       ...(Object.keys(saveValues).length ? { saves: saveValues } : {}),
+      ...(Object.keys(skillValues).length ? { skillBonuses: skillValues } : {}),
       editable: gm ? editable === true : previous.editable,
     };
     applied = true;

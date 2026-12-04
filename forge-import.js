@@ -1,7 +1,7 @@
-import { DAMAGE_TYPES, MAX_DAMAGE_ROWS, parseCombatFormula } from "./combat-catalog.js?v=4.2.18";
-import { detectChronicleEffect } from "./chronicle-effects.js?v=4.2.18";
-import { parseConditionDice } from "./conditions.js?v=4.2.18";
-import { ABILITIES } from "./stats.js?v=4.2.18";
+import { DAMAGE_TYPES, MAX_DAMAGE_ROWS, parseCombatFormula } from "./combat-catalog.js?v=4.2.22";
+import { detectChronicleEffect } from "./chronicle-effects.js?v=4.2.22";
+import { parseConditionDice } from "./conditions.js?v=4.2.22";
+import { ABILITIES } from "./stats.js?v=4.2.22";
 
 const prefix = "com.battle-system.forge/";
 const sections = ["Z034", "Z035", "Z036", "Z037", "Z038", "Z039"];
@@ -79,25 +79,31 @@ function sneakAttack(actions) {
   } catch { return undefined; }
 }
 
+export function readMonsterActions(lists, label) {
+  const rows = Object.entries(lists).flatMap(([key, list]) => Array.isArray(list)
+    ? list.map((entry, index) => ({ entry, key, index })) : []);
+  if (rows.length > 250) throw Error("Choose a " + label + " export with up to 250 actions.");
+  const seen = new Set();
+  const actions = [];
+  for (const { entry, key, index } of rows) {
+    if (typeof entry?.name !== "string" || !entry.name.trim() || typeof entry.description !== "string") continue;
+    const id = key + "/" + (typeof entry.id === "string" ? entry.id.slice(0, 128) : index);
+    if (seen.has(id)) throw Error("The " + label + " export has duplicate action IDs.");
+    seen.add(id);
+    actions.push(actionDetails(entry, id));
+  }
+  const sneak = sneakAttack(actions);
+  if (sneak && !actions.some(action => /^sneak attack$/i.test(action.name))) actions.push(sneak);
+  return actions;
+}
+
 export function readForge(text) {
   let token;
   try { token = JSON.parse(text); } catch { throw Error("Choose a valid Forge! JSON export."); }
   const metadata = token?.metadata;
   const found = sections.filter(key => Array.isArray(metadata?.[prefix + key]));
   if (!found.length) throw Error("Choose a Forge! token export containing action lists.");
-  const rows = found.flatMap(key => metadata[prefix + key].map((entry, index) => ({ entry, key, index })));
-  if (rows.length > 250) throw Error("Choose a Forge! export with up to 250 actions.");
-  const seen = new Set();
-  const actions = [];
-  for (const { entry, key, index } of rows) {
-    if (typeof entry?.name !== "string" || !entry.name.trim() || typeof entry.description !== "string") continue;
-    const id = key + "/" + (typeof entry.id === "string" ? entry.id.slice(0, 128) : index);
-    if (seen.has(id)) throw Error("The Forge! export has duplicate action IDs.");
-    seen.add(id);
-    actions.push(actionDetails(entry, id));
-  }
+  const actions = readMonsterActions(Object.fromEntries(found.map(key => [key, metadata[prefix + key]])), "Forge!");
   if (!actions.length) throw Error("No named Forge! actions with descriptions were found.");
-  const sneak = sneakAttack(actions);
-  if (sneak && !actions.some(action => /^sneak attack$/i.test(action.name))) actions.push(sneak);
   return { source: "Forge!", scores: {}, saves: {}, details: {}, actions };
 }

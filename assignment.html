@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=3.6.16">
+  <link rel="stylesheet" href="./assignment.css?v=4.2.22">
   <link rel="stylesheet" href="./generic-buttons.css?v=4.1.5">
   <link rel="stylesheet" href="./generic-editor.css?v=4.2.1">
-  <script type="module" src="./assignment.js?v=4.2.21"></script>
+  <script type="module" src="./assignment.js?v=4.2.22"></script>
 </head>
 <body>
 <main>
@@ -113,10 +113,12 @@
           <p id="gm-loadout-status" role="status"></p>
         </section>
         <section id="chronicle-import" class="assignment-card" aria-labelledby="chronicle-heading" hidden>
-          <h2 id="chronicle-heading">Import actions</h2>
+          <h2 id="chronicle-heading">Import actions and stats</h2>
           <div class="form-actions">
             <button type="button" id="chronicle-open" disabled>Choose Chronicle export</button>
             <input type="file" id="chronicle-file" accept=".json,.txt,application/json,text/plain" hidden>
+            <button type="button" id="clash-open" disabled>Choose Clash! export</button>
+            <input type="file" id="clash-file" accept=".json,.txt,application/json,text/plain" hidden>
             <button type="button" id="forge-open" disabled>Choose Forge! export</button>
             <input type="file" id="forge-file" accept=".json,.txt,application/json,text/plain" hidden>
           </div>
@@ -125,7 +127,7 @@
             <label><input type="checkbox" id="chronicle-stats"> <span id="chronicle-stat-label"></span></label>
             <div id="chronicle-actions"></div>
             <div class="form-actions">
-              <button type="submit">Import selected actions</button>
+              <button type="submit">Import selection</button>
               <button type="button" id="chronicle-cancel">Cancel</button>
             </div>
           </form>

@@ -1,4 +1,4 @@
-import { ABILITIES, readTokenStats } from "./stats.js?v=4.2.18";
+import { ABILITIES, readTokenStats } from "./stats.js?v=4.2.22";
 
 export const CUSTOM_ID = /^custom-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const DAMAGE_TYPES = [

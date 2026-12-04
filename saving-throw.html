@@ -3,21 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Saving throw · Overhead Chat</title>
-  <link rel="stylesheet" href="./chat.css?v=4.2.21">
-  <link rel="stylesheet" href="./saving-throw.css?v=3.6.6">
-  <script type="module" src="./saving-throw-panel.js?v=4.2.21"></script>
+  <title>Saves and checks · Overhead Chat</title>
+  <link rel="stylesheet" href="./chat.css?v=4.2.22">
+  <link rel="stylesheet" href="./saving-throw.css?v=4.2.22">
+  <script type="module" src="./saving-throw-panel.js?v=4.2.22"></script>
 </head>
 <body>
   <main>
-    <header><h1>Saving throw</h1><button id="close-save" type="button" aria-label="Close">×</button></header>
+    <header><h1>Saves and checks</h1><button id="close-save" type="button" aria-label="Close">×</button></header>
     <p id="save-status" role="status">Connecting to Owlbear…</p>
-    <form>
-      <select id="save-ability" aria-label="Saving throw ability" disabled></select>
-      <button id="roll-save" type="submit" disabled title="Right-click for advantage or disadvantage" aria-haspopup="true">Roll</button>
+    <form id="roll-search-form" role="search">
+      <input id="roll-search" type="search" placeholder="Search saves and checks" aria-label="Search saves and checks" autocomplete="off" autofocus>
     </form>
+    <label id="roll-sight-option"><input id="roll-requires-sight" type="checkbox"> Check requires sight</label>
+    <p id="roll-empty" hidden>No matching rolls.</p>
+    <div id="roll-options" role="group" aria-label="Available rolls"></div>
   </main>
-  <div class="stats-save-menu" id="save-options" popover="auto" aria-label="Saving throw roll options">
+  <div class="stats-save-menu" id="save-options" popover="auto" aria-label="Roll options">
     <button type="button" data-mode="advantage">Roll with advantage</button>
     <button type="button" data-mode="disadvantage">Roll with disadvantage</button>
   </div>

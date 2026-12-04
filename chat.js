@@ -1,19 +1,18 @@
-import { abilityCheckAdjustment, d20Notation } from "./conditions.js?v=4.2.18";
-import { openGenericActionEditor, openGenericActionPanel } from "./generic-window.js?v=4.2.21";
-import { applyAvatarStep } from "./avatar-mirroring.js?v=4.2.18";
-import { beginRoll, createRollQueue, publishRollResult, rollNotationLabel } from "./roll-presentation.js?v=4.2.18";
-import { quickbarAttack } from "./quickbar-actions.js?v=4.2.18";
-import { genericActions } from "./generic-actions.js?v=4.2.18";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.2.21";
+import { openGenericActionEditor, openGenericActionPanel } from "./generic-window.js?v=4.2.22";
+import { applyAvatarStep } from "./avatar-mirroring.js?v=4.2.22";
+import { beginRoll, createRollQueue, publishRollResult, rollNotationLabel } from "./roll-presentation.js?v=4.2.22";
+import { quickbarAttack } from "./quickbar-actions.js?v=4.2.22";
+import { genericActions } from "./generic-actions.js?v=4.2.22";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.2.22";
 import { tokenProfile } from "./token-profile.js?v=4.2.15";
-import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.2.18";
-import { savingThrowNotation } from "./saving-throws.js?v=4.2.18";
+import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.2.22";
+import { savingThrowNotation } from "./saving-throws.js?v=4.2.22";
 import { resolveRoll } from "./roll-resolution.js?v=4.2.15";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.2.21";
-import { callHost } from "./hosting-rpc.js?v=4.2.18";
-import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.2.18";
-import { preferenceKeys } from "./player-profiles.js?v=4.2.21";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.2.21";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.2.22";
+import { callHost } from "./hosting-rpc.js?v=4.2.22";
+import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.2.22";
+import { preferenceKeys } from "./player-profiles.js?v=4.2.22";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.2.22";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -28,12 +27,12 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupGMTab } from "./discord-panel.js?v=4.2.15";
-import { attackD20Face, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.2.21";
-import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.2.18";
-import { ABILITIES, readTokenStats } from "./stats.js?v=4.2.18";
-import { setupSkillPanel } from "./skill-panel.js?v=4.2.21";
+import { attackD20Face, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.2.22";
+import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.2.22";
+import { ABILITIES, checkLabel } from "./stats.js?v=4.2.22";
+import { setupSkillPanel } from "./skill-panel.js?v=4.2.22";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.2.21";
+import { setupTargeting } from "./targeting.js?v=4.2.22";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=4.2.7";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.2.15";
 
@@ -41,9 +40,9 @@ import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } f
 import { rollSpans, validateRollSpans } from "./dice.js";
 import { dieFaceClass } from "./roll-display.js?v=4.0.4";
 import { rollDetailsButton } from "./roll-details.js?v=4.1.14";
-import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.2.21";
-import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.2.18";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.2.21";
+import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.2.22";
+import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.2.22";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.2.22";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -131,7 +130,7 @@ function appendLine(entry, target) {
     return line;
   }
   const save = entry.saveAbility ? entry.saveAbility.toUpperCase() + " save" : "";
-  const check = entry.abilityCheck ? entry.abilityCheck.toUpperCase() + " check" : "";
+  const check = entry.abilityCheck ? checkLabel(entry.abilityCheck) : "";
   if (entry.rolling || entry.rollError) {
     line.className = "roll-status";
     const subject = save || check ? " a " + (save || check) : entry.combatAction ? " " + entry.combatAction : "";
@@ -215,7 +214,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.2.21");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.2.22");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -1314,17 +1313,6 @@ async function rollStatSave(tokenId, ability, mode = "normal") {
   }));
 }
 
-async function rollStatCheck(tokenId, ability, requiresSight) {
-  return rollFromCombatLog(null, tokenId, null, token => {
-    const adjustment = abilityCheckAdjustment(token, requiresSight);
-    if (adjustment.failed) throw Error("This check automatically fails because it requires sight.");
-    return {
-      notation: d20Notation(readTokenStats(token).modifiers[ability], adjustment),
-      fields: { abilityCheck: ability },
-    };
-  });
-}
-
 function rollFromCombatLog(entryId, tokenId, kind, prepare, forceHidden) {
   const roomId = combatRoomSelected() ? GENERAL_CHAT_ROOM : chatRoom.value;
   return queueChatRoll(tokenId, async (token, role) => {
@@ -1696,7 +1684,7 @@ function setupSettings() {
   let latestActions;
   refreshAvatarPanel = () => {};
   function loadAvatarView() {
-    avatarView ??= import("./avatar-panel.js?v=4.2.21").then(({ setupAvatarPanel }) => {
+    avatarView ??= import("./avatar-panel.js?v=4.2.22").then(({ setupAvatarPanel }) => {
       const { refresh: updateAvatarPanel, showActions, setQuickbarToken } = setupAvatarPanel(avatarPanel, openPanelDialog);
       updateQuickbarToken = setQuickbarToken;
       refreshAvatarPanel = items => updateAvatarPanel(items, playerRole);
@@ -1719,9 +1707,9 @@ function setupSettings() {
   const stats = document.querySelector("#player-stats");
   let statsView;
   function loadStatsView() {
-    statsView ??= import("./stats-panel.js?v=4.2.18")
+    statsView ??= import("./stats-panel.js?v=4.2.22")
       .then(({ setupStatsEditor }) => {
-        showPlayerStats = setupStatsEditor(OBR, stats.querySelector("form"), { rollSave: rollStatSave, rollCheck: rollStatCheck });
+        showPlayerStats = setupStatsEditor(OBR, stats.querySelector("form"), { rollSave: rollStatSave });
         showPlayerStats(avatar);
       }).catch(error => {
         statsView = undefined;
@@ -1730,8 +1718,8 @@ function setupSettings() {
     return statsView;
   }
   const skillViews = [
-    { tab: loadoutTab, panel: loadout },
     { tab: statsTab, panel: stats },
+    { tab: loadoutTab, panel: loadout },
   ];
   let skillView = 0;
   function selectSkillView(index) {
@@ -1741,7 +1729,7 @@ function setupSettings() {
       tab.setAttribute("aria-pressed", String(!panel.hidden));
     });
     if (skillsPanel.hidden) return;
-    if (skillView === 0) skillPanel.refresh(avatar, true);
+    if (skillViews[skillView].panel === loadout) skillPanel.refresh(avatar, true);
     else void loadStatsView().catch(console.error);
   }
   skillViews.forEach(({ tab }, index) => tab.addEventListener("click", () => selectSkillView(index)));

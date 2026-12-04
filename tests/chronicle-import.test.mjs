@@ -6,6 +6,7 @@ import { importToken, tokenSnapshot } from "../assignment-backup.js";
 import { catalogEntries, deleteCustomDefinition, updateGrant } from "../gm-combat.js";
 import { spellParameter } from "../skills.js";
 import { TOKEN_STATS } from "../stats.js";
+import { readClash } from "../clash-import.js";
 import { TOKEN_PROFILE, tokenGrants } from "../token-profile.js";
 
 import { suggestedEffectDraft } from "../chronicle-effects.js";
@@ -28,6 +29,30 @@ test("Chronicle suggests a matching attack, skips incomplete damage types and pa
   assert.equal(sheet.actions[0].damageBonus, 4);
   assert.equal(sheet.actions[1].kind, "ranged-weapon");
   assert.throws(() => readChronicle('{"System":"OTHER","Action":[]}'), /D&D 5e/);
+});
+
+test("Chronicle and Clash skill bonuses merge into token stats and survive backup and restore", () => {
+  const chronicle = readChronicle(JSON.stringify({
+    System: "DND5E", Action: [], 2: "7", 10: "14", 12: "16",
+    27: "+2", 32: "7", 64: "2", 79: "1",
+  }));
+  assert.deepEqual(chronicle.skillBonuses, { acrobatics: 2, arcana: 9, history: 7 });
+  const clash = readClash(JSON.stringify({
+    unitName: "Scout", strScore: 14, dexSave: "+5", armorClass: 16,
+    skills: "Athletics +5, <strong>Sleight of Hand</strong> [1d20+3], Stealth −1",
+    standardActions: [{ name: "Bite", desc: "Melee Weapon Attack +3 to hit, reach 5 ft. (1d6 + 1) piercing damage." }],
+  }));
+  assert.deepEqual(clash.skillBonuses, { athletics: 5, "sleight of hand": 3, stealth: -1 });
+  assert.deepEqual(clash.scores, { str: 14 });
+  assert.deepEqual(clash.saves, { dex: 5 });
+  assert.equal(clash.actions[0].forge.toHit, "+3");
+  assert.deepEqual(readClash(JSON.stringify({ unitName: "Scout", skills: "History +7" })).actions, []);
+  const chronicleStats = applyChronicle({}, token, chronicle, [], true).stats;
+  const selected = { ...token, metadata: { [TOKEN_STATS]: chronicleStats } };
+  selected.metadata[TOKEN_STATS] = applyChronicle({}, selected, clash, [], true).stats;
+  const backup = tokenSnapshot({}, selected);
+  const restored = importToken({}, selected.id, backup);
+  assert.deepEqual(restored.stats.skillBonuses, { ...chronicle.skillBonuses, ...clash.skillBonuses });
 });
 
 test("mapped attack overrides grant a custom copy without changing the original or other grants", async () => {
