@@ -8,10 +8,14 @@ export const HOTBAR_PLACEMENT_ERROR = HOTBAR_PLACEMENT + "/error";
 export const HOTBAR_PLACEMENT_OUTLINE = HOTBAR_PLACEMENT + "/outline";
 export const HOTBAR_PLACEMENT_FIELDS = ["bottom-placement", "top-placement", "left-placement"];
 const VIEWPORT_MARGIN = 8;
+const VERTICAL_BAR_CONTROLS = 2 * 26;
+const VERTICAL_BAR_INSET = 2 + 2 * 4;
+const SLOT_GAP = 3;
 
-function hotbarLength(left, viewport, slots, compact) {
+function hotbarLength(left, viewport, slots, compact, quickbar = false) {
   const slotSize = left ? (compact ? 36 : 45) : (compact ? 46 : 76);
-  return Math.max(1, Math.min(slots * slotSize, viewport - (left ? 32 : 24)));
+  const length = slots * slotSize + (left && quickbar ? VERTICAL_BAR_CONTROLS + VERTICAL_BAR_INSET + (slots - 1) * SLOT_GAP : 0);
+  return Math.max(1, Math.min(length, viewport - (left ? 32 : 24)));
 }
 
 const key = (obr, field) => JSON.stringify([HOTBAR_ID, obr.room.id, obr.player.id, field]);
@@ -67,10 +71,10 @@ export function setHotbarHorizontalPosition(obr, position, value) {
   } catch {}
 }
 
-function dimensions(left, compact, slots, viewport) {
+function dimensions(left, compact, slots, viewport, quickbar) {
   return {
     width: left ? Math.min(compact ? 62 : 146, viewport.width) : hotbarLength(false, viewport.width, slots, compact),
-    height: left ? hotbarLength(true, viewport.height, slots, compact) : Math.min(compact ? 42 : 57, viewport.height),
+    height: left ? hotbarLength(true, viewport.height, slots, compact, quickbar) : Math.min(compact ? 42 : 57, viewport.height),
   };
 }
 
@@ -134,7 +138,7 @@ export function setupHotbar(obr, buildOutline) {
     const viewport = { width: Math.max(1, width), height: Math.max(1, height) };
     const position = hotbarOrientation(obr);
     const compact = !hotbarShowsLabels(obr);
-    const size = dimensions(position === "left", compact, slots, viewport);
+    const size = dimensions(position === "left", compact, slots, viewport, hotbarMode(obr) === "quickbar");
     return { viewport, position, compact, size };
   }
 
@@ -146,7 +150,7 @@ export function setupHotbar(obr, buildOutline) {
     const { viewport, position, compact, size } = await geometry(slots);
     const left = position === "left";
     const free = readPlacement(obr, position);
-    const url = new URL("./hotbar.html?v=4.3.10", import.meta.url);
+    const url = new URL("./hotbar.html?v=4.3.11", import.meta.url);
     if (position !== "bottom") url.searchParams.set("position", position);
     if (compact) url.searchParams.set("labels", "off");
     if (slots !== DEFAULT_BAR_SLOTS) url.searchParams.set("slots", String(slots));
@@ -233,6 +237,12 @@ export function setupHotbar(obr, buildOutline) {
     clearPlacement();
   }
 
+  async function showMode(mode) {
+    if (openedId && hotbarOrientation(obr) === "left") await close();
+    sessionStorage.setItem(key(obr, "mode"), mode);
+    if (!openedId) await open();
+  }
+
   function change(command, movement) {
     const result = pending.then(async () => {
       const position = hotbarOrientation(obr);
@@ -244,8 +254,7 @@ export function setupHotbar(obr, buildOutline) {
         await finishPlacement(position, movement);
       } else if (command === "switch" && openedId) {
         if (placement) await cancelPlacement();
-        sessionStorage.setItem(key(obr, "mode"), hotbarMode(obr) === "quickbar" ? "skills" : "quickbar");
-        if (!openedId) await open();
+        await showMode(hotbarMode(obr) === "quickbar" ? "skills" : "quickbar");
       } else if (command === "rotate" && openedId) {
         if (placement) await cancelPlacement();
         setHotbarOrientation(obr, position === "left" ? "bottom" : "left");
@@ -259,8 +268,7 @@ export function setupHotbar(obr, buildOutline) {
         if (openedId && hotbarMode(obr) === mode) {
           if (command !== "open-quickbar") await close();
         } else {
-          sessionStorage.setItem(key(obr, "mode"), mode);
-          if (!openedId) await open();
+          await showMode(mode);
         }
       } else if (command === "layout") {
         if (placement) await cancelPlacement();

@@ -157,10 +157,15 @@ kbd {
   text-overflow: ellipsis;
   font-size: clamp(8px, 1.65vw, 11px);
 }
-.left #hotbar { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(var(--slot-count, 10), minmax(0, 1fr)); }
-.left .slot { grid-template: minmax(0, 1fr) / 24px 27px minmax(0, 1fr); justify-items: start; }
-.left kbd { position: static; justify-self: center; }
-.left .name { text-align: left; font-size: 11px; }
+.left #hotbar {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(var(--slot-count, 10), minmax(0, 1fr));
+}
+.left .slot { grid-template: minmax(0, 1fr) / minmax(0, 24px) minmax(0, 27px) minmax(0, 1fr); justify-items: start; }
+.left .slot > :is(kbd, .icon, .name) { grid-row: 1; min-width: 0; }
+.left kbd { position: static; grid-column: 1; justify-self: center; max-width: 100%; overflow: hidden; }
+.left .icon { grid-column: 2; justify-self: center; }
+.left .name { grid-column: 3; text-align: left; font-size: 11px; }
 @media (max-width: 470px) {
   html:not(.left) .icon { font-size: 15px; }
   html:not(.left) .icon img { width: 17px; height: 17px; }
@@ -173,4 +178,4 @@ kbd {
 
 .compact .slot { grid-template-rows: minmax(0, 1fr); }
 .compact .name { display: none; }
-.compact.left .slot { grid-template-columns: 23px minmax(0, 1fr); }
+.compact.left .slot { grid-template-columns: minmax(0, 23px) minmax(0, 1fr); }

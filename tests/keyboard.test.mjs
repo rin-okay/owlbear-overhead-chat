@@ -269,18 +269,21 @@ test("minus opens, switches to, and closes the quickbar while equals controls th
   assert.equal(hotbarMode(obr), "skills");
   await dispatch("toggle");
   assert.deepEqual(calls, [
-    "open quickbar", "close quickbar", "open skills", "close quickbar", "open skills", "close skills",
+    "open quickbar", "close quickbar",
+    "open skills", "close skills", "open quickbar", "close quickbar",
+    "open skills", "close skills", "open quickbar", "close quickbar", "open skills", "close skills",
   ]);
+  const beforeOpen = calls.length;
   await dispatch("open-quickbar");
   await dispatch("open-quickbar");
   assert.equal(hotbarMode(obr), "quickbar");
-  assert.deepEqual(calls.slice(6), ["open quickbar"]);
-  const beforeSwitch = [...calls];
+  assert.deepEqual(calls.slice(beforeOpen), ["open quickbar"]);
+  const beforeSwitch = calls.length;
   await dispatch("switch");
   assert.equal(hotbarMode(obr), "skills");
   await dispatch("switch");
   assert.equal(hotbarMode(obr), "quickbar");
-  assert.deepEqual(calls, beforeSwitch);
+  assert.deepEqual(calls.slice(beforeSwitch), ["close quickbar", "open skills", "close skills", "open quickbar"]);
   assert.equal(hotbarOrientation(obr), "left");
   await dispatch("rotate");
   assert.equal(hotbarOrientation(obr), "bottom");
@@ -435,10 +438,11 @@ test("the vertical Hotbar resizes to the edited row count and the Quickbar stays
   } });
   t.after(() => previous ? Object.defineProperty(globalThis, "sessionStorage", previous) : delete globalThis.sessionStorage);
   const opened = [];
+  let viewportHeight = 950;
   Object.assign(obr.player, { getConnectionId: async () => "connection" });
   Object.assign(obr, {
     broadcast: { onMessage() {} },
-    viewport: { getWidth: async () => 1000, getHeight: async () => 950 },
+    viewport: { getWidth: async () => 1000, getHeight: async () => viewportHeight },
     popover: { async open(options) { opened.push(options); }, async close() {} },
   });
   const dispatch = setupHotbar(obr);
@@ -449,10 +453,12 @@ test("the vertical Hotbar resizes to the edited row count and the Quickbar stays
   await dispatch("resize", { mode: "skills", position: "left", compact: false, slots: 8 });
   assert.equal(opened.at(-1).height, 360);
   await dispatch("switch");
-  await dispatch("resize", { mode: "quickbar", position: "left", compact: false, slots: 10 });
-  assert.equal(opened.at(-1).height, 450);
+  assert.equal(opened.at(-1).height, 539);
   await dispatch("resize", { mode: "skills", position: "left", compact: false, slots: 8 });
-  assert.equal(opened.at(-1).height, 450);
+  assert.equal(opened.at(-1).height, 539);
+  viewportHeight = 400;
+  await dispatch("layout");
+  assert.equal(opened.at(-1).height, 368);
 });
 
 test("assigned melee and ranged weapons start unbound and resolve to an explicit weapon", (t) => {
