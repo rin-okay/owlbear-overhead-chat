@@ -24,7 +24,8 @@ body.combat-view, #combat-window { display: flex; flex-direction: column; height
 :is(.combat-log-entry, #combat-projectile-prompt) { padding: 10px 12px; border-bottom: 1px solid #483c59; overflow-wrap: anywhere; }
 .combat-log-entry p, #custom-damage p, #combat-empty, #combat-projectile-prompt { margin: 0; }
 #combat-empty { padding: 12px; color: #d2c4e1; }
-.combat-entry-details, .combat-log-entry .feedback { color: #c5b2d9; font-size: 12px; }
+.combat-entry-details, .combat-entry-targets, .combat-log-entry .feedback { color: #c5b2d9; font-size: 12px; }
+.combat-entry-targets { margin-inline-start: 4px; }
 .combat-entry-details { margin-inline-start: 12px; }
 .combat-log-entry .outcome { margin-top: 3px; color: inherit; }
 .combat-entry-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }

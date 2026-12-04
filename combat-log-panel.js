@@ -3,7 +3,7 @@ import { GENERIC_ID } from "./generic-actions.js?v=4.1.5";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.1.5";
 import OBR from "./obr.js";
-import { closeCombatLog, collapsedCombatIds, combatDamageParts, damageNotation, openCombatChannel } from "./combat-log.js?v=4.1.8";
+import { closeCombatLog, collapsedCombatIds, combatDamageParts, damageNotation, openCombatChannel } from "./combat-log.js?v=4.1.9";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.0.0";
 import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.1.2";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
@@ -380,12 +380,20 @@ function createEntry(entry, inline) {
   const multiple = entry.hits.length > 1;
   const generic = GENERIC_ID.test(entry.skill);
   const actionLabel = entry.action + (generic && entry.selected ? " → " + entry.selected.name : "");
-  const heading = !multiple && entry.selected && entry.attack
+  const uses = " uses " + actionLabel;
+  const heading = !entry.hits.length && entry.selected && entry.attack
     ? entry.actor + " attacks " + entry.selected.name + " with " + entry.action + level
-    : entry.actor + " uses " + actionLabel + level;
+    : entry.actor + uses + level;
   const header = document.createElement("div");
   header.className = "combat-entry-heading";
-  header.append(inline ? chatRollHeading(entry.actor, " uses " + actionLabel) : paragraph(heading, "action"));
+  const headingLine = inline ? chatRollHeading(entry.actor, uses) : paragraph(heading, "action");
+  if (!generic && entry.hits.length) {
+    const targeting = document.createElement("span");
+    targeting.className = "combat-entry-targets";
+    targeting.textContent = "targeting: " + entry.hits.map(({ name }) => name).join(", ");
+    headingLine.append(" ", targeting);
+  }
+  header.append(headingLine);
   const details = document.createElement("div");
   details.className = "combat-entry-details";
   item.append(header, details);
@@ -435,15 +443,14 @@ function createEntry(entry, inline) {
   for (const hit of entry.hits) {
     const hitSection = document.createElement("section");
     if (multiple) hitSection.className = "target-line";
-    if (generic ? entry.saveAbility : inline || multiple || hit.id !== entry.selected?.id || !entry.attack ||
-        entry.saveAbility || effect?.target === "hit") {
-      const text = generic ? hit.name : "it hits " + hit.name + "!";
-      const line = paragraph(multiple ? "" : text, "outcome");
+    const hitEffect = effect?.target === "hit" && !entry.damage?.blocked;
+    if (entry.saveAbility || !generic && (multiple || hitEffect)) {
+      const line = paragraph(generic && !multiple ? hit.name : "", "outcome");
       if (multiple) {
         const label = document.createElement("span");
         label.className = "target-name";
-        label.textContent = text;
-        label.title = text;
+        label.textContent = hit.name;
+        label.title = hit.name;
         line.append(label);
       }
       if (entry.saveAbility) {
@@ -451,14 +458,14 @@ function createEntry(entry, inline) {
         saves.set(hit.id, update);
         line.append(button);
       }
-      if (effect?.target === "hit" && !entry.damage?.blocked) controls.push(effectControl(entry, hit, line));
+      if (hitEffect) controls.push(effectControl(entry, hit, line));
       hitSection.append(line);
     }
     if (!multiple && hasDamageLine) hitSection.append(damageLine(entry));
     if ((entry.attack || generic && hasDamageLine) && !entry.damage?.blocked) {
       controls.push(...damageApplicationControls(entry, hit, hitSection));
     }
-    details.append(hitSection);
+    if (hitSection.childElementCount) details.append(hitSection);
   }
 
   let toggle;
