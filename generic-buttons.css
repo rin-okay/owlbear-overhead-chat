@@ -29,7 +29,13 @@
 .generic-buttons {
   height: 100dvh; margin: 0; padding: 10px; font-size: 13px;
   display: flex; flex-direction: column;
+  color: var(--hud-text);
+  background: var(--hud-frame);
+  border: 1px solid var(--hud-frame-border);
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px var(--hud-frame-inset);
 }
+body:has(> .generic-buttons) { background: transparent; }
 .generic-buttons header { flex: none; align-items: center; margin-bottom: 8px; }
 .generic-buttons h1 { min-width: 0; font-size: 16px; margin: 0; }
 .generic-buttons #status { flex: none; }
@@ -44,16 +50,38 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
   max-height: 110px;
 }
+.generic-buttons .generic-tile {
+  color: var(--hud-text);
+  background: var(--hud-slot);
+  border: 1px solid var(--hud-slot-border);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--hud-slot-inset);
+}
+.generic-buttons .generic-tile strong { color: inherit; }
+.generic-buttons .generic-tile-roll { color: #e1caaa; }
+.generic-buttons .generic-tile:enabled:hover { border-color: var(--hud-slot-hover); }
+.generic-buttons .generic-tile:focus-visible { outline: 2px solid var(--hud-focus); outline-offset: -2px; }
+.generic-buttons :is(.action-panel-heading-buttons, .action-panel-controls, .generic-action-menu) button {
+  color: var(--hud-text); background: var(--hud-control); border: 1px solid var(--hud-divider);
+}
+.generic-buttons :is(.action-panel-heading-buttons, .action-panel-controls, .generic-action-menu) button:enabled:hover { background: var(--hud-hover); }
+.generic-buttons :is(.action-panel-heading-buttons, .action-panel-controls, .generic-action-menu) button:focus-visible {
+  outline: 2px solid var(--hud-focus); outline-offset: -3px;
+}
+.generic-buttons :is(.action-panel-heading-buttons, .action-panel-controls) button:disabled { opacity: .5; }
 .action-panel-controls {
   flex: none; margin-top: auto; padding-top: 8px;
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.action-panel-controls button { min-height: 30px; padding: 4px 6px; border-radius: 0; }
+.action-panel-controls button { min-height: 30px; padding: 0; border-radius: 0; font: 17px/1 system-ui, sans-serif; }
+.generic-buttons .action-panel-controls button + button { border-inline-start: 0; }
 .action-panel-controls button:first-child { border-radius: 6px 0 0 6px; }
 .action-panel-controls button:last-child { border-radius: 0 6px 6px 0; }
 body.placing-bar:has(.generic-buttons) { cursor: grab; touch-action: none; user-select: none; }
-.placing-bar .generic-buttons { outline: 2px dashed #f1cf99; outline-offset: -3px; }
+.placing-bar .generic-buttons { outline: 2px dashed var(--hud-focus); outline-offset: -3px; }
 .placing-bar .generic-buttons :is(header, #actions, #rotate-panel) { pointer-events: none; }
+.placing-bar .generic-buttons #move-panel { color: var(--hud-picked-text); background: var(--hud-focus); }
+.generic-buttons .generic-action-menu { color: var(--hud-text); background: var(--hud-frame); border-color: var(--hud-frame-border); }
 body.dragging-bar:has(.generic-buttons) { cursor: grabbing; }
 .generic-action-menu {
   position: fixed;

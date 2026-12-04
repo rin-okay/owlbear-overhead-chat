@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Generic Actions Panel</title>
   <link rel="stylesheet" href="./assignment.css?v=4.3.10">
-  <link rel="stylesheet" href="./generic-buttons.css?v=4.3.20">
-  <script type="module" src="./generic-buttons.js?v=4.3.21"></script>
+  <link rel="stylesheet" href="./hud-theme.css?v=4.3.22">
+  <link rel="stylesheet" href="./generic-buttons.css?v=4.3.22">
+  <script type="module" src="./generic-buttons.js?v=4.3.22"></script>
 </head>
 <body>
   <main class="generic-buttons">
@@ -20,8 +21,12 @@
     <p id="status" role="status">Loading actions…</p>
     <div id="actions" class="generic-tiles"></div>
     <div class="action-panel-controls">
-      <button id="rotate-panel" type="button" aria-pressed="false" disabled>Rotate</button>
-      <button id="move-panel" type="button" aria-pressed="false" title="Move action panel" disabled>Move</button>
+      <button id="rotate-panel" type="button" aria-label="Rotate action panel" aria-pressed="false" title="Rotate action panel" disabled>
+        <span aria-hidden="true">↻</span>
+      </button>
+      <button id="move-panel" type="button" aria-label="Move action panel" aria-pressed="false" title="Move action panel" disabled>
+        <span aria-hidden="true">✥</span>
+      </button>
     </div>
     <div id="edit-menu" class="generic-action-menu" popover><button type="button">Edit action</button></div>
   </main>

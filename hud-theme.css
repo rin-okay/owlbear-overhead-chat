@@ -1,0 +1,15 @@
+:root {
+  --hud-text: #f8e8c1;
+  --hud-frame: #181217f5;
+  --hud-frame-border: #957651;
+  --hud-frame-inset: #322634;
+  --hud-divider: #71583f;
+  --hud-control: #322634;
+  --hud-hover: #594050;
+  --hud-focus: #f1cf99;
+  --hud-picked-text: #251b27;
+  --hud-slot: radial-gradient(ellipse at 50% 10%, #594050, #271d2a 75%);
+  --hud-slot-border: #8c7155;
+  --hud-slot-inset: #281d28;
+  --hud-slot-hover: #e8c795;
+}
