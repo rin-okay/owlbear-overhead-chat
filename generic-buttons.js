@@ -2,7 +2,10 @@ import OBR from "./obr.js";
 import { requestBarAction } from "./bar-actions.js?v=4.3.6";
 import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.3.12";
 import { genericActions } from "./generic-actions.js?v=4.3.12";
-import { closeGenericActionWindow, GENERIC_PANEL, openGenericActionEditor, watchGenericActionWindow } from "./generic-window.js?v=4.3.19";
+import {
+  ACTION_PANEL_PLACEMENT, closeGenericActionWindow, GENERIC_PANEL, openGenericActionEditor, sendActionPanelCommand, watchGenericActionWindow,
+} from "./generic-window.js?v=4.3.20";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.3.20";
 import { AVATAR, canSpeak } from "./rules.js?v=4.3.6";
 import { savedAvatar } from "./session.js?v=4.3.16";
 import { tokenProfile } from "./token-profile.js?v=4.3.16";
@@ -10,10 +13,17 @@ import { tokenProfile } from "./token-profile.js?v=4.3.16";
 const list = document.getElementById("actions");
 const status = document.getElementById("status");
 const menu = document.getElementById("edit-menu");
+const editor = document.getElementById("editor");
+const rotate = document.getElementById("rotate-panel");
+const move = document.getElementById("move-panel");
+const params = new URLSearchParams(location.search);
+const wide = params.get("wide") === "1";
+document.body.classList.toggle("action-panel-wide", wide);
 let id;
 let role;
 let permissions = [];
 let revision = 0;
+let activeTokenId;
 
 function report(error) {
   console.error(error);
@@ -28,7 +38,9 @@ const displayActions = setupGenericActionGrid({
 
 function render(item) {
   const token = canSpeak({ role, id: OBR.player.id }, item, permissions) && !item.locked ? item : undefined;
-  displayActions(token?.id, genericActions(tokenProfile(token).genericActions));
+  activeTokenId = token?.id;
+  editor.disabled = !activeTokenId;
+  displayActions(activeTokenId, genericActions(tokenProfile(token).genericActions));
 }
 
 async function refresh() {
@@ -46,8 +58,19 @@ async function refresh() {
 }
 
 OBR.onReady(() => {
-  watchGenericActionWindow(OBR, GENERIC_PANEL, new URLSearchParams(location.search).get("window"));
-  const close = () => void closeGenericActionWindow(OBR, GENERIC_PANEL).catch(console.error);
+  const instance = params.get("window");
+  watchGenericActionWindow(OBR, GENERIC_PANEL, instance);
+  if (instance) {
+    const send = (command, data) => sendActionPanelCommand(OBR, instance, command, data);
+    setupHotbarPlacement(OBR, move, undefined, { ...ACTION_PANEL_PLACEMENT, send, moveLabel: "Move action panel" });
+    rotate.disabled = false;
+    rotate.setAttribute("aria-pressed", String(wide));
+    rotate.onclick = () => void send("rotate").catch(report);
+  }
+  editor.onclick = () => {
+    if (activeTokenId) void openGenericActionEditor(OBR, activeTokenId).catch(report);
+  };
+  const close = () => void closeGenericActionWindow(OBR, GENERIC_PANEL, instance ?? undefined).catch(console.error);
   document.getElementById("close").onclick = close;
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && !menu.matches(":popover-open") && !event.defaultPrevented) close();

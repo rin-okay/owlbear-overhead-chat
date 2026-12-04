@@ -6,7 +6,7 @@ import { setupGenericActionGrid } from "../generic-action-tile.js";
 import { importToken, tokenSnapshot } from "../assignment-backup.js";
 import { conditionCatalog, conditionGrants, CONDITION_KEY, TOKEN_CONDITIONS } from "../conditions.js";
 import { actionForChord, assignBinding, keyboardProfile, writeKeyboard } from "../key-bindings.js";
-import { GENERIC_EDITOR, GENERIC_PANEL, observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel, toggleGenericActions, watchGenericActionWindow } from "../generic-window.js";
+import { ACTION_PANEL_PLACEMENT, GENERIC_EDITOR, GENERIC_PANEL, observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, sendActionPanelCommand, setupActionPanelPlacement, toggleGenericActionPanel, toggleGenericActions, watchGenericActionWindow } from "../generic-window.js";
 import { handleRoomKey } from "../keyboard-shortcuts.js";
 import { gmQuickbarActions, quickbarActionKey } from "../quickbar-actions.js";
 import { genericTargetAt, genericTargets, nextTarget } from "../target-cycle.js";
@@ -290,8 +290,8 @@ test("a generic action can aim through empty tiles and retry after an invalid ca
 test("the Generic Actions panel opens at the vertical center of the left edge", async () => {
   const obr = { viewport: { getWidth: () => 900, getHeight: () => 720 }, popover: { open: options => options } };
   const options = await openGenericActionPanel(obr);
-  assert.deepEqual(options.anchorPosition, { left: 12, top: 360 });
-  assert.deepEqual(options.transformOrigin, { horizontal: "LEFT", vertical: "CENTER" });
+  assert.deepEqual(options.anchorPosition, { left: 12, top: 165 });
+  assert.deepEqual(options.transformOrigin, { horizontal: "LEFT", vertical: "TOP" });
 });
 
 
@@ -373,6 +373,64 @@ test("the Actions button observes external dismissal and toggles only the detach
   storage.setItem(panelKey, "opened-from-another-window");
   window.dispatchEvent(Object.assign(new Event("storage"), { key: panelKey, storageArea: storage }));
   assert.equal(seen.at(-1), true);
+});
+
+test("the detached Action Panel rotates, drags without snapping, and remembers each layout", async t => {
+  function memory() {
+    const entries = new Map();
+    return { getItem: key => entries.get(key) ?? null, setItem: (key, value) => entries.set(key, value),
+      removeItem: key => entries.delete(key) };
+  }
+  for (const [key, value] of Object.entries({ localStorage: memory(), sessionStorage: memory(), window: new EventTarget() })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]);
+  }
+  const listeners = new Map();
+  const frames = [];
+  const opened = [];
+  const closed = [];
+  const obr = {
+    room: { id: "room" }, player: { id: "player", getConnectionId: async () => "connection" },
+    viewport: { getWidth: () => 1200, getHeight: () => 800 },
+    popover: { async open(options) { opened.push(options); }, async close(id) { closed.push(id); } },
+    broadcast: {
+      onMessage(channel, receive) { listeners.set(channel, receive); },
+      async sendMessage(channel, data, { destination }) {
+        assert.equal(destination, "LOCAL");
+        if (channel === ACTION_PANEL_PLACEMENT.placementChannel) frames.push(data);
+        else await listeners.get(channel)?.({ data, connectionId: "connection" });
+      },
+    },
+  };
+  const instance = () => new URL(opened.at(-1).url).searchParams.get("window");
+  setupActionPanelPlacement(obr);
+  await openGenericActionPanel(obr);
+  assert.equal(opened[0].width, 322);
+  await sendActionPanelCommand(obr, instance(), "rotate");
+  const wide = opened.at(-1);
+  assert.equal(new URL(wide.url).searchParams.get("wide"), "1");
+  assert.deepEqual([wide.width, wide.height], [946, 220]);
+  assert.deepEqual(closed, [GENERIC_PANEL]);
+  assert.notEqual(wide.id, GENERIC_PANEL);
+
+  await sendActionPanelCommand(obr, instance(), "place");
+  const frame = frames.at(-1);
+  assert.deepEqual([frame.left, frame.top, frame.travelX, frame.travelY], [12, 290, 254, 580]);
+  await sendActionPanelCommand(obr, instance(), "move", { id: frame.id, x: 0.27, y: 0.64 });
+  const moved = opened.at(-1);
+  assert.deepEqual(moved.anchorPosition, { left: 0.27 * 254, top: 0.64 * 580 });
+  assert.equal(closed.at(-1), wide.id);
+
+  await sendActionPanelCommand(obr, instance(), "rotate");
+  assert.equal(opened.at(-1).width, 322);
+  await sendActionPanelCommand(obr, instance(), "rotate");
+  assert.deepEqual(opened.at(-1).anchorPosition, moved.anchorPosition);
+  const replacement = opened.at(-1);
+  await toggleGenericActionPanel(obr);
+  assert.equal(closed.at(-1), replacement.id);
+  await openGenericActionPanel(obr);
+  assert.deepEqual(opened.at(-1).anchorPosition, moved.anchorPosition);
 });
 
 test("Generic Action tooltips show only the action's note", () => {

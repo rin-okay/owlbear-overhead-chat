@@ -1,9 +1,9 @@
-import { openGenericActionPanel } from "./generic-window.js?v=4.3.19";
+import { openGenericActionPanel } from "./generic-window.js?v=4.3.20";
 import { activeHotbarEffects } from "./hotbar-effects.js?v=4.3.16";
 import { barAlternateCasts, requestBarAction } from "./bar-actions.js?v=4.3.6";
 import { conditionCatalog, mayControlConditions } from "./conditions.js?v=4.3.16";
 import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js?v=4.3.16";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.19";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.20";
 import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=3.6.8";
 import { openSavingThrow } from "./saving-throw-window.js?v=4.3.18";
 import { tokenProfile } from "./token-profile.js?v=4.3.16";
@@ -11,15 +11,15 @@ import OBR from "./obr.js";
 import { AVATAR, canSpeak, isPublicToken } from "./rules.js?v=4.3.6";
 import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=4.3.16";
 import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills } from "./skills.js?v=4.3.6";
-import { hotbarMode, sendHotbarCommand } from "./hotbar.js?v=4.3.19";
+import { hotbarMode, sendHotbarCommand } from "./hotbar.js?v=4.3.20";
 import { DEFAULT_BAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.3.16";
 import { hudHotbarSlots, ICONS, SHORT_NAMES } from "./hud-hotbar-slots.js?v=4.3.16";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.3.19";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.3.20";
 import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
 
 import { bindingLabel, keyboardProfile, KEY_ACTIONS, syncConditionActions } from "./key-bindings.js?v=4.3.16";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.3.19";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.3.19";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.3.20";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.3.20";
 
 const list = document.querySelector("#hotbar");
 const switchBar = document.querySelector("#switch-bar");

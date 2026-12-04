@@ -26,10 +26,35 @@
 }
 .generic-tile strong { color: #f1edf7; }
 .generic-tile-roll { color: #c7bbd1; }
-.generic-buttons { margin: 0; padding: 10px; font-size: 13px; }
-.generic-buttons header { align-items: center; margin-bottom: 8px; }
-.generic-buttons h1 { font-size: 16px; margin: 0; }
+.generic-buttons {
+  height: 100dvh; margin: 0; padding: 10px; font-size: 13px;
+  display: flex; flex-direction: column;
+}
+.generic-buttons header { flex: none; align-items: center; margin-bottom: 8px; }
+.generic-buttons h1 { min-width: 0; font-size: 16px; margin: 0; }
+.generic-buttons #status { flex: none; }
 .generic-buttons #status:not(:empty) { margin-bottom: 8px; }
+.action-panel-heading-buttons { display: flex; gap: 5px; }
+.action-panel-heading-buttons button { padding-inline: 8px; }
+.generic-buttons #actions {
+  min-height: 0; overflow: auto; overscroll-behavior: contain;
+  grid-auto-rows: 52px; align-content: start;
+}
+.action-panel-wide #actions {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  max-height: 110px;
+}
+.action-panel-controls {
+  flex: none; margin-top: auto; padding-top: 8px;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.action-panel-controls button { min-height: 30px; padding: 4px 6px; border-radius: 0; }
+.action-panel-controls button:first-child { border-radius: 6px 0 0 6px; }
+.action-panel-controls button:last-child { border-radius: 0 6px 6px 0; }
+body.placing-bar:has(.generic-buttons) { cursor: grab; touch-action: none; user-select: none; }
+.placing-bar .generic-buttons { outline: 2px dashed #f1cf99; outline-offset: -3px; }
+.placing-bar .generic-buttons :is(header, #actions, #rotate-panel) { pointer-events: none; }
+body.dragging-bar:has(.generic-buttons) { cursor: grabbing; }
 .generic-action-menu {
   position: fixed;
   inset: auto;
