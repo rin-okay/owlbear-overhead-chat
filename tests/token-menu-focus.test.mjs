@@ -15,62 +15,43 @@ const hook = registerHooks({
     return next(specifier, context);
   },
 });
-const { runTokenAction, setupTokenMenu } = await import("../token-menu.js");
+const { runTokenAction } = await import("../token-menu.js");
 hook.deregister();
 globalThis.document = oldDocument;
 globalThis.window = oldWindow;
 
 function fixture() {
-  const token = {
-    id: "chosen", visible: true, type: "IMAGE", layer: "CHARACTER", createdUserId: "owner", position: { x: 210, y: 220 },
-  };
+  const token = { id: "chosen", visible: true, type: "IMAGE", layer: "CHARACTER", createdUserId: "owner" };
+  let selection = [token.id];
   const events = [];
   const obr = {
     player: {
-      id: "owner", getConnectionId: async () => "local", getRole: async () => "PLAYER",
+      id: "owner", getSelection: async () => selection, getRole: async () => "PLAYER",
       getMetadata: async () => ({ "chat.overhead.avatar.v1": { tokenId: "avatar" } }),
+      async deselect(ids) { events.push(["deselect", ...ids]); selection = []; },
     },
     room: { id: "room", getPermissions: async () => ["CHARACTER_UPDATE", "CHARACTER_OWNER_ONLY"] },
-    scene: { isReady: async () => true, onReadyChange() {}, items: { getItems: async ids => ids.includes(token.id) ? [token] : [] } },
-    viewport: { getWidth: async () => 1000, getHeight: async () => 700, transformPoint: async point => point },
-    popover: {
-      async open(options) { events.push([options.id.endsWith("/popover") ? "menu" : "saves", options]); },
-      async close(id) { events.push(["close", id]); },
-    },
+    scene: { isReady: async () => true, items: { getItems: async ids => ids.includes(token.id) ? [token] : [] } },
+    viewport: { getWidth: async () => 1000, getHeight: async () => 700 },
+    popover: { async open({ url }) { events.push(["saves", new URL(url).searchParams.get("token")]); } },
     modal: { async open({ url }) { events.push(["conditions", new URL(url).searchParams.get("token")]); } },
   };
   const focus = async mode => { events.push(["focus", mode]); };
-  return { obr, token, events, focus };
+  return { obr, events, focus };
 }
 
-test("token actions open beside the pinned token and dismiss before running", async () => {
-  const { obr, token, events, focus } = fixture();
-  let receive;
-  obr.broadcast = { onMessage(_topic, handler) { receive = handler; } };
-  obr.contextMenu = { create: async configuration => configuration };
-  const entry = await setupTokenMenu(obr, focus);
-  assert.equal(entry.embed, undefined);
-  entry.onClick({ items: [token], selectionBounds: { min: { x: 190 }, max: { x: 230 }, center: { y: 220 } } });
-  await new Promise(resolve => setImmediate(resolve));
-  const [[kind, menu]] = events;
-  assert.equal(kind, "menu");
-  assert.deepEqual(menu.anchorPosition, { left: 238, top: 115 });
-  const params = new URL(menu.url).searchParams;
-  assert.equal(params.get("token"), "chosen");
-  receive({ connectionId: "other", data: { action: "saves", menu: params.get("menu") } });
-  receive({ connectionId: "local", data: { action: "saves", menu: "stale" } });
-  receive({ connectionId: "local", data: { action: "saves", menu: params.get("menu") } });
-  await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(events.map(([action]) => action), ["menu", "close", "saves", "focus"]);
-  assert.equal(events[1][1], menu.id);
-  assert.equal(new URL(events[2][1].url).searchParams.get("token"), "chosen");
-  assert.deepEqual(events[3], ["focus", "move"]);
+test("token menu releases the selection, keeps the chosen token and requests the move shortcut", async () => {
+  const { obr, events, focus } = fixture();
+  await assert.rejects(runTokenAction(obr, { action: "saves", tokenId: "stale" }, focus), /selected character changed/);
+  assert.deepEqual(events, []);
+  await runTokenAction(obr, { action: "saves", tokenId: "chosen" }, focus);
+  assert.deepEqual(events, [["deselect", "chosen"], ["saves", "chosen"], ["focus", "move"]]);
 });
 
-test("the condition picker opens after the actions menu closes and move mode is requested", async () => {
+test("a modal can take focus after the token menu briefly returns to move mode", async () => {
   const { obr, events, focus } = fixture();
   await runTokenAction(obr, { action: "conditions", tokenId: "chosen" }, focus);
-  assert.deepEqual(events, [["close", "chat.overhead.token-menu/popover"], ["focus", "move"], ["conditions", "chosen"]]);
+  assert.deepEqual(events, [["deselect", "chosen"], ["focus", "move"], ["conditions", "chosen"]]);
 });
 
 test("when a picker closes the background requests move mode", async t => {

@@ -1,5 +1,5 @@
 import { resetGenericActionWindows } from "./generic-window.js?v=4.2.7";
-import { setupTokenMenu } from "./token-menu.js?v=4.2.8";
+import { setupTokenMenu } from "./token-menu.js?v=4.2.9";
 import { combatRollAction, rollNotationLabel } from "./roll-presentation.js?v=4.2.0";
 import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.2.7";
 import { setupGameplayHosting } from "./gameplay.js?v=4.2.7";
@@ -707,7 +707,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=4.2.8&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=4.2.9&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
