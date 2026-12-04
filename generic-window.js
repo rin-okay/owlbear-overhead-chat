@@ -2,7 +2,7 @@ export const GENERIC_EDITOR = "chat.overhead.generic-actions";
 export const GENERIC_PANEL = "chat.overhead.generic-action-buttons";
 
 export async function openGenericActionEditor(obr, tokenId, actionId) {
-  const url = new URL("./generic-actions.html?v=4.2.0", import.meta.url);
+  const url = new URL("./generic-actions.html?v=4.2.1", import.meta.url);
   url.searchParams.set("token", tokenId);
   if (actionId) url.searchParams.set("action", actionId);
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
@@ -17,7 +17,7 @@ export async function openGenericActionPanel(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   return obr.popover.open({
     id: GENERIC_PANEL,
-    url: new URL("./generic-buttons.html?v=4.2.0", import.meta.url).href,
+    url: new URL("./generic-buttons.html?v=4.2.1", import.meta.url).href,
     width: Math.max(1, Math.min(322, width - 24)),
     height: Math.max(1, Math.min(390, height - 24)),
     anchorPosition: { left: 12, top: height / 2 },

@@ -1,9 +1,9 @@
 import { writeGenericActions } from "./generic-action-profile.js?v=4.1.16";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.2.0";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.2.1";
 import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.0.0";
 import OBR from "./obr.js";
 import { genericActionTile } from "./generic-action-tile.js?v=4.1.16";
-import { GENERIC_EDITOR, openGenericActionPanel } from "./generic-window.js?v=4.2.0";
+import { GENERIC_EDITOR, openGenericActionPanel } from "./generic-window.js?v=4.2.1";
 import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.2.0";
 import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.1.16";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
@@ -21,6 +21,10 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
   const controls = form.elements;
   const rows = get("import-rows");
   const preview = get("preview");
+  const menu = get("action-menu");
+  const menuEdit = get("menu-edit");
+  const menuDelete = get("menu-delete");
+  let menuTarget;
   const tiles = new Map();
   let previewActions = new Map();
   const formulas = setupFormulaEditor(get("combat-fields"), { chooseType: true });
@@ -72,6 +76,58 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
     controls.label.focus();
   }
 
+  function editPreview(key, draft) {
+    if (!form.hidden && key === (editingDraft?.key ?? editing ?? newActionPreview)) controls.label.focus();
+    else edit(key, draft);
+  }
+
+  function closeActionMenu(restoreFocus = true) {
+    menu.hidePopover();
+    const target = menuTarget;
+    menuTarget = undefined;
+    if (restoreFocus) target?.origin.focus({ preventScroll: true });
+    return target;
+  }
+
+  function showActionMenu(event, origin, key, draft) {
+    event.preventDefault();
+    if (!token || busy) return;
+    menuTarget = { origin, key, draft };
+    menuDelete.hidden = !draft && (!allowDelete || key === newActionPreview);
+    if (!menu.matches(":popover-open")) menu.showPopover();
+    const rect = origin.getBoundingClientRect();
+    const left = event.clientX || rect.left;
+    const top = event.clientY || rect.bottom;
+    menu.style.left = Math.max(0, Math.min(left, window.innerWidth - menu.offsetWidth)) + "px";
+    menu.style.top = Math.max(0, Math.min(top, window.innerHeight - menu.offsetHeight)) + "px";
+    menuEdit.focus();
+  }
+
+  menuEdit.onclick = () => {
+    const target = closeActionMenu();
+    if (!target) return;
+    const { key, draft } = target;
+    if (draft ? drafts.includes(draft) : previewActions.has(key)) editPreview(key, draft);
+  };
+
+  menuDelete.onclick = async () => {
+    const target = closeActionMenu();
+    if (!target || busy) return;
+    const { key, draft } = target;
+    if (draft) {
+      const index = drafts.indexOf(draft);
+      if (index < 0) return;
+      drafts.splice(index, 1);
+      draft.row.remove();
+      if (editingDraft === draft) returnToImport();
+      renderImportSelection();
+      (drafts[index]?.button ?? drafts.at(-1)?.button ?? get("import")).focus();
+      status.textContent = "Removed from this import.";
+    } else {
+      await removeSavedAction(key, target.origin);
+    }
+  };
+
   function actionFields(readCombat = () => formulas.draft()) {
     return {
       name: controls.label.value.trim(), output: controls.output.value, text: controls.note.value,
@@ -105,10 +161,8 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
       const label = genericActionLines(data).join("\n");
       let tile = tiles.get(key);
       if (tile?.label !== label) {
-        const button = genericActionTile(data, () => {
-          if (!form.hidden && key === (editingDraft?.key ?? editing ?? newActionPreview)) controls.label.focus();
-          else edit(key, previewActions.get(key)?.draft);
-        });
+        const button = genericActionTile(data, () => editPreview(key, previewActions.get(key)?.draft));
+        button.addEventListener("contextmenu", event => showActionMenu(event, button, key, previewActions.get(key)?.draft));
         tile?.button.replaceWith(button);
         tile = { label, button };
         tiles.set(key, tile);
@@ -154,6 +208,12 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
   get("close").onclick = () => void close?.().catch(console.error);
   function pressEscape(event) {
     if (event.key !== "Escape") return;
+    if (menu.matches(":popover-open")) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeActionMenu();
+      return;
+    }
     if (importing && !form.hidden) {
       event.stopPropagation();
       returnToImport();
@@ -187,15 +247,22 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
       }
     } catch (error) { status.textContent = error.message; }
   };
-  get("remove").onclick = async () => {
-    if (allowDelete && editing && await save([[editing, null]])) {
+  async function removeSavedAction(key, origin) {
+    if (!allowDelete || !genericActions(tokenProfile(token).genericActions)[key]) return;
+    if (!await save([[key, null]])) return;
+    if (editing === key && !editingDraft) {
       if (importing) returnToImport();
       else {
         form.hidden = true;
+        editing = undefined;
         renderPreview();
       }
     }
-  };
+    if (!origin.isConnected || origin.hidden || form.hidden && origin === get("remove")) {
+      (preview.firstElementChild ?? get("new")).focus();
+    }
+  }
+  get("remove").onclick = () => removeSavedAction(editing, get("remove"));
   get("import").onclick = () => get("file").click();
   get("file").onchange = async event => {
     const [file] = event.target.files;
@@ -220,6 +287,7 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
         }
         updateLabel();
         button.onclick = () => edit(key, draft);
+        row.addEventListener("contextmenu", event => showActionMenu(event, button, key, draft));
         row.append(check, button);
         return draft;
       }));
@@ -256,6 +324,7 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
     allowDelete = canDelete;
     const next = JSON.stringify([item?.name, tokenProfile(item).genericActions, options, canDelete, sourceStatus]);
     if (changed) {
+      closeActionMenu(false);
       signature = undefined;
       form.hidden = true;
       editing = editingDraft = undefined;

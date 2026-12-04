@@ -15,4 +15,15 @@
 #generic-import-rows { display: grid; gap: 5px; max-height: 50dvh; overflow: auto; margin-block: 10px; }
 .import-action { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
 .import-action button { text-align: left; overflow-wrap: anywhere; }
+#generic-action-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--card);
+  color: inherit;
+}
+#generic-action-menu button:not([hidden]) { display: block; width: 100%; text-align: left; }
 @media (max-width: 560px) { .generic-editor { grid-template-columns: 1fr; } }
