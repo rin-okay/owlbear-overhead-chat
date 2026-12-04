@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { registerHooks } from "node:module";
 import { cleanGenericAction, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle } from "../generic-actions.js";
@@ -490,4 +491,27 @@ test("reordering generic actions preserves their definitions and quickbar and su
   await assert.rejects(writeGenericActions(sdk, token.id, [], { gm: true, order }), /list changed/);
   await assert.rejects(writeGenericActions(sdk, token.id, [], { gm: true, order: [other, other, added] }), /Invalid/);
   assert.deepEqual(tokenProfile(token).genericActionOrder, [other, action, added]);
+});
+
+test("the chat actions refresh is safe before the Actions tab opens", () => {
+  const source = readFileSync(new URL("../chat.js", import.meta.url), "utf8");
+  const refreshBody = source.match(/showPlayerActions = \(item\) => \{([\s\S]*?)\n  \};/)[1];
+  const panel = { hidden: true };
+  const tokenPanel = { hidden: false };
+  const editorButton = {};
+  const calls = [];
+  const displayActions = (id, actions) => calls.push([id, Object.keys(actions)]);
+  const refresh = new Function("actions", "tokenPanel", "editorButton", "updateActionPanelButton",
+    "displayActions", "tokenProfile", "genericActions", `
+      let canOpenActionPanel;
+      return (item) => {${refreshBody}};
+    `)(panel, tokenPanel, editorButton, () => {}, displayActions, tokenProfile, genericActions);
+
+  refresh();
+  assert.deepEqual(calls, []);
+  panel.hidden = false;
+  const definition = cleanGenericAction({ name: "Action", output: "announce" });
+  refresh(item("Rin", 0, { metadata: { [TOKEN_PROFILE]: { genericActions: { [action]: definition } } } }));
+  assert.deepEqual(calls, [["Rin", [action]]]);
+  assert.equal(editorButton.disabled, false);
 });

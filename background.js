@@ -30,10 +30,10 @@ import { chatParts, isRollCommand, rollSpans } from "./dice.js?v=4.3.6";
 import { queueDiscord } from "./discord.js?v=4.3.6";
 import { parseTray } from "./dice-replay.js?v=4.0.0";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=4.3.7";
-import { setupSkillHost } from "./skill-host.js?v=4.4.6";
+import { setupSkillHost } from "./skill-host.js?v=4.4.7";
 import { setupProjectilePlayback } from "./projectile-playback.js?v=4.4.6";
 import { setupHotbar } from "./hotbar.js?v=4.4.6";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.4.6";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.4.7";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=4.3.6";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=4.0.0";
 import { setupHeartProjectiles } from "./heart-spells.js?v=4.0.0";
@@ -729,7 +729,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=4.4.6&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=4.4.7&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
