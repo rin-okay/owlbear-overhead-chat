@@ -8,7 +8,7 @@ import { TOKEN_CONDITIONS } from "./conditions.js?v=4.3.21";
 import { TOKEN_STATS } from "./stats.js?v=4.3.6";
 import { bindSaveOptions, checkNotation, matchingRollChoices, rollChoices, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=4.3.21";
 import { resolveRoll } from "./roll-resolution.js?v=4.3.6";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.3.21";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.4.6";
 
 OBR.onReady(() => {
   resumeMoveWhenClosed(OBR);
@@ -16,7 +16,6 @@ OBR.onReady(() => {
   const status = document.querySelector("#save-status");
   const list = document.querySelector("#roll-options");
   const empty = document.querySelector("#roll-empty");
-  const sight = document.querySelector("#roll-requires-sight");
   const menu = document.querySelector("#save-options");
   let busy = false;
   let token;
@@ -82,7 +81,6 @@ OBR.onReady(() => {
     if (busy || !token) return;
     const tokenId = token.id;
     busy = true;
-    const requiresSight = sight.checked;
     for (const button of buttons()) button.disabled = true;
     status.textContent = "Rolling…";
     let sent = false;
@@ -90,7 +88,7 @@ OBR.onReady(() => {
       const { token: current, role } = await currentToken();
       if (current?.id !== tokenId) throw Error("The selected character changed. Choose the roll again.");
       const isSave = kind === "save";
-      const notation = isSave ? savingThrowNotation(current, key, mode) : checkNotation(current, key, mode, requiresSight);
+      const notation = isSave ? savingThrowNotation(current, key, mode) : checkNotation(current, key, mode);
       const message = await beginRoll(OBR, SPEECH, {
         tokenId: current.id, text: "/r " + notation, roomId: GENERAL_CHAT_ROOM,
         rollId: crypto.randomUUID(), appearance: normalizeAppearance(savedAppearance(), role),

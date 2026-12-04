@@ -34,25 +34,28 @@ label { display: grid; gap: 5px; }
 .token-selection { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 14px; }
 .token-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .token-picker select { min-width: min(220px, 65vw); max-width: min(500px, 75vw); }
-.token-registration {
-  position: relative; margin-inline-start: auto; padding: 7px 10px; border: 1px solid var(--line);
+.token-options { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-inline-start: auto; }
+.token-option-box {
+  position: relative; padding: 7px 10px; border: 1px solid var(--line);
   border-radius: 8px; background: var(--card); font-size: 13px;
 }
-.registration-options, .registration-options > div { display: flex; align-items: center; gap: 7px; }
-.registration-options { flex-wrap: wrap; justify-content: flex-end; gap: 7px 13px; }
-.token-registration p { max-width: 31em; margin-top: 7px; color: var(--muted); }
-.token-registration p:empty { display: none; }
-.token-registration-help {
+.token-option-controls, .token-option-controls > div { display: flex; align-items: center; gap: 7px; }
+.token-option-controls { flex-wrap: wrap; justify-content: flex-end; gap: 7px 13px; }
+.token-option-box p { max-width: 31em; margin-top: 7px; color: var(--muted); }
+.token-option-box p:empty { display: none; }
+.token-option-help {
   position: absolute; z-index: 1; inset-block-start: calc(100% + 6px); inset-inline-end: 0;
   inline-size: min(26em, calc(100vw - 52px)); padding: 8px 10px;
   border: 1px solid var(--line); border-radius: 8px; background: var(--card);
   box-shadow: 0 4px 18px #0007;
 }
-.token-registration-help:not(:has(> p:not([hidden]))) { display: none; }
-.token-registration-help p { margin: 0; }
-.token-registration-help p:not([hidden]) + p:not([hidden]) {
+.token-option-help:not(:has(> p:not([hidden]))) { display: none; }
+.token-option-help p { margin: 0; }
+.token-option-help p:not([hidden]) + p:not([hidden]) {
   margin-block-start: 8px; padding-block-start: 8px; border-block-start: 1px solid var(--line);
 }
+#token-panel:has(#stats[hidden]) .token-stat-editing,
+.token-stat-editing:has(label[hidden]) { display: none; }
 .skills { display: grid; grid-template-columns: minmax(0, 1fr) minmax(255px, 31%); align-items: start; gap: 16px; }
 aside, .library, #definition, #spell-editor { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 15px; }
 .search-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }

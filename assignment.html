@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=4.3.10">
+  <link rel="stylesheet" href="./assignment.css?v=4.4.6">
   <link rel="stylesheet" href="./generic-buttons.css?v=4.4.5">
   <link rel="stylesheet" href="./generic-editor.css?v=4.4.4">
-  <script type="module" src="./assignment.js?v=4.4.5"></script>
+  <script type="module" src="./assignment.js?v=4.4.6"></script>
 </head>
 <body>
 <main>
@@ -27,28 +27,41 @@
     <section id="token-panel" aria-label="Token">
       <div class="token-selection">
         <label class="token-picker">Selected token <select id="token"></select></label>
-        <fieldset class="token-registration" aria-label="Character registration">
-          <div class="registration-options">
-            <div>
-              <label class="check"><input type="checkbox" id="token-player-character" disabled> Player character</label>
-              <button type="button" class="assignment-help" aria-label="About Player character" aria-controls="token-player-help" aria-expanded="false">?</button>
+        <div class="token-options">
+          <fieldset class="token-option-box" aria-label="Character registration">
+            <div class="token-option-controls">
+              <div>
+                <label class="check"><input type="checkbox" id="token-player-character" disabled> Player character</label>
+                <button type="button" class="assignment-help" aria-label="About Player character" aria-controls="token-player-help" aria-expanded="false">?</button>
+              </div>
+              <div>
+                <label class="check"><input type="checkbox" id="token-recurring-npc" disabled> Recurring NPC</label>
+                <button type="button" class="assignment-help" aria-label="About Recurring NPC" aria-controls="token-npc-help" aria-expanded="false">?</button>
+              </div>
             </div>
-            <div>
-              <label class="check"><input type="checkbox" id="token-recurring-npc" disabled> Recurring NPC</label>
-              <button type="button" class="assignment-help" aria-label="About Recurring NPC" aria-controls="token-npc-help" aria-expanded="false">?</button>
+            <div class="token-option-help">
+              <p id="token-player-help" class="assignment-help-text" hidden>Saves this token to the room’s character library. An assigned player can place it in other scenes. Hide monster rolls leaves this token’s rolls visible.</p>
+              <p id="token-npc-help" class="assignment-help-text" hidden>Saves this token to the same library for a GM to place in other scenes. Its rolls stay hidden when Hide monster rolls is enabled.</p>
             </div>
-          </div>
-          <div class="token-registration-help">
-            <p id="token-player-help" class="assignment-help-text" hidden>Saves this token to the room’s character library. An assigned player can place it in other scenes. Hide monster rolls leaves this token’s rolls visible.</p>
-            <p id="token-npc-help" class="assignment-help-text" hidden>Saves this token to the same library for a GM to place in other scenes. Its rolls stay hidden when Hide monster rolls is enabled.</p>
-          </div>
-          <p id="token-registration-status" role="status"></p>
-        </fieldset>
+            <p id="token-registration-status" role="status"></p>
+          </fieldset>
+          <fieldset class="token-option-box token-stat-editing" aria-label="Player stat editing">
+            <div class="token-option-controls">
+              <div>
+                <label class="check"><input type="checkbox" name="editable" form="gm-token-stats" disabled> Player editable</label>
+                <button type="button" class="assignment-help" aria-label="About Player editable" aria-controls="token-editable-help" aria-expanded="false">?</button>
+              </div>
+            </div>
+            <div class="token-option-help">
+              <p id="token-editable-help" class="assignment-help-text" hidden>Lets players who control this token edit its stats. Click Save stats to apply this setting.</p>
+            </div>
+          </fieldset>
+        </div>
       </div>
       <div class="editor-tabs" id="token-views" role="group" aria-label="Token editor">
         <button type="button" aria-controls="skills" aria-pressed="true">Skills</button>
-        <button type="button" aria-controls="token-generic-actions" aria-pressed="false">Generic Actions</button>
         <button type="button" aria-controls="stats" aria-pressed="false">Stats</button>
+        <button type="button" aria-controls="token-generic-actions" aria-pressed="false">Generic Actions</button>
         <button type="button" aria-controls="condition-grants" aria-pressed="false">Buffs &amp; debuffs</button>
         <button type="button" aria-controls="token-other" aria-pressed="false">Other</button>
       </div>
@@ -79,11 +92,10 @@
       </section>
       <section id="token-generic-actions" aria-label="Generic Actions" hidden></section>
       <section id="stats" aria-label="Token stats" hidden>
-        <form class="stats-form">
+        <form id="gm-token-stats" class="stats-form">
           <fieldset aria-label="Ability scores"></fieldset>
           <fieldset class="stats-details" aria-label="Combat stats"></fieldset>
           <div class="stats-actions">
-            <label class="check"><input type="checkbox" name="editable"> Players can edit this token’s stats</label>
             <button type="submit">Save stats</button>
           </div>
           <p role="status"></p>
