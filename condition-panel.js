@@ -294,7 +294,7 @@ export function setupGMConditionPanel(obr, { onCreate, current, report, findToke
   const editorFields = editor.querySelector(".effect-editor-fields");
   const fields = editor.elements;
   const marker = fields.namedItem("marker");
-  marker.append(new Option("No animation", ""), new Option("Bless loop", "bless"), new Option("Text above token", CONDITION_TEXT_MARKER),
+  marker.append(new Option("No loop animation", ""), new Option("Bless loop", "bless"),
     ...Object.entries(CONDITION_MARKERS).map(([id, name]) => new Option(capitalize(name) + " marker", id)));
   let metadata;
   let catalog = conditionCatalog();
@@ -314,7 +314,7 @@ export function setupGMConditionPanel(obr, { onCreate, current, report, findToke
     fields.namedItem("name").value = title.slice(0, 60);
     fields.namedItem("kind").value = def?.kind ?? "buff";
     fields.namedItem("duration").value = def?.duration ?? 1;
-    marker.value = def?.marker ?? "";
+    marker.value = def?.marker === CONDITION_TEXT_MARKER ? "" : def?.marker ?? "";
     adjustments.fill(def);
   }
 

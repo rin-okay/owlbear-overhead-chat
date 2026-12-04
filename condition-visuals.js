@@ -1,10 +1,29 @@
-import { activeConditions, CONDITION_ANIMATION, CONDITION_MARKERS, CONDITION_TEXT_MARKER, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.0";
+import { activeConditions, CONDITION_ANIMATION, CONDITION_MARKERS, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.0";
 
 // The artwork is padded. The visible ring occupies about half of the video canvas.
 const LOOP_CELLS = 2;
-const TEXT_LAYOUT = CONDITION_ANIMATION + "/text-layout";
-const TEXT_HEIGHT = 16;
-const labelGeometry = token => [token.rotation, token.scale, token.grid, token.image?.width, token.image?.height];
+const ORB_LAYOUT = CONDITION_ANIMATION + "/orb-layout";
+const tokenGeometry = token => [token.rotation, token.scale, token.grid, token.image?.width, token.image?.height];
+const orbColors = {
+  prone: "#ff974f",
+  blinded: "#c697ff",
+  restrained: "#47cfe1",
+  paralyzed: "#709cff",
+  unconscious: "#cbd1df",
+  incapacitated: "#f68eba",
+  reckless: "#88dd76",
+  bless: "#f8dc66",
+  rage: "#fc626d",
+  "sneak-attack": "#55c997",
+};
+
+export function conditionOrbColor(id) {
+  if (Object.hasOwn(orbColors, id)) return orbColors[id];
+  let hash = 2166136261;
+  for (const character of id) hash = Math.imul(hash ^ character.codePointAt(0), 16777619);
+  const channels = [16, 8, 0].map(shift => Math.round(80 + ((hash >>> shift) & 255) * 0.64).toString(16));
+  return "#" + channels.join("");
+}
 const ASSETS = "https://jb2a-free.s3.eu-west-3.amazonaws.com/";
 
 function appearance(marker) {
@@ -18,7 +37,7 @@ function appearance(marker) {
   };
 }
 
-export function setupConditionVisuals(obr, buildImage, buildLabel) {
+export function setupConditionVisuals(obr, buildImage, buildShape) {
   let scene = 0;
   let timer;
   let pending = false;
@@ -44,17 +63,23 @@ export function setupConditionVisuals(obr, buildImage, buildLabel) {
         let next = Infinity;
         for (const token of items) {
           if (token.type !== "IMAGE" || token.layer !== "CHARACTER") continue;
-          let row = 0;
-          for (const effect of activeConditions(token)) {
-            const textMarker = effect.definition.marker === CONDITION_TEXT_MARKER;
+          const effects = activeConditions(token).filter(effect => {
+            if (effect.visualAt > now) {
+              next = Math.min(next, effect.visualAt);
+              return false;
+            }
+            return true;
+          });
+          const geometry = tokenGeometry(token);
+          for (const [row, effect] of effects.entries()) {
             const art = appearance(effect.definition.marker);
-            if (!art && !textMarker) continue;
-            if (effect.visualAt > now) { next = Math.min(next, effect.visualAt); continue; }
-            if (textMarker) {
-              const text = effect.id === "prone" ? "prone" : effect.definition.name;
-              const layout = JSON.stringify([text, row, labelGeometry(token)]);
-              visuals.set(effect.instance, { text, row: row++, layout, token });
-            } else visuals.set(effect.instance, { art, token });
+            if (art && buildImage) visuals.set(effect.instance, { art, token });
+            if (buildShape) {
+              const color = conditionOrbColor(effect.id);
+              const count = effects.length;
+              const layout = JSON.stringify([color, row, count, geometry]);
+              visuals.set(effect.instance + "/orb", { color, row, count, layout, token });
+            }
           }
         }
         clearTimeout(timer);
@@ -64,27 +89,31 @@ export function setupConditionVisuals(obr, buildImage, buildLabel) {
           const marker = item.metadata[CONDITION_ANIMATION];
           if (!marker) continue;
           const visual = visuals.get(marker);
-          const matches = visual?.layout ? item.metadata[TEXT_LAYOUT] === visual.layout
+          const matches = visual?.layout ? item.metadata[ORB_LAYOUT] === visual.layout
             : visual?.art && item.grid?.dpi === visual.art.size / LOOP_CELLS && item.scale?.x === 1 && item.scale?.y === 1;
           if (matches && visual.token.id === item.attachedTo && item.visible === (visual.token.visible !== false) &&
-              item.disableAttachmentBehavior?.includes("SCALE")) visuals.delete(marker);
+              item.disableHit === true && item.disableAttachmentBehavior?.includes("SCALE")) visuals.delete(marker);
           else remove.push(item.id);
         }
         if (!visuals.size && !remove.length) continue;
         const boundsByToken = new Map();
-        const add = (await Promise.all([...visuals].map(async ([id, { art, text, row, layout, token }]) => {
+        const add = (await Promise.all([...visuals].map(async ([id, { art, color, row, count, layout, token }]) => {
           if (!boundsByToken.has(token.id)) {
             boundsByToken.set(token.id, obr.scene.items.getItemBounds([token.id]).catch(() => null));
           }
           const bounds = await boundsByToken.get(token.id);
           let builder;
           let position;
-          if (text && buildLabel) {
-            if (![bounds?.max?.x, bounds?.min?.y].every(Number.isFinite)) return;
-            position = { x: bounds.max.x, y: bounds.min.y - 7 - row * TEXT_HEIGHT };
-            builder = buildLabel().plainText(text).fontSize(12).fontWeight(650).textAlign("RIGHT")
-              .padding(0).backgroundOpacity(0).pointerWidth(0).pointerHeight(0)
-              .fillColor("#fff1ed").strokeColor("#331419").strokeWidth(1).strokeOpacity(1);
+          if (color) {
+            if (![bounds?.min?.x, bounds?.min?.y, bounds?.max?.x, bounds?.max?.y].every(Number.isFinite)) return;
+            const diameter = Math.min(14, Math.min(bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y) * 0.1);
+            if (diameter <= 0) return;
+            position = {
+              x: bounds.min.x - diameter,
+              y: (bounds.min.y + bounds.max.y) / 2 + (row - (count - 1) / 2) * diameter * 1.4,
+            };
+            builder = buildShape().shapeType("CIRCLE").width(diameter).height(diameter)
+              .fillColor(color).fillOpacity(1).strokeColor("#1f2028").strokeOpacity(1).strokeWidth(1.5);
           } else if (art) {
             if (![bounds?.center?.x, bounds?.center?.y].every(Number.isFinite)) return;
             position = bounds.center;
@@ -93,7 +122,7 @@ export function setupConditionVisuals(obr, buildImage, buildLabel) {
           } else return;
           const built = builder.position(position).layer("ATTACHMENT")
             .attachedTo(token.id).locked(true).visible(token.visible !== false)
-            .metadata({ [CONDITION_ANIMATION]: id, ...(layout ? { [TEXT_LAYOUT]: layout } : {}) }).build();
+            .metadata({ [CONDITION_ANIMATION]: id, ...(layout ? { [ORB_LAYOUT]: layout } : {}) }).build();
           built.disableHit = true;
           built.disableAttachmentBehavior = ["COPY", "ROTATION", "SCALE"];
           return built;
@@ -112,10 +141,10 @@ export function setupConditionVisuals(obr, buildImage, buildLabel) {
 
   obr.scene.items.onChange(items => {
     const current = JSON.stringify(items.flatMap(item => {
-      const active = item.metadata[TOKEN_CONDITIONS]?.active;
-      if (!active?.length) return [];
-      const geometry = active.some(effect => effect.definition?.marker === CONDITION_TEXT_MARKER) ? labelGeometry(item) : undefined;
-      return [[item.id, item.visible, active, geometry]];
+      if (item.type !== "IMAGE" || item.layer !== "CHARACTER") return [];
+      const effects = item.metadata[TOKEN_CONDITIONS]?.active;
+      if (!Array.isArray(effects) || !effects.length) return [];
+      return [[item.id, item.visible, effects, tokenGeometry(item)]];
     }));
     if (signature !== current) { signature = current; void sync(); }
   });

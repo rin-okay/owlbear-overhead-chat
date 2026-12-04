@@ -1,7 +1,7 @@
 import { readForge } from "./forge-import.js?v=4.2.0";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
 import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.2.0";
-import { setupEffectAdjustments } from "./condition-panel.js?v=4.2.0";
+import { setupEffectAdjustments } from "./condition-panel.js?v=4.2.2";
 import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.2.0";
 import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.2.0";
 import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.1.16";

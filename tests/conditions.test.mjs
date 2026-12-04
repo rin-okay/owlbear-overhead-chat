@@ -225,9 +225,9 @@ test("typed buff damage stays separate in automatic damage and combat-log rolls"
   assert.equal(spell, attack);
 });
 
-test("Prone and other text conditions stack above the token without rotating", async () => {
+test("active buffs and debuffs stack as noninteractive colored orbs on the left", async () => {
   const { obr, token } = fixture();
-  const { setupConditionVisuals } = await import("../condition-visuals.js");
+  const { conditionOrbColor, setupConditionVisuals } = await import("../condition-visuals.js");
   let onChange;
   let boundReads = 0;
   const markers = [];
@@ -236,43 +236,58 @@ test("Prone and other text conditions stack above the token without rotating", a
   obr.scene.items.getItems = async filter => [token].filter(filter);
   obr.scene.items.getItemBounds = async () => {
     boundReads++;
-    return { max: { x: token.rotation ? 62 : 50 }, min: { y: 25 } };
+    return { center: { x: 65, y: 80 }, min: { x: token.rotation ? 5 : 15, y: 30 }, max: { x: 115, y: 130 } };
   };
   obr.scene.local = {
     getItems: async filter => markers.filter(filter),
     addItems: async items => markers.push(...items),
     deleteItems: async ids => { markers.splice(0, markers.length, ...markers.filter(item => !ids.includes(item.id))); },
   };
-  function buildLabel() {
-    const item = { id: crypto.randomUUID() };
-    const builder = new Proxy({}, { get(_, key) {
+  function builder(...args) {
+    const item = { id: crypto.randomUUID(), grid: args[1] };
+    const chain = new Proxy({}, { get(_, key) {
       if (key === "build") return () => item;
-      return value => { item[key] = value; return builder; };
+      return value => { item[key] = value; return chain; };
     } });
-    return builder;
+    return chain;
   }
   const flush = () => new Promise(resolve => setImmediate(resolve));
-  await saveCondition(obr, "condition-shaken", { name: "Shaken", kind: "debuff", duration: 1, marker: "text" });
-  for (const id of ["prone", "condition-shaken"]) {
+  const orbs = () => markers.filter(marker => marker.shapeType === "CIRCLE");
+  await saveCondition(obr, "condition-shaken", { name: "Shaken", kind: "debuff", duration: 1, marker: "" });
+  const keys = ["prone", "rage", "condition-shaken"];
+  for (const id of keys) {
     await grantCondition(obr, token.id, id);
     await activateCondition(obr, token.id, id);
   }
-  assert.equal(conditionAdjustment(token, "attack").mode, "disadvantage");
-  setupConditionVisuals(obr, undefined, buildLabel);
+  // An old text label may still be present immediately after a release reload.
+  const [prone] = activeConditions(token);
+  markers.push({ id: "legacy-label", metadata: { [CONDITION_ANIMATION]: prone.instance } });
+  setupConditionVisuals(obr, builder, builder);
+  onChange([token]);
   await flush();
   assert.equal(boundReads, 1);
-  assert.deepEqual(markers.map(marker => marker.plainText), ["prone", "Shaken"]);
-  assert.deepEqual(markers.map(marker => marker.position), [{ x: 50, y: 18 }, { x: 50, y: 2 }]);
-  assert.ok(markers.every(marker => marker.attachedTo === token.id && marker.disableAttachmentBehavior.includes("ROTATION")));
+  assert.ok(markers.every(marker => marker.id !== "legacy-label"));
+  assert.equal(markers.length, 4);
+  assert.deepEqual(orbs().map(({ fillColor }) => fillColor), keys.map(conditionOrbColor));
+  assert.equal(new Set(orbs().map(({ fillColor }) => fillColor)).size, 3);
+  assert.deepEqual(orbs().map(({ position }) => position), [{ x: 5, y: 66 }, { x: 5, y: 80 }, { x: 5, y: 94 }]);
+  assert.ok(orbs().every(marker => marker.attachedTo === token.id && marker.disableHit &&
+    marker.disableAttachmentBehavior.includes("ROTATION")));
+
+  token.position = { x: 300, y: 400 };
+  onChange([token]);
+  await flush();
+  assert.equal(boundReads, 1);
 
   token.rotation = 45;
   onChange([token]);
   await flush();
-  assert.deepEqual(markers.map(marker => marker.position.x), [62, 62]);
-  await decrementCondition(obr, token.id, activeConditions(token)[0].instance);
+  assert.deepEqual(orbs().map(marker => marker.position.x), [-5, -5, -5]);
+  await decrementCondition(obr, token.id, prone.instance);
   onChange([token]);
   await flush();
-  assert.deepEqual(markers.map(marker => [marker.plainText, marker.position.y]), [["Shaken", 18]]);
+  assert.deepEqual(orbs().map(({ fillColor, position }) => [fillColor, position.y]),
+    [[conditionOrbColor("rage"), 73], [conditionOrbColor("condition-shaken"), 87]]);
 });
 
 test("preset conditions cover sight checks, attack restrictions, and legacy Prone", async () => {
