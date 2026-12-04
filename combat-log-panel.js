@@ -4,7 +4,7 @@ import { GENERIC_ID } from "./generic-actions.js?v=4.2.22";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.2.15";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.2.22";
 import OBR from "./obr.js";
-import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.3.4";
+import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.3.5";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.2.15";
 import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.22";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.2.22";
@@ -506,26 +506,25 @@ function collapsedOutcomes(entry) {
   return [];
 }
 
-function attackControl(entry, action, text, label) {
+async function submitAttackControl(entry, button, action) {
+  if (role !== "GM" || button.disabled || !button.isConnected) return;
+  restoreMovementFocus(button);
+  button.disabled = true;
+  try { await requestAttackControl(OBR, entry, action); }
+  catch (error) { showRollError(error, "Couldn’t update the attack roll."); }
+  finally { button.disabled = false; }
+}
+
+function confirmAttackControl(entry) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "compact-button " + (action === "reset" ? "undo" : "confirm-hit");
-  button.textContent = text;
-  button.title = label;
-  button.setAttribute("aria-label", label);
-  const update = () => {
-    button.hidden = role !== "GM" && (action === "confirm" ||
-      !canSpeak({ id: OBR.player.id, role }, tokens.get(entry.casterId), permissions ?? []));
-  };
+  button.className = "compact-button confirm-hit";
+  button.textContent = "✓";
+  button.title = "Confirm hit";
+  button.setAttribute("aria-label", button.title);
+  const update = () => { button.hidden = role !== "GM"; };
   update();
-  button.addEventListener("click", async () => {
-    if (button.hidden || button.disabled) return;
-    restoreMovementFocus(button);
-    button.disabled = true;
-    try { await requestAttackControl(OBR, entry, action); }
-    catch (error) { showRollError(error, "Couldn’t update the attack roll."); }
-    finally { button.disabled = false; }
-  });
+  button.addEventListener("click", () => void submitAttackControl(entry, button, "confirm"));
   return { button, update };
 }
 
@@ -578,13 +577,23 @@ function createEntry(entry, inline) {
   }
   if (entry.attackRoll) {
     const { row, content } = combatControlRow(entry.actor);
-    const result = document.createElement("span");
-    result.className = "attack-result";
+    const { total, notation, detail, effects = [] } = entry.attackRoll;
+    const label = "To hit: " + total;
+    const tooltip = [notation, detail, ...effects, "Total: " + total].filter(Boolean).join("\n");
     const face = attackD20Face(entry.attackRoll);
-    const value = rollResult("To hit", entry.attackRoll, dieFaceClass(face, 20));
-    result.title = value.title;
-    result.append("To hit: ", value);
-    content.append(result);
+    const value = rollDetailsButton(label, tooltip, "chat-roll attack-result", label, entry.attackRoll, dieFaceClass(face, 20));
+    if (!entry.resolution) {
+      const canReroll = () => role === "GM";
+      const update = () => {
+        if (canReroll()) value.setAttribute("aria-haspopup", "true");
+        else value.removeAttribute("aria-haspopup");
+        value.title = canReroll() ? tooltip + "\nRight-click for Reroll." : tooltip;
+      };
+      bindCombatOptions(value, [["reset", "Reroll"]], action => submitAttackControl(entry, value, action), canReroll);
+      update();
+      controls.push(update);
+    }
+    content.append(value);
     if (face === 20) {
       styleCombatRollBubble(value, entry.attackRoll.palette);
       const critical = document.createElement("span");
@@ -595,14 +604,9 @@ function createEntry(entry, inline) {
     if (entry.defense && entry.defense !== "hit") content.append(entry.defense);
     if (entry.hitConfirmed === false) content.append("Miss");
     if (entry.hitConfirm === "always" && !entry.hitConfirmed) {
-      const confirm = attackControl(entry, "confirm", "✓", "Confirm hit");
+      const confirm = confirmAttackControl(entry);
       controls.push(confirm.update);
       content.append(confirm.button);
-    }
-    if (!entry.resolution) {
-      const undo = attackControl(entry, "reset", "⟲", "Undo to-hit roll");
-      controls.push(undo.update);
-      content.append(undo.button);
     }
     details.append(row);
   } else if (!entry.resolution && Number.isSafeInteger(entry.hitBonus) && Math.abs(entry.hitBonus) <= 10000) {

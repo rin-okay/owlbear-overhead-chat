@@ -251,8 +251,6 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 #gm-panel > section p { margin: 4px 0 0; color: #ab9dbb; font-size: 11px; }
 #gm-panel p:empty { display: none; }
 
-.chat-roll { padding: 0 4px; border-radius: 4px; background: #4c3a67; color: #fff; font-weight: 500; }
-.chat-roll:enabled:hover, .chat-roll[aria-expanded="true"] { background: #634d83; }
 
 .roll-status { color: #ab9dbb; font-style: italic; }
 .roll-heading .message-text { display: inline; }

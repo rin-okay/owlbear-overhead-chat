@@ -292,14 +292,16 @@ test("the host confirms hits, authorizes resets, and reports concentration saves
 
   await control(always, "reset", "other");
   assert.equal(find(always).attackRoll.total, 23);
-  const undo = await control(always, "reset", "owner");
+  await control(always, "reset", "owner");
+  assert.equal(find(always).attackRoll.total, 23);
+  const undo = await control(always, "reset", "gm");
   assert.equal(find(always).attackRoll, undefined);
   assert.equal(find(always).concentrationSaves[defender.id], 17);
   assert.equal(combatOutcomesReady(find(always)), false);
   await log.acceptRoll({ ...initial, phase: "resolved", roll: result(initial.notation, 18) });
   assert.equal(find(always).attackRoll, undefined);
   await attack(always, 14);
-  await receive({ connectionId: "owner", data: undo });
+  await receive({ connectionId: "gm", data: undo });
   assert.equal(find(always).attackRoll.total, 19);
 
   const automatic = await cast("automatic");

@@ -1,4 +1,4 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.3.3";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.3.5";
 import { GENERIC_ID } from "./generic-actions.js?v=4.2.22";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { parseDice, scoreDice } from "./dice.js";
@@ -6,7 +6,7 @@ import { CUSTOM_ID, damageComponents, damageFromDice, damageModifier, diceGroups
 import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.2.22";
 import { SKILLS, skillConnections } from "./skills.js?v=4.2.22";
 import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.2.22";
-import { canSpeak, hitConfirmMode } from "./rules.js?v=4.2.15";
+import { hitConfirmMode } from "./rules.js?v=4.2.15";
 import { readTokenStats } from "./stats.js?v=4.2.22";
 import { savingThrowNotation } from "./saving-throws.js?v=4.2.22";
 
@@ -96,7 +96,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.3.4&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.3.5&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -585,18 +585,11 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
       const { gm, self, players } = authority;
       const actor = players.find(player => player.connectionId === connectionId);
       const [entry] = entriesForCast(id);
-      if (!actor || !entry?.attackRoll || entry.resolution || (entry.attackRollId ?? null) !== rollId) return;
+      if (actor?.role !== "GM" || !entry?.attackRoll || entry.resolution || (entry.attackRollId ?? null) !== rollId) return;
       const envelope = gameplayEnvelope(authority, entry.casterId);
       if (gm ? gm.connectionId !== self.connectionId :
         connectionId !== self.connectionId || !await acceptGameplayCast(obr, connectionId, envelope, authority)) return;
-      if (action === "confirm") {
-        if (actor.role !== "GM" || entry.hitConfirm !== "always" || entry.hitConfirmed === true) return;
-      } else if (actor.role !== "GM") {
-        const [[token], permissions] = await Promise.all([
-          obr.scene.items.getItems([entry.casterId]), obr.room.getPermissions(),
-        ]);
-        if (!canSpeak(actor, token, permissions)) return;
-      }
+      if (action === "confirm" && (entry.hitConfirm !== "always" || entry.hitConfirmed === true)) return;
       const [current] = entriesForCast(id);
       if (version !== sceneVersion || !current?.attackRoll || (current.attackRollId ?? null) !== rollId) return;
       if (action === "reset") {
