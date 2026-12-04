@@ -133,7 +133,7 @@ For damage adjustments, select **Match attack** to keep the attack’s damage ty
 
 The definition and spell links are stored in the Owlbear room. Grants and active effects are saved on the token. Save bonuses are included in token exports. Chronicle imports the six saving throw bonuses alongside the other selected stats.
 
-Grant **Prone** from **GM Assign → Token → Buffs & debuffs**. It applies disadvantage to the token’s attacks and starts with one turn of manual duration. Its text label stacks with other **Text above token** effects and stays upright when the token turns.
+Grant **Prone**, **Blinded**, **Restrained**, **Paralyzed**, **Unconscious**, **Incapacitated**, and **Reckless** from **GM Assign → Token → Buffs & debuffs**. Their text labels stack above the token, stay upright when it turns, and default to one turn of manual duration. Prone applies disadvantage to the token’s attacks and gives incoming attacks advantage within 5 feet or disadvantage farther away. Blinded and Restrained disadvantage the token’s attacks and give incoming attacks advantage. Paralyzed and Unconscious give incoming attacks advantage and enable critical damage for hits within 5 feet. They also block attacks by the affected token, as does Incapacitated. Reckless gives Strength attacks advantage and gives incoming attacks advantage. Enable **Roll from combat log** to use target-based attack modifiers and roll each target separately. Use **Skills → Stats → Ability check** and mark **Requires sight** for checks that Blinded automatically fails. Custom effects have simple **Attacks against this token** and **Ability checks** settings.
 
 ### Import a Chronicle! character
 

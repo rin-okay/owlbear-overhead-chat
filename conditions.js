@@ -10,6 +10,8 @@ export const TOKEN_CONDITIONS = "chat.overhead.conditions.v1";
 export const CONDITION_ANIMATION = "chat.overhead.condition-animation.v1";
 export const CONDITION_TEXT_MARKER = "text";
 export const CONDITION_MODES = ["normal", "advantage", "disadvantage"];
+export const INCOMING_ATTACK_MODES = [...CONDITION_MODES, "prone"];
+export const ABILITY_CHECK_MODES = [...CONDITION_MODES, "fail-sight"];
 export const CONDITION_SCOPES = { any: "Any damage", weapon: "Weapon attacks", "strength-melee": "Strength melee attacks", "finesse-ranged": "Finesse or ranged weapon attacks" };
 export const CONDITION_MARKERS = Object.fromEntries(["blue", "green", "purple", "red", "yellow"].map(color =>
   ["generic.marker.simple." + color + ".loop", color]));
@@ -23,7 +25,20 @@ const isRecord = v => v && typeof v === "object" && !Array.isArray(v);
 const bounded = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 
 const builtinConditions = {
-  prone: { name: "Prone", kind: "debuff", duration: 1, marker: CONDITION_TEXT_MARKER, attack: { mode: "disadvantage" } },
+  prone: { name: "Prone", kind: "debuff", duration: 1, marker: CONDITION_TEXT_MARKER,
+    attack: { mode: "disadvantage" }, incomingAttack: "prone" },
+  blinded: { name: "Blinded", kind: "debuff", duration: 1, marker: CONDITION_TEXT_MARKER,
+    attack: { mode: "disadvantage" }, incomingAttack: "advantage", abilityCheck: "fail-sight" },
+  restrained: { name: "Restrained", kind: "debuff", duration: 1, marker: CONDITION_TEXT_MARKER,
+    attack: { mode: "disadvantage" }, incomingAttack: "advantage" },
+  paralyzed: { name: "Paralyzed", kind: "debuff", duration: 1, marker: CONDITION_TEXT_MARKER,
+    incomingAttack: "advantage", criticalNear: true, preventsAttacks: true },
+  unconscious: { name: "Unconscious", kind: "debuff", duration: 1, marker: CONDITION_TEXT_MARKER,
+    incomingAttack: "advantage", criticalNear: true, preventsAttacks: true },
+  incapacitated: { name: "Incapacitated", kind: "debuff", duration: 1, marker: CONDITION_TEXT_MARKER,
+    preventsAttacks: true },
+  reckless: { name: "Reckless", kind: "buff", duration: 1, marker: CONDITION_TEXT_MARKER,
+    incomingAttack: "advantage", strengthAttack: true },
   bless: { name: "Bless", kind: "buff", duration: 10, marker: "bless", attack: { dice: [{ count: 1, sides: 4, factor: 1 }] },
     saves: { all: { dice: [{ count: 1, sides: 4, factor: 1 }] } } },
   rage: { name: "Rage", kind: "buff", duration: 10, marker: "generic.marker.simple.red.loop",
@@ -73,10 +88,24 @@ export function normalizeCondition(value) {
   if (type !== "" && !DAMAGE_TYPES.includes(type)) throw Error("Choose a valid damage type.");
   const saves = Object.fromEntries(["all", ...abilityKeys].flatMap(ability =>
     value.saves?.[ability] ? [[ability, adjustment(value.saves[ability])]] : []));
+  const { incomingAttack, abilityCheck, criticalNear, preventsAttacks, strengthAttack } = value;
+  if (incomingAttack !== undefined && !INCOMING_ATTACK_MODES.includes(incomingAttack) ||
+      abilityCheck !== undefined && !ABILITY_CHECK_MODES.includes(abilityCheck)) throw Error("Choose a valid roll mode.");
   const chronicleToken = readChronicleToken(value.chronicleToken);
   return { name, kind: value.kind, duration: value.duration, marker: value.marker,
     ...(chronicleToken ? { chronicleToken } : {}),
+    ...(incomingAttack === undefined ? {} : { incomingAttack }),
+    ...(abilityCheck === undefined ? {} : { abilityCheck }),
+    ...(criticalNear === true ? { criticalNear } : {}),
+    ...(preventsAttacks === true ? { preventsAttacks } : {}),
+    ...(strengthAttack === true ? { strengthAttack } : {}),
     attack: adjustment(value.attack), damage: { ...adjustment(damage), scope, consume, ...(type ? { type } : {}) }, saves };
+}
+
+function normalizeKnownCondition(id, value) {
+  const definition = normalizeCondition(value);
+  if (id === "prone" && definition.incomingAttack === undefined) definition.incomingAttack = "prone";
+  return definition;
 }
 
 export function conditionCatalog(metadata, tokens = []) {
@@ -85,7 +114,7 @@ export function conditionCatalog(metadata, tokens = []) {
     if (!key.startsWith(CONDITION_KEY)) continue;
     const id = key.slice(CONDITION_KEY.length);
     if (!textId.test(id) || (!Object.hasOwn(builtinConditions, id) && !id.startsWith("condition-"))) continue;
-    try { catalog[id] = normalizeCondition(value); } catch { /* Ignore an unreadable definition. */ }
+    try { catalog[id] = normalizeKnownCondition(id, value); } catch { /* Ignore an unreadable definition. */ }
   }
   return withTokenConditions(catalog, tokens);
 }
@@ -218,7 +247,7 @@ export function activeConditions(token) {
     if (typeof entry?.instance !== "string" || typeof entry.id !== "string" || typeof entry.source !== "string" ||
         !bounded(entry.remaining, 1, 999)) return [];
     try {
-      const definition = normalizeCondition(entry.definition);
+      const definition = normalizeKnownCondition(entry.id, entry.definition);
       if (entry.id === "sneak-attack" && definition.damage.scope === "finesse-ranged") definition.damage.scope = "weapon";
       return [{ ...entry, definition }];
     } catch { return []; }
@@ -372,6 +401,22 @@ export async function clearSpellConditions(obr, targets, casterId, instances, cu
     for (const token of items) replaceState(token, { active: activeConditions(token).filter(entry =>
       entry.source !== casterId || !instances.includes(entry.instance)) });
   });
+}
+
+export function attackBlockingCondition(token) {
+  return activeConditions(token).find(({ definition }) => definition.preventsAttacks)?.definition.name;
+}
+
+export function abilityCheckAdjustment(token, requiresSight = false) {
+  const modes = activeConditions(token).map(({ definition }) => definition.abilityCheck);
+  const advantage = modes.includes("advantage");
+  const disadvantage = modes.includes("disadvantage");
+  return {
+    failed: requiresSight && modes.includes("fail-sight"),
+    mode: advantage === disadvantage ? "normal" : advantage ? "advantage" : "disadvantage",
+    dice: [],
+    flat: 0,
+  };
 }
 
 export function combineDice(dice) {

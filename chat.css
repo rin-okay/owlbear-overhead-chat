@@ -292,3 +292,6 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 
 .active-effects [data-effect-controls]:not([hidden]) { display: flex; flex-wrap: wrap; align-items: stretch; gap: .5rem; }
 .active-effects [data-effect-controls] > :is(select, button) { box-sizing: border-box; block-size: 32px; min-block-size: 32px; padding-block: 0; }
+
+.stats-form .stats-checks { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.stats-form .stats-checks label { display: inline-flex; align-items: center; gap: 5px; }

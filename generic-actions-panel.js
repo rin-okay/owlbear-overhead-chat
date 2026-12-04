@@ -1,10 +1,10 @@
 import { writeGenericActions } from "./generic-action-profile.js?v=4.1.16";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.16";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.17";
 import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.0.0";
 import OBR from "./obr.js";
 import { genericActionTile } from "./generic-action-tile.js?v=4.1.16";
-import { GENERIC_EDITOR, openGenericActionPanel } from "./generic-window.js?v=4.1.16";
-import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.1.16";
+import { GENERIC_EDITOR, openGenericActionPanel } from "./generic-window.js?v=4.1.17";
+import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.1.17";
 import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.1.16";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
 import { AVATAR, canSpeak } from "./rules.js?v=4.0.0";

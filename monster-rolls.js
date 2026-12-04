@@ -71,7 +71,7 @@ export function publicDamage(damage) {
 }
 
 export function publicCombatRoll(entry) {
-  const { hitBonus, damageFormula, damage, attackRoll, saveRoll, ...summary } = entry;
+  const { hitBonus, attackAbility, damageFormula, damage, attackRoll, saveRoll, ...summary } = entry;
   return {
     ...summary, hiddenRoll: true, damagePending: Boolean(damageFormula && !damage),
     damage: publicDamage(damage),

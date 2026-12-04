@@ -1,10 +1,10 @@
 import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=3.6.20";
 import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.0.0";
 import {
-  activeConditions, activateCondition, linkedSpellCondition, CONDITION_MARKERS, CONDITION_TEXT_MARKER, CONDITION_MODES, CONDITION_SCOPES,
+  ABILITY_CHECK_MODES, INCOMING_ATTACK_MODES, activeConditions, activateCondition, linkedSpellCondition, CONDITION_MARKERS, CONDITION_TEXT_MARKER, CONDITION_MODES, CONDITION_SCOPES,
   conditionCatalog, conditionGrants, decrementCondition, formatConditionDice, grantCondition, mayControlConditions,
   normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition,
-} from "./conditions.js?v=4.1.16";
+} from "./conditions.js?v=4.1.17";
 import { SKILLS, SPELLS } from "./skills.js?v=4.0.0";
 import { ABILITIES } from "./stats.js?v=4.0.0";
 
@@ -162,6 +162,16 @@ export function setupEffectAdjustments(editor, prefix = "effect") {
   const props = editor.querySelector(".condition-adjustments");
   const trigger = editor.querySelector(".condition-damage-trigger");
   const enabled = Object.fromEntries(["attack", "damage", "saves"].map(kind => [kind, field("has-" + kind)]));
+  const other = element("div");
+  other.className = "condition-checks";
+  const incomingAttack = labeled(other, "Attacks against this token", select(INCOMING_ATTACK_MODES.map(mode => [
+    mode, mode === "prone" ? "Advantage within 5 ft, disadvantage farther away" : mode === "normal" ? "No modifier" : capitalize(mode),
+  ])));
+  const abilityCheck = labeled(other, "Ability checks", select(ABILITY_CHECK_MODES.map(mode => [
+    mode, mode === "fail-sight" ? "Fail checks that require sight" : mode === "normal" ? "No modifier" : capitalize(mode),
+  ])));
+  let presetRules = {};
+
   const scope = field("scope");
   const consume = field("consume");
   scope.append(...Object.entries(CONDITION_SCOPES).map(([id, name]) => new Option(name, id)));
@@ -194,7 +204,7 @@ export function setupEffectAdjustments(editor, prefix = "effect") {
   const shared = adjustmentFields(saves, "Shared save modifiers");
   const rows = Object.fromEntries(Object.entries(saveLabels).map(([key, name]) =>
     [key, adjustmentFields(saves, key === "all" ? "All saves · base modifiers" : name + " save")]));
-  props.append(saves);
+  props.append(saves, other);
   let individualDrafts = false;
   const selected = () => Object.keys(picked).filter(key => picked[key].checked);
 
@@ -223,6 +233,10 @@ export function setupEffectAdjustments(editor, prefix = "effect") {
 
   return {
     fill(def) {
+      incomingAttack.value = def?.incomingAttack ?? "normal";
+      abilityCheck.value = def?.abilityCheck ?? "normal";
+      const { criticalNear, preventsAttacks, strengthAttack } = def ?? {};
+      presetRules = { criticalNear, preventsAttacks, strengthAttack };
       enabled.attack.checked = hasAdjustment(def?.attack);
       enabled.damage.checked = hasAdjustment(def?.damage) || Boolean(def?.damage.consume);
       attack.fill(def?.attack);
@@ -252,6 +266,9 @@ export function setupEffectAdjustments(editor, prefix = "effect") {
           .filter(([, value]) => hasAdjustment(value)));
       }
       return {
+        ...presetRules,
+        incomingAttack: incomingAttack.value,
+        abilityCheck: abilityCheck.value,
         attack: enabled.attack.checked ? attack.read() : undefined,
         damage: enabled.damage.checked ? { ...damage.read(), scope: scope.value, type: type.value, consume: consume.checked } : undefined,
         saves: saveValues,

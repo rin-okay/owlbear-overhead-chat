@@ -1,11 +1,11 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.1.16";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.1.17";
 import { GENERIC_ID } from "./generic-actions.js?v=4.1.16";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { parseDice } from "./dice.js";
 import { CUSTOM_ID, damageComponents, damageFromDice, damageModifier, diceGroups, validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
-import { activeConditions, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.1.16";
+import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.1.17";
 import { SKILLS, skillConnections } from "./skills.js?v=4.0.0";
-import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.1.10";
+import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.1.17";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
 const COMBAT_EVENT = "chat.overhead.combat-event.v1";
@@ -69,7 +69,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.1.16&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.1.17&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -150,7 +150,7 @@ export function damageNotation(formula, spaced = false) {
 export function damageFormulaForRoll(entry, mode) {
   const formula = entry?.damageFormula;
   if (mode === "normal") return formula;
-  if (mode !== "critical" || !formula || !isCriticalAttack(entry.attackRoll)) return;
+  if (mode !== "critical" || !formula || !hasCriticalDamage(entry.attackRoll)) return;
   const [base, ...bonus] = damageComponents(formula).map(component => ({
     type: component.type, modifier: component.modifier ?? 0,
     groups: diceGroups(component).map(group => ({ ...group, count: group.count * 2 })),
@@ -181,6 +181,10 @@ export function isCriticalAttack(roll) {
   return attackD20Face(roll) === 20;
 }
 
+export function hasCriticalDamage(roll) {
+  return isCriticalAttack(roll) || roll?.criticalOnHit === true;
+}
+
 export function damageFromRoll(formula, roll) {
   if (roll?.notation !== damageNotation(formula) || !Array.isArray(roll.breakdown)) return;
   const modifier = damageModifier(formula);
@@ -208,18 +212,66 @@ export function validSavingThrowResult(expectedNotation, roll) {
   return roll.total >= minimum && roll.total <= maximum;
 }
 
-export function attackCheck(hitBonus, token, mode = "normal") {
-  const effects = activeConditions(token).flatMap(({ definition: { name, attack } }) => {
+export function attackCheck(hitBonus, token, mode = "normal", { target, withinFiveFeet, ability } = {}) {
+  const conditions = activeConditions(token);
+  const modes = new Set(conditions.map(({ definition }) => definition.attack.mode));
+  const effects = conditions.flatMap(({ definition: { name, attack } }) => {
     const modifier = formatConditionDice(attack.dice) + (attack.flat > 0 ? "+" + attack.flat : attack.flat || "");
     const parts = [attack.mode === "normal" ? "" : attack.mode, modifier].filter(Boolean);
     return parts.length ? [name + ": " + parts.join(", ")] : [];
   });
+  for (const { definition } of conditions) {
+    if (definition.strengthAttack && ability === "str") {
+      modes.add("advantage");
+      effects.push(definition.name + ": advantage on Strength attacks");
+    }
+  }
+  let criticalOnHit = false;
+  for (const { definition } of activeConditions(target)) {
+    const { incomingAttack, criticalNear, name } = definition;
+    const incoming = incomingAttack === "prone" && withinFiveFeet !== undefined
+      ? withinFiveFeet ? "advantage" : "disadvantage" : incomingAttack;
+    if (incoming === "advantage" || incoming === "disadvantage") {
+      modes.add(incoming);
+      effects.push(name + " (target): " + incoming);
+    }
+    if (withinFiveFeet && criticalNear) {
+      criticalOnHit = true;
+      effects.push(name + " (target): critical damage if the attack hits");
+    }
+  }
   const adjustment = conditionAdjustment(token, "attack");
+  const advantage = modes.has("advantage"), disadvantage = modes.has("disadvantage");
+  adjustment.mode = advantage === disadvantage ? "normal" : advantage ? "advantage" : "disadvantage";
   if (mode === "advantage" || mode === "disadvantage") {
     adjustment.mode = mode;
     effects.unshift("Roll override: " + mode);
   }
-  return { notation: d20Notation(hitBonus, adjustment), effects };
+  return { notation: d20Notation(hitBonus, adjustment), effects, ...(criticalOnHit ? { criticalOnHit } : {}) };
+}
+
+export async function attackTargetContext(obr, entry, token) {
+  const ability = entry.attackAbility;
+  const targetId = entry.hits?.length === 1 ? entry.hits[0].id : !entry.hits?.length ? entry.selected?.id : undefined;
+  if (!targetId) return { ability };
+  const [target] = await obr.scene.items.getItems([targetId]);
+  if (!target) return { ability };
+  const needsDistance = activeConditions(target).some(({ definition }) =>
+    definition.incomingAttack === "prone" || definition.criticalNear);
+  if (!needsDistance) return { target, ability };
+  const grid = obr.scene.grid;
+  if (!grid?.getDistance || !grid.getScale || !obr.scene.items.getItemBounds) return { target, ability };
+  const [from, to, scale] = await Promise.all([
+    obr.scene.items.getItemBounds([token.id]), obr.scene.items.getItemBounds([target.id]), grid.getScale(),
+  ]);
+  if (![from?.center?.x, from?.center?.y, to?.center?.x, to?.center?.y].every(Number.isFinite)) return { target, ability };
+  const cells = await grid.getDistance(from.center, to.center);
+  const multiplier = scale?.parsed?.multiplier;
+  const unit = scale?.parsed?.unit?.toLowerCase();
+  const feetPerCell = Number.isFinite(multiplier) && multiplier > 0
+    ? unit === "m" ? multiplier / 0.3048 : ["ft", "feet", "'"].includes(unit) ? multiplier : 5
+    : 5;
+  return { target, ability, ...(Number.isFinite(cells) ? { withinFiveFeet: cells * feetPerCell <= 5 + 1e-7 } : {}) };
 }
 
 export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHiddenRoll = async () => {}) {
@@ -408,25 +460,27 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
   });
 
   async function record({ requestId, caster, skill, level, selected, hits = [], damage, damageFormula, action,
-    attack = false, hitBonus, appliedEffect, note, hiddenRoll = false, definition = SKILLS[skill], gameplayRevision }) {
+    attack = false, hitBonus, attackAbility, appliedEffect, note, hiddenRoll = false, definition = SKILLS[skill], gameplayRevision }) {
     const version = sceneVersion;
     const targets = [...new Map(hits.map((token) => [token.id, { id: token.id, name: name(token.name) }])).values()];
     const groups = [];
-    for (let i = 0; i < targets.length; i += 20) groups.push(targets.slice(i, i + 20));
+    const perTarget = Number.isSafeInteger(hitBonus) && targets.length > 1;
+    const groupSize = perTarget ? 1 : 20;
+    for (let i = 0; i < targets.length; i += groupSize) groups.push(targets.slice(i, i + groupSize));
     if (!groups.length) groups.push([]);
     try {
       const localDetails = !hiddenRoll || await obr.player.getRole() === "GM";
       for (const [index, group] of groups.entries()) {
         if (version !== sceneVersion) break;
         const entry = {
-          id: index ? requestId + "." + index : requestId,
+          id: index ? perTarget ? crypto.randomUUID() : requestId + "." + index : requestId,
           actor: name(caster.name), casterId: caster.id, skill, action: action || definition.name, level, attack,
           selected: selected ? { id: selected.id, name: name(selected.name) } : undefined,
           hits: group, ...(gameplayRevision ? { gameplayRevision } : {}),
           ...(note ? { note: String(note).slice(0, 150) } : {}),
           saveAbility: definition.saveAbility,
           appliedEffect: validAppliedEffect(appliedEffect) && (!index || appliedEffect.target === "hit") ? appliedEffect : undefined,
-          hitBonus, hiddenRoll,
+          hitBonus, attackAbility, hiddenRoll,
           damage, damageFormula,
         };
         const publicEntry = hiddenRoll ? publicCombatRoll(entry) : entry;
@@ -477,8 +531,10 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
       const claim = attackClaims.get(id);
       const now = Date.now();
       if (phase === "pending") {
-        if (claim?.expires > now || !CONDITION_MODES.includes(attackMode)) return;
-        const check = attackCheck(entry.hitBonus, token, attackMode);
+        if (claim?.expires > now || !CONDITION_MODES.includes(attackMode) || attackBlockingCondition(token)) return;
+        const context = await attackTargetContext(obr, entry, token);
+        if (version !== sceneVersion || attackClaims.get(id)?.expires > Date.now()) return;
+        const check = attackCheck(entry.hitBonus, token, attackMode, context);
         if (notation === check.notation) {
           const { border, fill, color } = normalizeAppearance(appearance);
           attackClaims.set(id, { ...check, chatId, palette: { border, fill, color }, expires: now + ROLL_TIMEOUT });
@@ -490,7 +546,8 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
       if (phase !== "resolved" || !validSavingThrowResult(claim.notation, roll)) return;
       result.attackRoll = { total: roll.total, notation: claim.notation, detail: roll.detail, effects: claim.effects,
         palette: claim.palette, ...(roll.breakdown ? { breakdown: roll.breakdown } : {}),
-        ...(isCriticalAttack(roll) ? { critical: true } : {}) };
+        ...(isCriticalAttack(roll) ? { critical: true } : {}),
+        ...(claim.criticalOnHit ? { criticalOnHit: true } : {}) };
     } else {
       if (phase !== "resolved" || notation !== expectedNotation ||
           !entries.some((entry) => entry.saveAbility === saveAbility && entry.hits.some((hit) => hit.id === tokenId)) ||

@@ -2,11 +2,11 @@ import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { ABILITIES } from "./stats.js?v=4.0.0";
 import { GENERIC_ID } from "./generic-actions.js?v=4.1.16";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.1.16";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.1.17";
 import OBR from "./obr.js";
-import { attackD20Face, closeCombatLog, collapsedCombatIds, combatDamageParts, damageFormulaForRoll, damageNotation, isCriticalAttack, openCombatChannel } from "./combat-log.js?v=4.1.16";
+import { attackD20Face, closeCombatLog, collapsedCombatIds, combatDamageParts, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, openCombatChannel } from "./combat-log.js?v=4.1.17";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.0.0";
-import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.1.16";
+import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.1.17";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
 import { rollDetailsButton } from "./roll-details.js?v=4.1.14";
 import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.0.4";
@@ -327,14 +327,15 @@ function damageLine(entry) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "damage-roll";
-  const critical = isCriticalAttack(entry.attackRoll);
+  const critical = hasCriticalDamage(entry.attackRoll);
   const mode = critical ? "critical" : "normal";
   const { bonus = [], ...base } = damageFormulaForRoll(entry, mode);
   button.textContent = "(" + [base, ...bonus].map(formula => damageNotation(formula, true) + " " + formula.type).join(" · ") + ")";
   button.setAttribute("aria-label", "Roll " + (critical ? "critical damage " : "damage ") + button.textContent);
   if (critical) {
     styleCombatRollBubble(button, entry.attackRoll.palette);
-    button.title = "Natural 20. Click to roll critical damage. Right-click for roll options.";
+    const reason = isCriticalAttack(entry.attackRoll) ? "Natural 20." : "The target takes critical damage if this attack hits.";
+    button.title = reason + " Click to roll critical damage. Right-click for roll options.";
     bindRollModes(button, roll, { primary: "critical", choices: [["normal", "Roll normal damage"]] });
   } else {
     button.addEventListener("click", () => void roll("normal"));

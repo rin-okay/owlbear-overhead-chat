@@ -66,6 +66,13 @@ test("save checkboxes share one adjustment and keep individual options available
   assert.equal(individual.children[0].checked, true);
   assert.equal(all.hidden, false);
   assert.deepEqual(options.read().saves, legacy.saves);
+  options.fill(conditionCatalog().blinded);
+  assert.equal(options.read().incomingAttack, "advantage");
+  assert.equal(options.read().abilityCheck, "fail-sight");
+  options.fill(conditionCatalog().paralyzed);
+  assert.equal(options.read().criticalNear, true);
+  assert.equal(options.read().preventsAttacks, true);
+
 });
 
 test("keyboard editor offers the Bless spell and Rage only to an eligible avatar with their grants", () => {

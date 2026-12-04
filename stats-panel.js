@@ -1,7 +1,7 @@
 import { ABILITIES, COMBAT_STATS, abilityModifier, readTokenStats, validAbilityScore, writeTokenStats } from "./stats.js?v=4.0.0";
-import { conditionAdjustment, formatConditionDice } from "./conditions.js?v=4.1.16";
+import { conditionAdjustment, formatConditionDice } from "./conditions.js?v=4.1.17";
 
-export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, options) => writeTokenStats(obr, id, scores, options), rollSave } = {}) {
+export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, options) => writeTokenStats(obr, id, scores, options), rollSave, rollCheck } = {}) {
   const fields = form.querySelector("fieldset");
   const details = form.querySelector(".stats-details");
   const saveHeading = document.createElement("h2");
@@ -9,7 +9,35 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
   const saves = document.createElement("fieldset");
   saves.className = "stats-saves";
   saves.setAttribute("aria-label", "Saving throws");
-  fields.after(saveHeading, saves);
+  const checks = rollCheck ? document.createElement("fieldset") : undefined;
+  if (checks) {
+    checks.className = "stats-checks";
+    const legend = document.createElement("legend");
+    legend.textContent = "Ability check";
+    const ability = document.createElement("select");
+    ability.setAttribute("aria-label", "Ability to check");
+    ability.append(...Object.entries(ABILITIES).map(([key, name]) => new Option(name, key)));
+    const sightLabel = document.createElement("label");
+    const sight = document.createElement("input");
+    sight.type = "checkbox";
+    sightLabel.append(sight, "Requires sight");
+    const roll = document.createElement("button");
+    roll.type = "button";
+    roll.textContent = "Roll check";
+    roll.onclick = async () => {
+      if (!displayed || roll.disabled) return;
+      const id = displayed.id;
+      const check = ability.value;
+      const requiresSight = sight.checked;
+      roll.disabled = true;
+      status.textContent = "";
+      try { await rollCheck(id, check, requiresSight); }
+      catch (error) { if (displayed?.id === id) status.textContent = error.message; }
+      finally { roll.disabled = false; }
+    };
+    checks.append(legend, ability, sightLabel, roll);
+    fields.after(checks, saveHeading, saves);
+  } else fields.after(saveHeading, saves);
   let displayed;
   let selectedSave;
   let rolling = false;
@@ -193,6 +221,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
       }));
     }
     fields.hidden = details.hidden = saveHeading.hidden = saves.hidden = !id;
+    if (checks) checks.hidden = !id;
     if (editable) editable.closest("label").hidden = !id;
     button.hidden = !id || (!gm && !permission);
     updateControls();

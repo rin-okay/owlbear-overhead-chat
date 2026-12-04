@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
-import { attackCheck, attackD20Face, damageFormulaForRoll, damageNotation, isCriticalAttack, setupCombatLog } from "../combat-log.js";
+import { attackCheck, attackD20Face, attackTargetContext, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, setupCombatLog } from "../combat-log.js";
 import { combatRollAction, rollNotationLabel } from "../roll-presentation.js";
 import { chatParts, parseDice, scoreDice } from "../dice.js";
 import { conditionCatalog, TOKEN_CONDITIONS } from "../conditions.js";
@@ -79,11 +79,21 @@ test("natural 20 uses the kept attack die and applies critical or normal damage 
     postMessage(update) { updates.push(update); }
   };
   context.after(() => { globalThis.BroadcastChannel = original; });
+  const defender = { id: "defender", name: "Defender", metadata: { [TOKEN_CONDITIONS]: { active: [
+    { id: "paralyzed", instance: "paralyzed", source: "source", remaining: 1, definition: conditionCatalog().paralyzed },
+  ] } } };
   const obr = {
     room: { id: "room", getMetadata: async () => ({}) },
     player: { id: "gm", getRole: async () => "GM", getConnectionId: async () => "gm" },
     party: { getPlayers: async () => [] },
-    scene: { onReadyChange() {} },
+    scene: {
+      onReadyChange() {},
+      items: {
+        getItems: async () => [defender],
+        getItemBounds: async ([id]) => ({ center: { x: id === defender.id ? 100 : 0, y: 0 } }),
+      },
+      grid: { getScale: async () => ({ parsed: { multiplier: 5, unit: "ft" } }), getDistance: async () => 1 },
+    },
     broadcast: { onMessage() {}, sendMessage: async (_topic, data) => broadcasts.push(data) },
   };
   const log = setupCombatLog(obr);
@@ -94,10 +104,10 @@ test("natural 20 uses the kept attack die and applies critical or normal damage 
   const entryFor = id => updates.at(-1).entries.find(entry => entry.id === id);
   const rolled = (notation, faces) => ({ notation, ...scoreDice(parseDice(notation), () => faces.shift()) });
 
-  async function attack(mode, faces, { privateRoll = false, totalOnly = false } = {}) {
+  async function attack(mode, faces, { privateRoll = false, totalOnly = false, targeted = false } = {}) {
     const id = crypto.randomUUID();
-    await log.record({ requestId: id, caster: token, skill: "spear", hitBonus: 5, damageFormula });
-    const notation = attackCheck(5, token, mode).notation;
+    await log.record({ requestId: id, caster: token, skill: "spear", hitBonus: 5, damageFormula, hits: targeted ? [defender] : [] });
+    const notation = attackCheck(5, token, mode, targeted ? { target: defender, withinFiveFeet: true } : {}).notation;
     const packet = { id, kind: "attack", tokenId: token.id, token, mode, notation, sender: "gm",
       appearance: palette, chatId: "gm:" + id, privateRoll };
     await log.acceptRoll({ ...packet, phase: "pending" });
@@ -144,6 +154,11 @@ test("natural 20 uses the kept attack die and applies critical or normal damage 
   assert.equal(entryFor(hidden).attackRoll.critical, true);
   assert.deepEqual(broadcasts.at(-1).attackRoll, { total: 25 });
   assert.equal(damageFormulaForRoll(entryFor(dropped), "critical"), undefined);
+  const conditionCrit = await attack("normal", [10, 15], { targeted: true });
+  assert.equal(entryFor(conditionCrit).attackRoll.total, 20);
+  assert.equal(entryFor(conditionCrit).attackRoll.critical, undefined);
+  assert.equal(entryFor(conditionCrit).attackRoll.criticalOnHit, true);
+  assert.equal(damageNotation(damageFormulaForRoll(entryFor(conditionCrit), "critical")), "4d6+2d4+2");
 });
 
 test("a doubled combat roll can exceed the usual chat dice limit and retain its breakdown", () => {
@@ -201,4 +216,39 @@ test("to-hit rolls use the native tray for a recorded d20 while ordinary rolls c
   assert.equal((await resolveRoll(obr, attack, [{ notation: "2d20kh1+5" }])).engine, "native");
   const ordinary = await resolveRoll(obr, {}, [{ notation: "1d20+5" }]);
   assert.equal(ordinary.rolls[0].engine, "rumble");
+});
+
+test("incoming condition modifiers and Reckless use the target, distance and attack ability", async () => {
+  const state = (id, ...effects) => ({ id, metadata: { [TOKEN_CONDITIONS]: { active: effects.map(effect => ({
+    id: effect, instance: effect, remaining: 1, source: id, definition: conditionCatalog()[effect],
+  })) } } });
+  const attacker = state("attacker", "reckless");
+  const target = state("target", "prone");
+  const entry = { hits: [{ id: "target" }], attackAbility: "str" };
+  let gridCells = 1;
+  const obr = { scene: {
+    items: { getItems: async () => [target], getItemBounds: async id => ({ center: { x: id[0] === "target" ? 100 : 0, y: 0 } }) },
+    grid: { getDistance: async () => gridCells, getScale: async () => ({ parsed: { multiplier: 5, unit: "ft" } }) },
+  } };
+  const near = await attackTargetContext(obr, entry, attacker);
+  assert.equal(attackCheck(7, attacker, "normal", near).notation, "2d20kh1+7");
+  gridCells = 2;
+  const far = await attackTargetContext(obr, entry, attacker);
+  assert.equal(attackCheck(7, attacker, "normal", far).notation, "1d20+7");
+  assert.equal(attackCheck(7, attacker, "normal", { ...far, ability: "dex" }).notation, "2d20kl1+7");
+  assert.equal(attackCheck(7, attacker, "normal", { ability: "dex" }).notation, "1d20+7");
+  assert.equal(attackCheck(7, attacker, "normal", { target: attacker }).notation, "2d20kh1+7");
+
+  for (const condition of ["paralyzed", "unconscious"]) {
+    const target = state("target", condition);
+    assert.equal(attackCheck(7, attacker, "normal", { target, withinFiveFeet: true }).criticalOnHit, true);
+    assert.equal(attackCheck(7, attacker, "normal", { target, withinFiveFeet: false }).criticalOnHit, undefined);
+  }
+  const roll = { notation: "1d20+7", total: 18, breakdown: [11, 7], criticalOnHit: true };
+  assert.equal(isCriticalAttack(roll), false);
+  assert.equal(hasCriticalDamage(roll), true);
+  assert.equal(damageNotation(damageFormulaForRoll({ attackRoll: roll,
+    damageFormula: { count: 1, sides: 6, modifier: 2, type: "slashing" } }, "critical")), "2d6+2");
+  const conflicted = state("one", "blinded", "reckless");
+  assert.equal(attackCheck(7, conflicted, "normal", { ...near, ability: "str" }).notation, "1d20+7");
 });

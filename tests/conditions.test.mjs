@@ -3,7 +3,7 @@ import { combatDamage, damageFromRoll, damageNotation, formatCombatDamage } from
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  activeConditions, activateCondition, applyConditionDamage, applySpellCondition, conditionAdjustment, conditionCatalog, CONDITION_ANIMATION,
+  abilityCheckAdjustment, activeConditions, activateCondition, attackBlockingCondition, applyConditionDamage, applySpellCondition, conditionAdjustment, conditionCatalog, CONDITION_ANIMATION,
   conditionGrants, d20Notation, decrementCondition, grantCondition, linkedSpellCondition, resolveHitDamageConditions,
   normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition, toggleGrantedCondition, TOKEN_CONDITIONS,
   combatConditionActive, setCombatCondition,
@@ -273,4 +273,26 @@ test("Prone and other text conditions stack above the token without rotating", a
   onChange([token]);
   await flush();
   assert.deepEqual(markers.map(marker => [marker.plainText, marker.position.y]), [["Shaken", 18]]);
+});
+
+test("preset conditions cover sight checks, attack restrictions, and legacy Prone", async () => {
+  const { obr, token } = fixture();
+  const catalog = conditionCatalog();
+  for (const key of ["blinded", "restrained", "paralyzed", "unconscious", "incapacitated", "reckless"]) {
+    assert.equal(catalog[key].marker, "text");
+    await grantCondition(obr, token.id, key);
+  }
+  await activateCondition(obr, token.id, "blinded");
+  assert.equal(abilityCheckAdjustment(token, true).failed, true);
+  assert.equal(abilityCheckAdjustment(token, false).failed, false);
+  assert.equal(conditionAdjustment(token, "attack").mode, "disadvantage");
+  for (const key of ["paralyzed", "unconscious", "incapacitated"]) {
+    await activateCondition(obr, token.id, key);
+    assert.equal(attackBlockingCondition(token), catalog[key].name);
+    const active = activeConditions(token).find(effect => effect.id === key);
+    await decrementCondition(obr, token.id, active.instance);
+  }
+  const { incomingAttack, ...legacy } = catalog.prone;
+  token.metadata[TOKEN_CONDITIONS].active.push({ id: "prone", instance: "old-prone", source: token.id, remaining: 1, definition: legacy });
+  assert.equal(activeConditions(token).find(effect => effect.id === "prone").definition.incomingAttack, "prone");
 });

@@ -1,30 +1,30 @@
 import { genericAnimationSources } from "./generic-animation.js?v=4.1.16";
-import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.1.16";
-import { activeConditions, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions } from "./conditions.js?v=4.1.16";
-import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.1.16";
+import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.1.17";
+import { activeConditions, attackBlockingCondition, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions } from "./conditions.js?v=4.1.17";
+import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.1.17";
 import { tokenProfile, withTokenGrants } from "./token-profile.js?v=4.1.2";
 import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.1.16";
-import { genericTargets, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.1.16";
+import { genericTargets, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.1.17";
 import { addHeartEffects } from "./heart-spells.js?v=4.0.0";
-import { setupBless } from "./bless.js?v=4.1.16";
-import { combatDamage, damageNotation } from "./combat-log.js?v=4.1.16";
+import { setupBless } from "./bless.js?v=4.1.17";
+import { combatDamage, damageNotation } from "./combat-log.js?v=4.1.17";
 import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=4.0.0";
 import { setupSleep } from "./sleep.js?v=3.2.3";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
 } from "./projectile-collision.js?v=4.0.0";
-import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.1.16";
+import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.1.17";
 import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.0.0";
 import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage } from "./combat-catalog.js?v=4.0.0";
 import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=4.0.0";
 import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=4.0.0";
 import { cloneSkillAnimation } from "./skill-animation.js?v=4.0.0";
-import { BLANK_ROLL_DURATION, hideMonsterRoll, publicDamage } from "./monster-rolls.js?v=4.1.10";
+import { BLANK_ROLL_DURATION, hideMonsterRoll, publicDamage } from "./monster-rolls.js?v=4.1.17";
 import { readTokenStats } from "./stats.js?v=4.0.0";
 import {
   BLOCKED_MAGIC_MISSILE, eldritchBeamCount, MAGIC_MISSILE_INTERVAL, rollAdjustedMagicMissile, rollMagicMissileDart, spellDamageFormula,
-} from "./spell-damage.js?v=4.1.16";
+} from "./spell-damage.js?v=4.1.17";
 import {
   DEFAULT_WEAPON, EMBERS_EFFECTS, MAX_CAST_LEVEL, SKILLS, SKILL_REQUEST, SKILL_RESULT,
   artworkFacingAngle, availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, friendlyFireMode,
@@ -128,6 +128,12 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           await answer({ error: "That action is unavailable." });
           return;
         }
+        const blocked = definition.output === "combat" && (definition.toHit || definition.damageRows?.length)
+          ? attackBlockingCondition(token) : undefined;
+        if (blocked) {
+          await answer({ error: blocked + " prevents this token from attacking." });
+          return;
+        }
         const { source, dpi, targets } = await genericTargets(obr, token.id, {
           role: sender.role, selection: data.selectedInScene ? [data.targetId] : [],
         });
@@ -175,6 +181,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         await recordCombat?.({
           requestId: data.requestId, caster: token, skill: data.skill, definition, selected: target.token, hits: [target.token],
           hitBonus: definition.toHit ? evaluateToHit(definition.toHit, token) : undefined,
+          attackAbility: formulaAbility(definition.toHit, token),
           ...(formula ? manual ? { damageFormula: formula } : { damage: rollAttackDamage(formula) } : {}),
           note: definition.text, hiddenRoll, ...envelope,
         });
@@ -236,6 +243,12 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       }
       const melee = data.skill === "spear" || skill.uses === "weapon";
       const ranged = data.skill === "ranged" || skill.uses === "ranged-weapon";
+      const blocked = melee || ranged || skill.damage || skill.damageRows?.length || nativeSpell === "missile"
+        ? attackBlockingCondition(token) : undefined;
+      if (blocked) {
+        await answer({ ...result, error: blocked + " prevents this token from attacking." });
+        return;
+      }
       const weapon = typeof data.weapon === "string" ? data.weapon : ranged ? undefined : DEFAULT_WEAPON;
       const weaponGranted = (loadout) => ranged ? loadout.rangedWeapons.includes(weapon)
         : !melee || loadout.weapons.includes(weapon);
@@ -392,6 +405,8 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       const weaponDamageExpression = weaponFormulas?.damageRows[0]?.expression;
       const ability = formulaAbility(weaponHitFormula, latestToken) ?? equipped?.attackAbility ??
         formulaAbility(weaponDamageExpression, latestToken, true);
+      const attackAbility = formulaAbility(tokenFormulas?.toHit ||
+        (equipped ? weaponHitFormula : skill.toHit || spellFormulas?.toHit), latestToken) ?? ability;
       const attackContext = { weapon: equipped?.kind ?? skill.attackKind, finesse: /\bFINESSE\b/i.test(weaponHitFormula + " " + weaponDamageExpression), ability };
       const spellHit = spellFormulas ? evaluateToHit(spellFormulas.toHit, latestToken) :
         skill.damage && !skill.saveAbility ? 0 : undefined;
@@ -786,7 +801,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
             const pending = rollManually(formula);
             const damage = formula && !pending ? rollAttackDamage(formula) : undefined;
             if (damage) rolls.push(damage);
-            records.push({ requestId, action, selected, attack: true, hitBonus, hits: hit ? [hit] : [],
+            records.push({ requestId, action, selected, attack: true, hitBonus, attackAbility, hits: hit ? [hit] : [],
               damage, damageFormula: pending ? formula : undefined });
           }
           if (hit) await sendMarkers(visual?.delay ?? skill.hitDelay, combatDamage(rolls), {
@@ -820,7 +835,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
             }
           }
           await logCast({
-            requestId, selected, attack: true, hitBonus, hits: hit ? [hit] : [],
+            requestId, selected, attack: true, hitBonus, attackAbility, hits: hit ? [hit] : [],
             damage: combatDamage(rolls),
             damageFormula: pending ? adjusted : undefined,
           });
@@ -855,7 +870,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       await linkEffect(missileBlocked ? [] : hitTokenIds);
       await logCast({
         action: !skill.custom && equipped && (ranged || weapon !== DEFAULT_WEAPON || latest.catalog?.[weapon]) ? equipped.name : skill.name,
-        attack: checksHit && skill.location !== "teleport", hitBonus,
+        attack: checksHit && skill.location !== "teleport", hitBonus, attackAbility,
         selected: logSelected, hits: hitTokens, damage: combatDamage(damageRolls), damageFormula,
       });
       if (version === sceneVersion) await answer(latestLoadout);
