@@ -1,4 +1,4 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.1.10";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.1.11";
 import { GENERIC_ID } from "./generic-actions.js?v=4.1.5";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { parseDice } from "./dice.js";
@@ -69,7 +69,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.1.10&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.1.11&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -150,7 +150,7 @@ export function damageNotation(formula, spaced = false) {
 export function damageFormulaForRoll(entry, mode) {
   const formula = entry?.damageFormula;
   if (mode === "normal") return formula;
-  if (mode !== "critical" || !formula || !entry.attackRoll?.critical) return;
+  if (mode !== "critical" || !formula || !isCriticalAttack(entry.attackRoll)) return;
   const [base, ...bonus] = damageComponents(formula).map(component => ({
     type: component.type, modifier: component.modifier ?? 0,
     groups: diceGroups(component).map(group => ({ ...group, count: group.count * 2 })),
@@ -158,14 +158,23 @@ export function damageFormulaForRoll(entry, mode) {
   return bonus.length ? { ...base, bonus } : base;
 }
 
-function natural20(roll) {
-  if (!Array.isArray(roll.breakdown)) return false;
-  const [{ sides, count, filter }] = parseDice(roll.notation);
-  if (sides !== 20) return false;
-  const faces = roll.breakdown.slice(0, count).map(value => typeof value === "string" && value.startsWith("~")
+export function isCriticalAttack(roll) {
+  if (roll?.critical === true) return true;
+  if (typeof roll?.notation !== "string") return false;
+  let terms;
+  try { terms = parseDice(roll.notation); } catch { return false; }
+  const [{ sides, count, factor, filter }, ...modifiers] = terms;
+  if (sides !== 20 || factor !== 1) return false;
+  if (!Array.isArray(roll.breakdown)) {
+    // A flat modifier can be removed exactly even when a dice engine supplies only the total.
+    return modifiers.every(term => term.constant !== undefined) &&
+      roll.total - modifiers.reduce((sum, term) => sum + term.constant, 0) === 20;
+  }
+  const attackDice = roll.breakdown.slice(0, count);
+  const faces = attackDice.map(value => typeof value === "string" && value.startsWith("~")
     ? Number(value.slice(1)) : value);
   if (faces.length !== count || !faces.every(face => Number.isInteger(face) && face >= 1 && face <= 20)) return false;
-  const kept = roll.breakdown.slice(0, count).filter(Number.isInteger);
+  const kept = attackDice.filter(Number.isInteger);
   const expected = filter === "kl" ? Math.min(...faces) : Math.max(...faces);
   return kept.length === 1 && kept[0] === 20 && expected === 20;
 }
@@ -477,7 +486,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
       if (phase !== "resolved" || !validSavingThrowResult(claim.notation, roll)) return;
       result.attackRoll = { total: roll.total, notation: claim.notation, detail: roll.detail, effects: claim.effects,
         ...(roll.breakdown ? { breakdown: roll.breakdown } : {}),
-        ...(natural20(roll) ? { critical: true, palette: claim.palette } : {}) };
+        ...(isCriticalAttack(roll) ? { critical: true, palette: claim.palette } : {}) };
     } else {
       if (phase !== "resolved" || notation !== expectedNotation ||
           !entries.some((entry) => entry.saveAbility === saveAbility && entry.hits.some((hit) => hit.id === tokenId)) ||

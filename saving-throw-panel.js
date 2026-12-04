@@ -5,8 +5,8 @@ import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { openSessionChannel, savedAppearance, savedAvatar } from "./session.js?v=4.1.2";
 import { ABILITIES } from "./stats.js?v=4.0.0";
 import { bindSaveOptions, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=4.1.2";
-import { resolveRoll } from "./roll-resolution.js?v=4.1.10";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.1.10";
+import { resolveRoll } from "./roll-resolution.js?v=4.1.11";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.1.11";
 
 OBR.onReady(() => {
   const choice = document.querySelector("#save-ability");

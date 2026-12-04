@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { attackCheck, damageFormulaForRoll, damageNotation, setupCombatLog } from "../combat-log.js";
+import { registerHooks } from "node:module";
+import { attackCheck, damageFormulaForRoll, damageNotation, isCriticalAttack, setupCombatLog } from "../combat-log.js";
 import { combatRollAction, rollNotationLabel } from "../roll-presentation.js";
 import { chatParts, parseDice, scoreDice } from "../dice.js";
 import { conditionCatalog, TOKEN_CONDITIONS } from "../conditions.js";
+import { RUMBLE_DICE } from "../rules.js";
 
 const disadvantage = {
   id: "hampered", instance: "h", source: "foe", remaining: 1,
@@ -91,14 +93,16 @@ test("natural 20 uses the kept attack die and applies critical or normal damage 
   const entryFor = id => updates.at(-1).entries.find(entry => entry.id === id);
   const rolled = (notation, faces) => ({ notation, ...scoreDice(parseDice(notation), () => faces.shift()) });
 
-  async function attack(mode, faces, privateRoll = false) {
+  async function attack(mode, faces, { privateRoll = false, totalOnly = false } = {}) {
     const id = crypto.randomUUID();
     await log.record({ requestId: id, caster: token, skill: "spear", hitBonus: 5, damageFormula });
     const notation = attackCheck(5, token, mode).notation;
     const packet = { id, kind: "attack", tokenId: token.id, token, mode, notation, sender: "gm",
       appearance: palette, chatId: "gm:" + id, privateRoll };
     await log.acceptRoll({ ...packet, phase: "pending" });
-    await log.acceptRoll({ ...packet, appearance: {}, phase: "resolved", roll: rolled(notation, faces) });
+    const { breakdown, ...result } = rolled(notation, faces);
+    const roll = totalOnly ? result : { ...result, breakdown };
+    await log.acceptRoll({ ...packet, appearance: {}, phase: "resolved", roll });
     return id;
   }
 
@@ -125,7 +129,13 @@ test("natural 20 uses the kept attack die and applies critical or normal damage 
   assert.deepEqual(entryFor(critical).damage.components.map(({ amount, type }) => [amount, type]), [[10, "slashing"], [2, "psychic"]]);
   assert.deepEqual(entryFor(normalOverride).damage.components.map(({ amount, type }) => [amount, type]), [[6, "slashing"], [1, "psychic"]]);
 
-  const hidden = await attack("normal", [20], true);
+  const totalOnly = await attack("advantage", [9, 20], { totalOnly: true });
+  assert.deepEqual(entryFor(totalOnly).attackRoll.palette, palette);
+  assert.equal(damageNotation(damageFormulaForRoll(entryFor(totalOnly), "critical")), "4d6+2d4+2");
+  const totalOf20 = await attack("disadvantage", [15, 20], { totalOnly: true });
+  assert.equal(entryFor(totalOf20).attackRoll.critical, undefined);
+
+  const hidden = await attack("normal", [20], { privateRoll: true });
   assert.equal(entryFor(hidden).attackRoll.critical, true);
   assert.deepEqual(broadcasts.at(-1).attackRoll, { total: 25 });
   assert.equal(damageFormulaForRoll(entryFor(dropped), "critical"), undefined);
@@ -146,4 +156,37 @@ test("to-hit and damage chat labels include the action and preserve the notation
   assert.equal(rollNotationLabel("2d6+1", combatRollAction({ kind: "damage", action })), "maul (2d6+1)");
   assert.equal(rollNotationLabel("1d20+2", combatRollAction({ kind: "save", action })), "1d20+2");
   assert.equal(rollNotationLabel("1d20", combatRollAction()), "1d20");
+});
+
+test("a totals-only roll is critical only when the kept d20 can be determined exactly", () => {
+  assert.equal(isCriticalAttack({ notation: "1d20+5", total: 25 }), true);
+  assert.equal(isCriticalAttack({ notation: "2d20kh1-2", total: 18 }), true);
+  assert.equal(isCriticalAttack({ notation: "1d20+5", total: 20 }), false);
+  assert.equal(isCriticalAttack({ notation: "1d20+1d4+5", total: 26 }), false);
+  assert.equal(isCriticalAttack({ total: 20 }), false);
+});
+
+test("attacks with bonus dice use the native breakdown even when Rumble is enabled", async context => {
+  const hook = registerHooks({
+    resolve(specifier, { parentURL, ...options }, next) {
+      if (parentURL?.endsWith("/roll-resolution.js")) {
+        if (specifier.startsWith("./native-dice.js")) {
+          return { url: "data:text/javascript,export async function rollWithNativeDice() { return { engine: 'native' }; }",
+            shortCircuit: true };
+        }
+        if (specifier.startsWith("./rumble.js")) {
+          return { url: "data:text/javascript,export async function rollWithRumble() { return { engine: 'rumble' }; }",
+            shortCircuit: true };
+        }
+      }
+      return next(specifier, { parentURL, ...options });
+    },
+  });
+  context.after(() => hook.deregister());
+  const { resolveRoll } = await import("../roll-resolution.js");
+  const obr = { room: { getMetadata: async () => ({ [RUMBLE_DICE]: true }) } };
+  const attack = { combatRoll: { kind: "attack" } };
+  assert.equal((await resolveRoll(obr, attack, [{ notation: "2d20kh1+1d4+5" }])).engine, "native");
+  const flatOnly = await resolveRoll(obr, attack, [{ notation: "2d20kh1+5" }]);
+  assert.equal(flatOnly.rolls[0].engine, "rumble");
 });
