@@ -14,8 +14,15 @@ test("every skill is available to the shared editor, including Sleep", () => {
     assert.equal(KEY_ACTIONS[actionId].skill, id);
     assert.equal(resolveBindings()[actionId]?.code, skill.key ? "Key" + skill.key.toUpperCase() : undefined);
   }
-  assert.equal(ids.filter((id) => id === "edit-skill-keys").length, 1);
-  assert.equal(ids.filter((id) => id === "open-keyboard").length, 1);
+  assert.ok(KEY_ACTIONS["generic-panel"]);
+});
+
+test("Loadout has one keyboard settings launcher above its skill shortcuts", () => {
+  assert.ok(!ids.includes("edit-skill-keys"));
+  assert.ok(!ids.includes("generic-panel-binding"));
+  assert.equal(ids.filter(id => id === "open-keyboard").length, 1);
+  const loadout = /<section id="player-skills"[^>]*>([\s\S]*?)<\/section>/.exec(html)[1];
+  assert.match(loadout, /id="open-keyboard"[\s\S]*id="skill-key-summary"/);
 });
 
 function startPanel(t, markupIds) {

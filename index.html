@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=4.3.17">
+  <link rel="stylesheet" href="./chat.css?v=4.3.18">
   <link rel="stylesheet" href="./combat-log.css?v=4.3.5">
-  <script type="module" src="./chat.js?v=4.3.17"></script>
+  <script type="module" src="./chat.js?v=4.3.18"></script>
   <link rel="stylesheet" href="./action-groups.css">
   <link rel="stylesheet" href="./generic-buttons.css?v=4.3.1">
 </head>
@@ -63,17 +63,6 @@
     </form>
     </div>
     <section id="settings-panel" aria-label="chat settings" hidden>
-      <button id="open-keyboard" type="button" aria-haspopup="dialog" aria-keyshortcuts="F10"><span>Open Keyboard Settings</span><kbd>F10</kbd></button>
-      <section class="settings-group" id="chat-window-settings" aria-labelledby="chat-window-heading">
-        <h2 id="chat-window-heading">Chat window</h2>
-        <label>Width <output for="chat-window-width"></output>
-          <input id="chat-window-width" type="range" aria-label="Chat window width">
-        </label>
-        <label>Height <output for="chat-window-height"></output>
-          <input id="chat-window-height" type="range" aria-label="Chat window height">
-        </label>
-        <p role="status"></p>
-      </section>
       <form class="settings-group" aria-labelledby="appearance-settings-heading">
         <h2 id="appearance-settings-heading">chat appearance</h2>
         <label>Display name <input name="name" type="text" maxlength="32" placeholder="Use character name"></label>
@@ -126,6 +115,16 @@
             <option value="off">Never</option>
           </select>
         </label>
+      </section>
+      <section class="settings-group" id="chat-window-settings" aria-labelledby="chat-window-heading">
+        <h2 id="chat-window-heading">Chat window</h2>
+        <label>Width <output for="chat-window-width"></output>
+          <input id="chat-window-width" type="range" aria-label="Chat window width">
+        </label>
+        <label>Height <output for="chat-window-height"></output>
+          <input id="chat-window-height" type="range" aria-label="Chat window height">
+        </label>
+        <p role="status"></p>
       </section>
     </section>
     <section id="tutorial-panel" aria-labelledby="tutorial-title" hidden>
@@ -245,10 +244,9 @@
         <button type="button" id="avatar-talk" aria-controls="avatar-talk-panel" aria-pressed="false" hidden>Talk as</button>
       </nav>
       <section id="player-skills" aria-labelledby="player-loadout-tab">
-        <div class="compact-actions"><div id="generic-panel-binding" class="action-group-rows"></div></div>
+        <button id="open-keyboard" type="button" aria-haspopup="dialog" aria-keyshortcuts="F10"><span>Open Keyboard Settings</span><kbd>F10</kbd></button>
         <div id="skill-key-summary" class="compact-actions" role="group" aria-label="Available skills and shortcuts"></div>
         <p id="skill-binding-status" class="skill-feedback" role="status"></p>
-        <button type="button" id="edit-skill-keys" aria-haspopup="dialog">edit skill shortcuts</button>
       </section>
       <section id="hud-hotbar-panel" aria-labelledby="player-hotbar-tab" hidden>
         <div class="settings-group bar-settings">
