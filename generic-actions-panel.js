@@ -1,13 +1,14 @@
+import { conditionCatalog } from "./conditions.js?v=4.2.10";
 import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.2.7";
-import { writeGenericActions } from "./generic-action-profile.js?v=4.1.16";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.2.7";
-import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.0.0";
+import { writeGenericActions } from "./generic-action-profile.js?v=4.2.10";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.2.10";
+import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.2.10";
 import OBR from "./obr.js";
-import { genericActionTile } from "./generic-action-tile.js?v=4.1.16";
-import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.2.7";
-import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.2.0";
-import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.1.16";
-import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
+import { genericActionTile } from "./generic-action-tile.js?v=4.2.10";
+import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.2.10";
+import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.2.10";
+import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.2.10";
+import { setupFormulaEditor } from "./formula-editor.js?v=4.2.10";
 import { AVATAR, canSpeak } from "./rules.js?v=4.0.0";
 import { savedAvatar } from "./session.js?v=4.1.2";
 import { ABILITIES } from "./stats.js?v=4.0.0";
@@ -37,6 +38,7 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
   let importing = false;
   let allowDelete = true;
   let sourceOptions = [];
+  let effectOptions = [];
   let signature;
 
   function putAnimationOptions(selected = controls.animationFrom.value) {
@@ -47,6 +49,13 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
     }
     controls.animationFrom.replaceChildren(...options);
     controls.animationFrom.value = selected;
+  }
+
+  function putEffectOptions(selected = controls.appliedEffect.value) {
+    const options = effectOptions.map(([id, name]) => new Option(name, id));
+    if (selected && !effectOptions.some(([id]) => id === selected)) options.push(new Option("Unavailable condition", selected));
+    controls.appliedEffect.replaceChildren(new Option("None", ""), ...options);
+    controls.appliedEffect.value = selected;
   }
 
   controls.output.append(...Object.entries(GENERIC_OUTPUTS).map(([key, label]) => new Option(label, key)));
@@ -69,6 +78,7 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
     controls.formula.value = action?.formula ?? "";
     controls.note.value = action?.text ?? "";
     controls.saveAbility.value = action?.saveAbility ?? "";
+    putEffectOptions(action?.appliedEffect?.id ?? "");
     formulas.fill(action, "");
     putAnimationOptions(action?.animationFrom ? JSON.stringify(action.animationFrom) : "");
     get("remove").hidden = !allowDelete || !action || Boolean(draft);
@@ -134,6 +144,8 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
       name: controls.label.value.trim(), output: controls.output.value, text: controls.note.value,
       formula: controls.formula.value, ...(controls.output.value === "combat" ? readCombat() : {}),
       saveAbility: controls.saveAbility.value,
+      ...(controls.output.value === "combat" && controls.appliedEffect.value ?
+        { appliedEffect: { id: controls.appliedEffect.value, target: "hit", logOnly: true } } : {}),
       animationFrom: controls.animationFrom.value ? JSON.parse(controls.animationFrom.value) : undefined,
     };
   }
@@ -226,7 +238,12 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
     try { await openPanel(); } catch (error) { status.textContent = error.message; }
   };
   form.addEventListener("input", renderPreview);
-  form.addEventListener("change", () => { showOutput(); renderPreview(); });
+  form.addEventListener("change", event => {
+    if (event.target === controls.appliedEffect && controls.appliedEffect.value) controls.output.value = "combat";
+    if (event.target === controls.output && controls.output.value !== "combat") controls.appliedEffect.value = "";
+    showOutput();
+    renderPreview();
+  });
   get("combat-fields").addEventListener("click", event => {
     if (event.target.closest("button")) renderPreview();
   });
@@ -319,11 +336,12 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
       if (await save(changes)) clearImport();
     } catch (error) { status.textContent = error.message; }
   };
-  function show(item, options = sourceOptions, canDelete = true, sourceStatus = "") {
+  function show(item, options = sourceOptions, canDelete = true, sourceStatus = "", effects = conditionCatalog()) {
     const changed = item?.id !== token?.id;
     token = item;
     allowDelete = canDelete;
-    const next = JSON.stringify([item?.name, tokenProfile(item).genericActions, options, canDelete, sourceStatus]);
+    const conditions = Object.entries(effects).map(([id, { name }]) => [id, name]).sort((a, b) => a[1].localeCompare(b[1]));
+    const next = JSON.stringify([item?.name, tokenProfile(item).genericActions, options, canDelete, sourceStatus, conditions]);
     if (changed) {
       closeActionMenu(false);
       signature = undefined;
@@ -338,7 +356,9 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
     get("new").disabled = get("import").disabled = get("open-panel").disabled = !item;
     const value = controls.animationFrom.value;
     sourceOptions = options;
+    effectOptions = conditions;
     putAnimationOptions(value);
+    putEffectOptions();
     get("animation-status").textContent = item ? sourceStatus : "";
     get("remove").hidden = !allowDelete || editingDraft || !editing;
     renderPreview();
@@ -394,23 +414,32 @@ if (standalone) OBR.onReady(async () => {
   };
   watchGenericActionWindow(OBR, GENERIC_EDITOR, params.get("window"));
   const close = () => closeGenericActionWindow(OBR, GENERIC_EDITOR);
+  let displayed;
   const editor = setupGenericActionEditor(standalone, {
     async writeChanges(tokenId, changes) {
       await readToken();
       await writeGenericActions(OBR, tokenId, changes);
-      return readToken();
+      displayed = await readToken();
+      return displayed;
     },
     close,
     openPanel: fromTokenMenu ? undefined : async () => { await openGenericActionPanel(OBR); await close(); },
   });
   try {
-    const token = await readToken();
-    editor.show(token, [], true, "Loading available attacks…");
+    let room;
+    [displayed, room] = await Promise.all([readToken(), OBR.room.getMetadata()]);
+    let animations = [];
+    let sourceStatus = "Loading available attacks…";
+    const show = () => editor.show(displayed, animations, true, sourceStatus, conditionCatalog(room, [displayed]));
+    show();
+    OBR.room.onMetadataChange(metadata => { room = metadata; show(); });
     const actionId = params.get("action");
-    if (actionId && genericActions(tokenProfile(token).genericActions)[actionId]) editor.edit(actionId);
+    if (actionId && genericActions(tokenProfile(displayed).genericActions)[actionId]) editor.edit(actionId);
     try {
-      const options = await requestAnimationOptions(OBR, token.id);
-      editor.show(await readToken(), options);
-    } catch (error) { editor.show(token, [], true, error.message); }
+      animations = await requestAnimationOptions(OBR, displayed.id);
+      displayed = await readToken();
+      sourceStatus = "";
+    } catch (error) { sourceStatus = error.message; }
+    show();
   } catch (error) { editor.report(error.message); }
 });

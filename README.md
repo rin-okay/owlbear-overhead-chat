@@ -99,6 +99,10 @@ Right-click **Roll to hit** to choose advantage or disadvantage. This replaces t
 
 Enable **GM → Combat → Hide monster rolls** to show animated, unnumbered dice and final results for new rolls by tokens without player-character registration. The animation uses the sizes and count actually rolled. The tray animates up to eight standard dice and lists the remaining dice by type. The GM resolving the roll keeps the formula, dice values, and modifiers on their client. Registered player characters keep their usual roll display. Hidden rolls use Overhead Chat’s dice tray, including in rooms that use Rumble! for public rolls.
 
+Set **Applies condition** in the Generic Actions editor, when mapping a Chronicle row to a Generic Action, or under **Create → Attack**. With **Roll from combat log** enabled, resolve the attack's damage or to-hit roll to reveal the named condition button below the target's damage controls. Click to apply it, then click the green button to remove it. Overhead Chat announces when a visible token gains or loses a condition.
+
+Apply **Concentrating** from the token's Conditions picker. A hit on a concentrating token adds a **CON save** button to the combat entry. Roll with the token's current saving throw bonuses and resolve the outcome at the table.
+
 For each damaging hit, the GM can choose **full**, **half** (rounded down), or **custom** and apply damage to the target’s mapped current HP in Forge!. The custom choice opens an amount dialog. Press Enter to confirm and apply. Hits with no extension damage roll accept a custom amount. Set current HP on the Forge! unit first. Hits with mixed damage have a separate **full**, **half**, and **custom** row for each type. Each row applies or undoes its own amount. Use **⟲** to reverse a damage application.
 
 In targeting mode, press Tab or Shift+Tab to snap to reachable tokens. The cycle starts nearest your marker, skips blocked targets, and checks the active spell’s range and targeting rules when one is ready. Use the movement keys to aim beside a snapped token, then confirm the marker’s final position.

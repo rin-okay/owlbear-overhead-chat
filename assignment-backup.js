@@ -1,17 +1,17 @@
 import { normalizeEquipment, normalizeQuickbar, quickbarSlots, tokenEquipment, tokenProfile, withTokenGrants } from "./token-profile.js?v=4.1.2";
-import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, defaultSpellFormulas, isWeapon, validCombatFormulas, validDice } from "./combat-catalog.js?v=4.0.0";
+import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, defaultSpellFormulas, isWeapon, validAppliedEffect, validCombatFormulas, validDice } from "./combat-catalog.js?v=4.2.10";
 import {
   DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, RANGED_WEAPONS, SKILLS, SPELLS, TEAMS, WEAPONS,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons, canCloneSpell,
   friendlyFireMode, tokenTeams, validSpellParameter,
-} from "./skills.js?v=4.0.0";
+} from "./skills.js?v=4.2.10";
 import { ABILITIES, COMBAT_STATS, readTokenStats, validAbilityScore, validAbilitySaves } from "./stats.js?v=4.0.0";
-import { weaponDefinition } from "./melee-damage.js?v=4.0.0";
-import { skillAnimationSource } from "./skill-animation.js?v=4.0.0";
-import { validWeaponDelay } from "./weapon-timing.js?v=4.0.0";
-import { normalizeCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.0";
+import { weaponDefinition } from "./melee-damage.js?v=4.2.10";
+import { skillAnimationSource } from "./skill-animation.js?v=4.2.10";
+import { validWeaponDelay } from "./weapon-timing.js?v=4.2.10";
+import { normalizeCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.10";
 import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=3.6.20";
-import { genericActions } from "./generic-actions.js?v=4.1.16";
+import { genericActions } from "./generic-actions.js?v=4.2.10";
 
 export const CATALOG_BACKUP = "overhead-chat-catalog";
 export const TOKEN_BACKUP = "overhead-chat-token";
@@ -55,6 +55,7 @@ function checkCatalog(catalog) {
       const stock = definition.kind === "weapon" ? WEAPONS : RANGED_WEAPONS;
       requireValid((CUSTOM_ID.test(id) || Object.hasOwn(stock, id)) &&
         Object.hasOwn(stock, definition.animation) &&
+        (definition.appliedEffect === undefined || validAppliedEffect(definition.appliedEffect) && definition.appliedEffect.target === "hit") &&
         (definition.damageRows === undefined ? validDice(definition.dice) &&
           DAMAGE_TYPES.includes(definition.damageType) && Object.hasOwn(DAMAGE_MODIFIERS, definition.modifier) &&
           bounded(definition.damageBonus, -99, 99) && bounded(definition.hitBonus, -99, 99)

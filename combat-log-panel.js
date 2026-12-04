@@ -1,13 +1,13 @@
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { ABILITIES } from "./stats.js?v=4.0.0";
-import { GENERIC_ID } from "./generic-actions.js?v=4.1.16";
+import { GENERIC_ID } from "./generic-actions.js?v=4.2.10";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.2.0";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.2.10";
 import OBR from "./obr.js";
-import { attackD20Face, closeCombatLog, collapsedCombatIds, combatDamageParts, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, openCombatChannel } from "./combat-log.js?v=4.2.7";
+import { attackD20Face, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, openCombatChannel } from "./combat-log.js?v=4.2.10";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.0.0";
-import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.0";
-import { validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
+import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.10";
+import { validAppliedEffect } from "./combat-catalog.js?v=4.2.10";
 import { rollDetailsButton } from "./roll-details.js?v=4.1.14";
 import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.0.4";
 
@@ -29,12 +29,14 @@ let sceneVersion = 0;
 let rollSave;
 let rollDamage;
 let rollAttack;
+let rollConcentration;
 let rollFromLog = false;
 
-export function setCombatRollers(saveRoller, damageRoller, attackRoller) {
+export function setCombatRollers(saveRoller, damageRoller, attackRoller, concentrationRoller) {
   rollSave = saveRoller;
   rollDamage = damageRoller;
   rollAttack = attackRoller;
+  rollConcentration = concentrationRoller;
 }
 
 function restoreMovementFocus(control) {
@@ -230,9 +232,10 @@ function bindRollModes(button, roll, { primary = "normal", choices = rollModeOpt
   });
 }
 
-function saveControl(entry, hit) {
+function saveControl(entry, hit, concentration = false) {
   const button = document.createElement("button");
-  const label = entry.saveAbility + " save";
+  const ability = concentration ? "con" : entry.saveAbility;
+  const label = (concentration ? "CON" : ability) + " save";
   button.className = "compact-button save-button";
   button.type = "button";
   button.title = "Click to roll. Right-click for advantage or disadvantage.";
@@ -243,14 +246,16 @@ function saveControl(entry, hit) {
     button.textContent = total === undefined ? label : label + ": " + total;
     button.setAttribute("aria-label", button.textContent + " for " + hit.name);
   };
-  update(entry.saves?.[hit.id]);
+  update(concentration ? undefined : entry.saves?.[hit.id]);
 
   async function roll(mode) {
-    if (!rollSave || button.disabled || !button.isConnected) return;
+    const run = concentration ? rollConcentration : rollSave;
+    if (!run || button.disabled || !button.isConnected) return;
     restoreMovementFocus(button);
     button.disabled = true;
     try {
-      await rollSave(entry.id, hit.id, entry.saveAbility, mode);
+      if (concentration) await run(hit.id, ability, mode);
+      else await run(entry.id, hit.id, ability, mode);
     } catch (error) {
       showRollError(error, "Couldn’t roll the save.");
     } finally {
@@ -274,12 +279,16 @@ function effectControl(entry, target, parent) {
   function update() {
     const token = tokens.get(target.id);
     if (local && local.token !== token) local = undefined;
-    button.hidden = !mayControlConditions({ role, id: OBR.player.id }, token, permissions);
+    button.hidden = !combatHitEffectReady(entry, rollFromLog) ||
+      !mayControlConditions({ role, id: OBR.player.id }, token, permissions);
     if (button.hidden) restoreMovementFocus(button);
+    parent.hidden = button.hidden;
     const applied = active(token);
     button.disabled = busy;
-    button.textContent = applied ? "Unapply" : "Apply effect";
-    button.title = (applied ? "Unapply " : "Apply ") + name;
+    button.textContent = name;
+    button.classList.toggle("effect-active", applied);
+    button.setAttribute("aria-pressed", String(applied));
+    button.title = (applied ? "Remove " : "Apply ") + name;
     button.setAttribute("aria-label", button.title + " · " + target.name);
   }
 
@@ -474,7 +483,7 @@ function createEntry(entry, inline) {
     const hitSection = document.createElement("section");
     if (multiple) hitSection.className = "target-line";
     const hitEffect = effect?.target === "hit" && !entry.damage?.blocked;
-    if (entry.saveAbility || !generic && (multiple || hitEffect)) {
+    if (entry.saveAbility || multiple) {
       const line = paragraph(generic && !multiple ? hit.name : "", "outcome");
       if (multiple) {
         const label = document.createElement("span");
@@ -488,12 +497,21 @@ function createEntry(entry, inline) {
         saves.set(hit.id, update);
         line.append(button);
       }
-      if (hitEffect) controls.push(effectControl(entry, hit, line));
       hitSection.append(line);
     }
     if (!multiple && hasDamageLine) hitSection.append(damageLine(entry));
     if ((entry.attack || generic && hasDamageLine) && !entry.damage?.blocked) {
       controls.push(...damageApplicationControls(entry, hit, hitSection));
+    }
+    if (hitEffect) {
+      const line = paragraph("", "condition-outcome");
+      controls.push(effectControl(entry, hit, line));
+      hitSection.append(line);
+    }
+    if (hit.concentration === true) {
+      const line = paragraph(hit.name + " must maintain concentration", "outcome concentration-outcome");
+      line.append(saveControl(entry, hit, true).button);
+      hitSection.append(line);
     }
     if (hitSection.childElementCount) details.append(hitSection);
   }

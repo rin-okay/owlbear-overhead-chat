@@ -3,7 +3,7 @@ import { combatDamage, damageFromRoll, damageNotation, formatCombatDamage } from
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  abilityCheckAdjustment, activeConditions, activateCondition, attackBlockingCondition, applyConditionDamage, applyManualConditions, applySpellCondition, conditionAdjustment, conditionCatalog, CONDITION_ANIMATION,
+  abilityCheckAdjustment, activeConditions, activateCondition, attackBlockingCondition, applyConditionDamage, applyManualConditions, applySpellCondition, conditionAdjustment, conditionCatalog, conditionChatChanges, CONDITION_ANIMATION,
   conditionGrants, d20Notation, decrementCondition, grantCondition, linkedSpellCondition, resolveHitDamageConditions,
   manualConditionChoices, normalizeCondition, parseConditionDice, removeActiveCondition, saveCondition, saveSpellCondition, toggleGrantedCondition, TOKEN_CONDITIONS,
   combatConditionActive, setCombatCondition,
@@ -34,7 +34,7 @@ test("token owners can apply regular conditions and granted effects as one durat
   const { obr, token, player } = fixture();
   await grantCondition(obr, token.id, "rage", { damage: { flat: 5 } });
   const choices = () => manualConditionChoices(token, conditionCatalog()).map(({ id }) => id);
-  assert.deepEqual(choices(), ["blinded", "incapacitated", "paralyzed", "prone", "rage", "restrained", "unconscious"]);
+  assert.deepEqual(choices(), ["blinded", "concentrating", "incapacitated", "paralyzed", "prone", "rage", "restrained", "unconscious"]);
   player();
   await assert.rejects(applyManualConditions(obr, token.id, ["prone", "reckless"], 3), /does not have access/);
   assert.deepEqual(activeConditions(token), []);
@@ -49,6 +49,35 @@ test("token owners can apply regular conditions and granted effects as one durat
   player();
   assert.deepEqual(await removeActiveCondition(obr, token.id, active[0].instance), [active[1]]);
   assert.deepEqual(activeConditions(token), [active[1]]);
+});
+
+test("condition notices follow real application and expiry, including removal and reapplication from combat", async () => {
+  const { obr, token } = fixture();
+  const before = () => [structuredClone(token)];
+  const begun = before();
+  await applyManualConditions(obr, token.id, ["restrained"], 2);
+  const [start] = conditionChatChanges(begun, [token]);
+  assert.equal(start.text, "fighter is restrained!");
+  assert.deepEqual(conditionChatChanges(undefined, [token]), []);
+  const tracked = before();
+  const [active] = activeConditions(token);
+  await decrementCondition(obr, token.id, active.instance);
+  assert.deepEqual(conditionChatChanges(tracked, [token]), []);
+  const expiring = before();
+  await decrementCondition(obr, token.id, active.instance);
+  assert.equal(conditionChatChanges(expiring, [token])[0].text, "fighter is no longer restrained!");
+  assert.deepEqual(conditionChatChanges(expiring, [{ ...token, visible: false }]), []);
+
+  const request = { tokenId: token.id, casterId: "caster", entryId: "entry", id: "restrained" };
+  const idle = before();
+  await setCombatCondition(obr, { ...request, apply: true });
+  const [first] = conditionChatChanges(idle, [token]);
+  const hit = before();
+  await setCombatCondition(obr, { ...request, apply: false });
+  assert.equal(conditionChatChanges(hit, [token])[0].text, "fighter is no longer restrained!");
+  await setCombatCondition(obr, { ...request, apply: true });
+  const [second] = conditionChatChanges(idle, [token]);
+  assert.notEqual(first.id, second.id);
 });
 
 test("combat log effects apply and unapply only the instance owned by that entry", async () => {

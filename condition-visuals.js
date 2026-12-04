@@ -1,4 +1,4 @@
-import { activeConditions, CONDITION_ANIMATION, CONDITION_MARKERS, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.0";
+import { activeConditions, CONDITION_ANIMATION, CONDITION_MARKERS, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.10";
 
 // The artwork is padded. The visible ring occupies about half of the video canvas.
 const LOOP_CELLS = 2;
@@ -7,6 +7,7 @@ const ORB_LAYER = "TEXT";
 const squareCellSize = ({ type, dpi }) => type === "SQUARE" && Number.isFinite(dpi) && dpi > 0 ? dpi : 0;
 const tokenGeometry = token => [token.rotation, token.scale, token.grid, token.image?.width, token.image?.height];
 const orbColors = {
+  concentrating: "#58b5ff",
   prone: "#ff974f",
   blinded: "#c697ff",
   restrained: "#47cfe1",

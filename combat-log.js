@@ -1,10 +1,10 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.2.7";
-import { GENERIC_ID } from "./generic-actions.js?v=4.1.16";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.2.10";
+import { GENERIC_ID } from "./generic-actions.js?v=4.2.10";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { parseDice } from "./dice.js";
-import { CUSTOM_ID, damageComponents, damageFromDice, damageModifier, diceGroups, validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
-import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.2.0";
-import { SKILLS, skillConnections } from "./skills.js?v=4.0.0";
+import { CUSTOM_ID, damageComponents, damageFromDice, damageModifier, diceGroups, validAppliedEffect } from "./combat-catalog.js?v=4.2.10";
+import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.2.10";
+import { SKILLS, skillConnections } from "./skills.js?v=4.2.10";
 import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.2.0";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
@@ -16,6 +16,14 @@ const HISTORY_SCENE = "chat.overhead.combat-history-scene.v1";
 const historyKey = obr => JSON.stringify(["chat.overhead.combat-history.v1", obr.room.id, obr.player.id]);
 const combatId = (value) => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
 const name = (value) => String(value || "unnamed token").slice(0, 80);
+
+export function combatHitEffectReady(entry, rollFromLog) {
+  if (entry.damage?.blocked || entry.appliedEffect?.logOnly && !rollFromLog) return false;
+  if (!rollFromLog || entry.appliedEffect?.target === "caster") return true;
+  if (entry.damage) return true;
+  return !entry.damageFormula && !entry.damagePending &&
+    (!Number.isSafeInteger(entry.hitBonus) || Boolean(entry.attackRoll));
+}
 
 export function collapsedCombatIds(entries, mode) {
   const collapsed = mode === "on" ? entries : mode === "old" ? entries.slice(0, -2) : [];
@@ -69,7 +77,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.2.7&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.2.10&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -471,7 +479,12 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
   async function record({ requestId, caster, skill, level, selected, hits = [], damage, damageFormula, action,
     attack = false, hitBonus, attackAbility, appliedEffect, note, hiddenRoll = false, definition = SKILLS[skill], gameplayRevision }) {
     const version = sceneVersion;
-    const targets = [...new Map(hits.map((token) => [token.id, { id: token.id, name: name(token.name) }])).values()];
+    const damagingAttack = !damage?.blocked && (attack || GENERIC_ID.test(skill) && Boolean(definition.toHit || damage || damageFormula));
+    const targets = [...new Map(hits.map(token => [token.id, {
+      id: token.id,
+      name: name(token.name),
+      ...(damagingAttack && activeConditions(token).some(effect => effect.id === "concentrating") ? { concentration: true } : {}),
+    }])).values()];
     const groups = [];
     const perTarget = Number.isSafeInteger(hitBonus) && targets.length > 1;
     const groupSize = perTarget ? 1 : 20;

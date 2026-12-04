@@ -1,5 +1,5 @@
-import { CUSTOM_ID } from "./combat-catalog.js?v=4.0.0";
-import { CONDITION_KEY, TOKEN_CONDITIONS, normalizeCondition } from "./conditions.js?v=4.2.0";
+import { CUSTOM_ID } from "./combat-catalog.js?v=4.2.10";
+import { CONDITION_KEY, TOKEN_CONDITIONS, normalizeCondition } from "./conditions.js?v=4.2.10";
 import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=3.6.20";
 import { tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.1.2";
 

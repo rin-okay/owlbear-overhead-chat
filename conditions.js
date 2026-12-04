@@ -1,6 +1,6 @@
 import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=3.6.20";
-import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.0.0";
-import { canSpeak } from "./rules.js?v=4.0.0";
+import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.2.10";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.0.0";
 import { ABILITIES } from "./stats.js?v=4.0.0";
 import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.1.2";
 
@@ -18,7 +18,7 @@ export const CONDITION_MARKERS = Object.fromEntries(["blue", "green", "purple", 
 const abilityKeys = Object.keys(ABILITIES);
 const textId = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const maxActive = 8;
-const regularConditions = ["prone", "blinded", "restrained", "paralyzed", "unconscious", "incapacitated"];
+const regularConditions = ["prone", "blinded", "restrained", "paralyzed", "unconscious", "incapacitated", "concentrating"];
 const maxGranted = 64;
 const maxBonusDice = 20;
 const dieSizes = [4, 6, 8, 10, 12, 20];
@@ -26,6 +26,7 @@ const isRecord = v => v && typeof v === "object" && !Array.isArray(v);
 const bounded = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 
 const builtinConditions = {
+  concentrating: { name: "Concentrating", kind: "buff", duration: 10, marker: CONDITION_TEXT_MARKER },
   prone: { name: "Prone", kind: "debuff", duration: 1, marker: CONDITION_TEXT_MARKER,
     attack: { mode: "disadvantage" }, incomingAttack: "prone" },
   blinded: { name: "Blinded", kind: "debuff", duration: 1, marker: CONDITION_TEXT_MARKER,
@@ -262,6 +263,44 @@ export function activeConditions(token) {
   });
 }
 
+const statusWords = {
+  prone: "prone", blinded: "blinded", restrained: "restrained", paralyzed: "paralyzed",
+  unconscious: "unconscious", incapacitated: "incapacitated", reckless: "attacking recklessly",
+  concentrating: "concentrating", bless: "blessed", rage: "raging", "sneak-attack": "ready to sneak attack",
+};
+
+export function conditionChatChanges(previous, current) {
+  if (!previous) return [];
+  const relevant = new Set();
+  for (const items of [previous, current]) {
+    for (const item of items) {
+      if (item.metadata?.[TOKEN_CONDITIONS]?.active?.length && isPublicToken(item)) relevant.add(item.id);
+    }
+  }
+  if (!relevant.size) return [];
+  const before = new Map(previous.filter(item => relevant.has(item.id) && isPublicToken(item)).map(item => [item.id, item]));
+  return current.flatMap(token => {
+    const prior = before.get(token.id);
+    if (!prior || !isPublicToken(token) ||
+        prior.metadata?.[TOKEN_CONDITIONS]?.active === token.metadata?.[TOKEN_CONDITIONS]?.active) return [];
+    const older = new Map(activeConditions(prior).map(effect => [effect.id, effect]));
+    const newer = new Map(activeConditions(token).map(effect => [effect.id, effect]));
+    const name = String(token.name || "Character").trim().slice(0, 80) || "Character";
+    const changes = [];
+    const notice = (effect, active) => {
+      const words = Object.hasOwn(statusWords, effect.id) ? statusWords[effect.id] : "affected by " + effect.definition.name;
+      return {
+        id: ["condition", token.id, typeof effect.activationId === "string" ? effect.activationId : effect.instance,
+          active ? "start" : "end"].join(":"),
+        name, text: name + (active ? " is " : " is no longer ") + words + "!",
+      };
+    };
+    for (const [id, effect] of older) if (!newer.has(id)) changes.push(notice(effect, false));
+    for (const [id, effect] of newer) if (!older.has(id)) changes.push(notice(effect, true));
+    return changes;
+  });
+}
+
 export function mayControlConditions(user, token, permissions = []) {
   if (token?.type !== "IMAGE" || token.layer !== "CHARACTER") return false;
   return user?.role === "GM" || user?.id === token.createdUserId && canSpeak(user, token, permissions);
@@ -409,7 +448,9 @@ export async function setCombatCondition(obr, { tokenId, casterId, entryId, id, 
     if (combatConditionActive(token, entryId, id)) return;
     if (active.some(entry => entry.id === id)) throw Error("This effect is already active on this token.");
     const next = makeActive(active, id, catalog[id], casterId, 0);
-    next.at(-1).instance = instance;
+    const entry = next.at(-1);
+    entry.activationId = entry.instance;
+    entry.instance = instance;
     replaceState(token, { active: next });
   }, current);
 }

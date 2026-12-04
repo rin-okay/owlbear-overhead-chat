@@ -1,12 +1,12 @@
-import { readForge } from "./forge-import.js?v=4.2.0";
-import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
-import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.2.0";
-import { setupEffectAdjustments } from "./condition-panel.js?v=4.2.2";
-import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.2.0";
-import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.2.0";
-import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.1.16";
+import { readForge } from "./forge-import.js?v=4.2.10";
+import { setupFormulaEditor } from "./formula-editor.js?v=4.2.10";
+import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.2.10";
+import { setupEffectAdjustments } from "./condition-panel.js?v=4.2.10";
+import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.2.10";
+import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.2.10";
+import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.2.10";
 import { tokenProfile } from "./token-profile.js?v=4.1.2";
-import { isWeapon } from "./combat-catalog.js?v=4.0.0";
+import { isWeapon } from "./combat-catalog.js?v=4.2.10";
 import { ABILITIES, TOKEN_STATS } from "./stats.js?v=4.0.0";
 
 const byId = (id) => document.getElementById(id);
@@ -138,6 +138,10 @@ function actionRow(parent, action, id, entries, source) {
   override.type = "checkbox";
   override.checked = action.attack && Boolean(action.damageType);
   field(group, "Map to", mapping);
+  const applied = element("select");
+  applied.append(new Option("None", ""), ...entries.filter(({ kind }) => kind === "buff" || kind === "debuff")
+    .sort((a, b) => a.name.localeCompare(b.name)).map(({ id, name }) => new Option(name, id)));
+  const appliedField = field(group, "Applies condition", applied);
   const overrideField = field(group, "Use " + source + " attack values", override);
   const effectOverride = element("input");
   effectOverride.type = "checkbox";
@@ -149,6 +153,7 @@ function actionRow(parent, action, id, entries, source) {
   let formulaEditor;
   function refresh() {
     const [kind, target] = mapping.value.split(":");
+    appliedField.hidden = applied.disabled = kind !== "generic";
     const effect = kind === "buff" || kind === "debuff";
     const createEffect = effect && !target;
     if (createEffect && !effectEditors[kind]) {
@@ -187,6 +192,7 @@ function actionRow(parent, action, id, entries, source) {
     return { action, id, mapping: mapping.value, override: useOverride,
       ...(hasFormulas ? formulaEditor.read(isWeapon(kind) && (!target || Boolean(action.forge))) : {}),
       effectOverride: !effectOverrideField.hidden && effectOverride.checked,
+      ...(kind === "generic" && applied.value ? { appliedEffect: { id: applied.value, target: "hit", logOnly: true } } : {}),
       definition: effectEditors[mapping.value]?.read(mapping.value),
     };
   };
@@ -267,8 +273,8 @@ export function setupChronicleImport({ active, selected, scene, entries, roomMet
       const combat = applyChronicle(config, currentItem, sheet, rows, importStats);
       const conditions = planChronicleEffects(await roomMetadata(), currentItem, rows, sheet.source);
       const profile = tokenProfile(currentItem);
-      const generic = await Promise.all(rows.filter(row => row.mapping === "generic").map(async ({ action }) => [
-        genericActionId(await chronicleDefinitionId("generic", action.id)), genericFromChronicle(action),
+      const generic = await Promise.all(rows.filter(row => row.mapping === "generic").map(async ({ action, appliedEffect }) => [
+        genericActionId(await chronicleDefinitionId("generic", action.id)), genericFromChronicle(action, undefined, appliedEffect),
       ]));
       const definitions = Object.fromEntries(Object.entries(conditions?.definitions ?? {}).map(([key, definition]) =>
         [key.slice(CONDITION_KEY.length), definition]));

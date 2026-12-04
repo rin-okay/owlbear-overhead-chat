@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="./assignment.css?v=3.6.16">
   <link rel="stylesheet" href="./generic-buttons.css?v=4.1.5">
   <link rel="stylesheet" href="./generic-editor.css?v=4.2.1">
-  <script type="module" src="./assignment.js?v=4.2.7"></script>
+  <script type="module" src="./assignment.js?v=4.2.10"></script>
 </head>
 <body>
 <main>
@@ -166,6 +166,11 @@
               <button type="button" data-add-damage>Add another damage type (+)</button>
               <p class="campaign-note">Use STR, DEX, CON, INT, WIS, CHA, PROF, or FINESSE. To hit adds to the d20.</p>
             </fieldset>
+            <div class="editor">
+              <label>Applies condition <select name="appliedEffect"></select></label>
+              <label id="skill-effect-target" hidden>Apply to <select name="effectTarget"><option value="hit">Tokens hit</option><option value="caster">Caster</option></select></label>
+              <label id="skill-effect-auto" class="check" hidden><input name="autoApplyEffect" type="checkbox"> Apply automatically</label>
+            </div>
             <fieldset id="skill-fields" class="editor" aria-label="Skill settings" hidden>
               <label>Attack used <select name="uses"><option value="none">Standalone</option><option value="weapon">Current melee weapon</option><option value="ranged-weapon">Current ranged weapon</option></select></label>
               <label>Saving throw <select name="saveAbility"><option value="">None</option></select></label>
@@ -176,9 +181,6 @@
               <label id="area-radius" hidden>Area radius (cells) <input name="radius" type="number" min="1" max="120" value="2" required></label>
               <label id="inherited-spell-area" hidden><span>Area (cells)</span> <input name="spellArea" type="number" min="1" max="120" step="any" required></label>
               <label id="inherited-spell-targets" hidden>Maximum targets <input name="spellTargets" type="number" min="1" max="120" required></label>
-              <label>Applies buff or debuff <select name="appliedEffect"></select></label>
-              <label id="skill-effect-target" hidden>Apply to <select name="effectTarget"><option value="hit">Tokens hit</option><option value="caster">Caster</option></select></label>
-              <label id="skill-effect-auto" class="check" hidden><input name="autoApplyEffect" type="checkbox"> Apply automatically</label>
             </fieldset>
           </section>
           <section id="definition-effects" aria-label="Animation and sound" hidden>

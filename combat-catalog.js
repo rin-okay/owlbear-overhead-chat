@@ -12,7 +12,7 @@ const validReach = (value) => Number.isInteger(value) && value >= 1 && value <= 
 
 export function validAppliedEffect(effect) {
   return typeof effect?.id === "string" && /^[a-z0-9][a-z0-9-]{0,79}$/.test(effect.id) &&
-    ["caster", "hit"].includes(effect.target);
+    ["caster", "hit"].includes(effect.target) && (effect.logOnly === undefined || effect.logOnly === true);
 }
 
 export function parseDamageDice(text, optional = false) {

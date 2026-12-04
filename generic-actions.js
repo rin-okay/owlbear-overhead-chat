@@ -1,4 +1,4 @@
-import { validCombatFormulas } from "./combat-catalog.js?v=4.0.0";
+import { validAppliedEffect, validCombatFormulas } from "./combat-catalog.js?v=4.2.10";
 import { parseDice } from "./dice.js";
 import { ABILITIES } from "./stats.js?v=4.0.0";
 
@@ -30,7 +30,11 @@ export function cleanGenericAction(value) {
     const damageRows = value.damageRows ?? [];
     if (!validCombatFormulas({ toHit, damageRows })) throw Error("Enter valid attack and damage formulas.");
     if (value.saveAbility && !Object.hasOwn(ABILITIES, value.saveAbility)) throw Error("Choose a valid saving throw.");
-    return { ...presentation, output: "combat", toHit, damageRows, ...(value.saveAbility ? { saveAbility: value.saveAbility } : {}) };
+    if (value.appliedEffect !== undefined && (!validAppliedEffect(value.appliedEffect) || value.appliedEffect.target !== "hit")) {
+      throw Error("Choose a valid condition.");
+    }
+    return { ...presentation, output: "combat", toHit, damageRows, ...(value.saveAbility ? { saveAbility: value.saveAbility } : {}),
+      ...(value.appliedEffect ? { appliedEffect: { id: value.appliedEffect.id, target: "hit", logOnly: true } } : {}) };
   }
   return { ...presentation, output: "announce" };
 }
@@ -43,11 +47,11 @@ export function genericActions(value) {
   }));
 }
 
-export function genericFromChronicle(action, formulas = action.forge ?? action.combat ?? {}) {
+export function genericFromChronicle(action, formulas = action.forge ?? action.combat ?? {}, appliedEffect) {
   const damageRows = (formulas.damageRows ?? []).filter(row => row.type);
   const toHit = formulas.toHit || "";
-  if ((damageRows.length || toHit) && validCombatFormulas({ toHit, damageRows })) {
-    return cleanGenericAction({ name: action.name, output: "combat", toHit, damageRows,
+  if (appliedEffect || (damageRows.length || toHit) && validCombatFormulas({ toHit, damageRows })) {
+    return cleanGenericAction({ name: action.name, output: "combat", toHit, damageRows, appliedEffect,
       saveAbility: action.forge?.saves?.length === 1 ? action.forge.saves[0] : undefined });
   }
   const formula = formulas.damageRows?.[0]?.expression ?? action.source;

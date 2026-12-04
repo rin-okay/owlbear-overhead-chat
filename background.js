@@ -1,20 +1,20 @@
-import { resetGenericActionWindows } from "./generic-window.js?v=4.2.7";
-import { setupTokenMenu } from "./token-menu.js?v=4.2.9";
+import { resetGenericActionWindows } from "./generic-window.js?v=4.2.10";
+import { setupTokenMenu } from "./token-menu.js?v=4.2.10";
 import { combatRollAction, rollNotationLabel } from "./roll-presentation.js?v=4.2.0";
-import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.2.7";
-import { setupGameplayHosting } from "./gameplay.js?v=4.2.7";
-import { setupFallbackAudio } from "./gameplay-audio.js?v=4.2.7";
-import { setupCloudBackup } from "./cloud-backup.js?v=4.2.7";
-import { CONDITION_MODES } from "./conditions.js?v=4.2.0";
-import { savingThrowNotation } from "./saving-throws.js?v=4.2.4";
-import { registerSavingThrowTool } from "./saving-throw-window.js?v=4.2.7";
-import { setupConditionVisuals } from "./condition-visuals.js?v=4.2.3";
-import { setupGMActions } from "./gm-actions.js?v=4.2.0";
-import { setupHosting } from "./hosting.js?v=4.2.7";
+import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.2.10";
+import { setupGameplayHosting } from "./gameplay.js?v=4.2.10";
+import { setupFallbackAudio } from "./gameplay-audio.js?v=4.2.10";
+import { setupCloudBackup } from "./cloud-backup.js?v=4.2.10";
+import { CONDITION_MODES, conditionChatChanges } from "./conditions.js?v=4.2.10";
+import { savingThrowNotation } from "./saving-throws.js?v=4.2.10";
+import { registerSavingThrowTool } from "./saving-throw-window.js?v=4.2.10";
+import { setupConditionVisuals } from "./condition-visuals.js?v=4.2.10";
+import { setupGMActions } from "./gm-actions.js?v=4.2.10";
+import { setupHosting } from "./hosting.js?v=4.2.10";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
-import { setupCharacterPlacement } from "./player-characters.js?v=4.2.0";
-import { setupPlayerProfiles } from "./player-profiles.js?v=4.2.7";
-import { openAssignment, setupAssignmentTool } from "./assignment-window.js?v=4.2.7";
+import { setupCharacterPlacement } from "./player-characters.js?v=4.2.10";
+import { setupPlayerProfiles } from "./player-profiles.js?v=4.2.10";
+import { openAssignment, setupAssignmentTool } from "./assignment-window.js?v=4.2.10";
 import OBR, { buildImage, buildLabel, buildPath, buildShape, Command } from "./obr.js?v=4.2.2";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
@@ -30,16 +30,16 @@ import { chatParts, isRollCommand, rollSpans } from "./dice.js?v=4.1.10";
 import { queueDiscord } from "./discord.js?v=4.0.0";
 import { parseTray } from "./dice-replay.js?v=4.0.0";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=4.2.0";
-import { setupSkillHost } from "./skill-host.js?v=4.2.7";
-import { setupProjectilePlayback } from "./projectile-playback.js?v=4.2.7";
-import { setupHotbar } from "./hotbar.js?v=4.2.7";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.2.7";
-import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=4.0.0";
+import { setupSkillHost } from "./skill-host.js?v=4.2.10";
+import { setupProjectilePlayback } from "./projectile-playback.js?v=4.2.10";
+import { setupHotbar } from "./hotbar.js?v=4.2.10";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.2.10";
+import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=4.2.10";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=4.0.0";
 import { setupHeartProjectiles } from "./heart-spells.js?v=4.0.0";
-import { setupHitMarkers } from "./hit-markers.js?v=4.2.7";
-import { syncKeyboardLayout } from "./key-bindings.js?v=4.2.0";
-import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.2.7";
+import { setupHitMarkers } from "./hit-markers.js?v=4.2.10";
+import { syncKeyboardLayout } from "./key-bindings.js?v=4.2.10";
+import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.2.10";
 import { listenForMoveAfterClose, requestChatShortcut } from "./chat-shortcut.js?v=4.2.7";
 import { setupChatRecovery } from "./chat-recovery.js?v=4.0.0";
 import { setupCameraFollow } from "./avatar-viewport.js?v=4.1.2";
@@ -585,9 +585,16 @@ OBR.onReady(() => {
     };
     channel.postMessage({ type: "ready" });
   }).catch(report);
+  function seedSceneItems() {
+    const version = sceneVersion;
+    void OBR.scene.items.getItems().then(items => {
+      if (sceneReady && version === sceneVersion) sceneItems ??= items;
+    }).catch(report);
+  }
+
   OBR.scene.onReadyChange((ready) => {
     sceneReady = ready;
-    if (ready) return;
+    if (ready) { seedSceneItems(); return; }
     ++sceneVersion;
     animatingRolls.clear();
     for (const id of rollBarriers.keys()) releaseRollBarrier(id);
@@ -605,7 +612,13 @@ OBR.onReady(() => {
 
   OBR.scene.items.onChange((items) => {
     if (!sceneReady) return;
+    const previous = sceneItems;
     sceneItems = items;
+    for (const notice of conditionChatChanges(previous, items)) {
+      if (transcript.has(notice.id)) continue;
+      storeEntry({ ...notice, sequence: ++sequence, roomId: GENERAL_CHAT_ROOM, receivedAt: Date.now(),
+        senderId: "condition", parts: [notice.text], conditionNotice: true }, "line");
+    }
     if (!active.size && !floating.length) return;
     const publicTokens = new Set(items.filter(isPublicToken).map((item) => item.id));
     for (const [tokenId, bubble] of active) {
@@ -635,7 +648,10 @@ OBR.onReady(() => {
     });
   });
   initialState = Promise.allSettled([
-    OBR.scene.isReady().then((ready) => { sceneReady ??= ready; }),
+    OBR.scene.isReady().then((ready) => {
+      sceneReady ??= ready;
+      if (sceneReady && !sceneItems) seedSceneItems();
+    }),
     OBR.player.getConnectionId().then((value) => { connectionId = value; }),
     OBR.player.getRole().then((value) => { role ??= value; }),
     OBR.party.getPlayers().then((players) => {
@@ -707,7 +723,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=4.2.9&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=4.2.10&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

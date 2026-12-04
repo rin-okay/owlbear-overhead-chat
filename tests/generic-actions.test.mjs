@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
-import { genericActionLines, genericFromChronicle } from "../generic-actions.js";
+import { cleanGenericAction, genericActionLines, genericFromChronicle } from "../generic-actions.js";
 import { importToken, tokenSnapshot } from "../assignment-backup.js";
 import { conditionCatalog, conditionGrants, CONDITION_KEY, TOKEN_CONDITIONS } from "../conditions.js";
 import { actionForChord, assignBinding, keyboardProfile, writeKeyboard } from "../key-bindings.js";
@@ -24,6 +24,15 @@ const weaponDef = id => ({
   damageRows: [{ expression: "1d6+STR", type: "piercing" }], chronicleToken: source(id),
 });
 const effectDef = id => ({ name: "Imported Rage", kind: "buff", duration: 4, marker: "", chronicleToken: source(id) });
+
+test("a Chronicle row can import a condition-only Generic Action and keep it on the token", () => {
+  const definition = genericFromChronicle({ name: "Grab" }, undefined, { id: "restrained", target: "hit" });
+  assert.deepEqual(definition.appliedEffect, { id: "restrained", target: "hit", logOnly: true });
+  assert.deepEqual(cleanGenericAction(definition), definition);
+  assert.throws(() => cleanGenericAction({ ...definition, appliedEffect: { id: "invalid id", target: "hit" } }), /valid condition/);
+  const avatar = item("Rin", 0, { metadata: { [TOKEN_PROFILE]: { genericActions: { [action]: definition } } } });
+  assert.deepEqual(importToken({}, avatar.id, tokenSnapshot({}, avatar)).setup.genericActions[action], definition);
+});
 
 test("generic definitions survive a token backup and continue to resolve from a quickbar or keyboard binding", t => {
   const memory = new Map();

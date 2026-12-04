@@ -1,41 +1,41 @@
 import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.2.7";
-import { genericAnimationSources } from "./generic-animation.js?v=4.1.16";
-import { writeGenericActions } from "./generic-action-profile.js?v=4.1.16";
-import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
+import { genericAnimationSources } from "./generic-animation.js?v=4.2.10";
+import { writeGenericActions } from "./generic-action-profile.js?v=4.2.10";
+import { setupFormulaEditor } from "./formula-editor.js?v=4.2.10";
 import { chronicleTokenLabel, chronicleTokenTag, matchesGrantFilters } from "./chronicle-source.js?v=3.6.20";
-import { planImportMigration, splitTokenCombat, writeMigratedImports } from "./token-import-migration.js?v=4.2.0";
-import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=4.2.0";
-import { setupGameplayPanel } from "./gameplay-panel.js?v=4.2.7";
-import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.2.2";
-import { setupChronicleImport } from "./chronicle-panel.js?v=4.2.2";
-import { gmScene } from "./gm-actions.js?v=4.2.0";
-import { setupHostingPanel } from "./hosting-panel.js?v=4.2.7";
+import { planImportMigration, splitTokenCombat, writeMigratedImports } from "./token-import-migration.js?v=4.2.10";
+import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=4.2.10";
+import { setupGameplayPanel } from "./gameplay-panel.js?v=4.2.10";
+import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.2.10";
+import { setupChronicleImport } from "./chronicle-panel.js?v=4.2.10";
+import { gmScene } from "./gm-actions.js?v=4.2.10";
+import { setupHostingPanel } from "./hosting-panel.js?v=4.2.10";
 import { setupDiscordPanel } from "./discord-panel.js?v=4.1.2";
-import { callHost } from "./hosting-rpc.js?v=4.0.0";
+import { callHost } from "./hosting-rpc.js?v=4.2.10";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
-import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.2.0";
-import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=4.0.0";
-import { setupCharacterAssignment } from "./character-assignment.js?v=4.2.0";
-import { CHARACTER_ID, characterLibraryKey } from "./player-characters.js?v=4.2.0";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.2.7";
-import { setupPlayerRoster } from "./profile-roster.js?v=4.2.7";
+import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.2.10";
+import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=4.2.10";
+import { setupCharacterAssignment } from "./character-assignment.js?v=4.2.10";
+import { CHARACTER_ID, characterLibraryKey } from "./player-characters.js?v=4.2.10";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.2.10";
+import { setupPlayerRoster } from "./profile-roster.js?v=4.2.10";
 import OBR from "./obr.js";
-import { TOKEN_BACKUP, importToken, readBackup, restoredConditions, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=4.2.0";
-import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.0.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.2.7";
-import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.0.0";
-import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.0.0";
-import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.0.0";
-import { spellTemplate } from "./spell-template.js?v=4.2.0";
+import { TOKEN_BACKUP, importToken, readBackup, restoredConditions, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=4.2.10";
+import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.2.10";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.2.10";
+import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.2.10";
+import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.2.10";
+import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.2.10";
+import { spellTemplate } from "./spell-template.js?v=4.2.10";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=4.0.0";
 import {
   DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SPELLS, TEAMS, WEAPONS, canCloneSpell,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons,
   readSkills, skillConnections, skillsStorageKey, spellParameter, tokenTeams, validSpellParameter, weaponNames, writeSkills,
-} from "./skills.js?v=4.0.0";
+} from "./skills.js?v=4.2.10";
 import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=4.0.0";
 import { addedQuickbarGrants, fillQuickbar, isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenEquipment, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.1.2";
-import { setupStatsEditor } from "./stats-panel.js?v=4.2.0";
+import { setupStatsEditor } from "./stats-panel.js?v=4.2.10";
 
 const labels = { spell: "Spell", weapon: "Weapon", "ranged-weapon": "Ranged weapon", skill: "Skill", ability: "Special ability" };
 const byId = (id) => document.getElementById(id);
@@ -217,15 +217,15 @@ function initialize(obr) {
     if (activeView !== "token-panel" || activeTokenPane !== "token-generic-actions") return;
     const item = allowed && !restoringBackup ? tokens.get(token.value) : undefined;
     if (genericEditor) {
-      genericEditor.show(item, item ? genericAnimationSources(config, item) : [], isHost);
+      genericEditor.show(item, item ? genericAnimationSources(config, item) : [], isHost, "", conditionCatalog(conditionMetadata, [item]));
       return;
     }
     if (loadingGenericEditor) return;
     const pane = byId("token-generic-actions");
     pane.textContent = "Loading Generic Actions…";
     loadingGenericEditor = Promise.all([
-      import("./generic-actions-panel.js?v=4.2.7"),
-      fetch(new URL("./generic-actions.html?v=4.2.7", import.meta.url), { signal: AbortSignal.timeout(10_000) }).then(response => {
+      import("./generic-actions-panel.js?v=4.2.10"),
+      fetch(new URL("./generic-actions.html?v=4.2.10", import.meta.url), { signal: AbortSignal.timeout(10_000) }).then(response => {
         if (!response.ok) throw Error("Couldn’t load the Generic Actions editor.");
         return response.text();
       }),
@@ -528,7 +528,7 @@ function initialize(obr) {
   }
 
   function effectTargetControl() {
-    byId("skill-effect-target").hidden = fields.effectTarget.disabled = !fields.appliedEffect.value;
+    byId("skill-effect-target").hidden = fields.effectTarget.disabled = isWeapon(fields.kind.value) || !fields.appliedEffect.value;
     byId("skill-effect-auto").hidden = fields.autoApplyEffect.disabled = !spellBase || !fields.appliedEffect.value;
   }
 
@@ -585,6 +585,7 @@ function initialize(obr) {
     byId("skill-fields").hidden = byId("skill-fields").disabled = weapon;
     targetingControls();
     definitionFormulaEditor.matchWeapon(usesWeapon);
+    effectTargetControl();
     if (!weapon) return;
     const options = Object.entries(kind === "weapon" ? WEAPONS : RANGED_WEAPONS);
     choices(fields.animation, options);
@@ -786,7 +787,8 @@ function initialize(obr) {
         const missDelay = fields.missDelay.valueAsNumber;
         if (![hitDelay, swingDelay, missDelay].every(validWeaponDelay)) throw Error("Enter whole percentages from 0 to 100 for attack delays.");
         Object.assign(definition, { animation, hitDelay,
-          swingDelay, missDelay, swingSound: fields.swingSound.value, hitSound: fields.hitSound.value, missSound: fields.missSound.value });
+          swingDelay, missDelay, swingSound: fields.swingSound.value, hitSound: fields.hitSound.value, missSound: fields.missSound.value,
+          ...(fields.appliedEffect.value ? { appliedEffect: { id: fields.appliedEffect.value, target: "hit", logOnly: true } } : {}) });
       } else {
         Object.assign(definition, {
           castSound: fields.castSound.value, castDelay: fields.castDelay.valueAsNumber,
@@ -801,7 +803,8 @@ function initialize(obr) {
           ...(fields.targeting.value === "area" ? { areaOrigin: fields.areaOrigin.value, radius: fields.radius.valueAsNumber } : {}),
           ...(!fields.spellArea.disabled ? { spellArea: fields.spellArea.valueAsNumber } : {}),
           ...(!fields.spellTargets.disabled ? { spellTargets: fields.spellTargets.valueAsNumber } : {}),
-          ...(fields.appliedEffect.value ? { appliedEffect: { id: fields.appliedEffect.value, target: fields.effectTarget.value } } : {}),
+          ...(fields.appliedEffect.value ? { appliedEffect: { id: fields.appliedEffect.value, target: fields.effectTarget.value,
+            ...(fields.effectTarget.value === "hit" ? { logOnly: true } : {}) } } : {}),
           ...(!fields.autoApplyEffect.disabled && fields.autoApplyEffect.checked ? { autoApplyEffect: true } : {}),
         });
         if (!fields.animationClone.disabled && fields.animationClone.value) {
@@ -1198,6 +1201,7 @@ function initialize(obr) {
     conditionMetadata = metadata;
     effects = conditionCatalog(metadata);
     effectChoices();
+    showGenericActions();
     const state = hostingRecord(metadata);
     if (state?.term + "/" + state?.ready !== observedTerm || !allowed) reload();
   });
@@ -1257,6 +1261,7 @@ function initialize(obr) {
     conditionMetadata = metadata;
     effects = conditionCatalog(metadata);
     effectChoices();
+    showGenericActions();
   }).catch(console.error);
   reload();
 }

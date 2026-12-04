@@ -39,7 +39,10 @@ body.combat-view, #combat-window { display: flex; flex-direction: column; height
 }
 .combat-log-entry .log-attack-roll[hidden] { display: none; }
 .combat-log-entry .save-button { margin-left: 6px; }
-.combat-log-entry .effect-button { inline-size: auto; margin-left: 6px; flex-shrink: 0; }
+.combat-log-entry .effect-button { inline-size: auto; flex-shrink: 0; }
+.combat-log-entry .effect-button.effect-active { color: #95e7a6; }
+.combat-log-entry .condition-outcome { margin: 4px 0 0; }
+.combat-log-entry .concentration-outcome { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
 .save-menu {
   position: fixed; margin: 0; padding: 3px;
   color: inherit; background: #211c2b; border: 1px solid #645775; border-radius: 6px;

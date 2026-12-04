@@ -1,7 +1,8 @@
+import { conditionCatalog, TOKEN_CONDITIONS } from "../conditions.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { collapsedCombatIds, setupCombatLog } from "../combat-log.js";
+import { collapsedCombatIds, combatHitEffectReady, setupCombatLog } from "../combat-log.js";
 
 test("a GM restores only the latest 20 local entries for the room and sees the current scene's entries", async context => {
   const storage = new Map();
@@ -97,4 +98,37 @@ test("old-only collapse starts with the third entry and retains two expanded ent
   assert.deepEqual([...collapsedCombatIds(log, "old")], ["first", "second"]);
   assert.deepEqual([...collapsedCombatIds(log, "on")], ["first", "second", "third", "fourth"]);
   assert.deepEqual([...collapsedCombatIds(log, "off")], []);
+});
+
+test("the condition button waits for rolled damage or an applicable resolved attack", () => {
+  const entry = { appliedEffect: { id: "restrained", target: "hit", logOnly: true }, hitBonus: 5, damageFormula: {} };
+  assert.equal(combatHitEffectReady(entry, false), false);
+  assert.equal(combatHitEffectReady(entry, true), false);
+  assert.equal(combatHitEffectReady({ ...entry, attackRoll: { total: 21 } }, true), false);
+  assert.equal(combatHitEffectReady({ ...entry, damage: { amount: 6 } }, true), true);
+  assert.equal(combatHitEffectReady({ ...entry, damage: { blocked: true } }, true), false);
+  assert.equal(combatHitEffectReady({ ...entry, damageFormula: undefined, attackRoll: { total: 21 } }, true), true);
+});
+
+test("combat entries mark concentrating targets at the time of an attack", async () => {
+  const messages = [];
+  const obr = {
+    room: { id: "room" },
+    player: { id: "player", getConnectionId: async () => "player", onChange() {} },
+    scene: { onReadyChange() {}, onMetadataChange() {} },
+    broadcast: { onMessage() {}, async sendMessage(_topic, message) { messages.push(message); } },
+  };
+  const original = globalThis.BroadcastChannel;
+  globalThis.BroadcastChannel = class { postMessage() {} };
+  try {
+    const log = setupCombatLog(obr);
+    const token = { id: "defender", name: "Defender", metadata: { [TOKEN_CONDITIONS]: { active: [
+      { id: "concentrating", instance: "effect", source: "defender", remaining: 10, definition: conditionCatalog().concentrating },
+    ] } } };
+    const entry = { caster: { id: "attacker" }, skill: "spear", attack: true, hits: [token] };
+    await log.record({ ...entry, requestId: crypto.randomUUID() });
+    await log.record({ ...entry, requestId: crypto.randomUUID(), damage: { blocked: true } });
+    assert.equal(messages[0].hits[0].concentration, true);
+    assert.equal(messages[1].hits[0].concentration, undefined);
+  } finally { globalThis.BroadcastChannel = original; }
 });
