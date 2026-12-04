@@ -28,9 +28,9 @@ test("silent attacks classify failed attack totals against armor and Dexterity",
   assert.equal(damageCalls, 0);
 });
 
-test("silent criticals double dice only, and successful automatic saves use the target's Spell DC", async () => {
-  const target = { id: "target", metadata: { [TOKEN_STATS]: { saves: { dex: 2 }, details: { ac: 25, spellDC: 14 } } } };
-  const caster = { id: "caster", metadata: { [TOKEN_STATS]: { details: { spellDC: 25 } } } };
+test("silent criticals double dice only, and targets save against the caster's Spell DC", async () => {
+  const target = { id: "target", metadata: { [TOKEN_STATS]: { saves: { dex: 2 }, details: { ac: 25, spellDC: 25 } } } };
+  const caster = { id: "caster", metadata: { [TOKEN_STATS]: { details: { spellDC: 14 } } } };
   const damageFormula = () => ({ count: 1, sides: 6, modifier: 3, type: "fire" });
   const crit = await resolveAutomaticCombat({}, { caster, target, hitBonus: 0, damageFormula }, () => 0.99);
   assert.equal(crit.attackRoll.total, 20);

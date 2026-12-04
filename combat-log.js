@@ -86,7 +86,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.2.18&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.2.19&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -334,8 +334,7 @@ export async function resolveAutomaticCombat(obr, {
     const { notation, effects, criticalOnHit } = attackCheck(hitBonus, caster, "normal", context);
     attackRoll = { ...roll(notation), effects, criticalOnHit };
   }
-  const stats = compareArmor ? readTokenStats(target) : undefined;
-  const defense = compareArmor && attackRoll ? armorOutcome(attackRoll.total, stats) : "hit";
+  const defense = compareArmor && attackRoll ? armorOutcome(attackRoll.total, readTokenStats(target)) : "hit";
   if (defense !== "hit") return { attackRoll, defense };
   const save = compareArmor && saveAbility ? roll(savingThrowNotation(target, saveAbility, "normal")).total : undefined;
   const concentration = compareArmor && isAttack && activeConditions(target).some(({ id }) => id === "concentrating")
@@ -348,7 +347,7 @@ export async function resolveAutomaticCombat(obr, {
     damage = rollAttackDamage(critical ? damageFormulaForRoll({ damageFormula: formula, attackRoll }, "critical") : formula, random);
     if (sharedDamage) sharedDamage.roll = damage;
   }
-  if (save !== undefined && save >= stats.details.spellDC) damage = halfCombatDamage(damage);
+  if (save !== undefined && save >= readTokenStats(caster).details.spellDC) damage = halfCombatDamage(damage);
   return { attackRoll, save, concentration, defense, damage: { ...damage, ...(critical ? { critical: true } : {}) } };
 }
 

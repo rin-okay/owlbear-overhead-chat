@@ -4,7 +4,7 @@ import { GENERIC_ID } from "./generic-actions.js?v=4.2.18";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.2.15";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.2.18";
 import OBR from "./obr.js";
-import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.2.18";
+import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.2.19";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.2.15";
 import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.18";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.2.18";
@@ -608,11 +608,11 @@ function createEntry(entry, inline) {
     const attackRoll = document.createElement("button");
     attackRoll.type = "button";
     attackRoll.className = "compact-button log-attack-roll";
-    attackRoll.textContent = "To hit";
+    attackRoll.textContent = "roll to hit";
     const { row } = combatControlRow(entry.actor, attackRoll);
     const preview = bindAttackPreview(attackRoll, entry);
     const canRollAttack = () => rollFromLog || needsHitConfirmation(entry);
-    attackRoll.setAttribute("aria-label", "To hit. Right-click to choose advantage or disadvantage.");
+    attackRoll.setAttribute("aria-label", "roll to hit. Right-click to choose advantage or disadvantage.");
     bindRollModes(attackRoll, async (mode) => {
       if (!canRollAttack() || !rollAttack || attackRoll.disabled || !attackRoll.isConnected) return;
       restoreMovementFocus(attackRoll);
