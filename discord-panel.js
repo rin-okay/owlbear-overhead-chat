@@ -1,10 +1,22 @@
 import OBR from "./obr.js";
 import { discordSettings, normalizeWebhook, saveDiscordSettings, sendDiscord } from "./discord.js?v=4.3.6";
 
-export function setupGMTab(openChat, openGm) {
+function isNewerRelease(published, running) {
+  if (typeof published !== "string" || !/^\d+\.\d+\.\d+$/.test(published)) return false;
+  const publishedParts = published.split(".").map(Number);
+  const runningParts = running.split(".").map(Number);
+  const firstChange = publishedParts.findIndex((part, index) => part !== runningParts[index]);
+  return firstChange !== -1 && publishedParts[firstChange] > runningParts[firstChange];
+}
+
+export function setupGMTab(openChat, openGm, runningVersion) {
   const tab = document.querySelector("#gm-tab");
   const panel = document.querySelector("#gm-panel");
   const versionLabel = panel.querySelector("#extension-version");
+  const runningLabel = `Running version ${runningVersion}`;
+  versionLabel.textContent = runningLabel;
+  versionLabel.hidden = false;
+  let latestCheck = 0;
   function updateRole(role) {
     tab.hidden = role !== "GM";
     if (tab.hidden && !panel.hidden) openChat();
@@ -14,15 +26,18 @@ export function setupGMTab(openChat, openGm) {
   tab.addEventListener("click", async () => {
     if (await OBR.player.getRole() !== "GM") return;
     openGm();
+    const check = ++latestCheck;
+    let published;
     try {
       const response = await fetch(new URL("./manifest.json", import.meta.url), { cache: "no-store" });
-      if (!response.ok) return;
-      const manifest = await response.json();
-      if (typeof manifest?.version !== "string" || !manifest.version) return;
-      versionLabel.textContent = `version ${manifest.version}`;
-      versionLabel.hidden = false;
+      if (response.ok) published = (await response.json())?.version;
     } catch {
-      // The next open can retry the version lookup.
+      // Keep the running version visible if the update check fails.
+    }
+    if (check === latestCheck) {
+      versionLabel.textContent = isNewerRelease(published, runningVersion)
+        ? `${runningLabel} · Update available (${published})`
+        : runningLabel;
     }
   });
 }

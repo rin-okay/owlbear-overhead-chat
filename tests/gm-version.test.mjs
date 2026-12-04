@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
@@ -17,7 +18,7 @@ const hook = registerHooks({
 const { setupDiscordPanel, setupGMTab } = await import("../discord-panel.js");
 hook.deregister();
 
-test("the GM footer rechecks the manifest on each open and can recover from a failed request", async (context) => {
+test("the GM footer reports the running release and only flags newer published releases", async (context) => {
   const footer = { hidden: true };
   let openTab;
   let opens = 0;
@@ -33,17 +34,28 @@ test("the GM footer rechecks the manifest on each open and can recover from a fa
     return new Response(JSON.stringify({ version }));
   });
 
-  setupGMTab(() => {}, () => { opens++; });
-  await openTab();
-  assert.equal(footer.hidden, true);
-  version = "3.3.3";
-  await openTab();
+  setupGMTab(() => {}, () => { opens++; }, "4.4.9");
   assert.equal(footer.hidden, false);
-  assert.equal(footer.textContent, "version 3.3.3");
-  version = "3.3.4";
+  assert.equal(footer.textContent, "Running version 4.4.9");
+  for (const published of [undefined, "4.4.8", "4.4.9", "unknown"]) {
+    version = published;
+    await openTab();
+    assert.equal(footer.textContent, "Running version 4.4.9");
+  }
+  version = "4.4.10";
   await openTab();
-  assert.equal(footer.textContent, "version 3.3.4");
-  assert.equal(opens, 3);
+  assert.equal(footer.textContent, "Running version 4.4.9 · Update available (4.4.10)");
+  version = "4.3.100";
+  await openTab();
+  assert.equal(footer.textContent, "Running version 4.4.9");
+  assert.equal(opens, 6);
+});
+
+test("the chat entry point embeds the version of the release manifest", () => {
+  const manifest = JSON.parse(readFileSync(new URL("../manifest.json", import.meta.url), "utf8"));
+  const chat = readFileSync(new URL("../chat.js", import.meta.url), "utf8");
+  const version = chat.match(/^const RUNNING_VERSION = "([\d.]+)";$/m)?.[1];
+  assert.equal(version, manifest.version);
 });
 
 test("the Host panel loads and updates the existing GM mirroring settings", async context => {
