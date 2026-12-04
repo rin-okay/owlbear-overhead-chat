@@ -1,12 +1,11 @@
 export const ASSIGNMENT_MODAL = "chat.overhead.assignment.v1";
-const MENU = ASSIGNMENT_MODAL + "/menu";
 const TOOL = ASSIGNMENT_MODAL + "/shortcut";
 const ASSIGN_SHORTCUT = "F8";
 
 export async function openAssignment(obr, tokenId, { resume = false, reclaim = false } = {}) {
   if (await obr.player.getRole() !== "GM") return;
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
-  const url = new URL("./assignment.html?v=4.2.2", import.meta.url);
+  const url = new URL("./assignment.html?v=4.2.4", import.meta.url);
   if (tokenId) url.searchParams.set("token", tokenId);
   if (resume) url.searchParams.set("resume", "1");
   if (reclaim) { url.searchParams.set("host", "1"); url.searchParams.set("reclaim", "1"); }
@@ -37,44 +36,25 @@ export async function openSelectedAssignment(obr) {
   await openAssignment(obr, item?.type === "IMAGE" && item.layer === "CHARACTER" ? item.id : undefined, { resume: true });
 }
 
-export function setupAssignmentMenu(obr) {
+export function setupAssignmentTool(obr) {
   const icon = new URL("./assignment.svg", import.meta.url).href;
-  const entries = [
-    {
-      registered: false,
-      create: () => obr.contextMenu.create({
-        id: MENU,
-        icons: [{
-          icon, label: "Assign",
-          filter: { min: 1, max: 1, every: [{ key: "type", value: "IMAGE" }, { key: "layer", value: "CHARACTER" }] },
-        }],
-        onClick: ({ items }) => openAssignment(obr, items[0]?.id).catch(console.error),
-      }),
-      remove: () => obr.contextMenu.remove(MENU),
-    },
-    {
-      registered: false,
-      create: () => obr.tool.create({
+  let registered = false;
+  let observedRole;
+  let queue = Promise.resolve();
+  const sync = () => {
+    queue = queue.then(async () => {
+      const gm = await obr.player.getRole() === "GM";
+      if (gm === registered) return;
+      if (gm) await obr.tool.create({
         id: TOOL, shortcut: ASSIGN_SHORTCUT,
         icons: [{ icon, label: "GM Assign (F8)" }],
         onClick() {
           void openSelectedAssignment(obr).catch(console.error);
           return false;
         },
-      }),
-      remove: () => obr.tool.remove(TOOL),
-    },
-  ];
-  let observedRole;
-  let queue = Promise.resolve();
-  const sync = () => {
-    queue = queue.then(async () => {
-      const gm = await obr.player.getRole() === "GM";
-      await Promise.all(entries.map(async (entry) => {
-        if (gm === entry.registered) return;
-        await (gm ? entry.create() : entry.remove());
-        entry.registered = gm;
-      }).map((work) => work.catch(console.error)));
+      });
+      else await obr.tool.remove(TOOL);
+      registered = gm;
     }).catch(console.error);
   };
   obr.player.onChange(({ role }) => {

@@ -3,9 +3,9 @@ import { combatDamage, damageFromRoll, damageNotation, formatCombatDamage } from
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  abilityCheckAdjustment, activeConditions, activateCondition, attackBlockingCondition, applyConditionDamage, applySpellCondition, conditionAdjustment, conditionCatalog, CONDITION_ANIMATION,
+  abilityCheckAdjustment, activeConditions, activateCondition, attackBlockingCondition, applyConditionDamage, applyManualConditions, applySpellCondition, conditionAdjustment, conditionCatalog, CONDITION_ANIMATION,
   conditionGrants, d20Notation, decrementCondition, grantCondition, linkedSpellCondition, resolveHitDamageConditions,
-  normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition, toggleGrantedCondition, TOKEN_CONDITIONS,
+  manualConditionChoices, normalizeCondition, parseConditionDice, removeActiveCondition, saveCondition, saveSpellCondition, toggleGrantedCondition, TOKEN_CONDITIONS,
   combatConditionActive, setCombatCondition,
 } from "../conditions.js";
 import { rollAttackDamage } from "../combat-catalog.js";
@@ -29,6 +29,27 @@ function fixture() {
   };
   return { obr, token, metadata, player(id = "owner") { role = "PLAYER"; obr.player.id = id; } };
 }
+
+test("token owners can apply regular conditions and granted effects as one duration batch", async () => {
+  const { obr, token, player } = fixture();
+  await grantCondition(obr, token.id, "rage", { damage: { flat: 5 } });
+  const choices = () => manualConditionChoices(token, conditionCatalog()).map(({ id }) => id);
+  assert.deepEqual(choices(), ["blinded", "incapacitated", "paralyzed", "prone", "rage", "restrained", "unconscious"]);
+  player();
+  await assert.rejects(applyManualConditions(obr, token.id, ["prone", "reckless"], 3), /does not have access/);
+  assert.deepEqual(activeConditions(token), []);
+  const active = await applyManualConditions(obr, token.id, ["prone", "rage"], 3);
+  assert.deepEqual(active.map(({ id, remaining }) => [id, remaining]), [["prone", 3], ["rage", 3]]);
+  assert.equal(active[1].definition.damage.flat, 5);
+  assert.deepEqual(activeConditions(token), active);
+  await assert.rejects(applyManualConditions(obr, token.id, ["prone"], 99), /already active/);
+  assert.equal(activeConditions(token)[0].remaining, 3);
+  player("someone-else");
+  await assert.rejects(removeActiveCondition(obr, token.id, active[0].instance), /token you own/);
+  player();
+  assert.deepEqual(await removeActiveCondition(obr, token.id, active[0].instance), [active[1]]);
+  assert.deepEqual(activeConditions(token), [active[1]]);
+});
 
 test("combat log effects apply and unapply only the instance owned by that entry", async () => {
   const { obr, token, player } = fixture();

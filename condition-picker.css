@@ -1,0 +1,17 @@
+main { padding: 18px; }
+header { margin-bottom: 8px; }
+header h1 { margin-bottom: 0; }
+#condition-token { color: var(--muted); }
+#condition-feedback:not(:empty) { margin-bottom: 8px; }
+.condition-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.condition-columns > * { min-width: 0; padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.condition-columns :is(legend, h2) { font-size: 15px; font-weight: 650; margin: 0 0 8px; padding: 0; }
+.condition-list { display: grid; align-content: start; gap: 4px; max-height: min(245px, 48dvh); overflow: auto; margin: 0 0 8px; padding: 2px; list-style: none; }
+.condition-list .check { padding: 4px 0; overflow-wrap: anywhere; }
+.apply-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 5px; }
+#condition-duration { width: 4rem; }
+.apply-footer button { padding-inline: 7px; }
+.active-condition { width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; text-align: left; }
+.active-condition small { color: var(--muted); white-space: nowrap; }
+#active-menu { position: fixed; inset: auto; margin: 0; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 7px; }
+@media (max-width: 480px) { .condition-columns { grid-template-columns: 1fr; } }

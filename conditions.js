@@ -18,6 +18,7 @@ export const CONDITION_MARKERS = Object.fromEntries(["blue", "green", "purple", 
 const abilityKeys = Object.keys(ABILITIES);
 const textId = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const maxActive = 8;
+const regularConditions = ["prone", "blinded", "restrained", "paralyzed", "unconscious", "incapacitated"];
 const maxGranted = 64;
 const maxBonusDice = 20;
 const dieSizes = [4, 6, 8, 10, 12, 20];
@@ -240,6 +241,13 @@ export function conditionGrants(token, catalog) {
   });
 }
 
+export function manualConditionChoices(token, catalog) {
+  const available = new Map(regularConditions.filter(id => Object.hasOwn(catalog, id))
+    .map(id => [id, { id, definition: catalog[id] }]));
+  for (const grant of conditionGrants(token, catalog)) available.set(grant.id, grant);
+  return [...available.values()].sort((a, b) => a.definition.name.localeCompare(b.definition.name));
+}
+
 export function activeConditions(token) {
   const { active } = token?.metadata?.[TOKEN_CONDITIONS] ?? {};
   if (!Array.isArray(active)) return [];
@@ -309,8 +317,8 @@ export async function grantCondition(obr, tokenId, id, settings, current, import
   }, current);
 }
 
-function makeActive(token, id, definition, source, visualAt, spell) {
-  const active = activeConditions(token).filter(entry => entry.id !== id);
+function makeActive(entries, id, definition, source, visualAt, spell) {
+  const active = entries.filter(entry => entry.id !== id);
   if (active.length >= maxActive) throw Error("This token already has eight active effects.");
   const entry = { id, definition, source, remaining: definition.duration, instance: crypto.randomUUID(), visualAt, ...(spell ? { spell } : {}) };
   const next = [...active, entry];
@@ -332,7 +340,7 @@ async function changeGrantedCondition(obr, tokenId, id, current, toggle) {
     const previous = toggle && active.find(entry => entry.id === id);
     if (previous && (previous.source !== token.id || previous.spell)) throw Error("This effect was applied by a spell or another token.");
     replaceState(token, { active: previous ? active.filter(entry => entry.instance !== previous.instance)
-      : makeActive(token, id, grant.definition, token.id, 0) });
+      : makeActive(active, id, grant.definition, token.id, 0) });
     outcome = { active: !previous, name: grant.definition.name };
   }, current);
   return outcome;
@@ -344,6 +352,36 @@ export function activateCondition(obr, tokenId, id, current) {
 
 export function toggleGrantedCondition(obr, tokenId, id, current) {
   return changeGrantedCondition(obr, tokenId, id, current, true);
+}
+
+export async function applyManualConditions(obr, tokenId, ids, duration, current) {
+  if (!Array.isArray(ids) || !ids.length || ids.length > maxActive || !bounded(duration, 1, 999)) {
+    throw Error("Select up to eight conditions and enter a duration from 1 to 999.");
+  }
+  const catalog = conditionCatalog(await obr.room.getMetadata());
+  let applied;
+  await editToken(obr, tokenId, token => {
+    const choices = new Map(manualConditionChoices(token, catalog).map(({ id, definition }) => [id, definition]));
+    let active = activeConditions(token);
+    for (const id of new Set(ids)) {
+      const definition = choices.get(id);
+      if (!definition) throw Error("This token does not have access to one of the selected conditions.");
+      if (active.some(entry => entry.id === id)) throw Error(definition.name + " is already active.");
+      active = makeActive(active, id, { ...definition, duration }, token.id, 0);
+    }
+    replaceState(token, { active });
+    applied = active;
+  }, current);
+  return applied;
+}
+
+export async function removeActiveCondition(obr, tokenId, instance, current) {
+  let remaining;
+  await editToken(obr, tokenId, token => {
+    remaining = activeConditions(token).filter(entry => entry.instance !== instance);
+    replaceState(token, { active: remaining });
+  }, current);
+  return remaining;
 }
 
 export function decrementCondition(obr, tokenId, instance, current) {
@@ -370,7 +408,7 @@ export async function setCombatCondition(obr, { tokenId, casterId, entryId, id, 
     if (!Object.hasOwn(catalog, id)) throw Error("This effect is unavailable.");
     if (combatConditionActive(token, entryId, id)) return;
     if (active.some(entry => entry.id === id)) throw Error("This effect is already active on this token.");
-    const next = makeActive(token, id, catalog[id], casterId, 0);
+    const next = makeActive(active, id, catalog[id], casterId, 0);
     next.at(-1).instance = instance;
     replaceState(token, { active: next });
   }, current);
@@ -389,7 +427,7 @@ export async function applySpellCondition(obr, spell, casterId, targets, visualA
       throw Error("The effect’s targets changed.");
     }
     if (actor && items.some(token => !mayControlConditions(actor, token, permissions))) return;
-    const staged = items.map(token => [token, makeActive(token, link.id, link.definition, casterId, visualAt, spell)]);
+    const staged = items.map(token => [token, makeActive(activeConditions(token), link.id, link.definition, casterId, visualAt, spell)]);
     for (const [token, active] of staged) replaceState(token, { active });
   });
 }

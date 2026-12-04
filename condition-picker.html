@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apply conditions · Overhead Chat</title>
+  <link rel="stylesheet" href="./assignment.css?v=3.6.16">
+  <link rel="stylesheet" href="./condition-picker.css?v=4.2.4">
+  <script type="module" src="./condition-picker.js?v=4.2.4"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div><h1>Apply conditions</h1><p id="condition-token"></p></div>
+      <button id="close-conditions" type="button">Close</button>
+    </header>
+    <p id="condition-feedback" role="status"></p>
+    <div class="condition-columns">
+      <form id="apply-conditions">
+        <fieldset id="condition-form" disabled>
+          <legend>Available conditions</legend>
+          <div id="condition-choices" class="condition-list"></div>
+          <label for="condition-duration">Duration in turns</label>
+          <div class="apply-footer">
+            <input id="condition-duration" type="number" min="1" max="999" step="1" value="1" required>
+            <button id="apply" type="submit" disabled>Apply</button>
+            <button id="apply-close" type="submit" disabled>Apply and close</button>
+          </div>
+        </fieldset>
+      </form>
+      <section aria-labelledby="active-heading">
+        <h2 id="active-heading">Active conditions</h2>
+        <ul id="active-conditions" class="condition-list"></ul>
+      </section>
+    </div>
+    <div id="active-menu" popover>
+      <button id="remove-condition" type="button">Remove condition</button>
+    </div>
+  </main>
+</body>
+</html>

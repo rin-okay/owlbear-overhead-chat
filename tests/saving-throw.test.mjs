@@ -74,6 +74,20 @@ test("the F6 popup loads the avatar without requiring a map selection", async ()
   assert.deepEqual(await savingThrowCharacter(obr), { role: "PLAYER", token: undefined });
 });
 
+test("a token-menu save targets the clicked token and never falls back to the avatar", async () => {
+  const avatar = { id: "avatar", type: "IMAGE", layer: "CHARACTER", visible: true, createdUserId: "owner" };
+  const clicked = { ...avatar, id: "clicked" };
+  const obr = {
+    player: { id: "owner", getRole: async () => "PLAYER",
+      getMetadata: async () => ({ "chat.overhead.avatar.v1": { tokenId: "avatar" } }) },
+    room: { getPermissions: async () => ["CHARACTER_UPDATE", "CHARACTER_OWNER_ONLY"] },
+    scene: { isReady: async () => true, items: { getItems: async ids => [avatar, clicked].filter(token => ids.includes(token.id)) } },
+  };
+  assert.deepEqual(await savingThrowCharacter(obr, undefined, "clicked"), { role: "PLAYER", token: clicked });
+  clicked.createdUserId = "other";
+  assert.deepEqual(await savingThrowCharacter(obr, undefined, "clicked"), { role: "PLAYER", token: undefined });
+});
+
 test("saving throw popup has room for its menu and fits smaller viewports", async () => {
   let viewport = [1024, 768];
   const obr = {
@@ -84,6 +98,7 @@ test("saving throw popup has room for its menu and fits smaller viewports", asyn
   assert.deepEqual([width, height], [330, 192]);
   assert.deepEqual(anchorPosition, { left: 512, top: 384 });
   assert.deepEqual(transformOrigin, { horizontal: "CENTER", vertical: "CENTER" });
+  assert.equal(new URL((await openSavingThrow(obr, "clicked")).url).searchParams.get("token"), "clicked");
   viewport = [200, 100];
   const small = await openSavingThrow(obr);
   assert.deepEqual([small.width, small.height], [176, 76]);

@@ -7,7 +7,7 @@ export function savingThrowNotation(token, ability, mode) {
   return d20Notation(abilitySaveModifier(readTokenStats(token), ability), conditionAdjustment(token, "save", ability, mode));
 }
 
-export async function savingThrowCharacter(obr, savedAvatarId) {
+export async function savingThrowCharacter(obr, savedAvatarId, requestedTokenId) {
   if (!await obr.scene.isReady()) return {};
   const [metadata, role, permissions] = await Promise.all([
     obr.player.getMetadata(), obr.player.getRole(), obr.room.getPermissions(),
@@ -18,6 +18,7 @@ export async function savingThrowCharacter(obr, savedAvatarId) {
     const [token] = await obr.scene.items.getItems([id]);
     if (canSpeak(actor, token, permissions)) return token;
   }
+  if (requestedTokenId) return { role, token: await eligibleToken(requestedTokenId) };
   const avatarId = metadata[AVATAR]?.tokenId ?? savedAvatarId;
   const avatar = await eligibleToken(avatarId);
   if (avatar) return { role, token: avatar };

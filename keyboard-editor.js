@@ -1,5 +1,5 @@
 import { groupedActions, setActionLabel } from "./action-groups.js";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.2.2";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.2.4";
 import { avatarActionGrants, canBindAvatarAction } from "./keyboard-availability.js?v=4.2.0";
 import { AVATAR } from "./rules.js?v=4.0.0";
 import { savedAvatar } from "./session.js?v=4.1.2";
@@ -10,7 +10,7 @@ import {
   KEY_ACTIONS, KEYBOARD_KEYS, INTERNATIONAL_KEYS, FIXED_KEYS, KEYBOARD_LAYOUTS, MODIFIERS, actionForEvent, assignBinding, bindingLabel, bindingStorageKey, editableTarget, eventChord,
   keyLabel, readKeyboard, resolveBindings, setKeyboardLayout, syncConditionActions, syncKeyboardLayout, syncWeaponActions, unassignedSpellDefaults, weaponLabelStorageKey, writeKeyboard,
 } from "./key-bindings.js?v=4.2.0";
-import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=4.2.2";
+import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=4.2.4";
 
 OBR.onReady(() => {
   const board = document.querySelector("#board");

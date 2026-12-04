@@ -1,18 +1,19 @@
+import { setupTokenMenu } from "./token-menu.js?v=4.2.4";
 import { combatRollAction, rollNotationLabel } from "./roll-presentation.js?v=4.2.0";
-import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.2.2";
-import { setupGameplayHosting } from "./gameplay.js?v=4.2.2";
-import { setupFallbackAudio } from "./gameplay-audio.js?v=4.2.2";
-import { setupCloudBackup } from "./cloud-backup.js?v=4.2.2";
+import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.2.4";
+import { setupGameplayHosting } from "./gameplay.js?v=4.2.4";
+import { setupFallbackAudio } from "./gameplay-audio.js?v=4.2.4";
+import { setupCloudBackup } from "./cloud-backup.js?v=4.2.4";
 import { CONDITION_MODES } from "./conditions.js?v=4.2.0";
-import { savingThrowNotation } from "./saving-throws.js?v=4.2.0";
-import { registerSavingThrowTool } from "./saving-throw-window.js?v=4.2.0";
+import { savingThrowNotation } from "./saving-throws.js?v=4.2.4";
+import { registerSavingThrowTool } from "./saving-throw-window.js?v=4.2.4";
 import { setupConditionVisuals } from "./condition-visuals.js?v=4.2.3";
 import { setupGMActions } from "./gm-actions.js?v=4.2.0";
-import { setupHosting } from "./hosting.js?v=4.2.2";
+import { setupHosting } from "./hosting.js?v=4.2.4";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
 import { setupCharacterPlacement } from "./player-characters.js?v=4.2.0";
-import { setupPlayerProfiles } from "./player-profiles.js?v=4.2.2";
-import { openAssignment, setupAssignmentMenu } from "./assignment-window.js?v=4.2.2";
+import { setupPlayerProfiles } from "./player-profiles.js?v=4.2.4";
+import { openAssignment, setupAssignmentTool } from "./assignment-window.js?v=4.2.4";
 import OBR, { buildImage, buildLabel, buildPath, buildShape, Command } from "./obr.js?v=4.2.2";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
@@ -23,21 +24,21 @@ import { BUBBLE_LINE_HEIGHT, drawBubble, drawFloatingBubble, fonts, normalizeApp
 import { canvasPaths } from "./bubble-paths.js?v=2.5.1";
 import { FLOAT_LINE, placeFloatingBubbles } from "./floating-layout.js?v=2.5.1";
 import { ABILITIES } from "./stats.js?v=4.0.0";
-import { openSessionChannel, savedAvatar, saveAvatar } from "./session.js?v=4.1.2";
+import { openSessionChannel, saveAvatar } from "./session.js?v=4.1.2";
 import { chatParts, isRollCommand, rollSpans } from "./dice.js?v=4.1.10";
 import { queueDiscord } from "./discord.js?v=4.0.0";
 import { parseTray } from "./dice-replay.js?v=4.0.0";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=4.2.0";
-import { setupSkillHost } from "./skill-host.js?v=4.2.2";
-import { setupProjectilePlayback } from "./projectile-playback.js?v=4.2.2";
-import { setupHotbar } from "./hotbar.js?v=4.2.2";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.2.2";
+import { setupSkillHost } from "./skill-host.js?v=4.2.4";
+import { setupProjectilePlayback } from "./projectile-playback.js?v=4.2.4";
+import { setupHotbar } from "./hotbar.js?v=4.2.4";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.2.4";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=4.0.0";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=4.0.0";
 import { setupHeartProjectiles } from "./heart-spells.js?v=4.0.0";
-import { setupHitMarkers } from "./hit-markers.js?v=4.2.2";
+import { setupHitMarkers } from "./hit-markers.js?v=4.2.4";
 import { syncKeyboardLayout } from "./key-bindings.js?v=4.2.0";
-import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.2.2";
+import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.2.4";
 import { requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { setupChatRecovery } from "./chat-recovery.js?v=4.0.0";
 import { setupCameraFollow } from "./avatar-viewport.js?v=4.1.2";
@@ -555,7 +556,8 @@ OBR.onReady(() => {
     queueDicePopup({ name: entry.actor }, { hidden: true, totals: [entry.damage.amount], diceSizes: readDiceSizes(entry.diceSizes) }));
   setupConditionVisuals(OBR, buildImage, buildShape);
   setupSkillHost(OBR, buildImage, combatLog.record);
-  setupAssignmentMenu(OBR);
+  setupAssignmentTool(OBR);
+  void setupTokenMenu(OBR).catch(report);
   setupChatRecovery(OBR, function* () {
     for (const entry of transcript.values()) {
       if (entry.localNotice) continue;
@@ -702,7 +704,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=4.2.3&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=4.2.4&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -720,76 +722,4 @@ OBR.onReady(() => {
     }
   });
 
-  const avatarMenuId = "chat.overhead.set-avatar.v1";
-  const avatarIcon = new URL("./toolbar-chat.svg", import.meta.url).href;
-  const activeAvatar = (metadata) => (metadata[AVATAR]?.tokenId ?? savedAvatar()) || null;
-  let registeredAvatar;
-  let menuRegistered = false;
-  let avatarMenuWork = Promise.resolve();
-
-  async function toggleAvatar({ items }) {
-    if (items.length !== 1) return;
-    const [token] = items;
-    let remove = false;
-    try {
-      remove = activeAvatar(await OBR.player.getMetadata()) === token.id;
-      if (remove) {
-        // An explicit empty ID also disables the saved-avatar fallback in older panels.
-        await OBR.player.setMetadata({ [AVATAR]: { tokenId: "" } });
-        saveAvatar(null);
-        updateAvatarMenu(null);
-        return;
-      }
-
-      const [role, permissions] = await Promise.all([OBR.player.getRole(), OBR.room.getPermissions()]);
-      if (!canSpeak({ role, id: OBR.player.id }, token, permissions)) {
-        await OBR.notification.show("Choose a visible character token you can update.");
-        return;
-      }
-
-      await OBR.player.setMetadata({ [AVATAR]: { tokenId: token.id } });
-      saveAvatar(token.id);
-      updateAvatarMenu(token.id);
-      await OBR.action.open();
-    } catch (error) {
-      report(error);
-      await OBR.notification.show(remove ? "Couldn’t remove your chat avatar." : "Couldn’t set your chat avatar. Try again.");
-    }
-  }
-
-  function updateAvatarMenu(tokenId) {
-    avatarMenuWork = avatarMenuWork.then(async () => {
-      if (menuRegistered && registeredAvatar === tokenId) return;
-      if (menuRegistered) {
-        await OBR.contextMenu.remove(avatarMenuId);
-        menuRegistered = false;
-      }
-      const setFilter = {
-        min: 1, max: 1, permissions: ["UPDATE"],
-        every: [
-          { key: "type", value: "IMAGE" },
-          { key: "layer", value: "CHARACTER" },
-          { key: "visible", value: true },
-        ],
-      };
-      if (tokenId) setFilter.every.push({ key: "id", value: tokenId, operator: "!=" });
-      const icons = [{ icon: avatarIcon, label: "Set as avatar", filter: setFilter }];
-      if (tokenId) icons.push({
-        icon: avatarIcon, label: "Remove avatar",
-        filter: { min: 1, max: 1, every: [{ key: "id", value: tokenId }] },
-      });
-      await OBR.contextMenu.create({ id: avatarMenuId, icons, onClick: toggleAvatar });
-      menuRegistered = true;
-      registeredAvatar = tokenId;
-    }).catch(report);
-  }
-
-  let avatarObserved = false;
-  OBR.player.onChange(({ metadata }) => {
-    avatarObserved = true;
-    updateAvatarMenu(activeAvatar(metadata));
-  });
-  void OBR.player.getMetadata().then((metadata) => {
-    if (!avatarObserved) updateAvatarMenu(activeAvatar(metadata));
-  }).catch(report);
 });

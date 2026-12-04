@@ -1,9 +1,9 @@
 import { writeGenericActions } from "./generic-action-profile.js?v=4.1.16";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.2.2";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.2.4";
 import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.0.0";
 import OBR from "./obr.js";
 import { genericActionTile } from "./generic-action-tile.js?v=4.1.16";
-import { GENERIC_EDITOR, openGenericActionPanel } from "./generic-window.js?v=4.2.2";
+import { GENERIC_EDITOR, openGenericActionPanel } from "./generic-window.js?v=4.2.4";
 import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.2.0";
 import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.1.16";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
@@ -379,13 +379,14 @@ const standalone = document.querySelector("#standalone-generic-editor");
 if (standalone) OBR.onReady(async () => {
   const params = new URLSearchParams(location.search);
   const id = params.get("token");
+  const fromTokenMenu = params.get("target") === "token";
   const readToken = async () => {
     const [role, permissions, meta, ready] = await Promise.all([
       OBR.player.getRole(), OBR.room.getPermissions(), OBR.player.getMetadata(), OBR.scene.isReady(),
     ]);
-    const [item] = ready && id && (meta[AVATAR]?.tokenId ?? savedAvatar()) === id ? await OBR.scene.items.getItems([id]) : [];
+    const [item] = ready && id && (fromTokenMenu || (meta[AVATAR]?.tokenId ?? savedAvatar()) === id) ? await OBR.scene.items.getItems([id]) : [];
     if (!canSpeak({ role, id: OBR.player.id }, item, permissions) || item.locked) {
-      throw Error("Choose an unlocked avatar you control.");
+      throw Error("Choose an unlocked character you control.");
     }
     return item;
   };
@@ -397,7 +398,7 @@ if (standalone) OBR.onReady(async () => {
       return readToken();
     },
     close,
-    async openPanel() { await openGenericActionPanel(OBR); await close(); },
+    openPanel: fromTokenMenu ? undefined : async () => { await openGenericActionPanel(OBR); await close(); },
   });
   try {
     const token = await readToken();

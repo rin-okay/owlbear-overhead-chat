@@ -1,6 +1,6 @@
 # Overhead Chat for Owlbear Rodeo
 
-Select a character, choose **Set as avatar** in the selection menu, and type into the Overhead Chat panel. Press Enter or click Send. Each character gets one speech bubble at a time. A new line replaces the previous one and stays up for six seconds. The extension displays bubbles for other players even while their chat panels are closed.
+Select a character, choose **Overhead Chat → Set as avatar** in the selection menu, and type into the Overhead Chat panel. Press Enter or click Send. Each character gets one speech bubble at a time. A new line replaces the previous one and stays up for six seconds. The extension displays bubbles for other players even while their chat panels are closed.
 
 ## v4.2
 
@@ -17,7 +17,7 @@ Discontinued legacy support for browser-saved character grants, equipment, facin
 1. Copy the [GitHub Pages manifest URL](https://rin-okay.github.io/owlbear-overhead-chat/manifest.json).
 2. In your Owlbear Rodeo profile, choose **Add Extension** and paste the URL. If your room uses the old Netlify install, disable that copy in the room's **Extensions** menu.
 3. Enable the GitHub Pages copy of **Overhead Chat** in the room's **Extensions** menu and reload any open room tabs. The GM enables it for the room and players join normally.
-4. Select a placed image on the **Character** layer and choose **Set as avatar**. Use the speech-bubble icon near the top left to reopen chat.
+4. Select a placed image on the **Character** layer and choose **Overhead Chat → Set as avatar**. Use the speech-bubble icon near the top left to reopen chat.
 
 GitHub Pages publishes changes pushed to `main`. The extension loads Owlbear Rodeo SDK 3.1.0 from jsDelivr.
 
@@ -138,6 +138,8 @@ Under **Skills → Stats**, ability save fields show their base bonuses. Leave a
 For damage adjustments, select **Match attack** to keep the attack’s damage type or choose a separate type for the effect’s dice and flat modifier. The combat log shows each damage type separately.
 
 The definition and spell links are stored in the Owlbear room. Grants and active effects are saved on the token. Save bonuses are included in token exports. Chronicle imports the six saving throw bonuses alongside the other selected stats.
+
+Right-click a character and open **Overhead Chat** for avatar controls, saving throws, Generic Actions, or **Apply conditions**. Check one or more conditions on the left, enter a shared duration, and click **Apply** or **Apply and close**. Applied effects appear on the right with their remaining turns. Right-click an active effect to remove it. Players can apply the regular conditions and their granted effects to characters they own.
 
 Grant **Prone**, **Blinded**, **Restrained**, **Paralyzed**, **Unconscious**, **Incapacitated**, and **Reckless** from **GM Assign → Token → Buffs & debuffs**. Each active buff or debuff displays a small colored orb in the vertical stack to the left of its token. Orbs follow the token and disappear when their effects expire. Effects with loop animations keep those animations. These preset conditions default to one turn of manual duration. Prone applies disadvantage to the token’s attacks and gives incoming attacks advantage within 5 feet or disadvantage farther away. Blinded and Restrained disadvantage the token’s attacks and give incoming attacks advantage. Paralyzed and Unconscious give incoming attacks advantage and enable critical damage for hits within 5 feet. They also block attacks by the affected token, as does Incapacitated. Reckless gives Strength attacks advantage and gives incoming attacks advantage. Enable **Roll from combat log** to use target-based attack modifiers and roll each target separately. Use **Skills → Stats → Ability check** and mark **Requires sight** for checks that Blinded automatically fails. Custom effects have simple **Attacks against this token** and **Ability checks** settings.
 
