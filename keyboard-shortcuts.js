@@ -1,4 +1,4 @@
-import { actionForEvent, editableTarget, keyboardProfile } from "./key-bindings.js?v=4.4.9";
+import { actionForEvent, editableTarget, keyboardProfile } from "./key-bindings.js?v=4.4.10";
 
 export const KEYBOARD_MODAL = "chat.overhead.keyboard";
 
@@ -54,7 +54,7 @@ export async function openKeyboard(obr, onClose) {
   };
   try {
     const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
-    const url = new URL("./keyboard.html?v=4.4.9", import.meta.url);
+    const url = new URL("./keyboard.html?v=4.4.10", import.meta.url);
     url.searchParams.set(KEYBOARD_SESSION, session);
     await obr.modal.open({
       id: KEYBOARD_MODAL, url: url.href,
@@ -72,7 +72,7 @@ export function registerKeyboardTool(obr) {
   return obr.tool.create({
     id: KEYBOARD_MODAL + "/shortcut",
     shortcut: "F10",
-    icons: [{ icon: new URL("./keyboard.svg", import.meta.url).href, label: "Keyboard Controls (F10)" }],
+    icons: [{ icon: new URL("./keyboard.svg", import.meta.url).href, label: "Keyboard Controls" }],
     onClick() {
       void openKeyboard(obr).catch(console.error);
       return false;
@@ -85,13 +85,20 @@ export function isFixedKeyboardShortcut(event) {
     !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
 }
 
+const fixedRoomActions = {
+  F3: "saving-throw",
+  F4: "generic-panel",
+  F6: "camera-follow",
+  F10: "keyboard",
+};
+
 export function handleRoomKey(obr, event, handlers) {
   if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.target?.closest?.("dialog")) return false;
-  const fixed = isFixedKeyboardShortcut(event) ? "keyboard"
-    : (event.code === "F6" || event.key === "F6") && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey
-      ? "saving-throw" : undefined;
-  if (!fixed && editableTarget(event.target)) return false;
-  const id = fixed ?? actionForEvent(keyboardProfile(obr).bindings, event)?.id;
+  const unmodified = !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
+  const fixed = unmodified ? [event.code, event.key].find(key => Object.hasOwn(fixedRoomActions, key)) : undefined;
+  const fixedAction = fixedRoomActions[fixed];
+  if (!fixedAction && editableTarget(event.target)) return false;
+  const id = fixedAction ?? actionForEvent(keyboardProfile(obr).bindings, event)?.id;
   if (!Object.hasOwn(handlers, id)) return false;
   event.preventDefault();
   event.stopPropagation();

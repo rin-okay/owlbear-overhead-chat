@@ -105,7 +105,7 @@ function add(id, label, code, props = {}) {
   commands.push({ id, label, defaultKey: code ? chord(code) : null, ...props });
 }
 const room = { group: "Other" };
-add("generic-panel", "Open Generic Actions Panel", null, room);
+add("generic-panel", "Toggle Generic Actions Panel", null, room);
 add("hotbar-toggle", "Show / hide hotbar", "Equal", room);
 add("hotbar-mode", "Show / hide quickbar", "Minus", room);
 add("keyboard", "Open keyboard settings", "Slash", room);
@@ -276,8 +276,8 @@ function refreshCustomActions(obr, token) {
   return generation;
 }
 export const FIXED_KEYS = [
-  ["F1", "Chat"], ["F2", "Move"], ["F3", "Center avatar"], ["F4", "Camera follow"],
-  ["F6", "Saving throw"], ["F8", "GM Assign"], ["F10", "Keyboard settings"],
+  ["F1", "Chat"], ["F2", "Move token"], ["F3", "Saves and checks"], ["F4", "Generic Actions"],
+  ["F6", "Camera follow"], ["F8", "GM Assign"], ["F10", "Keyboard settings"],
 ];
 
 export function editableTarget(target) {

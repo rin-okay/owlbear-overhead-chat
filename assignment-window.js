@@ -5,7 +5,7 @@ const ASSIGN_SHORTCUT = "F8";
 export async function openAssignment(obr, tokenId, { resume = false, reclaim = false, resumeMove = false } = {}) {
   if (await obr.player.getRole() !== "GM") return;
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
-  const url = new URL("./assignment.html?v=4.4.9", import.meta.url);
+  const url = new URL("./assignment.html?v=4.4.10", import.meta.url);
   if (tokenId) url.searchParams.set("token", tokenId);
   if (resume) url.searchParams.set("resume", "1");
   if (resumeMove) url.searchParams.set("move", "1");
@@ -48,7 +48,7 @@ export function setupAssignmentTool(obr) {
       if (gm === registered) return;
       if (gm) await obr.tool.create({
         id: TOOL, shortcut: ASSIGN_SHORTCUT,
-        icons: [{ icon, label: "GM Assign (F8)" }],
+        icons: [{ icon, label: "GM Assign" }],
         onClick() {
           void openSelectedAssignment(obr).catch(console.error);
           return false;
@@ -57,11 +57,12 @@ export function setupAssignmentTool(obr) {
       else await obr.tool.remove(TOOL);
       registered = gm;
     }).catch(console.error);
+    return queue;
   };
   obr.player.onChange(({ role }) => {
     if (role === observedRole) return;
     observedRole = role;
     sync();
   });
-  sync();
+  return sync();
 }

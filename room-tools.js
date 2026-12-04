@@ -1,0 +1,29 @@
+import { setupAssignmentTool } from "./assignment-window.js?v=4.4.10";
+import { toggleGenericActionPanel } from "./generic-window.js?v=4.4.10";
+import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.4.10";
+import { registerSavingThrowTool } from "./saving-throw-window.js?v=4.4.10";
+
+export async function registerRoomTools(obr, openChat, toggleCameraFollow, report) {
+  const add = (id, shortcut, label, icon, run) => obr.tool.create({
+    id: "chat.overhead.shortcut." + id,
+    shortcut,
+    icons: [{ icon: new URL(icon, import.meta.url).href, label }],
+    onClick() {
+      void run().catch(report);
+      return false;
+    },
+  });
+  const registrations = [
+    () => add("chat", "F1", "Overhead Chat", "./toolbar-chat.svg", () => openChat("chat")),
+    () => add("move", "F2", "Move Token", "./toolbar-move.svg", () => openChat("move")),
+    () => registerSavingThrowTool(obr),
+    () => add("generic-actions", "F4", "Generic Actions", "./toolbar-actions.svg", () => toggleGenericActionPanel(obr)),
+    () => add("camera-follow", "F6", "Camera Follow", "./toolbar-camera-follow.svg", toggleCameraFollow),
+    () => setupAssignmentTool(obr),
+    () => registerKeyboardTool(obr),
+  ];
+  for (const register of registrations) {
+    try { await register(); }
+    catch (error) { report(error); }
+  }
+}

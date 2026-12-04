@@ -1,11 +1,12 @@
 import OBR from "./obr.js";
+import { handleRoomKey } from "./keyboard-shortcuts.js?v=4.4.10";
 import { requestBarAction } from "./bar-actions.js?v=4.4.9";
 import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.4.4";
 import { genericActions } from "./generic-actions.js?v=4.4.4";
 import {
   ACTION_PANEL_PLACEMENT, closeGenericActionWindow, GENERIC_PANEL, openGenericActionEditor, sendActionPanelCommand, watchGenericActionWindow,
-} from "./generic-window.js?v=4.4.9";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.4.9";
+} from "./generic-window.js?v=4.4.10";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.4.10";
 import { AVATAR, canSpeak } from "./rules.js?v=4.3.6";
 import { savedAvatar } from "./session.js?v=4.3.21";
 import { tokenProfile } from "./token-profile.js?v=4.3.21";
@@ -75,7 +76,9 @@ OBR.onReady(() => {
   };
   const close = () => void closeGenericActionWindow(OBR, GENERIC_PANEL, instance ?? undefined).catch(console.error);
   closeButton.onclick = close;
+  const roomKeys = { "generic-panel": close };
   document.addEventListener("keydown", event => {
+    if (handleRoomKey(OBR, event, roomKeys)) return;
     if (event.key === "Escape" && !menu.matches(":popover-open") && !event.defaultPrevented) close();
   });
   const reload = () => { void refresh().catch(report); };

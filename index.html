@@ -6,7 +6,7 @@
   <title>overhead chat</title>
   <link rel="stylesheet" href="./chat.css?v=4.3.18">
   <link rel="stylesheet" href="./combat-log.css?v=4.3.5">
-  <script type="module" src="./chat.js?v=4.4.9"></script>
+  <script type="module" src="./chat.js?v=4.4.10"></script>
   <link rel="stylesheet" href="./action-groups.css">
   <link rel="stylesheet" href="./generic-buttons.css?v=4.4.5">
 </head>
@@ -95,10 +95,10 @@
         <label>Move mode <select id="movement-mode"><option value="directional">Directional</option><option value="forward">Forward</option></select></label>
         <label class="discord-enabled"><input id="auto-mirror-token-x" data-directional-setting type="checkbox" checked> Auto mirror token X</label>
         <label class="discord-enabled"><input id="auto-mirror-token-y" data-directional-setting type="checkbox"> Auto mirror token Y</label>
-        <label class="discord-enabled"><input id="follow-camera" type="checkbox" aria-keyshortcuts="F4"> camera follow mode</label>
+        <label class="discord-enabled"><input id="follow-camera" type="checkbox" aria-keyshortcuts="F6"> camera follow mode</label>
         <label class="discord-enabled"><input id="quickcast" type="checkbox" checked> quickcast at target marker</label>
         <div class="settings-actions">
-          <button id="center-chat-avatar" type="button" aria-keyshortcuts="F3">center avatar</button>
+          <button id="center-chat-avatar" type="button">center avatar</button>
           <button id="open-tutorial" type="button" aria-controls="tutorial-panel">movement tutorial</button>
         </div>
       </section>
@@ -133,8 +133,9 @@
       <ul>
         <li><kbd>F1</kbd> opens chat, exits move mode, and focuses the message box.</li>
         <li><kbd>F2</kbd> opens chat in move mode for your saved avatar.</li>
-        <li><kbd>F3</kbd> centers the view on your saved avatar at the current zoom.</li>
-        <li><kbd>F4</kbd> toggles camera follow mode.</li>
+        <li><kbd>F3</kbd> opens the saves and checks roller.</li>
+        <li><kbd>F4</kbd> opens or closes the Generic Actions panel.</li>
+        <li><kbd>F6</kbd> toggles camera follow mode.</li>
         <li>With chat focused, <kbd>F10</kbd> opens keyboard settings. The hotbar keys default to the two positions to the right of 0.</li>
         <li>In Directional move mode, <kbd data-binding="move-up">W</kbd><kbd data-binding="move-left">A</kbd><kbd data-binding="move-down">S</kbd><kbd data-binding="move-right">D</kbd> move up, left, down, and right. By default, hold <kbd>Shift</kbd> for a half step.</li>
         <li>In Forward move mode, <kbd data-binding="move-up">W</kbd> steps forward and <kbd data-binding="move-down">S</kbd> steps backward without turning. Both follow the nearest of eight directions. <kbd data-binding="move-left">A</kbd> and <kbd data-binding="move-right">D</kbd> turn 45°.</li>

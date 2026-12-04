@@ -7,18 +7,18 @@ import { setupCombatLog, validSavingThrowResult } from "../combat-log.js";
 import { openSavingThrow, registerSavingThrowTool } from "../saving-throw-window.js";
 import { checkNotation, matchingRollChoices, rollChoices, savingThrowCharacter, savingThrowNotation } from "../saving-throws.js";
 
-test("F6 opens the save popup and the player can bind a second shortcut", async () => {
+test("F3 opens the save popup and the player can bind a second shortcut", async () => {
   const overrides = assignBinding({}, "saving-throw", { code: "KeyY", modifiers: 0 });
   assert.equal(actionForEvent(resolveBindings(overrides), { code: "KeyY" }).id, "saving-throw");
   let opened = 0;
   const prevented = () => {};
-  const event = { code: "F6", preventDefault: prevented, stopPropagation: prevented };
+  const event = { code: "F3", preventDefault: prevented, stopPropagation: prevented };
   assert.equal(handleRoomKey({}, event, { "saving-throw": () => { opened++; } }), true);
   assert.equal(opened, 1);
   const obr = { tool: { create: definition => definition } };
   const tool = registerSavingThrowTool(obr);
-  assert.equal(tool.shortcut, "F6");
-  assert.match(tool.icons[0].label, /Saving Throw/);
+  assert.equal(tool.shortcut, "F3");
+  assert.match(tool.icons[0].label, /^Saves and Checks$/);
 });
 
 test("standalone saving throw entries keep notation and roll details without relying on a host", async context => {
@@ -49,7 +49,7 @@ test("standalone saving throw entries keep notation and roll details without rel
   });
 });
 
-test("the F6 popup loads the avatar without requiring a map selection", async () => {
+test("the F3 popup loads the avatar without requiring a map selection", async () => {
   const avatar = { id: "avatar", type: "IMAGE", layer: "CHARACTER", visible: true, createdUserId: "p" };
   const metadata = { "chat.overhead.avatar.v1": { tokenId: avatar.id } };
   let selectionCalls = 0;
@@ -104,7 +104,7 @@ test("saving throw popup has room for its menu and fits smaller viewports", asyn
   assert.deepEqual([small.width, small.height], [176, 76]);
 });
 
-test("F6 finds saves by abbreviation and lists checks with overrides and default ability bonuses", () => {
+test("F3 finds saves by abbreviation and lists checks with overrides and default ability bonuses", () => {
   const token = { metadata: { "chat.overhead.token-stats.v1": {
     scores: { str: 16, dex: 14, int: 14 },
     saves: { str: 6 },

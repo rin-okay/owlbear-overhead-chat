@@ -10,6 +10,7 @@ import {
   eventChord, keyLabel, legacyOverrides, resolveBindings, setKeyboardLayout, syncConditionActions, syncKeyboardLayout, syncWeaponActions, weaponActionId, writeKeyboard,
 } from "../key-bindings.js";
 import { handleRoomKey, KEYBOARD_MODAL, registerKeyboardTool } from "../keyboard-shortcuts.js";
+import { registerRoomTools } from "../room-tools.js";
 import { hudHotbarSlots } from "../hud-hotbar-slots.js";
 import { resizeHotbarSlotLayout, setHotbarSlotKey } from "../hotbar-slot-layout.js";
 
@@ -209,6 +210,55 @@ test("room dispatch protects typing, retains F10 and reads a change without relo
   assert.deepEqual(calls, ["keyboard", "toggle", "toggle"]);
 });
 
+test("global tools are registered in function-key order with plain labels", async (t) => {
+  const { obr } = client(t);
+  const storage = new Map();
+  const previous = globalThis.sessionStorage;
+  globalThis.sessionStorage = {
+    getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key),
+  };
+  t.after(() => {
+    if (previous === undefined) delete globalThis.sessionStorage;
+    else globalThis.sessionStorage = previous;
+  });
+  const tools = [];
+  const calls = [];
+  const sdk = {
+    ...obr, player: { ...obr.player, getRole: async () => "GM", onChange() {} },
+    tool: { async create(tool) { tools.push(tool); } },
+    viewport: { getWidth: async () => 1024, getHeight: async () => 768 },
+    popover: {
+      async open({ url }) { calls.push(new URL(url).pathname.split("/").at(-1)); },
+      async close() { calls.push("close"); },
+    },
+  };
+  await registerRoomTools(sdk, async mode => { calls.push(mode); }, async () => { calls.push("follow"); }, assert.fail);
+  assert.deepEqual(tools.map(tool => [tool.shortcut, tool.icons[0].label]), [
+    ["F1", "Overhead Chat"], ["F2", "Move Token"], ["F3", "Saves and Checks"], ["F4", "Generic Actions"],
+    ["F6", "Camera Follow"], ["F8", "GM Assign"], ["F10", "Keyboard Controls"],
+  ]);
+  for (const key of ["F1", "F2", "F3", "F4", "F4", "F6"]) {
+    assert.equal(tools.find(tool => tool.shortcut === key).onClick(), false);
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.deepEqual(calls, ["chat", "move", "saving-throw.html", "generic-buttons.html", "close", "follow"]);
+});
+
+test("the new room shortcuts also dispatch inside an extension panel", t => {
+  const { obr } = client(t);
+  const calls = [];
+  const handlers = Object.fromEntries(["saving-throw", "generic-panel", "camera-follow"].map(id => [id, () => calls.push(id)]));
+  const press = (code, props) => handleRoomKey(obr, event(code, code, {
+    preventDefault() {}, stopPropagation() {}, ...props,
+  }), handlers);
+  assert.ok(press("F3"));
+  assert.ok(press("F4"));
+  assert.ok(press("F6"));
+  assert.ok(press("F6", { repeat: true }));
+  assert.equal(press("F4", { shiftKey: true }), false);
+  assert.deepEqual(calls, ["saving-throw", "generic-panel", "camera-follow"]);
+});
+
 test("the native toolbar registers F10 and opens Keyboard Controls without the chat panel", async (t) => {
   const originalWindow = globalThis.window;
   const pageEvents = new Map();
@@ -231,7 +281,7 @@ test("the native toolbar registers F10 and opens Keyboard Controls without the c
 
   await registerKeyboardTool(obr);
   assert.equal(tool.shortcut, "F10");
-  assert.equal(tool.icons[0].label, "Keyboard Controls (F10)");
+  assert.equal(tool.icons[0].label, "Keyboard Controls");
   assert.equal(tool.onClick(), false);
   const modal = await opened.promise;
   assert.equal(modal.id, KEYBOARD_MODAL);

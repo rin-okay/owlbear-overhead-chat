@@ -125,12 +125,14 @@ export function cameraFollowPreference(obr, onChange) {
   function set(enabled) {
     resumeCameraFollow(obr);
     localStorage.setItem(key, String(enabled));
-    onChange(enabled);
+    onChange?.(enabled);
   }
-  window.addEventListener("storage", (event) => {
-    if (event.key === key || event.key === null) onChange(get());
-  });
-  onChange(get());
+  if (onChange) {
+    window.addEventListener("storage", (event) => {
+      if (event.key === key || event.key === null) onChange(get());
+    });
+    onChange(get());
+  }
   return {
     set,
     async toggle() {
