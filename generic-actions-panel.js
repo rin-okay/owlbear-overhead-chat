@@ -1,9 +1,9 @@
 import { writeGenericActions } from "./generic-action-profile.js?v=4.1.16";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.2.4";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.2.6";
 import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.0.0";
 import OBR from "./obr.js";
 import { genericActionTile } from "./generic-action-tile.js?v=4.1.16";
-import { GENERIC_EDITOR, openGenericActionPanel } from "./generic-window.js?v=4.2.4";
+import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.2.6";
 import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.2.0";
 import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.1.16";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
@@ -390,7 +390,8 @@ if (standalone) OBR.onReady(async () => {
     }
     return item;
   };
-  const close = () => OBR.modal.close(GENERIC_EDITOR);
+  watchGenericActionWindow(OBR, GENERIC_EDITOR, params.get("window"));
+  const close = () => closeGenericActionWindow(OBR, GENERIC_EDITOR);
   const editor = setupGenericActionEditor(standalone, {
     async writeChanges(tokenId, changes) {
       await readToken();

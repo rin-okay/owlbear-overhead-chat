@@ -1,19 +1,20 @@
-import { setupTokenMenu } from "./token-menu.js?v=4.2.5";
+import { resetGenericActionWindows } from "./generic-window.js?v=4.2.6";
+import { setupTokenMenu } from "./token-menu.js?v=4.2.6";
 import { combatRollAction, rollNotationLabel } from "./roll-presentation.js?v=4.2.0";
-import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.2.4";
-import { setupGameplayHosting } from "./gameplay.js?v=4.2.4";
-import { setupFallbackAudio } from "./gameplay-audio.js?v=4.2.4";
-import { setupCloudBackup } from "./cloud-backup.js?v=4.2.4";
+import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.2.6";
+import { setupGameplayHosting } from "./gameplay.js?v=4.2.6";
+import { setupFallbackAudio } from "./gameplay-audio.js?v=4.2.6";
+import { setupCloudBackup } from "./cloud-backup.js?v=4.2.6";
 import { CONDITION_MODES } from "./conditions.js?v=4.2.0";
 import { savingThrowNotation } from "./saving-throws.js?v=4.2.4";
 import { registerSavingThrowTool } from "./saving-throw-window.js?v=4.2.4";
 import { setupConditionVisuals } from "./condition-visuals.js?v=4.2.3";
 import { setupGMActions } from "./gm-actions.js?v=4.2.0";
-import { setupHosting } from "./hosting.js?v=4.2.4";
+import { setupHosting } from "./hosting.js?v=4.2.6";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
 import { setupCharacterPlacement } from "./player-characters.js?v=4.2.0";
-import { setupPlayerProfiles } from "./player-profiles.js?v=4.2.4";
-import { openAssignment, setupAssignmentTool } from "./assignment-window.js?v=4.2.4";
+import { setupPlayerProfiles } from "./player-profiles.js?v=4.2.6";
+import { openAssignment, setupAssignmentTool } from "./assignment-window.js?v=4.2.6";
 import OBR, { buildImage, buildLabel, buildPath, buildShape, Command } from "./obr.js?v=4.2.2";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
@@ -29,16 +30,16 @@ import { chatParts, isRollCommand, rollSpans } from "./dice.js?v=4.1.10";
 import { queueDiscord } from "./discord.js?v=4.0.0";
 import { parseTray } from "./dice-replay.js?v=4.0.0";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=4.2.0";
-import { setupSkillHost } from "./skill-host.js?v=4.2.4";
-import { setupProjectilePlayback } from "./projectile-playback.js?v=4.2.4";
-import { setupHotbar } from "./hotbar.js?v=4.2.4";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.2.4";
+import { setupSkillHost } from "./skill-host.js?v=4.2.6";
+import { setupProjectilePlayback } from "./projectile-playback.js?v=4.2.6";
+import { setupHotbar } from "./hotbar.js?v=4.2.6";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.2.6";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=4.0.0";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=4.0.0";
 import { setupHeartProjectiles } from "./heart-spells.js?v=4.0.0";
-import { setupHitMarkers } from "./hit-markers.js?v=4.2.4";
+import { setupHitMarkers } from "./hit-markers.js?v=4.2.6";
 import { syncKeyboardLayout } from "./key-bindings.js?v=4.2.0";
-import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.2.4";
+import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.2.6";
 import { requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { setupChatRecovery } from "./chat-recovery.js?v=4.0.0";
 import { setupCameraFollow } from "./avatar-viewport.js?v=4.1.2";
@@ -521,6 +522,7 @@ OBR.onReady(() => {
   void registerKeyboardTool(OBR).catch(report);
   void registerSavingThrowTool(OBR).catch(report);
   resetCombatLogPopover(OBR);
+  resetGenericActionWindows(OBR);
   setupHitMarkers(OBR, buildLabel, buildPath, Command);
   setupHeartProjectiles(OBR);
   setupProjectilePlayback(OBR, buildImage);
@@ -704,7 +706,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=4.2.5&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=4.2.6&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

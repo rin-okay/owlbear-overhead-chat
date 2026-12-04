@@ -2,7 +2,7 @@ import OBR from "./obr.js";
 import { requestBarAction } from "./bar-actions.js?v=4.1.2";
 import { genericActionTile } from "./generic-action-tile.js?v=4.1.16";
 import { genericActions } from "./generic-actions.js?v=4.1.16";
-import { GENERIC_PANEL, openGenericActionEditor } from "./generic-window.js?v=4.2.4";
+import { closeGenericActionWindow, GENERIC_PANEL, openGenericActionEditor, watchGenericActionWindow } from "./generic-window.js?v=4.2.6";
 import { AVATAR, canSpeak } from "./rules.js?v=4.0.0";
 import { savedAvatar } from "./session.js?v=4.1.2";
 import { tokenProfile } from "./token-profile.js?v=4.1.2";
@@ -71,7 +71,8 @@ async function refresh() {
 }
 
 OBR.onReady(() => {
-  const close = () => void OBR.popover.close(GENERIC_PANEL).catch(console.error);
+  watchGenericActionWindow(OBR, GENERIC_PANEL, new URLSearchParams(location.search).get("window"));
+  const close = () => void closeGenericActionWindow(OBR, GENERIC_PANEL).catch(console.error);
   document.getElementById("close").onclick = close;
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && !menu.matches(":popover-open") && !event.defaultPrevented) close();

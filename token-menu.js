@@ -1,7 +1,7 @@
 import OBR from "./obr.js";
-import { openAssignment } from "./assignment-window.js?v=4.2.4";
+import { openAssignment } from "./assignment-window.js?v=4.2.6";
 import { mayControlConditions } from "./conditions.js?v=4.2.4";
-import { openGenericActionEditor, openGenericActionPanel } from "./generic-window.js?v=4.2.4";
+import { toggleGenericActions } from "./generic-window.js?v=4.2.6";
 import { openSavingThrow } from "./saving-throw-window.js?v=4.2.4";
 import { AVATAR, canSpeak } from "./rules.js?v=4.0.0";
 import { savedAvatar, saveAvatar } from "./session.js?v=4.1.2";
@@ -17,12 +17,12 @@ export function setupTokenMenu(obr) {
       label: "Overhead Chat",
       filter: { min: 1, max: 1, every: [{ key: "type", value: "IMAGE" }, { key: "layer", value: "CHARACTER" }] },
     }],
-    embed: { url: new URL("./token-menu.html?v=4.2.5", import.meta.url).href, height: 140 },
+    embed: { url: new URL("./token-menu.html?v=4.2.6", import.meta.url).href, height: 210 },
   });
 }
 
 async function openConditions(obr, tokenId) {
-  const url = new URL("./condition-picker.html?v=4.2.4", import.meta.url);
+  const url = new URL("./condition-picker.html?v=4.2.6", import.meta.url);
   url.searchParams.set("token", tokenId);
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   return obr.modal.open({
@@ -101,7 +101,7 @@ if (row) OBR.onReady(() => {
   });
   bind(generic, (state, id) => {
     if (!state.canSpeak || state.token.locked) throw Error("Choose an unlocked character you can update.");
-    return state.avatar ? openGenericActionPanel(OBR) : openGenericActionEditor(OBR, id, undefined, { fromTokenMenu: true });
+    return toggleGenericActions(OBR, id, state.avatar);
   });
   bind(assign, (_state, id) => openAssignment(OBR, id));
   OBR.player.onChange(() => void refresh());

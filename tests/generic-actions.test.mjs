@@ -5,7 +5,7 @@ import { genericActionLines, genericFromChronicle } from "../generic-actions.js"
 import { importToken, tokenSnapshot } from "../assignment-backup.js";
 import { conditionCatalog, conditionGrants, CONDITION_KEY, TOKEN_CONDITIONS } from "../conditions.js";
 import { actionForChord, assignBinding, keyboardProfile, writeKeyboard } from "../key-bindings.js";
-import { openGenericActionPanel } from "../generic-window.js";
+import { GENERIC_EDITOR, GENERIC_PANEL, openGenericActionPanel, toggleGenericActions, watchGenericActionWindow } from "../generic-window.js";
 import { handleRoomKey } from "../keyboard-shortcuts.js";
 import { gmQuickbarActions, quickbarActionKey } from "../quickbar-actions.js";
 import { genericTargetAt, genericTargets, nextTarget } from "../target-cycle.js";
@@ -239,4 +239,44 @@ test("the Generic Actions panel opens at the vertical center of the left edge", 
   const options = await openGenericActionPanel(obr);
   assert.deepEqual(options.anchorPosition, { left: 12, top: 360 });
   assert.deepEqual(options.transformOrigin, { horizontal: "LEFT", vertical: "CENTER" });
+});
+
+
+test("the token menu toggles either Actions window and reopens after outside dismissal", async t => {
+  const entries = new Map();
+  const storage = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  const previousWindow = globalThis.window;
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
+    getItem: key => entries.get(key) ?? null, setItem: (key, value) => entries.set(key, value),
+    removeItem: key => entries.delete(key),
+  } });
+  globalThis.window = new EventTarget();
+  t.after(() => {
+    if (storage) Object.defineProperty(globalThis, "sessionStorage", storage);
+    else delete globalThis.sessionStorage;
+    if (previousWindow) globalThis.window = previousWindow;
+    else delete globalThis.window;
+  });
+  const events = [];
+  const api = {
+    async open({ id, url }) { events.push(["open", id]); return url; },
+    async close(id) { events.push(["close", id]); },
+  };
+  const obr = {
+    room: { id: "room" }, player: { id: "player" }, popover: api, modal: api,
+    viewport: { getWidth: () => 900, getHeight: () => 720 },
+  };
+  await toggleGenericActions(obr, "avatar", true);
+  await toggleGenericActions(obr, "avatar", true);
+  const editor = new URL(await toggleGenericActions(obr, "other", false));
+  assert.equal(editor.searchParams.get("token"), "other");
+  await toggleGenericActions(obr, "other", false);
+  const next = new URL(await toggleGenericActions(obr, "avatar", true));
+  watchGenericActionWindow(obr, GENERIC_PANEL, next.searchParams.get("window"));
+  window.dispatchEvent(new Event("pagehide"));
+  await toggleGenericActions(obr, "avatar", true);
+  assert.deepEqual(events, [
+    ["open", GENERIC_PANEL], ["close", GENERIC_PANEL], ["open", GENERIC_EDITOR], ["close", GENERIC_EDITOR],
+    ["open", GENERIC_PANEL], ["open", GENERIC_PANEL],
+  ]);
 });
