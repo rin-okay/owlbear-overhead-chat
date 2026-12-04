@@ -1,11 +1,11 @@
 import { writeGenericActions } from "./generic-action-profile.js?v=4.1.16";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.17";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.2.0";
 import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.0.0";
 import OBR from "./obr.js";
 import { genericActionTile } from "./generic-action-tile.js?v=4.1.16";
-import { GENERIC_EDITOR, openGenericActionPanel } from "./generic-window.js?v=4.1.17";
-import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.1.17";
-import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.1.16";
+import { GENERIC_EDITOR, openGenericActionPanel } from "./generic-window.js?v=4.2.0";
+import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.2.0";
+import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.1.16";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
 import { AVATAR, canSpeak } from "./rules.js?v=4.0.0";
 import { savedAvatar } from "./session.js?v=4.1.2";
@@ -20,6 +20,9 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
   const form = get("definition");
   const controls = form.elements;
   const rows = get("import-rows");
+  const preview = get("preview");
+  const tiles = new Map();
+  let previewActions = new Map();
   const formulas = setupFormulaEditor(get("combat-fields"), { chooseType: true });
   let token;
   let editing;
@@ -90,11 +93,29 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
       if (data.name) actions.set(key, { data, draft: editingDraft });
     }
     get("preview-empty").hidden = actions.size > 0;
-    get("preview").replaceChildren(...[...actions].map(([key, { data, draft }]) =>
-      genericActionTile(data, () => {
-        if (!form.hidden && key === (editingDraft?.key ?? editing ?? newActionPreview)) controls.label.focus();
-        else edit(key, draft);
-      })));
+    previewActions = actions;
+    for (const [key, tile] of tiles) {
+      if (!actions.has(key)) {
+        tile.button.remove();
+        tiles.delete(key);
+      }
+    }
+    let index = 0;
+    for (const [key, { data }] of actions) {
+      const label = genericActionLines(data).join("\n");
+      let tile = tiles.get(key);
+      if (tile?.label !== label) {
+        const button = genericActionTile(data, () => {
+          if (!form.hidden && key === (editingDraft?.key ?? editing ?? newActionPreview)) controls.label.focus();
+          else edit(key, previewActions.get(key)?.draft);
+        });
+        tile?.button.replaceWith(button);
+        tile = { label, button };
+        tiles.set(key, tile);
+      }
+      const before = preview.children[index++] ?? null;
+      if (before !== tile.button) preview.insertBefore(tile.button, before);
+    }
   }
 
   function returnToImport() {

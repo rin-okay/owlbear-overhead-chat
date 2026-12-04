@@ -1,4 +1,4 @@
-import { conditionGrants, mayControlConditions } from "./conditions.js?v=4.1.17";
+import { conditionGrants, mayControlConditions } from "./conditions.js?v=4.2.0";
 import { canSpeak } from "./rules.js?v=4.0.0";
 import { tokenProfile } from "./token-profile.js?v=4.1.2";
 import { genericActions } from "./generic-actions.js?v=4.1.16";

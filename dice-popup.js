@@ -1,6 +1,6 @@
 import OBR from "./obr.js";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
-import { BLANK_ROLL_DURATION } from "./monster-rolls.js?v=4.1.17";
+import { BLANK_ROLL_DURATION } from "./monster-rolls.js?v=4.2.0";
 
 const POPOVER_ID = "chat.overhead.dice-tray";
 const queue = [];
@@ -41,16 +41,16 @@ function openNext() {
   if (active || !queue.length) return;
   const nonce = crypto.randomUUID();
   const channel = new BroadcastChannel(`${POPOVER_ID}:${nonce}`);
-  const popup = { channel, sequence: 0 };
+  const popup = { channel, id: `${POPOVER_ID}:${nonce}`, sequence: 0 };
   active = popup;
 
   popup.done = Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()])
     .then(([width, height]) => {
       if (popup.closing) return;
-      const url = new URL("./dice-tray.html?v=4.1.17", import.meta.url);
+      const url = new URL("./dice-tray.html?v=4.2.0", import.meta.url);
       url.hash = nonce;
       return OBR.popover.open({
-        id: POPOVER_ID,
+        id: popup.id,
         url: url.href,
         width: Math.min(480, Math.max(180, width - 24)),
         height: Math.min(310, Math.max(150, height - 24)),
@@ -63,7 +63,7 @@ function openNext() {
       });
     }).catch((error) => {
       console.warn("Overhead Chat dice popup couldn’t open", error);
-      void closePopup(popup);
+      closePopup(popup);
     });
 
   popup.timer = setTimeout(() => closePopup(popup), 8500);
@@ -79,25 +79,24 @@ function openNext() {
       if (queue.length) playNext(popup);
       else popup.timer = setTimeout(() => closePopup(popup), 1900);
     } else if (data === "close") {
-      void closePopup(popup);
+      closePopup(popup);
     }
   };
 }
 
-async function closePopup(popup) {
+function closePopup(popup) {
   if (popup.closing) return;
   popup.closing = true;
   if (popup.current) popup.current.reveal();
   else if (!popup.ready) queue.shift()?.reveal();
   clearTimeout(popup.timer);
   popup.channel.close();
-  await popup.done;
-  await OBR.popover.close(POPOVER_ID).catch(() => {});
+  void popup.done.then(() => OBR.popover.close(popup.id)).catch(() => {});
   active = undefined;
   openNext();
 }
 
 export function resetDicePopups() {
   for (const { reveal } of queue.splice(0)) reveal();
-  if (active) void closePopup(active);
+  if (active) closePopup(active);
 }

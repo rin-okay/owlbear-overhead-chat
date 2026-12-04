@@ -2,6 +2,12 @@
 
 Select a character, choose **Set as avatar** in the selection menu, and type into the Overhead Chat panel. Press Enter or click Send. Each character gets one speech bubble at a time. A new line replaces the previous one and stays up for six seconds. The extension displays bubbles for other players even while their chat panels are closed.
 
+## v4.2
+
+- Queued combat rolls use the token's current permissions and conditions when they start. A stalled dice tray or roll broadcast releases the queue so later rolls can proceed.
+- GM Assignment skips form updates during ordinary token movement. The Generic Actions importer updates only the preview buttons whose labels or roll summaries changed.
+- Cloud Backup runs its 20-minute check only on the active GM host's browser. Unchanged data skips the Worker. Combat history keeps the latest 20 entries and skips redundant browser writes.
+
 ## v3.3
 
 Discontinued legacy support for browser-saved character grants, equipment, facing, and quickbars. Recreate any browser-only setup on its character token. Older token backup JSON files still import the fields they contain.

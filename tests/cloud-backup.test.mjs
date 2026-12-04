@@ -171,7 +171,7 @@ test("the host checks every 20 minutes and blocks an upload when browser records
     setItem: (id, value) => memory.set(id, value),
   });
   replace("setInterval", (fn, length) => { pulses = fn; interval = length; return 0; });
-  replace("clearInterval", () => {});
+  replace("clearInterval", () => { pulses = undefined; });
   const endpoint = "https://worker.workers.dev";
   let metadata = {
     "chat.overhead.hosting.v1": { host: "gm", primary: "gm", connection: "socket",
@@ -202,7 +202,23 @@ test("the host checks every 20 minutes and blocks an upload when browser records
   const checked = () => readCloudLocal(obr, "status");
   writeCloudLocal(obr, "credentials", { url: endpoint, token: key });
   memory.set(characterLibraryKey(obr), JSON.stringify(example()));
-  setupCloudBackup(obr);
+  const self = { id: "gm", role: "GM", connectionId: "socket" };
+  let gm = { id: "another-gm", role: "GM", connectionId: "another-socket" };
+  let updateActivity;
+  const activity = {
+    subscribe(observe) {
+      updateActivity = () => observe({ metadata, hosting: metadata["chat.overhead.hosting.v1"], self, gm });
+      listeners.add(updateActivity);
+      updateActivity();
+      return () => listeners.delete(updateActivity);
+    },
+  };
+  setupCloudBackup(obr, activity);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(interval, undefined);
+  assert.equal(requests, 0);
+  gm = self;
+  updateActivity();
 
   await waitFor(() => checked()?.message === "Cloud backup saved.");
   assert.equal(interval, 20 * 60 * 1000);
@@ -227,6 +243,9 @@ test("the host checks every 20 minutes and blocks an upload when browser records
   assert.equal(bucket.writes, 2);
   assert.equal(checked().recovery.characters.reason, "loss");
   assert.equal(alerts.length, 1);
+  gm = undefined;
+  updateActivity();
+  assert.equal(pulses, undefined);
 });
 
 test("the Discord relay is room-scoped, pauses while the GM is online, and deduplicates posts", async t => {

@@ -88,3 +88,92 @@ test("the same physics worker handles overlapping tray requests by ID", async co
     [{ values: [20] }, { values: [6, 6] }]);
   assert.equal(instances.length, 1);
 });
+
+test("a hung dice popover open or close cannot keep later results queued", async context => {
+  const { registerHooks } = await import("node:module");
+  const hook = registerHooks({
+    resolve(specifier, options, next) {
+      if (specifier === "./obr.js" && options.parentURL?.endsWith("/dice-popup.js")) {
+        return { url: "data:text/javascript,export default globalThis.testDiceOBR", shortCircuit: true };
+      }
+      return next(specifier, options);
+    },
+  });
+  context.after(() => hook.deregister());
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const opens = [];
+  const closes = [];
+  let releaseFirst;
+  globalThis.testDiceOBR = {
+    viewport: { getWidth: async () => 900, getHeight: async () => 700 },
+    popover: {
+      open({ id }) {
+        opens.push(id);
+        if (opens.length === 1) return new Promise(resolve => { releaseFirst = resolve; });
+      },
+      close(id) {
+        closes.push(id);
+        return new Promise(() => {});
+      },
+    },
+  };
+  context.after(() => delete globalThis.testDiceOBR);
+  const { queueDicePopup, resetDicePopups } = await import("../dice-popup.js");
+  context.after(resetDicePopups);
+  const first = queueDicePopup({ parts: [], name: "first" }, {});
+  const second = queueDicePopup({ parts: [], name: "second" }, {});
+  await setImmediate();
+  assert.equal(opens.length, 1);
+  context.mock.timers.tick(8500);
+  await first;
+  await setImmediate();
+  assert.equal(opens.length, 2);
+  assert.notEqual(opens[0], opens[1]);
+
+  releaseFirst();
+  await setImmediate();
+  assert.deepEqual(closes, [opens[0]]);
+  context.mock.timers.tick(8500);
+  await second;
+  const third = queueDicePopup({ parts: [], name: "third" }, {});
+  await setImmediate();
+  assert.equal(opens.length, 3);
+  assert.deepEqual(closes, opens.slice(0, 2));
+  resetDicePopups();
+  await third;
+});
+
+test("a timed-out roll broadcast releases the following queued roll", async context => {
+  const { createRollQueue, publishRollResult } = await import("../roll-presentation.js");
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const enqueue = createRollQueue();
+  let closed = false;
+  const obr = { broadcast: { sendMessage: () => new Promise(() => {}) } };
+  const stuck = enqueue(() => publishRollResult(obr, "speech", { rollId: "stuck" },
+    { tray: {}, rollPhase: "resolved" }, () => ({ close: () => { closed = true; } })));
+  const failed = assert.rejects(stuck, /didn’t respond/);
+  const following = enqueue(() => "next roll");
+  await setImmediate();
+  context.mock.timers.tick(10_000);
+  await failed;
+  assert.equal(await following, "next roll");
+  assert.equal(closed, true);
+});
+
+test("a hung transcript lookup falls back to broadcasting and closes any late channel", async context => {
+  const { publishRollResult } = await import("../roll-presentation.js");
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  let connect;
+  let closed = false;
+  let sends = 0;
+  const obr = { broadcast: { sendMessage: async () => { sends++; } } };
+  const result = publishRollResult(obr, "speech", { rollId: "slow" },
+    { tray: {}, rollPhase: "resolved" }, () => new Promise(resolve => { connect = resolve; }));
+  await setImmediate();
+  context.mock.timers.tick(4000);
+  assert.equal(await result, false);
+  assert.equal(sends, 1);
+  connect({ close: () => { closed = true; } });
+  await setImmediate();
+  assert.equal(closed, true);
+});

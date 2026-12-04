@@ -1,19 +1,19 @@
-import { abilityCheckAdjustment, attackBlockingCondition, d20Notation } from "./conditions.js?v=4.1.17";
-import { openGenericActionEditor, openGenericActionPanel } from "./generic-window.js?v=4.1.17";
+import { abilityCheckAdjustment, attackBlockingCondition, d20Notation } from "./conditions.js?v=4.2.0";
+import { openGenericActionEditor, openGenericActionPanel } from "./generic-window.js?v=4.2.0";
 import { applyAvatarStep } from "./avatar-mirroring.js?v=4.0.0";
-import { beginRoll, createRollQueue, publishRollResult, rollNotationLabel } from "./roll-presentation.js?v=4.1.17";
-import { quickbarAttack } from "./quickbar-actions.js?v=4.1.17";
+import { beginRoll, createRollQueue, publishRollResult, rollNotationLabel } from "./roll-presentation.js?v=4.2.0";
+import { quickbarAttack } from "./quickbar-actions.js?v=4.2.0";
 import { genericActions } from "./generic-actions.js?v=4.1.16";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.17";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.2.0";
 import { tokenProfile } from "./token-profile.js?v=4.1.2";
 import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.0.12";
-import { savingThrowNotation } from "./saving-throws.js?v=4.1.17";
+import { savingThrowNotation } from "./saving-throws.js?v=4.2.0";
 import { resolveRoll } from "./roll-resolution.js?v=4.1.14";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.1.17";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.2.0";
 import { callHost } from "./hosting-rpc.js?v=4.0.0";
-import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.1.17";
-import { preferenceKeys } from "./player-profiles.js?v=4.1.17";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.1.17";
+import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.2.0";
+import { preferenceKeys } from "./player-profiles.js?v=4.2.0";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.2.0";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -28,12 +28,12 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupGMTab } from "./discord-panel.js?v=4.1.2";
-import { attackCheck, attackD20Face, attackTargetContext, damageFormulaForRoll, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.1.17";
+import { attackCheck, attackD20Face, attackTargetContext, damageFormulaForRoll, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.2.0";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.0.0";
 import { ABILITIES, readTokenStats } from "./stats.js?v=4.0.0";
-import { setupSkillPanel } from "./skill-panel.js?v=4.1.17";
+import { setupSkillPanel } from "./skill-panel.js?v=4.2.0";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.1.17";
+import { setupTargeting } from "./targeting.js?v=4.2.0";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.1.2";
 
@@ -41,9 +41,9 @@ import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } f
 import { rollSpans, validateRollSpans } from "./dice.js";
 import { dieFaceClass } from "./roll-display.js?v=4.0.4";
 import { rollDetailsButton } from "./roll-details.js?v=4.1.14";
-import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.1.17";
-import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.1.17";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.1.17";
+import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.2.0";
+import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.2.0";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.2.0";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -215,7 +215,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.1.17");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.2.0");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -1241,19 +1241,24 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
-function sendChatRoll(message, spans, { forceHidden, beforeRoll } = {}) {
+function sendChatRoll(message, spans, options) {
+  return queueChatRoll(message.tokenId, () => ({ message, spans }), options);
+}
+
+function queueChatRoll(tokenId, prepare, { forceHidden, beforeRoll } = {}) {
   const version = rollSceneVersion;
   return enqueueRoll(async () => {
     if (version !== rollSceneVersion || !await OBR.scene.isReady()) {
       throw Error("The scene changed before this roll could start.");
     }
     const [[token], role, permissions] = await Promise.all([
-      OBR.scene.items.getItems([message.tokenId]), OBR.player.getRole(), OBR.room.getPermissions(),
+      OBR.scene.items.getItems([tokenId]), OBR.player.getRole(), OBR.room.getPermissions(),
     ]);
     if (version !== rollSceneVersion) throw Error("The scene changed before this roll could start.");
     if (!canSpeak({ id: OBR.player.id, role }, token, permissions)) {
       throw Error("You can only roll for a token you control.");
     }
+    const { message, spans } = await prepare(token, role);
     await beforeRoll?.();
     if (version !== rollSceneVersion) throw Error("The scene changed before this roll could start.");
     const roll = await beginRoll(OBR, SPEECH, { ...message, rollId: crypto.randomUUID() }, token, role, forceHidden);
@@ -1310,22 +1315,18 @@ async function rollStatCheck(tokenId, ability, requiresSight) {
   });
 }
 
-async function rollFromCombatLog(entryId, tokenId, kind, prepare, forceHidden) {
-  if (!await OBR.scene.isReady()) throw Error("Open a scene to roll dice.");
-  const [[token], role, permissions] = await Promise.all([
-    OBR.scene.items.getItems([tokenId]), OBR.player.getRole(), OBR.room.getPermissions(),
-  ]);
-  if (!canSpeak({ id: OBR.player.id, role }, token, permissions)) {
-    throw Error("You can only roll for a token you control.");
-  }
-  const { notation, fields, mode, action } = await prepare(token);
+function rollFromCombatLog(entryId, tokenId, kind, prepare, forceHidden) {
   const roomId = combatRoomSelected() ? GENERAL_CHAT_ROOM : chatRoom.value;
-  const speech = parseSpeech({ tokenId, text: "/r " + notation, roomId });
-  if (!speech) throw Error("Couldn’t prepare this roll.");
-  return sendChatRoll({
-    ...speech, appearance: normalizeAppearance(savedAppearance(), role), messageId: crypto.randomUUID(),
-    ...(kind ? { combatRoll: { id: entryId.split(".")[0], kind, ...(mode ? { mode } : {}), ...(action ? { action } : {}) } } : {}), ...fields,
-  }, rollSpans(speech.text), { forceHidden });
+  return queueChatRoll(tokenId, async (token, role) => {
+    const { notation, fields, mode, action } = await prepare(token);
+    const speech = parseSpeech({ tokenId, text: "/r " + notation, roomId });
+    if (!speech) throw Error("Couldn’t prepare this roll.");
+    const message = {
+      ...speech, appearance: normalizeAppearance(savedAppearance(), role), messageId: crypto.randomUUID(), ...fields,
+      ...(kind ? { combatRoll: { id: entryId.split(".")[0], kind, ...(mode ? { mode } : {}), ...(action ? { action } : {}) } } : {}),
+    };
+    return { message, spans: rollSpans(speech.text) };
+  }, { forceHidden });
 }
 
 function setupRoomToggle(id, key, onSync) {
@@ -1684,7 +1685,7 @@ function setupSettings() {
   let latestActions;
   refreshAvatarPanel = () => {};
   function loadAvatarView() {
-    avatarView ??= import("./avatar-panel.js?v=4.1.17").then(({ setupAvatarPanel }) => {
+    avatarView ??= import("./avatar-panel.js?v=4.2.0").then(({ setupAvatarPanel }) => {
       const { refresh: updateAvatarPanel, showActions, setQuickbarToken } = setupAvatarPanel(avatarPanel, openPanelDialog);
       updateQuickbarToken = setQuickbarToken;
       refreshAvatarPanel = items => updateAvatarPanel(items, playerRole);
@@ -1707,7 +1708,7 @@ function setupSettings() {
   const stats = document.querySelector("#player-stats");
   let statsView;
   function loadStatsView() {
-    statsView ??= Promise.all([import("./stats-panel.js?v=4.1.17"), import("./condition-panel.js?v=4.1.17")])
+    statsView ??= Promise.all([import("./stats-panel.js?v=4.2.0"), import("./condition-panel.js?v=4.2.0")])
       .then(([{ setupStatsEditor }, { setupConditionControls }]) => {
         const playerStats = setupStatsEditor(OBR, stats.querySelector("form"), { rollSave: rollStatSave, rollCheck: rollStatCheck });
         const showConditions = setupConditionControls(OBR, stats.querySelector("[data-condition-controls]"));

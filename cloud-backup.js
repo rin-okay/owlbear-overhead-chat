@@ -1,8 +1,8 @@
-import { catalogSnapshot } from "./assignment-backup.js?v=4.1.17";
-import { hostedSoundStorageKeys, readHostedSounds } from "./hosting-data.js?v=4.1.17";
-import { hostingRecord } from "./hosting-state.js?v=3.5.0";
-import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.1.17";
-import { playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.1.17";
+import { catalogSnapshot } from "./assignment-backup.js?v=4.2.0";
+import { hostedSoundStorageKeys, readHostedSounds } from "./hosting-data.js?v=4.2.0";
+import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
+import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.2.0";
+import { playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.2.0";
 import { readSkills, skillConnections, skillsStorageKey } from "./skills.js?v=4.0.0";
 import { BACKUP_PARTS, backupDecision, CLOUD_INTERVAL, fingerprint, sectionCounts } from "./cloud-backup-format.js?v=3.6.7";
 
@@ -95,7 +95,7 @@ function hintsFor(metadata, config) {
   }));
 }
 
-export function setupCloudBackup(obr) {
+export function setupCloudBackup(obr, activity = observeRoomActivity(obr)) {
   let metadata;
   let stopped = false;
   let running = false;
@@ -103,6 +103,7 @@ export function setupCloudBackup(obr) {
   let last;
   let announced;
   let term;
+  let timer;
   const fingerprints = new Map();
 
   async function localPart(part, includeData = false) {
@@ -123,18 +124,18 @@ export function setupCloudBackup(obr) {
   }
 
   async function check({ force = false, resolution } = {}) {
-    if (stopped) return;
+    if (stopped || !term) return;
     if (running) {
       queued = { force: force || queued?.force, resolution: resolution ?? queued?.resolution };
       return;
     }
     const config = cloudConfig(metadata);
-    if (!config?.parts.length || !hostingRecord(metadata)?.ready) return;
+    if (!config?.parts.length) return;
     running = true;
     const room = obr.room.id;
     const token = cloudCredential(obr, config);
     let activeTerm;
-    const active = () => !stopped && obr.room.id === room && hostingRecord(metadata)?.term === activeTerm &&
+    const active = () => !stopped && obr.room.id === room && term === activeTerm &&
       JSON.stringify(cloudConfig(metadata)) === JSON.stringify(config) && token === cloudCredential(obr, config);
     try {
       const authority = await requireCloudHost(obr).catch(() => null);
@@ -244,17 +245,22 @@ export function setupCloudBackup(obr) {
     }
   }
 
-  function observe(value) {
+  function observe({ metadata: value, hosting, self, gm }) {
     const previous = cloudConfig(metadata);
     metadata = value;
     const config = cloudConfig(value);
-    const next = hostingRecord(value);
-    const nextTerm = next?.ready && next.expires > Date.now() ? next.term : null;
+    const nextTerm = hosting?.ready && self.role === "GM" && gm?.connectionId === self.connectionId
+      ? hosting.term : null;
     if (term !== nextTerm || JSON.stringify(previous) !== JSON.stringify(config)) {
       term = nextTerm;
       last = null;
       fingerprints.clear();
-      if (term && config?.parts.length) void check({ force: true });
+      queued = undefined;
+      clearInterval(timer);
+      if (term && config?.parts.length) {
+        timer = setInterval(() => void check(), CLOUD_INTERVAL);
+        void check({ force: true });
+      }
     }
   }
 
@@ -268,15 +274,7 @@ export function setupCloudBackup(obr) {
     }
   }
 
-  let observed = false;
-  const unsubscribe = obr.room.onMetadataChange(value => {
-    observed = true;
-    observe(value);
-  });
-  void obr.room.getMetadata().then(value => {
-    if (!observed && !stopped) observe(value);
-  }).catch(console.error);
-  const timer = setInterval(() => void check(), CLOUD_INTERVAL);
+  const unsubscribe = activity.subscribe(observe);
   window.addEventListener("storage", storage);
   window.addEventListener("pagehide", () => {
     stopped = true;

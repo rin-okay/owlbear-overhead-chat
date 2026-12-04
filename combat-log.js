@@ -1,11 +1,11 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.1.17";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.2.0";
 import { GENERIC_ID } from "./generic-actions.js?v=4.1.16";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { parseDice } from "./dice.js";
 import { CUSTOM_ID, damageComponents, damageFromDice, damageModifier, diceGroups, validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
-import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.1.17";
+import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.2.0";
 import { SKILLS, skillConnections } from "./skills.js?v=4.0.0";
-import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.1.17";
+import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.2.0";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
 const COMBAT_EVENT = "chat.overhead.combat-event.v1";
@@ -69,7 +69,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.1.17&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.2.0&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -287,9 +287,9 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
   let incoming = Promise.resolve();
   const publish = () => channel?.postMessage({ type: "entries", entries: [...log.values()] });
 
-  function readHistory() {
+  function readHistory(raw) {
     try {
-      const records = JSON.parse(localStorage.getItem(historyKey(obr)));
+      const records = JSON.parse(raw === undefined ? localStorage.getItem(historyKey(obr)) : raw);
       return Array.isArray(records) ? records.slice(-HISTORY_LIMIT).filter(({ scene, entry } = {}) =>
         combatId(scene) && typeof entry?.id === "string" && entry.id.length <= 256 &&
         (Array.isArray(entry.hits) || entry.saveRoll && typeof entry.saveRoll.ability === "string")) : [];
@@ -298,7 +298,11 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
 
   function remember(entries, add = false) {
     if (!historyScene || !entries.length) return;
-    const records = readHistory();
+    const key = historyKey(obr);
+    let raw;
+    try { raw = localStorage.getItem(key); } catch { return; }
+    const records = readHistory(raw);
+    let changed = false;
     for (let entry of entries) {
       const rolled = automaticReveals.get(entry.id.split(".")[0]);
       if (rolled && entry.damagePending) entry = { ...entry, damagePending: false, damage: rolled };
@@ -306,8 +310,13 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
       const record = { scene: historyScene, entry };
       if (index >= 0) records[index] = record;
       else if (add) records.push(record);
+      else continue;
+      changed = true;
     }
-    try { localStorage.setItem(historyKey(obr), JSON.stringify(records.slice(-HISTORY_LIMIT))); } catch {}
+    if (!changed) return;
+    const next = JSON.stringify(records.slice(-HISTORY_LIMIT));
+    if (next === raw) return;
+    try { localStorage.setItem(key, next); } catch {}
   }
 
   async function loadHistory() {

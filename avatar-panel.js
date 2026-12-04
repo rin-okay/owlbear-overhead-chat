@@ -2,12 +2,12 @@ import { tokenProfile } from "./token-profile.js?v=4.1.2";
 import OBR from "./obr.js";
 import { setupAvatarCreator } from "./avatar-creator.js?v=4.1.2";
 import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
-import { QUICKBAR_TYPES, quickbarActionKey, quickbarActionName, quickbarActionType } from "./quickbar-actions.js?v=4.1.17";
+import { QUICKBAR_TYPES, quickbarActionKey, quickbarActionName, quickbarActionType } from "./quickbar-actions.js?v=4.2.0";
 import { isPublicToken } from "./rules.js?v=4.0.0";
-import { bindingStorageKey, eventChord } from "./key-bindings.js?v=4.1.17";
-import { hudHotbarSlots } from "./hud-hotbar-slots.js?v=4.1.17";
-import { hotbarSlotKeysStorageKey, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, resizeHotbarSlotLayout, setHotbarSlotKey } from "./hotbar-slot-layout.js?v=4.1.17";
-import { sendHotbarCommand } from "./hotbar.js?v=4.1.17";
+import { bindingStorageKey, eventChord } from "./key-bindings.js?v=4.2.0";
+import { hudHotbarSlots } from "./hud-hotbar-slots.js?v=4.2.0";
+import { hotbarSlotKeysStorageKey, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, resizeHotbarSlotLayout, setHotbarSlotKey } from "./hotbar-slot-layout.js?v=4.2.0";
+import { sendHotbarCommand } from "./hotbar.js?v=4.2.0";
 import {
   savedAvatarSlots, saveAvatarSlot, savedAvatarMode, saveAvatarMode,
   savedQuickbarSlots, saveQuickbarSlot,

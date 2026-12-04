@@ -2,38 +2,39 @@ import { genericAnimationSources } from "./generic-animation.js?v=4.1.16";
 import { writeGenericActions } from "./generic-action-profile.js?v=4.1.16";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
 import { chronicleTokenLabel, chronicleTokenTag, matchesGrantFilters } from "./chronicle-source.js?v=3.6.20";
-import { planImportMigration, splitTokenCombat, writeMigratedImports } from "./token-import-migration.js?v=4.1.17";
-import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=4.1.17";
-import { setupGameplayPanel } from "./gameplay-panel.js?v=4.1.17";
-import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.1.17";
-import { setupChronicleImport } from "./chronicle-panel.js?v=4.1.17";
-import { gmScene } from "./gm-actions.js?v=4.1.17";
-import { setupHostingPanel } from "./hosting-panel.js?v=4.1.17";
+import { planImportMigration, splitTokenCombat, writeMigratedImports } from "./token-import-migration.js?v=4.2.0";
+import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=4.2.0";
+import { setupGameplayPanel } from "./gameplay-panel.js?v=4.2.0";
+import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.2.0";
+import { setupChronicleImport } from "./chronicle-panel.js?v=4.2.0";
+import { gmScene } from "./gm-actions.js?v=4.2.0";
+import { setupHostingPanel } from "./hosting-panel.js?v=4.2.0";
 import { setupDiscordPanel } from "./discord-panel.js?v=4.1.2";
 import { callHost } from "./hosting-rpc.js?v=4.0.0";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
-import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.1.17";
+import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.2.0";
 import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=4.0.0";
-import { setupCharacterAssignment } from "./character-assignment.js?v=4.1.17";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.1.17";
-import { setupPlayerRoster } from "./profile-roster.js?v=4.1.17";
+import { setupCharacterAssignment } from "./character-assignment.js?v=4.2.0";
+import { CHARACTER_ID, characterLibraryKey } from "./player-characters.js?v=4.2.0";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.2.0";
+import { setupPlayerRoster } from "./profile-roster.js?v=4.2.0";
 import OBR from "./obr.js";
-import { TOKEN_BACKUP, importToken, readBackup, restoredConditions, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=4.1.17";
+import { TOKEN_BACKUP, importToken, readBackup, restoredConditions, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=4.2.0";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.0.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.1.17";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.2.0";
 import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.0.0";
 import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.0.0";
 import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.0.0";
-import { spellTemplate } from "./spell-template.js?v=4.1.17";
+import { spellTemplate } from "./spell-template.js?v=4.2.0";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=4.0.0";
 import {
   DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SPELLS, TEAMS, WEAPONS, canCloneSpell,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons,
-  readSkills, skillConnections, spellParameter, tokenTeams, validSpellParameter, weaponNames, writeSkills,
+  readSkills, skillConnections, skillsStorageKey, spellParameter, tokenTeams, validSpellParameter, weaponNames, writeSkills,
 } from "./skills.js?v=4.0.0";
 import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=4.0.0";
-import { addedQuickbarGrants, fillQuickbar, isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.1.2";
-import { setupStatsEditor } from "./stats-panel.js?v=4.1.17";
+import { addedQuickbarGrants, fillQuickbar, isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenEquipment, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.1.2";
+import { setupStatsEditor } from "./stats-panel.js?v=4.2.0";
 
 const labels = { spell: "Spell", weapon: "Weapon", "ranged-weapon": "Ranged weapon", skill: "Skill", ability: "Special ability" };
 const byId = (id) => document.getElementById(id);
@@ -222,8 +223,8 @@ function initialize(obr) {
     const pane = byId("token-generic-actions");
     pane.textContent = "Loading Generic Actions…";
     loadingGenericEditor = Promise.all([
-      import("./generic-actions-panel.js?v=4.1.17"),
-      fetch(new URL("./generic-actions.html?v=4.1.17", import.meta.url)).then(response => {
+      import("./generic-actions-panel.js?v=4.2.0"),
+      fetch(new URL("./generic-actions.html?v=4.2.0", import.meta.url), { signal: AbortSignal.timeout(10_000) }).then(response => {
         if (!response.ok) throw Error("Couldn’t load the Generic Actions editor.");
         return response.text();
       }),
@@ -245,7 +246,8 @@ function initialize(obr) {
         },
       });
       showGenericActions();
-    }).catch(error => { pane.textContent = error.message; }).finally(() => { loadingGenericEditor = undefined; });
+    }).catch(() => { pane.textContent = "Couldn’t load Generic Actions. Open the tab again to retry."; })
+      .finally(() => { loadingGenericEditor = undefined; });
   }
 
   function showTokenPane(name) {
@@ -1200,28 +1202,53 @@ function initialize(obr) {
   });
   obr.broadcast.onMessage(SKILL_CHANGED, () => { if (!isHost) reload(); });
   obr.scene.onReadyChange(() => { scene++; hideCustomization(); reload(); });
+  window.addEventListener("storage", ({ key }) => {
+    if (!isHost || !allowed) return;
+    if (key === skillsStorageKey(obr, "gm")) reload();
+    if (key === characterLibraryKey(obr)) characters.render(tokens.get(token.value), !saving);
+  });
   obr.scene.items.onChange((items) => {
     if (!allowed) return;
     const sceneCharacters = items.filter(isCharacter);
     const rosterChanged = sceneCharacters.length !== tokens.size ||
       sceneCharacters.some(({ id, name }) => !tokens.has(id) || tokens.get(id).name !== name);
-    if (rosterChanged) reload();
-    else {
-      tokens = new Map(sceneCharacters.map((item) => [item.id, item]));
-      const before = JSON.stringify(config);
+    if (rosterChanged) { reload(); return; }
+
+    const combatChanged = sceneCharacters.some(item => {
+      const before = tokenProfile(tokens.get(item.id));
+      const after = tokenProfile(item);
+      return JSON.stringify([before.grants, before.combatDefinitions]) !== JSON.stringify([after.grants, after.combatDefinitions]);
+    });
+    const conditionCatalogChanged = sceneCharacters.some(item =>
+      JSON.stringify(tokenProfile(tokens.get(item.id)).conditionDefinitions) !== JSON.stringify(tokenProfile(item).conditionDefinitions));
+    const previous = tokens.get(token.value);
+    tokens = new Map(sceneCharacters.map(item => [item.id, item]));
+    const selected = tokens.get(token.value);
+    if (combatChanged) {
       config = withTokenGrants(isHost ? readSkills(obr, "gm") : hostEditor?.config ?? {}, sceneCharacters);
-      if (JSON.stringify(config) !== before) render();
-      else {
-        showGenericActions();
-        showStats(tokens.get(token.value), allowed);
-        gmConditions.render(tokens.get(token.value), allowed && !saving);
-        showConditions(tokens.get(token.value));
-        characters.render(tokens.get(token.value), allowed && !saving);
-        const storage = byId("assignment-storage");
-        if (storage && tokenProfile(tokens.get(token.value)).grants !== undefined) {
-          storage.textContent = "Assignments are stored on this token.";
-        }
-      }
+      render();
+      return;
+    }
+    const selectedMetadataChanged = key => JSON.stringify(previous?.metadata?.[key]) !== JSON.stringify(selected?.metadata?.[key]);
+    const profileChanged = key => JSON.stringify(tokenProfile(previous)[key]) !== JSON.stringify(tokenProfile(selected)[key]);
+    const oldEquipment = tokenEquipment(previous);
+    const newEquipment = tokenEquipment(selected);
+    const equipmentChanged = oldEquipment.weapon !== newEquipment.weapon || oldEquipment.rangedWeapon !== newEquipment.rangedWeapon;
+    const statsChanged = selectedMetadataChanged(TOKEN_STATS);
+    const conditionsChanged = selectedMetadataChanged(TOKEN_CONDITIONS);
+    const genericChanged = profileChanged("genericActions");
+    if (genericChanged || equipmentChanged || statsChanged) showGenericActions();
+    if (conditionsChanged || statsChanged) showStats(selected, allowed);
+    if (equipmentChanged || genericChanged || profileChanged("quickbar") || conditionsChanged ||
+        conditionCatalogChanged || statsChanged) {
+      editLoadout(selected, config, !saving && Boolean(hostEditor?.scene));
+    }
+    if (conditionsChanged || conditionCatalogChanged) {
+      gmConditions.render(selected, !saving);
+      showConditions(selected);
+    }
+    if (selectedMetadataChanged(CHARACTER_ID) || selected?.createdUserId !== previous?.createdUserId) {
+      characters.render(selected, !saving);
     }
   });
   startDefinition();

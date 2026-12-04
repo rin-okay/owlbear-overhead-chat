@@ -1,4 +1,4 @@
-import { conditionGrants } from "./conditions.js?v=4.1.17";
+import { conditionGrants } from "./conditions.js?v=4.2.0";
 import { genericActions } from "./generic-actions.js?v=4.1.16";
 import { tokenProfile } from "./token-profile.js?v=4.1.2";
 import { availableSkills, availableWeapons, availableRangedWeapons, SKILLS, weaponNames } from "./skills.js?v=4.0.0";
