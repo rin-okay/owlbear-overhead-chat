@@ -17,7 +17,7 @@ export function setupTokenMenu(obr) {
       label: "Overhead Chat",
       filter: { min: 1, max: 1, every: [{ key: "type", value: "IMAGE" }, { key: "layer", value: "CHARACTER" }] },
     }],
-    embed: { url: new URL("./token-menu.html?v=4.2.4", import.meta.url).href, height: 140 },
+    embed: { url: new URL("./token-menu.html?v=4.2.5", import.meta.url).href, height: 140 },
   });
 }
 
@@ -49,8 +49,6 @@ async function selectedToken(obr) {
 
 const row = document.querySelector("#token-menu");
 if (row) OBR.onReady(() => {
-  const toggle = row.querySelector("#menu-toggle");
-  const actions = row.querySelector("#token-actions");
   const avatar = row.querySelector("#menu-avatar");
   const conditions = row.querySelector("#menu-conditions");
   const saves = row.querySelector("#menu-saves");
@@ -59,32 +57,6 @@ if (row) OBR.onReady(() => {
   const status = row.querySelector("[role=status]");
   let tokenId;
   let revision = 0;
-  let pinned = false;
-
-  const show = visible => {
-    actions.hidden = !visible;
-    toggle.setAttribute("aria-expanded", String(visible));
-  };
-  row.addEventListener("pointerenter", () => show(true));
-  row.addEventListener("pointerleave", () => { if (!pinned && !actions.contains(document.activeElement)) show(false); });
-  row.addEventListener("focusout", event => {
-    if (!pinned && !row.contains(event.relatedTarget) && !row.matches(":hover")) show(false);
-  });
-  toggle.onclick = () => { pinned = !pinned; show(pinned || row.matches(":hover")); };
-  row.addEventListener("keydown", event => {
-    if (event.key === "ArrowRight" && event.target === toggle) {
-      event.preventDefault();
-      show(true);
-      actions.querySelector("button:not([disabled]):not([hidden])")?.focus();
-    }
-    if (!actions.hidden && (event.key === "Escape" || event.key === "ArrowLeft" && actions.contains(event.target))) {
-      event.preventDefault();
-      event.stopPropagation();
-      pinned = false;
-      toggle.focus();
-      show(false);
-    }
-  });
 
   async function refresh() {
     const reading = ++revision;
