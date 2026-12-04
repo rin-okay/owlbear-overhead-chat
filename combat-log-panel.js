@@ -3,7 +3,7 @@ import { GENERIC_ID } from "./generic-actions.js?v=4.1.5";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.1.5";
 import OBR from "./obr.js";
-import { closeCombatLog, combatDamageParts, damageNotation, openCombatChannel } from "./combat-log.js?v=4.1.6";
+import { closeCombatLog, collapsedCombatIds, combatDamageParts, damageNotation, openCombatChannel } from "./combat-log.js?v=4.1.7";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.0.0";
 import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.1.2";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
@@ -19,6 +19,7 @@ let latest = [];
 const displayed = new Map();
 const collapsedEntries = new Set();
 const inlineCollapse = new Map();
+let inlineDefaults = new Set();
 let role;
 let permissions;
 let hpKey;
@@ -473,12 +474,15 @@ function createEntry(entry, inline) {
     toggle.type = "button";
     toggle.className = "combat-entry-toggle";
     const isCollapsed = () => inline
-      ? inlineCollapse.get(entry.id) ?? mixed.collapseByDefault()
+      ? inlineCollapse.get(entry.id) ?? inlineDefaults.has(entry.id)
       : collapsedEntries.has(entry.id);
     updateExpansion = () => {
       const collapsed = isCollapsed();
       if (summary) summary.hidden = !collapsed;
-      if (collapsed) details.querySelector(".roll-details-popover:popover-open")?.hidePopover();
+      if (collapsed) {
+        if (details.contains(document.activeElement)) toggle.focus({ preventScroll: true });
+        details.querySelector(".roll-details-popover:popover-open")?.hidePopover();
+      }
       details.hidden = collapsed;
       toggle.textContent = collapsed ? "▸" : "▾";
       toggle.title = collapsed ? "Expand combat entry" : "Collapse combat entry";
@@ -500,7 +504,7 @@ function createEntry(entry, inline) {
     hasDamage: Boolean(entry.damage), hasAttackRoll: Boolean(entry.attackRoll) };
 }
 
-function render(log, defaultChanged) {
+function render(log, collapseMode, defaultChanged) {
   const ids = new Set(log.map(({ id }) => id));
   for (const [id, { item }] of displayed) {
     if (ids.has(id)) continue;
@@ -511,12 +515,19 @@ function render(log, defaultChanged) {
   const atTop = !mixed && transcript.scrollTop < 12;
   const atBottom = mixed && transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop < 32;
   const inline = mixed?.inline() === true;
+  const previousDefaults = inlineDefaults;
+  inlineDefaults = collapsedCombatIds(latest, collapseMode);
+  if (collapseMode === "old") {
+    for (const id of inlineDefaults) if (!previousDefaults.has(id)) inlineCollapse.delete(id);
+  }
   for (const entry of log) {
     const previous = displayed.get(entry.id);
+    const wasCollapsed = previousDefaults.has(entry.id);
+    const autoCollapse = inlineDefaults.has(entry.id);
     if (previous?.inline === inline && previous.hasDamage === Boolean(entry.damage) &&
         Boolean(previous.hasAttackRoll) === Boolean(entry.attackRoll)) {
       for (const [id, update] of previous.saves) update(entry.saves?.[id]);
-      if (inline && defaultChanged) previous.updateExpansion?.();
+      if (inline && (defaultChanged || wasCollapsed !== autoCollapse)) previous.updateExpansion?.();
       continue;
     }
     const row = createEntry(entry, inline);
@@ -572,10 +583,10 @@ export function setupCombatLogPanel(options) {
   focusRoot.append(saveMenu);
   if (mixed) document.body.append(customDialog);
   else document.querySelector("#combat-close").addEventListener("click", () => void closeCombatLog(OBR).catch(console.error));
-  let previousDefault = mixed?.collapseByDefault();
+  let previousDefault = mixed?.collapseMode();
   const refresh = () => {
     const visible = !mixed || mixed.visible();
-    const collapseDefault = mixed?.collapseByDefault();
+    const collapseDefault = mixed?.collapseMode();
     const defaultChanged = collapseDefault !== previousDefault;
     if (defaultChanged) inlineCollapse.clear();
     previousDefault = collapseDefault;
@@ -583,7 +594,7 @@ export function setupCombatLogPanel(options) {
       if (customDialog.open) customDialog.close();
       if (saveMenu.matches(":popover-open")) saveMenu.hidePopover();
     }
-    render(visible ? latest : [], defaultChanged);
+    render(visible ? latest : [], collapseDefault, defaultChanged);
   };
   OBR.player.onChange((player) => {
     if (role === player.role) return;

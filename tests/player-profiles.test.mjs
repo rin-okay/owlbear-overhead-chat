@@ -43,6 +43,15 @@ test("restore keeps device keyboard detection and applies the named profile's sa
   assert.equal(settings.sessionCookie, undefined);
 });
 
+test("combat collapse modes round-trip through player preferences", () => {
+  const obr = { room: { id: "room" }, player: { id: "player" } };
+  const storage = memory();
+  for (const mode of ["on", "old", "off"]) {
+    applyPlayerPreferences(obr, { collapseCombat: mode }, storage);
+    assert.equal(readPlayerPreferences(obr, storage).collapseCombat, mode);
+  }
+});
+
 test("appearance moves into one room and restoring it never changes another room", () => {
   const player = { id: "player" };
   const a = { room: { id: "room-a" }, player };

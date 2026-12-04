@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { setupCombatLog } from "../combat-log.js";
+import { collapsedCombatIds, setupCombatLog } from "../combat-log.js";
 
 test("a GM restores only the latest 20 local entries for the room and sees the current scene's entries", async context => {
   const storage = new Map();
@@ -87,4 +87,14 @@ test("a GM restores only the latest 20 local entries for the room and sees the c
   await setImmediate();
   assert.ok(channels.slice(2).every(channel => channel.entries.length === 0));
   assert.equal(JSON.parse([...storage.values()][0]).length, 20);
+});
+
+test("old-only collapse starts with the third entry and retains two expanded entries", () => {
+  const log = ["first", "second", "third", "fourth"].map(id => ({ id }));
+  assert.deepEqual([...collapsedCombatIds([], "old")], []);
+  assert.deepEqual([...collapsedCombatIds(log.slice(0, 2), "old")], []);
+  assert.deepEqual([...collapsedCombatIds(log.slice(0, 3), "old")], ["first"]);
+  assert.deepEqual([...collapsedCombatIds(log, "old")], ["first", "second"]);
+  assert.deepEqual([...collapsedCombatIds(log, "on")], ["first", "second", "third", "fourth"]);
+  assert.deepEqual([...collapsedCombatIds(log, "off")], []);
 });

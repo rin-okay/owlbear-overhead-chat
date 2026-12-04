@@ -3,7 +3,7 @@ import { applyAvatarStep } from "./avatar-mirroring.js?v=4.0.0";
 import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.0.0";
 import { quickbarAttack } from "./quickbar-actions.js?v=4.1.5";
 import { genericActions } from "./generic-actions.js?v=4.1.5";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.5";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.7";
 import { tokenProfile } from "./token-profile.js?v=4.1.2";
 import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.0.12";
 import { savingThrowNotation } from "./saving-throws.js?v=4.1.2";
@@ -11,8 +11,8 @@ import { resolveRoll } from "./roll-resolution.js?v=4.0.4";
 import { openSavingThrow } from "./saving-throw-window.js?v=4.1.3";
 import { callHost } from "./hosting-rpc.js?v=4.0.0";
 import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.1.5";
-import { preferenceKeys } from "./player-profiles.js?v=4.1.5";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.1.5";
+import { preferenceKeys } from "./player-profiles.js?v=4.1.7";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.1.7";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -27,21 +27,21 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupGMTab } from "./discord-panel.js?v=4.1.2";
-import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.1.6";
+import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.1.7";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.0.0";
 import { ABILITIES, readTokenStats } from "./stats.js?v=4.0.0";
-import { setupSkillPanel } from "./skill-panel.js?v=4.1.5";
+import { setupSkillPanel } from "./skill-panel.js?v=4.1.7";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.1.6";
+import { setupTargeting } from "./targeting.js?v=4.1.7";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.1.2";
 
 import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=3.6.26";
 import { rollSpans, validateRollSpans } from "./dice.js";
 import { rollDetailsButton } from "./roll-details.js?v=4.0.4";
-import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.1.5";
+import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.1.7";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.1.5";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.1.5";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.1.7";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -209,7 +209,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.1.6");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.1.7");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -259,7 +259,7 @@ function connectTranscript() {
       combatPanel = openCombatPanel({
         transcript, entries, visible: showCombat,
         inline: () => !combatRoomSelected(),
-        collapseByDefault: () => collapseCombat.checked,
+        collapseMode: () => collapseCombat.value,
         insert: (row) => insertActivity(entries, row),
         onChange(count) {
           combatCount = count;
@@ -1546,24 +1546,29 @@ function setupSettings() {
   followCamera.addEventListener("change", () => cameraFollow.set(followCamera.checked));
   const playerKeys = preferenceKeys(OBR);
   if (!combatWindow) {
-    for (const [checkbox, key, initial] of [
-      [hideCombat, playerKeys.hideCombat, false],
-      [collapseCombat, playerKeys.collapseCombat, true],
-    ]) {
-      function read(value) {
-        checkbox.checked = value === "on" || (value !== "off" && initial);
-      }
-      try { read(localStorage.getItem(key)); } catch {}
-      checkbox.addEventListener("change", () => {
-        try { localStorage.setItem(key, checkbox.checked ? "on" : "off"); } catch {}
-        refreshCombatTranscript?.();
-      });
-      window.addEventListener("storage", (event) => {
-        if (event.storageArea !== localStorage || (event.key !== key && event.key !== null)) return;
-        read(event.newValue);
-        refreshCombatTranscript?.();
-      });
-    }
+    const setCollapseMode = (value) => {
+      collapseCombat.value = value === "old" || value === "off" ? value : "on";
+    };
+    try {
+      hideCombat.checked = localStorage.getItem(playerKeys.hideCombat) === "on";
+      setCollapseMode(localStorage.getItem(playerKeys.collapseCombat));
+    } catch {}
+    hideCombat.addEventListener("change", () => {
+      try { localStorage.setItem(playerKeys.hideCombat, hideCombat.checked ? "on" : "off"); } catch {}
+      refreshCombatTranscript?.();
+    });
+    collapseCombat.addEventListener("change", () => {
+      try { localStorage.setItem(playerKeys.collapseCombat, collapseCombat.value); } catch {}
+      refreshCombatTranscript?.();
+    });
+    window.addEventListener("storage", (event) => {
+      if (event.storageArea !== localStorage) return;
+      if (event.key === null || event.key === playerKeys.hideCombat) {
+        hideCombat.checked = event.newValue === "on";
+      } else if (event.key !== playerKeys.collapseCombat) return;
+      if (event.key === null || event.key === playerKeys.collapseCombat) setCollapseMode(event.newValue);
+      refreshCombatTranscript?.();
+    });
   }
   const moveMode = settingsPanel.querySelector("#movement-mode");
   const mirrorSettings = settingsPanel.querySelectorAll("[data-directional-setting]");
@@ -1638,7 +1643,7 @@ function setupSettings() {
   let latestActions;
   refreshAvatarPanel = () => {};
   function loadAvatarView() {
-    avatarView ??= import("./avatar-panel.js?v=4.1.5").then(({ setupAvatarPanel }) => {
+    avatarView ??= import("./avatar-panel.js?v=4.1.7").then(({ setupAvatarPanel }) => {
       const { refresh: updateAvatarPanel, showActions, setQuickbarToken } = setupAvatarPanel(avatarPanel, openPanelDialog);
       updateQuickbarToken = setQuickbarToken;
       refreshAvatarPanel = items => updateAvatarPanel(items, playerRole);

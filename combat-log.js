@@ -1,4 +1,4 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.1.5";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.1.7";
 import { GENERIC_ID } from "./generic-actions.js?v=4.1.5";
 import { parseDice } from "./dice.js";
 import { CUSTOM_ID, damageFromDice, damageModifier, diceGroups, validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
@@ -15,6 +15,11 @@ const HISTORY_SCENE = "chat.overhead.combat-history-scene.v1";
 const historyKey = obr => JSON.stringify(["chat.overhead.combat-history.v1", obr.room.id, obr.player.id]);
 const combatId = (value) => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
 const name = (value) => String(value || "unnamed token").slice(0, 80);
+
+export function collapsedCombatIds(entries, mode) {
+  const collapsed = mode === "on" ? entries : mode === "old" ? entries.slice(0, -2) : [];
+  return new Set(collapsed.map(({ id }) => id));
+}
 
 export async function openCombatChannel(obr) {
   const connectionId = await obr.player.getConnectionId();
@@ -63,7 +68,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.1.6&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.1.7&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

@@ -6,7 +6,7 @@
   <title>overhead chat</title>
   <link rel="stylesheet" href="./chat.css?v=4.1.3">
   <link rel="stylesheet" href="./combat-log.css?v=4.0.4">
-  <script type="module" src="./chat.js?v=4.1.6"></script>
+  <script type="module" src="./chat.js?v=4.1.7"></script>
   <link rel="stylesheet" href="./action-groups.css">
 </head>
 <body>
@@ -93,7 +93,13 @@
           <button id="export-appearance" type="button">export color settings</button>
         </div>
         <label class="discord-enabled"><input id="hide-combat" type="checkbox"> Hide combat log</label>
-        <label class="discord-enabled"><input id="collapse-combat" type="checkbox" checked> Collapse combat log entries</label>
+        <label>Collapse combat log entries
+          <select id="collapse-combat">
+            <option value="on" selected>Always</option>
+            <option value="old">Old only</option>
+            <option value="off">Never</option>
+          </select>
+        </label>
       </form>
       <section class="settings-group" aria-labelledby="movement-settings-heading">
         <h2 id="movement-settings-heading">movement and targeting</h2>
