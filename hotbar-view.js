@@ -1,25 +1,25 @@
-import { openGenericActionPanel } from "./generic-window.js?v=4.4.8";
+import { openGenericActionPanel } from "./generic-window.js?v=4.4.9";
 import { activeHotbarEffects } from "./hotbar-effects.js?v=4.3.21";
-import { barAlternateCasts, requestBarAction } from "./bar-actions.js?v=4.3.6";
+import { barAlternateCasts, requestBarAction } from "./bar-actions.js?v=4.4.9";
 import { conditionCatalog, mayControlConditions } from "./conditions.js?v=4.3.21";
-import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js?v=4.4.4";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.4.8";
+import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js?v=4.4.9";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.4.9";
 import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=3.6.8";
 import { openSavingThrow } from "./saving-throw-window.js?v=4.4.6";
 import { tokenProfile } from "./token-profile.js?v=4.3.21";
 import OBR from "./obr.js";
 import { AVATAR, canSpeak, isPublicToken } from "./rules.js?v=4.3.6";
 import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=4.3.21";
-import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills } from "./skills.js?v=4.3.6";
-import { hotbarMode, sendHotbarCommand } from "./hotbar.js?v=4.4.8";
-import { DEFAULT_BAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.4.4";
-import { hudHotbarSlots, ICONS, SHORT_NAMES } from "./hud-hotbar-slots.js?v=4.4.4";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.4.8";
+import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills } from "./skills.js?v=4.4.9";
+import { hotbarMode, sendHotbarCommand } from "./hotbar.js?v=4.4.9";
+import { DEFAULT_BAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.4.9";
+import { hudHotbarSlots, ICONS, SHORT_NAMES } from "./hud-hotbar-slots.js?v=4.4.9";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.4.9";
 import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
 
-import { bindingLabel, keyboardProfile, KEY_ACTIONS, syncConditionActions } from "./key-bindings.js?v=4.4.4";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.4.8";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.4.8";
+import { bindingLabel, keyboardProfile, KEY_ACTIONS, syncConditionActions } from "./key-bindings.js?v=4.4.9";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.4.9";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.4.9";
 
 const list = document.querySelector("#hotbar");
 const switchBar = document.querySelector("#switch-bar");

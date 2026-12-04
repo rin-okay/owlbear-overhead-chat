@@ -1,11 +1,11 @@
 import OBR from "./obr.js";
-import { requestBarAction } from "./bar-actions.js?v=4.3.6";
+import { requestBarAction } from "./bar-actions.js?v=4.4.9";
 import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.4.4";
 import { genericActions } from "./generic-actions.js?v=4.4.4";
 import {
   ACTION_PANEL_PLACEMENT, closeGenericActionWindow, GENERIC_PANEL, openGenericActionEditor, sendActionPanelCommand, watchGenericActionWindow,
-} from "./generic-window.js?v=4.4.8";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.4.8";
+} from "./generic-window.js?v=4.4.9";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.4.9";
 import { AVATAR, canSpeak } from "./rules.js?v=4.3.6";
 import { savedAvatar } from "./session.js?v=4.3.21";
 import { tokenProfile } from "./token-profile.js?v=4.3.21";

@@ -104,7 +104,10 @@ export const SKILLS = {
   // Keep the original skill ID so existing bindings and clients still work.
   spear: { name: "melee weapon attack", key: "f", meleeReach: 1 },
   ranged: { name: "ranged weapon attack", key: "n", range: 30, hitDelay: 800 },
-  missile: { name: "magic missile", key: "g", spellLevel: 1, upcast: true, effect: "magic_missile", range: 8, hitDelay: 1000 },
+  missile: {
+    name: "magic missile", key: "g", spellLevel: 1, upcast: true, effect: "magic_missile",
+    range: 8, targetRange: Infinity, hitDelay: 1000,
+  },
   "burning-hands": {
     name: "burning hands", key: "h", spellLevel: 1, upcast: true, damage: { dice: 3, sides: 6, type: "fire" }, saveAbility: "dex", effect: "burning_hands", cone: true, hitDelay: 1000,
     parameter: { label: "length (in cells)", min: 1, defaultValue: 3 },

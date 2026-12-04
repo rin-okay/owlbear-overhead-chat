@@ -1,9 +1,9 @@
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.4.8";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.4.9";
 import { withTokenGrants } from "./token-profile.js?v=4.3.21";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, projectileImpact, projectileTokenContainsPoint, tokenCircle,
 } from "./projectile-collision.js?v=4.0.0";
-import { SKILLS, SKILL_REQUEST, SKILL_RESULT, friendlyFireMode, spellParameter, tokenTeams } from "./skills.js?v=4.3.6";
+import { SKILLS, SKILL_REQUEST, SKILL_RESULT, friendlyFireMode, spellParameter, tokenTeams } from "./skills.js?v=4.4.9";
 
 export async function targetGeometry(obr, tokenId) {
   const [bounds, dpi, shared, local] = await Promise.all([
@@ -24,7 +24,7 @@ export function reachableTargets({ source, dpi, items }, tokenId, skillId, confi
   const affectedByArea = skill?.impact || skill?.cone || skill?.location === "area";
   const targets = items.filter((item) => !skill || mode === "enabled" || mode === "aoe" && affectedByArea ||
     !isProjectileToken(item) || !tokenTeams(grants, item.id).some((team) => teams.includes(team)));
-  const range = skill?.range ?? skill?.meleeReach ?? (skill?.cone ? skill.spellArea ?? spellParameter(config, tokenId, skillId) : Infinity);
+  const range = skill?.targetRange ?? skill?.range ?? skill?.meleeReach ?? (skill?.cone ? skill.spellArea ?? spellParameter(config, tokenId, skillId) : Infinity);
   const centeredHits = skill?.areaOrigin === "caster" ? new Set(areaHits(source, skill.radius * dpi, targets, dpi)) : undefined;
 
   return targets.flatMap((item) => {

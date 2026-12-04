@@ -4,11 +4,11 @@ import {
   DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, RANGED_WEAPONS, SKILLS, SPELLS, TEAMS, WEAPONS,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons, canCloneSpell,
   friendlyFireMode, tokenTeams, validSpellParameter,
-} from "./skills.js?v=4.3.6";
+} from "./skills.js?v=4.4.9";
 import { ABILITIES, COMBAT_STATS, readTokenStats, validAbilityScore, validAbilitySaves, validSkillBonuses } from "./stats.js?v=4.3.6";
-import { weaponDefinition } from "./melee-damage.js?v=4.3.6";
-import { skillAnimationSource } from "./skill-animation.js?v=4.3.6";
-import { validWeaponDelay } from "./weapon-timing.js?v=4.3.6";
+import { weaponDefinition } from "./melee-damage.js?v=4.4.9";
+import { skillAnimationSource } from "./skill-animation.js?v=4.4.9";
+import { validWeaponDelay } from "./weapon-timing.js?v=4.4.9";
 import { normalizeCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.3.21";
 import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.2.22";
 import { genericActions } from "./generic-actions.js?v=4.4.4";

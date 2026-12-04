@@ -99,6 +99,32 @@ test("the elected player serves loadout and the token owner casts Magic Missile 
   assert.equal(records.length, 1);
 });
 
+test("targeted Magic Missile reaches distant single and split targets", async () => {
+  for (const split of [false, true]) {
+    const share = await shareFixture();
+    const caster = harness(share.party[1], share);
+    caster.other.position = { x: 4100, y: 0 };
+    caster.items.push({ ...caster.other, id: "second", position: { x: 0, y: 5500 } });
+    caster.obr.scene.items.getItemBounds = async ([id]) =>
+      ({ center: caster.items.find(item => item.id === id).position });
+    const records = [];
+    setupSkillHost(caster.obr, undefined, entry => records.push(entry));
+    const send = data => caster.handlers.get(SKILL_REQUEST)({ connectionId: "b", data: {
+      requestId: crypto.randomUUID(), skill: "missile", tokenId: "caster", executor: "b", gameplayRevision: revision, ...data,
+    } });
+    await send({ type: "targets" });
+    assert.deepEqual(caster.sends.find(entry => entry.type === SKILL_RESULT).data.reachableIds, ["protected", "second"]);
+
+    await send({ type: "cast", facing: 0,
+      ...(split ? { targetIds: ["protected", "second"], projectileCounts: [1, 2] } : { targetId: "protected" }),
+    });
+    assert.deepEqual(records.flatMap(record => record.hits.map(hit => hit.id)), split ? ["protected", "second"] : ["protected"]);
+    const flight = caster.sends.find(entry => entry.data.shots);
+    assert.deepEqual(flight.data.shots.map(({ destination: { x, y } }) => [Math.round(x), Math.round(y)]),
+      split ? [[4050, 0], [0, 5450], [0, 5450]] : [[4050, 0], [4050, 0], [4050, 0]]);
+  }
+});
+
 test("Bite centers its effect one square ahead while checking melee hits from the caster", async () => {
   const share = await shareFixture();
   const caster = harness(share.party[1], share);

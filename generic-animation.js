@@ -1,6 +1,6 @@
-import { weaponDefinition } from "./melee-damage.js?v=4.3.6";
-import { skillAnimationSource } from "./skill-animation.js?v=4.3.6";
-import { availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, spellParameter } from "./skills.js?v=4.3.6";
+import { weaponDefinition } from "./melee-damage.js?v=4.4.9";
+import { skillAnimationSource } from "./skill-animation.js?v=4.4.9";
+import { availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, spellParameter } from "./skills.js?v=4.4.9";
 import { readTokenStats } from "./stats.js?v=4.3.6";
 import { tokenEquipment } from "./token-profile.js?v=4.3.21";
 

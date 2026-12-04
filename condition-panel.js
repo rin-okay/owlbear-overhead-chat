@@ -5,7 +5,7 @@ import {
   conditionCatalog, conditionGrants, decrementCondition, formatConditionDice, grantCondition, mayControlConditions,
   normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition,
 } from "./conditions.js?v=4.3.21";
-import { SKILLS, SPELLS } from "./skills.js?v=4.3.6";
+import { SKILLS, SPELLS } from "./skills.js?v=4.4.9";
 import { ABILITIES } from "./stats.js?v=4.3.6";
 
 const capitalize = text => text[0].toUpperCase() + text.slice(1);
