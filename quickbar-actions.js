@@ -1,5 +1,5 @@
 import { conditionGrants } from "./conditions.js?v=4.1.2";
-import { genericActions } from "./generic-actions.js?v=4.1.3";
+import { genericActions } from "./generic-actions.js?v=4.1.5";
 import { tokenProfile } from "./token-profile.js?v=4.1.2";
 import { availableSkills, availableWeapons, availableRangedWeapons, SKILLS, weaponNames } from "./skills.js?v=4.0.0";
 

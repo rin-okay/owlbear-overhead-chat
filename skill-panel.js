@@ -1,14 +1,14 @@
-import { quickbarActions } from "./quickbar-actions.js?v=4.1.3";
-import { genericActions } from "./generic-actions.js?v=4.1.3";
+import { quickbarActions } from "./quickbar-actions.js?v=4.1.5";
+import { genericActions } from "./generic-actions.js?v=4.1.5";
 import { groupedActions, setActionLabel } from "./action-groups.js";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.4";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.5";
 import { GAMEPLAY } from "./gameplay-format.js?v=3.6.8";
 import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.1.2";
 import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.1.2";
 import {
   KEY_ACTIONS, actionForChord, assignBinding, bindingLabel, bindingStorageKey,
   eventChord, keyboardProfile, keyIdentity, syncConditionActions, syncWeaponActions, weaponActionId, writeKeyboard,
-} from "./key-bindings.js?v=4.1.3";
+} from "./key-bindings.js?v=4.1.5";
 import { isProjectileToken } from "./projectile-collision.js?v=4.0.0";
 import { eldritchBeamCount } from "./spell-damage.js?v=4.1.2";
 import { readTokenStats } from "./stats.js?v=4.0.0";

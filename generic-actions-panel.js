@@ -1,8 +1,8 @@
 import OBR from "./obr.js";
-import { genericActionTile } from "./generic-action-tile.js?v=4.1.3";
-import { GENERIC_EDITOR, openGenericActionPanel } from "./generic-window.js?v=4.1.4";
+import { genericActionTile } from "./generic-action-tile.js?v=4.1.5";
+import { GENERIC_EDITOR, openGenericActionPanel } from "./generic-window.js?v=4.1.5";
 import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.1.2";
-import { cleanGenericAction, genericActionId, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.1.3";
+import { cleanGenericAction, genericActionId, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.1.5";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
 import { AVATAR, canSpeak } from "./rules.js?v=4.0.0";
 import { savedAvatar } from "./session.js?v=4.1.2";

@@ -1,22 +1,17 @@
-import { genericActionRolls } from "./generic-actions.js?v=4.1.3";
+import { genericActionLines } from "./generic-actions.js?v=4.1.5";
 
 export function genericActionTile(action, onClick) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "generic-tile";
+  const [heading, detail] = genericActionLines(action);
   const name = document.createElement("strong");
-  name.textContent = action.name;
-  button.append(name);
-  for (const { formula, type } of genericActionRolls(action)) {
-    const row = document.createElement("span");
-    row.className = "generic-tile-roll";
-    const dice = document.createElement("span");
-    dice.textContent = formula;
-    const damage = document.createElement("small");
-    damage.textContent = type;
-    row.append(dice, damage);
-    button.append(row);
-  }
+  name.textContent = heading;
+  const roll = document.createElement("span");
+  roll.className = "generic-tile-roll";
+  roll.textContent = detail;
+  button.append(name, roll);
+  button.title = heading + "\n" + detail;
   button.addEventListener("click", onClick);
   return button;
 }

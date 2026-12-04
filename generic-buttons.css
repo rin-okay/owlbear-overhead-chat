@@ -5,15 +5,19 @@
 }
 .generic-tile {
   display: grid;
-  align-content: start;
-  gap: 4px;
+  grid-template: repeat(2, 1.25em) / minmax(0, 1fr);
+  gap: 3px;
+  padding: 7px 8px;
   text-align: left;
-  overflow-wrap: anywhere;
   line-height: 1.25;
 }
+.generic-tile > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .generic-tile strong { color: #f1edf7; }
-.generic-tile-roll { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: 5px; }
-.generic-tile-roll small { color: var(--muted); }
+.generic-tile-roll { color: var(--muted); }
 .generic-buttons { margin: 0; padding: 10px; font-size: 13px; }
 .generic-buttons header { align-items: center; margin-bottom: 8px; }
 .generic-buttons h1 { font-size: 16px; margin: 0; }

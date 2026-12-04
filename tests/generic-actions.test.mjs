@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { genericActionRolls, genericFromChronicle } from "../generic-actions.js";
+import { genericActionLines, genericFromChronicle } from "../generic-actions.js";
 import { importToken, tokenSnapshot } from "../assignment-backup.js";
 import { conditionCatalog, conditionGrants, CONDITION_KEY, TOKEN_CONDITIONS } from "../conditions.js";
 import { actionForChord, assignBinding, keyboardProfile, writeKeyboard } from "../key-bindings.js";
@@ -112,18 +112,16 @@ test("generic targeting is distance-based and omits hidden tokens and unconfirme
   assert.deepEqual((await genericTargets(sdk, "Rin")).targets.map(target => target.id), ["far"]);
 });
 
-test("generic action buttons show each roll with its damage type", () => {
+test("generic action buttons fit the name, attack bonus and typed damage into two lines", () => {
   const definition = genericFromChronicle({ name: "Frost Bite", combat: {
     toHit: "+STR+PROF",
     damageRows: [{ expression: "1d6+STR", type: "piercing" }, { expression: "1d4", type: "cold" }],
   } });
-  assert.deepEqual(genericActionRolls(definition), [
-    { formula: "+STR+PROF", type: "to hit" },
-    { formula: "1d6+STR", type: "piercing" },
-    { formula: "1d4", type: "cold" },
-  ]);
-  assert.deepEqual(genericActionRolls({ output: "check", formula: "1d20+5" }), [{ formula: "1d20+5", type: "—" }]);
-  assert.deepEqual(genericActionRolls({ output: "announce" }), [{ formula: "No roll", type: "—" }]);
+  assert.deepEqual(genericActionLines(definition), ["Frost Bite (+STR+PROF)", "1d6+STR (piercing) · 1d4 (cold)"]);
+  assert.deepEqual(genericActionLines({ name: "Bite", output: "combat", toHit: "5" }), ["Bite (+5)", "No damage"]);
+  assert.deepEqual(genericActionLines({ name: "Bite", output: "combat", toHit: "-1" }), ["Bite (-1)", "No damage"]);
+  assert.deepEqual(genericActionLines({ name: "Jump", output: "check", formula: "1d20+5" }), ["Jump", "1d20+5"]);
+  assert.deepEqual(genericActionLines({ name: "Call", output: "announce" }), ["Call", "No roll"]);
 });
 
 test("the Generic Actions panel shortcut can be assigned without an avatar", t => {
