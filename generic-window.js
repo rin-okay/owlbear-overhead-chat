@@ -1,5 +1,6 @@
 export const GENERIC_EDITOR = "chat.overhead.generic-actions";
 export const GENERIC_PANEL = "chat.overhead.generic-action-buttons";
+const PANEL_STATE_CHANGED = GENERIC_PANEL + "/state";
 
 const windowKey = (obr, id) => JSON.stringify([id, obr.room?.id, obr.player?.id, "open"]);
 
@@ -14,6 +15,7 @@ function setWindowInstance(obr, id, instance) {
     if (instance) sessionStorage.setItem(key, instance);
     else sessionStorage.removeItem(key);
   } catch {}
+  if (id === GENERIC_PANEL) globalThis.window?.dispatchEvent?.(new Event(PANEL_STATE_CHANGED));
 }
 
 function forgetWindow(obr, id, instance) {
@@ -50,6 +52,20 @@ export async function closeGenericActionWindow(obr, id) {
   forgetWindow(obr, id, instance);
 }
 
+export function observeGenericActionPanel(obr, onChange) {
+  const key = windowKey(obr, GENERIC_PANEL);
+  const refresh = () => onChange(Boolean(windowInstance(obr, GENERIC_PANEL)));
+  window.addEventListener(PANEL_STATE_CHANGED, refresh);
+  window.addEventListener("storage", event => {
+    if (event.storageArea === sessionStorage && (event.key === key || event.key === null)) refresh();
+  });
+  refresh();
+}
+
+export function toggleGenericActionPanel(obr, open = () => openGenericActionPanel(obr)) {
+  return windowInstance(obr, GENERIC_PANEL) ? closeGenericActionWindow(obr, GENERIC_PANEL) : open();
+}
+
 export async function toggleGenericActions(obr, tokenId, avatar) {
   const open = [GENERIC_EDITOR, GENERIC_PANEL].filter(id => windowInstance(obr, id));
   if (open.length) {
@@ -60,7 +76,7 @@ export async function toggleGenericActions(obr, tokenId, avatar) {
 }
 
 export async function openGenericActionEditor(obr, tokenId, actionId, { fromTokenMenu = false } = {}) {
-  const url = new URL("./generic-actions.html?v=4.3.18", import.meta.url);
+  const url = new URL("./generic-actions.html?v=4.3.19", import.meta.url);
   url.searchParams.set("token", tokenId);
   if (actionId) url.searchParams.set("action", actionId);
   if (fromTokenMenu) url.searchParams.set("target", "token");
@@ -73,7 +89,7 @@ export async function openGenericActionEditor(obr, tokenId, actionId, { fromToke
 
 export async function openGenericActionPanel(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
-  const url = new URL("./generic-buttons.html?v=4.3.18", import.meta.url);
+  const url = new URL("./generic-buttons.html?v=4.3.19", import.meta.url);
   return openGenericWindow(obr, GENERIC_PANEL, url, {
     width: Math.max(1, Math.min(322, width - 24)),
     height: Math.max(1, Math.min(390, height - 24)),

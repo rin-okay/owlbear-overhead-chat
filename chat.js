@@ -1,10 +1,10 @@
-import { openGenericActionEditor, openGenericActionPanel } from "./generic-window.js?v=4.3.18";
+import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.3.19";
 import { applyAvatarStep } from "./avatar-mirroring.js?v=4.3.6";
 import { beginRoll, createRollQueue, publishRollResult, rollNotationLabel } from "./roll-presentation.js?v=4.3.7";
 import { quickbarAttack } from "./quickbar-actions.js?v=4.3.16";
 import { genericActions } from "./generic-actions.js?v=4.3.12";
 import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.3.12";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.18";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.19";
 import { tokenProfile } from "./token-profile.js?v=4.3.16";
 import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.3.6";
 import { savingThrowNotation } from "./saving-throws.js?v=4.3.16";
@@ -12,9 +12,9 @@ import { resolveRoll } from "./roll-resolution.js?v=4.3.6";
 import { openSavingThrow } from "./saving-throw-window.js?v=4.3.18";
 import { callHost } from "./hosting-rpc.js?v=4.3.6";
 import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.3.16";
-import { preferenceKeys } from "./player-profiles.js?v=4.3.18";
+import { preferenceKeys } from "./player-profiles.js?v=4.3.19";
 import { setupChatWindowSize } from "./chat-window-size.js?v=4.3.3";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.3.18";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.3.19";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -29,12 +29,12 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupGMTab } from "./discord-panel.js?v=4.3.16";
-import { attackD20Face, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.3.18";
+import { attackD20Face, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.3.19";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.3.6";
 import { ABILITIES, checkLabel } from "./stats.js?v=4.3.6";
-import { setupSkillPanel } from "./skill-panel.js?v=4.3.18";
+import { setupSkillPanel } from "./skill-panel.js?v=4.3.19";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.3.18";
+import { setupTargeting } from "./targeting.js?v=4.3.19";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=4.2.7";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.3.16";
 
@@ -42,9 +42,9 @@ import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } f
 import { rollSpans, validateRollSpans } from "./dice.js?v=4.3.6";
 import { dieFaceClass } from "./roll-display.js?v=4.3.6";
 import { rollDetailsButton } from "./roll-details.js?v=4.3.6";
-import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.3.18";
+import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.3.19";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.3.16";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.3.18";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.3.19";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -217,7 +217,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.3.18");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.3.19");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -1716,6 +1716,17 @@ function setupSettings() {
   const actionMenu = actions.querySelector("#player-action-menu");
   const panelButton = actions.querySelector("#open-action-panel");
   const editorButton = actions.querySelector("#open-action-editor");
+  let actionPanelOpen = false;
+  let actionPanelBusy = false;
+  let canOpenActionPanel = false;
+  const updateActionPanelButton = () => {
+    panelButton.textContent = actionPanelOpen ? "Close action panel" : "Open action panel";
+    panelButton.disabled = actionPanelBusy || (!actionPanelOpen && !canOpenActionPanel);
+  };
+  observeGenericActionPanel(OBR, open => {
+    actionPanelOpen = open;
+    updateActionPanelButton();
+  });
   const reportActionWindow = error => {
     console.error(error);
     actionStatus.textContent = "Couldn’t open the action window.";
@@ -1730,10 +1741,24 @@ function setupSettings() {
   showPlayerActions = (item) => {
     if (actions.hidden || tokenPanel.hidden) return;
     const token = item && !item.locked ? item : undefined;
-    panelButton.disabled = editorButton.disabled = !token;
+    canOpenActionPanel = Boolean(token);
+    editorButton.disabled = !token;
+    updateActionPanelButton();
     displayActions(token?.id, genericActions(tokenProfile(token).genericActions));
   };
-  panelButton.addEventListener("click", () => void openPanelDialog(() => openGenericActionPanel(OBR)).catch(reportActionWindow));
+  panelButton.addEventListener("click", async () => {
+    actionPanelBusy = true;
+    updateActionPanelButton();
+    try {
+      await toggleGenericActionPanel(OBR, () => openPanelDialog(() => openGenericActionPanel(OBR)));
+    } catch (error) {
+      console.error(error);
+      actionStatus.textContent = actionPanelOpen ? "Couldn’t close the action panel." : "Couldn’t open the action panel.";
+    } finally {
+      actionPanelBusy = false;
+      updateActionPanelButton();
+    }
+  });
   editorButton.addEventListener("click", () => { if (avatar && !avatar.locked) openEditor(avatar.id); });
   let statsView;
   function loadStatsView() {

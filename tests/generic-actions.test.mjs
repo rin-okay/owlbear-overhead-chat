@@ -6,7 +6,7 @@ import { setupGenericActionGrid } from "../generic-action-tile.js";
 import { importToken, tokenSnapshot } from "../assignment-backup.js";
 import { conditionCatalog, conditionGrants, CONDITION_KEY, TOKEN_CONDITIONS } from "../conditions.js";
 import { actionForChord, assignBinding, keyboardProfile, writeKeyboard } from "../key-bindings.js";
-import { GENERIC_EDITOR, GENERIC_PANEL, openGenericActionPanel, toggleGenericActions, watchGenericActionWindow } from "../generic-window.js";
+import { GENERIC_EDITOR, GENERIC_PANEL, observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel, toggleGenericActions, watchGenericActionWindow } from "../generic-window.js";
 import { handleRoomKey } from "../keyboard-shortcuts.js";
 import { gmQuickbarActions, quickbarActionKey } from "../quickbar-actions.js";
 import { genericTargetAt, genericTargets, nextTarget } from "../target-cycle.js";
@@ -334,6 +334,46 @@ test("the token menu toggles either Actions window and reopens after outside dis
   ]);
 });
 
+
+test("the Actions button observes external dismissal and toggles only the detached panel", async t => {
+  const entries = new Map();
+  const storage = {
+    getItem: key => entries.get(key) ?? null, setItem: (key, value) => entries.set(key, value),
+    removeItem: key => entries.delete(key),
+  };
+  for (const [key, value] of Object.entries({ sessionStorage: storage, window: new EventTarget() })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]);
+  }
+  const closed = [];
+  const seen = [];
+  const obr = {
+    room: { id: "room" }, player: { id: "player" },
+    modal: { open: ({ url }) => url, close: id => closed.push(id) },
+    popover: { open: ({ url }) => url, close: id => closed.push(id) },
+    viewport: { getWidth: () => 900, getHeight: () => 720 },
+  };
+
+  observeGenericActionPanel(obr, open => seen.push(open));
+  await openGenericActionEditor(obr, "avatar");
+  const popup = new URL(await toggleGenericActionPanel(obr));
+  assert.deepEqual(seen, [false, true]);
+  await toggleGenericActionPanel(obr);
+  assert.deepEqual(closed, [GENERIC_PANEL]);
+  const reopened = new URL(await openGenericActionPanel(obr));
+  watchGenericActionWindow(obr, GENERIC_PANEL, popup.searchParams.get("window"));
+  window.dispatchEvent(new Event("pagehide"));
+  assert.equal(seen.at(-1), true);
+  watchGenericActionWindow(obr, GENERIC_PANEL, reopened.searchParams.get("window"));
+  window.dispatchEvent(new Event("pagehide"));
+  assert.deepEqual(seen, [false, true, false, true, false]);
+
+  const panelKey = JSON.stringify([GENERIC_PANEL, "room", "player", "open"]);
+  storage.setItem(panelKey, "opened-from-another-window");
+  window.dispatchEvent(Object.assign(new Event("storage"), { key: panelKey, storageArea: storage }));
+  assert.equal(seen.at(-1), true);
+});
 
 test("Generic Action tooltips show only the action's note", () => {
   const definition = cleanGenericAction({ name: "Grab", output: "combat", toHit: "+4",

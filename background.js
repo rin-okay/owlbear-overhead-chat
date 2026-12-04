@@ -1,20 +1,20 @@
-import { resetGenericActionWindows } from "./generic-window.js?v=4.3.18";
-import { setupTokenMenu } from "./token-menu.js?v=4.3.18";
+import { resetGenericActionWindows } from "./generic-window.js?v=4.3.19";
+import { setupTokenMenu } from "./token-menu.js?v=4.3.19";
 import { combatRollAction, rollNotationLabel } from "./roll-presentation.js?v=4.3.7";
-import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.3.18";
-import { setupGameplayHosting } from "./gameplay.js?v=4.3.18";
-import { setupFallbackAudio } from "./gameplay-audio.js?v=4.3.18";
-import { setupCloudBackup } from "./cloud-backup.js?v=4.3.18";
+import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.3.19";
+import { setupGameplayHosting } from "./gameplay.js?v=4.3.19";
+import { setupFallbackAudio } from "./gameplay-audio.js?v=4.3.19";
+import { setupCloudBackup } from "./cloud-backup.js?v=4.3.19";
 import { CONDITION_MODES, conditionChatChanges } from "./conditions.js?v=4.3.16";
 import { savingThrowNotation } from "./saving-throws.js?v=4.3.16";
 import { registerSavingThrowTool } from "./saving-throw-window.js?v=4.3.18";
 import { setupConditionVisuals } from "./condition-visuals.js?v=4.3.16";
 import { setupGMActions } from "./gm-actions.js?v=4.3.16";
-import { setupHosting } from "./hosting.js?v=4.3.18";
+import { setupHosting } from "./hosting.js?v=4.3.19";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
 import { setupCharacterPlacement } from "./player-characters.js?v=4.3.16";
-import { setupPlayerProfiles } from "./player-profiles.js?v=4.3.18";
-import { openAssignment, setupAssignmentTool } from "./assignment-window.js?v=4.3.18";
+import { setupPlayerProfiles } from "./player-profiles.js?v=4.3.19";
+import { openAssignment, setupAssignmentTool } from "./assignment-window.js?v=4.3.19";
 import OBR, { buildImage, buildLabel, buildPath, buildShape, Command } from "./obr.js?v=4.2.2";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
@@ -30,16 +30,16 @@ import { chatParts, isRollCommand, rollSpans } from "./dice.js?v=4.3.6";
 import { queueDiscord } from "./discord.js?v=4.3.6";
 import { parseTray } from "./dice-replay.js?v=4.0.0";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=4.3.7";
-import { setupSkillHost } from "./skill-host.js?v=4.3.18";
-import { setupProjectilePlayback } from "./projectile-playback.js?v=4.3.18";
-import { setupHotbar } from "./hotbar.js?v=4.3.18";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.3.18";
+import { setupSkillHost } from "./skill-host.js?v=4.3.19";
+import { setupProjectilePlayback } from "./projectile-playback.js?v=4.3.19";
+import { setupHotbar } from "./hotbar.js?v=4.3.19";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.3.19";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=4.3.6";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=4.0.0";
 import { setupHeartProjectiles } from "./heart-spells.js?v=4.0.0";
-import { setupHitMarkers } from "./hit-markers.js?v=4.3.18";
+import { setupHitMarkers } from "./hit-markers.js?v=4.3.19";
 import { syncKeyboardLayout } from "./key-bindings.js?v=4.3.16";
-import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.3.18";
+import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.3.19";
 import { listenForMoveAfterClose, requestChatShortcut } from "./chat-shortcut.js?v=4.2.7";
 import { setupChatRecovery } from "./chat-recovery.js?v=4.3.6";
 import { setupCameraFollow } from "./avatar-viewport.js?v=4.3.16";
@@ -727,7 +727,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=4.3.18&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=4.3.19&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
