@@ -1,6 +1,6 @@
 import OBR from "./obr.js";
 import { genericActionTile } from "./generic-action-tile.js?v=4.1.3";
-import { GENERIC_EDITOR, openGenericActionPanel } from "./generic-window.js?v=4.1.3";
+import { GENERIC_EDITOR, openGenericActionPanel } from "./generic-window.js?v=4.1.4";
 import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.1.2";
 import { cleanGenericAction, genericActionId, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.1.3";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
@@ -23,6 +23,7 @@ let editing;
 let editingDraft;
 let busy = false;
 let drafts = [];
+let importing = false;
 
 controls.output.append(...Object.entries(GENERIC_OUTPUTS).map(([key, label]) => new Option(label, key)));
 controls.saveAbility.append(new Option("None", ""), ...Object.entries(ABILITIES).map(([key, label]) => new Option(label, key)));
@@ -37,6 +38,8 @@ function edit(actionId, draft) {
   editingDraft = draft;
   const action = draft?.data ?? genericActions(tokenProfile(token).genericActions)[actionId];
   form.hidden = false;
+  if (importing) get("import-preview").hidden = true;
+  get("save-action").textContent = importing ? "Save + Back" : "Save action";
   controls.label.value = action?.name ?? "";
   controls.output.value = action?.output ?? "announce";
   controls.formula.value = action?.formula ?? "";
@@ -63,7 +66,7 @@ function renderPreview() {
   for (const draft of drafts) {
     if (draft.check.checked) actions.set(draft.key, { data: draft.data, draft });
   }
-  if (!form.hidden) {
+  if (!form.hidden && (!editingDraft || editingDraft.check.checked)) {
     const data = actionFields();
     const key = editingDraft?.key ?? editing ?? newActionPreview;
     if (data.name) actions.set(key, { data, draft: editingDraft });
@@ -76,12 +79,18 @@ function renderPreview() {
     })));
 }
 
+function returnToImport() {
+  const button = editingDraft?.button ?? get("select-all");
+  form.hidden = true;
+  editing = editingDraft = undefined;
+  get("import-preview").hidden = false;
+  renderPreview();
+  button.focus();
+}
+
 function clearImport() {
+  importing = false;
   drafts = [];
-  if (editingDraft) {
-    form.hidden = true;
-    editingDraft = undefined;
-  }
   get("import-preview").hidden = true;
   renderPreview();
 }
@@ -127,7 +136,11 @@ async function save(changes) {
 
 function close() { return OBR.modal.close(GENERIC_EDITOR); }
 get("close").onclick = () => void close().catch(console.error);
-document.addEventListener("keydown", event => { if (event.key === "Escape") void close().catch(console.error); });
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape") return;
+  if (importing && !form.hidden) returnToImport();
+  else void close().catch(console.error);
+});
 get("new").onclick = () => edit();
 get("open-panel").onclick = async () => {
   try {
@@ -146,18 +159,25 @@ form.onsubmit = async event => {
     const data = cleanGenericAction(actionFields(() => formulas.read(false)));
     if (editingDraft) {
       editingDraft.data = data;
-      status.textContent = "Updated the import preview.";
-      renderPreview();
+      editingDraft.updateLabel();
+      status.textContent = "";
+      returnToImport();
       return;
     }
     const key = editing ?? "generic-" + crypto.randomUUID();
-    if (await save([[key, data]])) edit(key);
+    if (await save([[key, data]])) {
+      if (importing) returnToImport();
+      else edit(key);
+    }
   } catch (error) { status.textContent = error.message; }
 };
 get("remove").onclick = async () => {
   if (editing && await save([[editing, null]])) {
-    form.hidden = true;
-    renderPreview();
+    if (importing) returnToImport();
+    else {
+      form.hidden = true;
+      renderPreview();
+    }
   }
 };
 get("import").onclick = () => get("file").click();
@@ -170,32 +190,44 @@ get("file").onchange = async event => {
     const sheet = readChronicle(await file.text());
     const nextDrafts = await Promise.all(sheet.actions.map(async action => {
       const key = genericActionId(await chronicleDefinitionId("generic", action.id));
-      const data = genericFromChronicle(action);
-      const label = document.createElement("label");
+      const row = document.createElement("div");
+      row.className = "import-action";
       const check = document.createElement("input");
       check.type = "checkbox";
-      label.append(check, action.name + " · " + GENERIC_OUTPUTS[data.output]);
-      return { key, data, label, check };
+      const button = document.createElement("button");
+      button.type = "button";
+      const draft = { key, data: genericFromChronicle(action), row, check, button, updateLabel };
+      function updateLabel() {
+        button.textContent = draft.data.name + " · " + GENERIC_OUTPUTS[draft.data.output];
+        check.setAttribute("aria-label", "Import " + draft.data.name);
+      }
+      updateLabel();
+      button.onclick = () => edit(key, draft);
+      row.append(check, button);
+      return draft;
     }));
-    clearImport();
     drafts = nextDrafts;
-    rows.replaceChildren(...drafts.map(draft => draft.label));
+    importing = true;
+    form.hidden = true;
+    editing = editingDraft = undefined;
+    rows.replaceChildren(...drafts.map(draft => draft.row));
     get("import-preview").hidden = false;
+    renderImportSelection();
   } catch (error) { status.textContent = error.message; }
 };
-rows.addEventListener("change", () => {
-  if (editingDraft && !editingDraft.check.checked) {
-    form.hidden = true;
-    editingDraft = undefined;
-  }
+function renderImportSelection() {
+  get("select-all").disabled = drafts.every(({ check }) => check.checked);
   renderPreview();
-});
+}
+rows.addEventListener("change", renderImportSelection);
+get("select-all").onclick = () => {
+  for (const { check } of drafts) check.checked = true;
+  renderImportSelection();
+};
 get("cancel-import").onclick = clearImport;
 get("save-import").onclick = async () => {
   try {
-    const changes = drafts.filter(draft => draft.check.checked).map(draft => [
-      draft.key, draft === editingDraft ? cleanGenericAction(actionFields(() => formulas.read(false))) : draft.data,
-    ]);
+    const changes = drafts.filter(draft => draft.check.checked).map(({ key, data }) => [key, data]);
     if (!changes.length) { status.textContent = "Select at least one action."; return; }
     if (await save(changes)) clearImport();
   } catch (error) { status.textContent = error.message; }

@@ -1,4 +1,4 @@
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.3";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.4";
 import { withTokenGrants } from "./token-profile.js?v=4.1.2";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, projectileImpact, projectileTokenContainsPoint, tokenCircle,
@@ -80,11 +80,28 @@ export async function fetchSpellTargets(obr, tokenId, { skill, spellLevel }) {
   });
 }
 
-export function nextTarget(candidates, origin, previous, direction) {
+export function nextTarget(candidates, origin, previous, direction, lastId) {
+  if (!candidates.length) return;
   const distance = ({ center }) => Math.hypot(center.x - origin.x, center.y - origin.y);
-  const ordered = [...candidates].sort((a, b) => distance(a) - distance(b) || a.id.localeCompare(b.id));
+  const ordered = [...candidates].sort((a, b) => Number(a.id === lastId) - Number(b.id === lastId) ||
+    distance(a) - distance(b) || a.id.localeCompare(b.id));
   const index = ordered.findIndex(({ id }) => id === previous);
   return ordered[index < 0 ? 0 : (index + direction + ordered.length) % ordered.length];
+}
+
+export function directionalTarget(candidates, origin, previous, [x, y]) {
+  const length = Math.hypot(x, y);
+  if (!length) return;
+  const options = candidates.flatMap(target => {
+    if (target.id === previous) return [];
+    const dx = target.center.x - origin.x;
+    const dy = target.center.y - origin.y;
+    const ahead = (dx * x + dy * y) / length;
+    const across = Math.abs(dx * y - dy * x) / length;
+    return ahead > 0 && across <= ahead ? [{ target, distance: Math.hypot(dx, dy), across }] : [];
+  });
+  options.sort((a, b) => a.distance - b.distance || a.across - b.across || a.target.id.localeCompare(b.target.id));
+  return options[0]?.target;
 }
 
 export async function genericTargets(obr, tokenId, { role, selection } = {}) {

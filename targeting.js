@@ -1,5 +1,5 @@
 import { buildPath, Command } from "./obr.js";
-import { fetchSpellTargets, genericTargets, nextTarget, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.1.3";
+import { directionalTarget, fetchSpellTargets, genericTargets, nextTarget, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.1.4";
 
 const report = (error) => console.warn("Overhead Chat target selection", error);
 const validPoint = (point) => Number.isFinite(point?.x) && Number.isFinite(point?.y);
@@ -109,13 +109,14 @@ export function setupTargeting(obr, onChange) {
     });
   }
 
-  async function pickGeneric(state, direction) {
+  async function pickGeneric(state, direction, offset) {
+    const cast = state.pendingCast;
     const { source, targets } = await genericTargets(obr, state.tokenId);
-    if (current !== state) return;
-    const others = targets.filter(target => target.id !== state.tokenId);
-    const target = !state.snappedTarget
-      ? nextTarget(others.length ? others : targets, source, undefined, direction)
-      : nextTarget(targets, source, state.snappedTarget, direction);
+    if (current !== state || !state.editing || state.pendingCast !== cast) return;
+    const previous = targets.find(({ id }) => id === state.snappedTarget);
+    const target = offset && previous
+      ? directionalTarget(targets, previous.center, previous.id, offset) ?? previous
+      : nextTarget(targets, source, state.snappedTarget, direction, state.tokenId);
     state.snappedTarget = target?.id;
     if (target) place(state, target.center);
     else {
@@ -225,7 +226,13 @@ export function setupTargeting(obr, onChange) {
     move(offset) {
       const state = current;
       if (!state?.editing || state.consuming) return;
+      const cast = state.pendingCast;
       void enqueue(state, async () => {
+        if (state.pendingCast !== cast) return;
+        if (cast?.generic) {
+          await pickGeneric(state, 1, offset);
+          return;
+        }
         if (!state.point) return;
         const point = {
           x: state.point.x + offset[0] * state.dpi,

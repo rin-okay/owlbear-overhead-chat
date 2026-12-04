@@ -1,10 +1,10 @@
-import { openGenericActionEditor, openGenericActionPanel } from "./generic-window.js?v=4.1.3";
+import { openGenericActionEditor, openGenericActionPanel } from "./generic-window.js?v=4.1.4";
 import { applyAvatarStep } from "./avatar-mirroring.js?v=4.0.0";
 import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.0.0";
 import { quickbarAttack } from "./quickbar-actions.js?v=4.1.3";
 import { genericActions } from "./generic-actions.js?v=4.1.3";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.3";
-import { genericTargets } from "./target-cycle.js?v=4.1.3";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.4";
+import { genericTargets } from "./target-cycle.js?v=4.1.4";
 import { tokenProfile } from "./token-profile.js?v=4.1.2";
 import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.0.12";
 import { savingThrowNotation } from "./saving-throws.js?v=4.1.2";
@@ -12,8 +12,8 @@ import { resolveRoll } from "./roll-resolution.js?v=4.0.4";
 import { openSavingThrow } from "./saving-throw-window.js?v=4.1.3";
 import { callHost } from "./hosting-rpc.js?v=4.0.0";
 import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.1.3";
-import { preferenceKeys } from "./player-profiles.js?v=4.1.3";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.1.3";
+import { preferenceKeys } from "./player-profiles.js?v=4.1.4";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.1.4";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -28,21 +28,21 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupGMTab } from "./discord-panel.js?v=4.1.2";
-import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.1.3";
+import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.1.4";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.0.0";
 import { ABILITIES, readTokenStats } from "./stats.js?v=4.0.0";
-import { setupSkillPanel } from "./skill-panel.js?v=4.1.3";
+import { setupSkillPanel } from "./skill-panel.js?v=4.1.4";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.1.3";
+import { setupTargeting } from "./targeting.js?v=4.1.4";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.1.2";
 
 import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=3.6.26";
 import { rollSpans, validateRollSpans } from "./dice.js";
 import { rollDetailsButton } from "./roll-details.js?v=4.0.4";
-import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.1.3";
+import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.1.4";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.1.3";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.1.3";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.1.4";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -210,7 +210,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.1.3");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.1.4");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -816,7 +816,7 @@ function updateMoveModeLabel() {
   const moveMode = movementMode === "forward" ? "forward move mode" : "move mode";
   moveModeLabel.textContent = controlsInactive ? "controls inactive · press F1 to chat or F2 to move"
     : tokenControl?.looking ? "look mode · movement keys pan · esc to return"
-    : question || targeting?.feedback() || (generic ? generic.name + " · Tab to cycle · Space, Enter, or the same key to use"
+    : question || targeting?.feedback() || (generic ? generic.name + " · WASD to aim · Tab to cycle · Space, Enter, or the same key to use"
     : spell ? `${spell.name} level · choices ${spell.spellLevel}–${spell.maxCastLevel ?? MAX_CAST_LEVEL} · ${cancel} to cancel`
     : aimedSpell ? `${aimedSpell.name} · move marker · ${confirm} to cast`
     : targeting?.editing() ? `target · move marker · ${confirm} to set${quickcastEnabled ? " or press a skill key" : ""}`
@@ -932,6 +932,10 @@ function handleTargetKey(event, action) {
   const generic = genericFor(action);
   const pending = targeting.pendingCast()?.generic;
   if (pending || generic) {
+    if (pending && action?.offset) {
+      if (!event.repeat) targeting.move(action.offset);
+      return true;
+    }
     if (event.repeat) return true;
     if (action?.id === "cancel" || event.key === "Escape") targeting.clear();
     else if (pending && (pending === generic || ["confirm", "send"].includes(action?.id) || [" ", "Enter"].includes(event.key))) {
@@ -1637,7 +1641,7 @@ function setupSettings() {
   let latestActions;
   refreshAvatarPanel = () => {};
   function loadAvatarView() {
-    avatarView ??= import("./avatar-panel.js?v=4.1.3").then(({ setupAvatarPanel }) => {
+    avatarView ??= import("./avatar-panel.js?v=4.1.4").then(({ setupAvatarPanel }) => {
       const { refresh: updateAvatarPanel, showActions, setQuickbarToken } = setupAvatarPanel(avatarPanel, openPanelDialog);
       updateQuickbarToken = setQuickbarToken;
       refreshAvatarPanel = items => updateAvatarPanel(items, playerRole);

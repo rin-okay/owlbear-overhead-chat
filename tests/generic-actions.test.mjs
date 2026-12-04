@@ -4,9 +4,10 @@ import { genericActionRolls, genericFromChronicle } from "../generic-actions.js"
 import { importToken, tokenSnapshot } from "../assignment-backup.js";
 import { conditionCatalog, conditionGrants, CONDITION_KEY, TOKEN_CONDITIONS } from "../conditions.js";
 import { actionForChord, assignBinding, keyboardProfile, writeKeyboard } from "../key-bindings.js";
+import { openGenericActionPanel } from "../generic-window.js";
 import { handleRoomKey } from "../keyboard-shortcuts.js";
 import { gmQuickbarActions, quickbarActionKey } from "../quickbar-actions.js";
-import { genericTargets, nextTarget } from "../target-cycle.js";
+import { directionalTarget, genericTargets, nextTarget } from "../target-cycle.js";
 import { planImportMigration, splitTokenCombat, writeMigratedImports } from "../token-import-migration.js";
 import { TOKEN_PROFILE, tokenProfile, withTokenGrants } from "../token-profile.js";
 
@@ -141,4 +142,41 @@ test("the Generic Actions panel shortcut can be assigned without an avatar", t =
   assert.equal(handleRoomKey(obr, event, handlers), true);
   assert.equal(handleRoomKey(obr, { ...event, repeat: true }, handlers), true);
   assert.equal(opened, 1);
+});
+
+test("target cycling wraps in both directions and places the caster after other generic targets", () => {
+  const origin = { x: 0, y: 0 };
+  const targets = [
+    { id: "caster", center: origin },
+    { id: "nearest", center: { x: 0, y: 10 } },
+    { id: "furthest", center: { x: 20, y: 0 } },
+  ];
+  assert.equal(nextTarget(targets, origin, undefined, 1, "caster").id, "nearest");
+  assert.equal(nextTarget(targets, origin, "furthest", 1, "caster").id, "caster");
+  assert.equal(nextTarget(targets, origin, "caster", 1, "caster").id, "nearest");
+  assert.equal(nextTarget(targets, origin, "nearest", -1, "caster").id, "caster");
+  assert.equal(nextTarget(targets.slice(1), origin, "furthest", 1).id, "nearest");
+  assert.equal(nextTarget([], origin, "nearest", 1), undefined);
+});
+
+test("directional aiming selects the nearest eligible target in the requested direction", () => {
+  const center = { x: 0, y: 0 };
+  const targets = [
+    { id: "current", center },
+    { id: "up", center: { x: 1, y: -10 } },
+    { id: "off-axis", center: { x: 2, y: -1 } },
+    { id: "right", center: { x: 12, y: 0 } },
+    { id: "down", center: { x: 0, y: 8 } },
+  ];
+  assert.equal(directionalTarget(targets, center, "current", [0, -1]).id, "up");
+  assert.equal(directionalTarget(targets, center, "current", [0, 1]).id, "down");
+  assert.equal(directionalTarget(targets, center, "current", [1, 0]).id, "off-axis");
+  assert.equal(directionalTarget(targets, center, "current", [-1, 0]), undefined);
+});
+
+test("the Generic Actions panel opens at the vertical center of the left edge", async () => {
+  const obr = { viewport: { getWidth: () => 900, getHeight: () => 720 }, popover: { open: options => options } };
+  const options = await openGenericActionPanel(obr);
+  assert.deepEqual(options.anchorPosition, { left: 12, top: 360 });
+  assert.deepEqual(options.transformOrigin, { horizontal: "LEFT", vertical: "CENTER" });
 });
