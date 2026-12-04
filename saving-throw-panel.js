@@ -8,7 +8,7 @@ import { TOKEN_CONDITIONS } from "./conditions.js?v=4.2.22";
 import { TOKEN_STATS } from "./stats.js?v=4.2.22";
 import { bindSaveOptions, checkNotation, matchingRollChoices, rollChoices, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=4.2.22";
 import { resolveRoll } from "./roll-resolution.js?v=4.2.15";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.3.1";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.3.3";
 
 OBR.onReady(() => {
   resumeMoveWhenClosed(OBR);

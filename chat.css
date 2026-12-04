@@ -91,6 +91,14 @@ nav button[aria-pressed="true"], nav button:hover { background: #c7b6f8; color: 
   margin-top: 4px;
 }
 #settings-panel input[type="color"] { padding: 3px; }
+#chat-window-settings label { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+#chat-window-settings output { color: #c8bbd5; font-variant-numeric: tabular-nums; }
+#chat-window-settings input[type="range"] {
+  grid-column: 1 / -1; min-height: 26px; margin: 0; padding: 0; border: 0;
+  background: transparent; accent-color: #c7b6f8;
+}
+#chat-window-settings p { margin: 0; color: #c8bbd5; font-size: 12px; text-transform: none; }
+#chat-window-settings p:empty { display: none; }
 .colors, .font-controls { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .font-controls { grid-template-columns: 2fr 1fr; }
 select { font: inherit; background: #181321; color: inherit; border: 1px solid #645775; border-radius: 7px; padding: 0 8px; }

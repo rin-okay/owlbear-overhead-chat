@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=4.3.1">
+  <link rel="stylesheet" href="./chat.css?v=4.3.3">
   <link rel="stylesheet" href="./combat-log.css?v=4.2.18">
-  <script type="module" src="./chat.js?v=4.3.1"></script>
+  <script type="module" src="./chat.js?v=4.3.3"></script>
   <link rel="stylesheet" href="./action-groups.css">
   <link rel="stylesheet" href="./generic-buttons.css?v=4.3.1">
 </head>
@@ -64,6 +64,16 @@
     </div>
     <section id="settings-panel" aria-label="chat settings" hidden>
       <button id="open-keyboard" type="button" aria-haspopup="dialog" aria-keyshortcuts="F10"><span>Open Keyboard Settings</span><kbd>F10</kbd></button>
+      <section class="settings-group" id="chat-window-settings" aria-labelledby="chat-window-heading">
+        <h2 id="chat-window-heading">Chat window</h2>
+        <label>Width <output for="chat-window-width"></output>
+          <input id="chat-window-width" type="range" aria-label="Chat window width">
+        </label>
+        <label>Height <output for="chat-window-height"></output>
+          <input id="chat-window-height" type="range" aria-label="Chat window height">
+        </label>
+        <p role="status"></p>
+      </section>
       <form class="settings-group" aria-labelledby="appearance-settings-heading">
         <h2 id="appearance-settings-heading">chat appearance</h2>
         <label>Display name <input name="name" type="text" maxlength="32" placeholder="Use character name"></label>

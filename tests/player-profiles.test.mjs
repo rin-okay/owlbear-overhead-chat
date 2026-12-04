@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setupPlayerRoster } from "../profile-roster.js";
+import { fitChatWindowSize, normalizeChatWindowSize, setupChatWindowSize } from "../chat-window-size.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { setImmediate, setTimeout as delay } from "node:timers/promises";
 import { answerPlayerOffer, applyPlayerPreferences, assignPlayerProfile, mergePlayerRoster, parseProfileBackup,
@@ -21,6 +22,7 @@ test("restore keeps device keyboard detection and applies the named profile's sa
     appearance: { name: "   Lantern   Fox " }, keyboard: { overrides: {}, layoutMode: "fr" },
     motif: { music: .4, effect: .6 }, "bottom-height": "20", mirrorY: "on", movement: "forward",
     hideCombat: "on", collapseCombat: "off", sessionCookie: "ignored",
+    chatWindowSize: { width: 520, height: 560 },
     position: "top", "top-height": "10", "top-horizontal": "75",
     "top-placement": { x: .5234, y: .375 }, "left-placement": { x: -1, y: .5 },
   }, storage);
@@ -33,6 +35,7 @@ test("restore keeps device keyboard detection and applies the named profile's sa
   assert.equal(settings.movement, "forward");
   assert.equal(settings.hideCombat, "on");
   assert.equal(settings.collapseCombat, "off");
+  assert.deepEqual(settings.chatWindowSize, { width: 520, height: 560 });
   assert.equal(settings.position, "top");
   assert.equal(settings["top-height"], "10");
   assert.equal(settings["top-horizontal"], "75");
@@ -41,6 +44,54 @@ test("restore keeps device keyboard detection and applies the named profile's sa
   assert.equal(settings["bottom-height"], "20");
   assert.deepEqual(settings.motif, { music: .4, effect: .6 });
   assert.equal(settings.sessionCookie, undefined);
+});
+
+test("chat window sliders preview while dragging and resize on commit within viewport limits", async context => {
+  assert.deepEqual(normalizeChatWindowSize(), { width: 380, height: 440 });
+  assert.deepEqual(normalizeChatWindowSize({ width: 260, height: 900 }), { width: 380, height: 800 });
+  assert.deepEqual(fitChatWindowSize({ width: 560, height: 600 }, { width: 530, height: 540 }),
+    { width: 506, height: 476 });
+
+  const storage = memory();
+  const previous = Object.fromEntries(["window", "localStorage"].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  Object.defineProperty(globalThis, "window", { value: { addEventListener() {} }, configurable: true });
+  Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
+  context.after(() => {
+    for (const [key, descriptor] of Object.entries(previous)) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  });
+  const nodes = {};
+  for (const axis of ["width", "height"]) {
+    const id = "chat-window-" + axis;
+    nodes["#" + id] = { id, events: {},
+      get valueAsNumber() { return Number(this.value); },
+      addEventListener(type, callback) { this.events[type] = callback; },
+      setAttribute() {},
+    };
+    nodes['output[for="' + id + '"]'] = {};
+  }
+  const calls = [];
+  nodes["[role=status]"] = {};
+  const obr = {
+    viewport: { getWidth: async () => 530, getHeight: async () => 540 },
+    action: { getWidth: async () => 380, getHeight: async () => 440,
+      setWidth: async n => calls.push(["width", n]), setHeight: async n => calls.push(["height", n]),
+    },
+  };
+  setupChatWindowSize(obr, { querySelector: selector => nodes[selector] }, "size");
+  await setImmediate();
+  const width = nodes["#chat-window-width"], height = nodes["#chat-window-height"];
+  width.value = "560";
+  height.value = "600";
+  width.events.input();
+  assert.equal(nodes['output[for="chat-window-width"]'].value, "560 px");
+  assert.deepEqual(calls, []);
+  width.events.change();
+  await setImmediate();
+  assert.deepEqual(calls, [["width", 506], ["height", 476]]);
+  assert.deepEqual(JSON.parse(storage.getItem("size")), { width: 560, height: 600 });
 });
 
 test("combat collapse modes round-trip through player preferences", () => {
