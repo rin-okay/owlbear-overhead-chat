@@ -1,4 +1,4 @@
-import { normalizeEquipment, normalizeQuickbar, quickbarSlots, tokenEquipment, tokenProfile, withTokenGrants } from "./token-profile.js?v=4.3.6";
+import { normalizeEquipment, normalizeQuickbar, quickbarSlots, tokenEquipment, tokenProfile, withTokenGrants } from "./token-profile.js?v=4.3.16";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, defaultSpellFormulas, isWeapon, validAppliedEffect, validCombatFormulas, validDice } from "./combat-catalog.js?v=4.3.6";
 import {
   DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, RANGED_WEAPONS, SKILLS, SPELLS, TEAMS, WEAPONS,
@@ -9,7 +9,7 @@ import { ABILITIES, COMBAT_STATS, readTokenStats, validAbilityScore, validAbilit
 import { weaponDefinition } from "./melee-damage.js?v=4.3.6";
 import { skillAnimationSource } from "./skill-animation.js?v=4.3.6";
 import { validWeaponDelay } from "./weapon-timing.js?v=4.3.6";
-import { normalizeCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.3.6";
+import { normalizeCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.3.16";
 import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.2.22";
 import { genericActions } from "./generic-actions.js?v=4.3.12";
 
@@ -120,6 +120,11 @@ export function tokenSnapshot(config, token) {
     customSkillsByToken: availableCustomSkills(config, id),
     teamsByToken: tokenTeams(config, id),
   };
+  const autoHotkeys = config.autoHotkeySkillsByToken?.[id];
+  if (Array.isArray(autoHotkeys) && autoHotkeys.length) {
+    const granted = new Set([...grants.spellsByToken, ...grants.customSkillsByToken]);
+    grants.autoHotkeySkillsByToken = autoHotkeys.filter(id => granted.has(id));
+  }
   const { scores, details, editable, saves, skillBonuses } = readTokenStats(token);
   const equipment = tokenEquipment(token);
   const profile = tokenProfile(token);
@@ -207,6 +212,11 @@ export function importToken(config, tokenId, data) {
     skills.every(id => CUSTOM_ID.test(id) && customSkill(catalog[id])) && spells.every(id => SPELLS.includes(id) && id !== "sleep") &&
     teams.every(team => TEAMS.includes(team)), "This token backup references an unknown assignment.");
 
+  const autoHotkeys = grants.autoHotkeySkillsByToken ?? [];
+  const hotkeyable = new Set([...spells, ...skills]);
+  requireValid(Array.isArray(autoHotkeys) && autoHotkeys.length <= 1000 && autoHotkeys.every(id => hotkeyable.has(id)),
+    "This token backup has invalid automatic shortcut assignments.");
+
   const params = spellParameters(data.spellParameters, spells);
   const definitions = { ...config.catalog };
   const owned = setup?.combatDefinitions ? { ...setup.combatDefinitions } : {};
@@ -237,6 +247,10 @@ export function importToken(config, tokenId, data) {
     config[key] = { ...config[key], [tokenId]: key === "weaponsByToken" ? ids.filter(id => id !== DEFAULT_WEAPON) : ids };
   }
   config.spellParametersByToken = { ...config.spellParametersByToken, [tokenId]: params };
+  if (autoHotkeys.length || Object.hasOwn(config.autoHotkeySkillsByToken ?? {}, tokenId)) {
+    config.autoHotkeySkillsByToken = { ...config.autoHotkeySkillsByToken,
+      [tokenId]: [...new Set(autoHotkeys.map(id => remap.get(id) ?? id))] };
+  }
   if (setup) {
     if (Object.keys(owned).length || setup.combatDefinitions) setup.combatDefinitions = owned;
     if (setup.conditionDefinitions) setup.conditionDefinitions = Object.fromEntries(Object.entries(setup.conditionDefinitions).map(([id, value]) =>

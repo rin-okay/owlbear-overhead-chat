@@ -7,6 +7,7 @@ const grantKeys = {
   rangedWeaponsByToken: "rangedWeapons",
   spellsByToken: "spells",
   customSkillsByToken: "skills",
+  autoHotkeySkillsByToken: "autoHotkeySkills",
   teamsByToken: "teams",
   spellParametersByToken: "spellParameters",
 };

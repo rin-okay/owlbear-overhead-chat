@@ -1,6 +1,6 @@
-import { tokenProfile } from "./token-profile.js?v=4.3.6";
+import { tokenProfile } from "./token-profile.js?v=4.3.16";
 import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.3.12";
-import { conditionCatalog } from "./conditions.js?v=4.3.6";
+import { conditionCatalog } from "./conditions.js?v=4.3.16";
 import { CUSTOM_ID } from "./combat-catalog.js?v=4.3.6";
 import { DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, WEAPONS, aimsAtLocation, readSkills, syncClientSkills } from "./skills.js?v=4.3.6";
 
@@ -377,17 +377,49 @@ export function bindingStorageKey(obr) {
   return JSON.stringify(["chat.overhead.keyboard.v1", obr.room.id, obr.player.id]);
 }
 
+export function automaticSkillHotkeys(token) {
+  const grants = tokenProfile(token).grants;
+  if (!Array.isArray(grants?.autoHotkeySkills)) return [];
+  const granted = new Set([grants.spells, grants.skills].filter(Array.isArray).flat());
+  return grants.autoHotkeySkills.filter(id => granted.has(id));
+}
+
+function assignAutomaticSkillHotkeys(overrides, token) {
+  const targets = automaticSkillHotkeys(token).map(id => KEY_ACTIONS["skill-" + id])
+    .filter(action => action && !Object.hasOwn(overrides, action.id));
+  if (!targets.length) return overrides;
+  const bindings = resolveBindings(overrides, unassignedSpellDefaults(token));
+  const assignedKeys = [...Object.values(bindings), ...Object.values(overrides)];
+  const used = new Set(assignedKeys.filter(binding => binding?.modifiers === 0).map(binding => binding.code));
+  const defaults = new Set(commands.map(action => action.defaultKey?.code));
+  const spare = [...new Set("XCVMTYABCDEFGHIJKLMNOPQRSTUVWXYZ")].map(letter => "Key" + letter)
+    .filter(code => !defaults.has(code) && !used.has(code));
+  const assigned = {};
+  for (const { id, defaultKey } of targets) {
+    const preferred = defaultKey?.code;
+    const code = bindings[id]?.code ?? (preferred && !used.has(preferred) ? preferred : spare.shift());
+    if (!code) continue;
+    assigned[id] = chord(code);
+    used.add(code);
+  }
+  return Object.keys(assigned).length ? { ...overrides, ...assigned } : overrides;
+}
+
 export function readKeyboard(obr, token) {
   refreshCustomActions(obr, token);
   let saved;
   try { saved = JSON.parse(localStorage.getItem(bindingStorageKey(obr))); } catch {}
   const layoutMode = Object.hasOwn(KEYBOARD_LAYOUTS, saved?.layoutMode) ? saved.layoutMode : "auto";
   const detectedLayout = completeLayout(saved?.detectedLayout) ? saved.detectedLayout : null;
-  return {
-    overrides: saved?.overrides ? baseOverrides(saved.overrides) : legacyOverrides(readSkills(obr, "player").bindings),
-    layoutMode, detectedLayout,
+  const overrides = saved?.overrides ? baseOverrides(saved.overrides) : legacyOverrides(readSkills(obr, "player").bindings);
+  const settings = {
+    overrides: assignAutomaticSkillHotkeys(overrides, token), layoutMode, detectedLayout,
     layout: layoutMode === "auto" ? detectedLayout ?? presetLabels.us : presetLabels[layoutMode],
   };
+  if (settings.overrides !== overrides) {
+    try { storeKeyboard(obr, settings); } catch { /* The shortcut is still available for this session. */ }
+  }
+  return settings;
 }
 
 function storeKeyboard(obr, { overrides, layoutMode, detectedLayout }) {
@@ -436,7 +468,7 @@ export function unassignedSpellDefaults(token) {
 export function keyboardProfile(obr, token) {
   const key = bindingStorageKey(obr);
   const unassignedSpells = unassignedSpellDefaults(token);
-  const skills = refreshCustomActions(obr, token) + ":" + [...unassignedSpells].sort().join(",");
+  const skills = JSON.stringify([refreshCustomActions(obr, token), [...unassignedSpells].sort(), automaticSkillHotkeys(token)]);
   let raw;
   try { raw = localStorage.getItem(key); } catch {}
   let profile = profiles.get(key);

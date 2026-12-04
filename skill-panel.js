@@ -1,16 +1,16 @@
-import { quickbarActions } from "./quickbar-actions.js?v=4.3.12";
+import { quickbarActions } from "./quickbar-actions.js?v=4.3.16";
 import { genericActions } from "./generic-actions.js?v=4.3.12";
 import { groupedActions, setActionLabel } from "./action-groups.js";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.15";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.16";
 import { GAMEPLAY } from "./gameplay-format.js?v=3.6.8";
-import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.3.6";
-import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.3.6";
+import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.3.16";
+import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.3.16";
 import {
   KEY_ACTIONS, actionForChord, assignBinding, bindingLabel, bindingStorageKey,
   eventChord, keyboardProfile, keyIdentity, syncConditionActions, syncWeaponActions, weaponActionId, writeKeyboard,
-} from "./key-bindings.js?v=4.3.12";
+} from "./key-bindings.js?v=4.3.16";
 import { isProjectileToken } from "./projectile-collision.js?v=4.0.0";
-import { eldritchBeamCount } from "./spell-damage.js?v=4.3.6";
+import { eldritchBeamCount } from "./spell-damage.js?v=4.3.16";
 import { readTokenStats } from "./stats.js?v=4.3.6";
 import {
   DEFAULT_WEAPON, FACINGS, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, WEAPONS,
@@ -307,7 +307,7 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
     if (!changed && !force) {
       const grantSettings = item => {
         const profile = tokenProfile(item);
-        return JSON.stringify([profile.grants?.spellParameters, profile.genericActions, profile.conditionDefinitions,
+        return JSON.stringify([profile.grants, profile.genericActions, profile.conditionDefinitions,
           item?.metadata?.[TOKEN_CONDITIONS]?.grants]);
       };
       const grantsChanged = grantSettings(token) !== grantSettings(avatar);

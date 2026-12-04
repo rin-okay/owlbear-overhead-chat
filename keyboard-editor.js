@@ -1,16 +1,16 @@
 import { groupedActions, setActionLabel } from "./action-groups.js";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.15";
-import { avatarActionGrants, canBindAvatarAction } from "./keyboard-availability.js?v=4.3.12";
-import { AVATAR } from "./rules.js?v=4.3.6";
-import { savedAvatar } from "./session.js?v=4.3.6";
-import { conditionCatalog } from "./conditions.js?v=4.3.6";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.16";
+import { avatarActionGrants, canBindAvatarAction } from "./keyboard-availability.js?v=4.3.16";
+import { AVATAR, canSpeak } from "./rules.js?v=4.3.6";
+import { savedAvatar } from "./session.js?v=4.3.16";
+import { conditionCatalog } from "./conditions.js?v=4.3.16";
 import { SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills, skillCacheKey } from "./skills.js?v=4.3.6";
 import OBR from "./obr.js";
 import {
   KEY_ACTIONS, KEYBOARD_KEYS, INTERNATIONAL_KEYS, FIXED_KEYS, KEYBOARD_LAYOUTS, MODIFIERS, actionForEvent, assignBinding, bindingLabel, bindingStorageKey, editableTarget, eventChord,
-  keyLabel, readKeyboard, resolveBindings, setKeyboardLayout, syncConditionActions, syncKeyboardLayout, syncWeaponActions, unassignedSpellDefaults, weaponLabelStorageKey, writeKeyboard,
-} from "./key-bindings.js?v=4.3.12";
-import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=4.3.15";
+  automaticSkillHotkeys, keyLabel, readKeyboard, resolveBindings, setKeyboardLayout, syncConditionActions, syncKeyboardLayout, syncWeaponActions, unassignedSpellDefaults, weaponLabelStorageKey, writeKeyboard,
+} from "./key-bindings.js?v=4.3.16";
+import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=4.3.16";
 
 OBR.onReady(() => {
   const board = document.querySelector("#board");
@@ -69,7 +69,8 @@ OBR.onReady(() => {
   }
 
   function loadSettings() {
-    ({ overrides, layout, layoutMode, detectedLayout } = readKeyboard(OBR));
+    const controlled = actor && canSpeak(actor, avatar, permissions) && !avatar.locked ? avatar : undefined;
+    ({ overrides, layout, layoutMode, detectedLayout } = readKeyboard(OBR, controlled));
     if (selected && !available(selected)) {
       selected = undefined;
       capturing = false;
@@ -351,7 +352,7 @@ OBR.onReady(() => {
   function refreshGrants() {
     const next = avatarActionGrants(actor, avatar, permissions, catalog);
     const signature = JSON.stringify([avatar?.id, [...next.skills], [...next.effects], [...next.weapons],
-      [...next.rangedWeapons], [...unassignedSpellDefaults(avatar)]]);
+      [...next.rangedWeapons], [...unassignedSpellDefaults(avatar)], automaticSkillHotkeys(avatar)]);
     const weaponGrantsChanged = JSON.stringify([[...grants.weapons], [...grants.rangedWeapons]]) !==
       JSON.stringify([[...next.weapons], [...next.rangedWeapons]]);
     grants = next;

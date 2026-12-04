@@ -52,6 +52,12 @@ export function updateGrant(config, token, entry, grant, parameters) {
   if (grant) ids.add(entry.id);
   else ids.delete(entry.id);
   config[field] = { ...config[field], [token]: [...ids].filter((id) => id !== DEFAULT_WEAPON) };
+  if (["spell", "skill", "ability"].includes(entry.kind) && (added || !grant)) {
+    const queued = new Set(config.autoHotkeySkillsByToken?.[token] ?? []);
+    if (added) queued.add(entry.id);
+    else queued.delete(entry.id);
+    config.autoHotkeySkillsByToken = { ...config.autoHotkeySkillsByToken, [token]: [...queued] };
+  }
   if (entry.kind === "spell" && (added || parameters || !grant)) {
     const tokenParameters = { ...config.spellParametersByToken?.[token] };
     if (!grant) delete tokenParameters[entry.id];

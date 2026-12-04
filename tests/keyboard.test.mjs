@@ -1,4 +1,6 @@
 import { avatarActionGrants, canBindAvatarAction } from "../keyboard-availability.js";
+import { importToken, tokenSnapshot } from "../assignment-backup.js";
+import { rememberCustomSkills } from "../skills.js";
 import { catalogEntries, updateGrant } from "../gm-combat.js";
 import { TOKEN_PROFILE, tokenGrants } from "../token-profile.js";
 import assert from "node:assert/strict";
@@ -492,7 +494,7 @@ test("assigned melee and ranged weapons start unbound and resolve to an explicit
   assert.equal(token.metadata[TOKEN_PROFILE].equipment.weapon, "sword");
 });
 
-test("new spell grants leave their default key free and respect a player’s existing override", (t) => {
+test("new spell grants take their free stock hotkey and keep explicit rebindings or unassignments", t => {
   const { obr } = client(t, "spell-player");
   const config = { spellsByToken: { avatar: ["fire-bolt"] } };
   const token = { id: "avatar", metadata: {} };
@@ -502,16 +504,59 @@ test("new spell grants leave their default key free and respect a player’s exi
   publish();
 
   let settings = keyboardProfile(obr, token);
-  assert.equal(settings.bindings["skill-missile"], null);
-  assert.equal(settings.bindings["upcast-missile"], null);
+  assert.equal(settings.bindings["skill-missile"].code, "KeyG");
+  assert.equal(settings.bindings["upcast-missile"].code, "KeyG");
   assert.equal(settings.bindings["skill-fire-bolt"].code, "KeyJ");
-  assert.equal(actionForEvent(settings.bindings, event("KeyG", "g")), undefined);
+  assert.equal(actionForEvent(settings.bindings, event("KeyG", "g")).skill, "missile");
+  const slots = hudHotbarSlots(obr, token, [{ slot: { kind: "spell", skill: "missile" } }]);
+  assert.ok(slots.some(slot => slot.actionId === "skill-missile" && slot.key === "G"));
 
-  const overrides = assignBinding(settings.overrides, "skill-missile", { code: "KeyG", modifiers: 0 }, settings.unassignedSpells);
+  const overrides = assignBinding(settings.overrides, "skill-missile", { code: "KeyX", modifiers: 0 }, settings.unassignedSpells);
   writeKeyboard(obr, { overrides });
+  updateGrant(config, token.id, missile, false);
   updateGrant(config, token.id, missile, true);
   publish();
   settings = keyboardProfile(obr, token);
-  assert.equal(actionForEvent(settings.bindings, event("KeyG", "g")).skill, "missile");
-  assert.equal(actionForEvent(settings.bindings, event("KeyG", "G", { shiftKey: true })).upcast, true);
+  assert.equal(actionForEvent(settings.bindings, event("KeyX", "X", { shiftKey: true })).upcast, true);
+  writeKeyboard(obr, { overrides: assignBinding(settings.overrides, "skill-missile", null, settings.unassignedSpells) });
+  assert.equal(keyboardProfile(obr, token).bindings["skill-missile"], null);
+});
+
+test("automatic shortcuts use spare keys and skip old grants and individual weapons", t => {
+  const { obr } = client(t, "spare-keys");
+  const id = "custom-34651b6a-4ac5-4ded-86f3-550875798b8b";
+  const old = "custom-34651b6a-4ac5-4ded-86f3-550875798b8c";
+  const config = {
+    catalog: {
+      [id]: { name: "Mind Blast", kind: "skill", uses: "none", range: 8, toHit: "", damageRows: [{ expression: "1d8", type: "psychic" }] },
+      [old]: { name: "Old Skill", kind: "skill", uses: "none", range: 8, toHit: "", damageRows: [{ expression: "1d8", type: "psychic" }] },
+    },
+    customSkillsByToken: { avatar: [old] },
+  };
+  writeKeyboard(obr, { overrides: { target: { code: "KeyG", modifiers: 0 } } });
+  for (const variant of ["missile", id, "bite", "arrow.green"]) {
+    const entry = catalogEntries(config).find(entry => entry.id === variant);
+    assert.ok(entry, variant);
+    updateGrant(config, "avatar", entry, true);
+  }
+  const grants = tokenGrants(config, "avatar");
+  assert.deepEqual(grants.autoHotkeySkills, ["missile", id]);
+  const avatar = { id: "avatar", metadata: { [TOKEN_PROFILE]: { grants } } };
+  const restored = {};
+  importToken(restored, "restored", tokenSnapshot(config, avatar));
+  assert.deepEqual(tokenGrants(restored, "restored").autoHotkeySkills, ["missile", id]);
+
+  const initial = keyboardProfile(obr, avatar);
+  assert.equal(initial.bindings.target.code, "KeyG");
+  assert.equal(initial.bindings["skill-missile"].code, "KeyX");
+  assert.equal(initial.bindings["skill-" + id], undefined);
+
+  rememberCustomSkills(obr, config.catalog);
+  syncWeaponActions(obr, ["bite"], ["arrow.green"]);
+  const settings = keyboardProfile(obr, avatar);
+  assert.equal(settings.bindings["skill-" + id].code, "KeyC");
+  assert.equal(settings.bindings["skill-" + old], null);
+  assert.equal(settings.bindings["weapon:bite"], null);
+  assert.equal(settings.bindings["ranged-weapon:arrow.green"], null);
+  assert.equal(keyboardProfile(obr).overrides["skill-" + id].code, "KeyC");
 });

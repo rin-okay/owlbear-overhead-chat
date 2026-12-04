@@ -1,7 +1,7 @@
 import { CUSTOM_ID } from "./combat-catalog.js?v=4.3.6";
-import { CONDITION_KEY, TOKEN_CONDITIONS, normalizeCondition } from "./conditions.js?v=4.3.6";
+import { CONDITION_KEY, TOKEN_CONDITIONS, normalizeCondition } from "./conditions.js?v=4.3.16";
 import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.2.22";
-import { tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.3.6";
+import { tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.3.16";
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const own = (object, id) => Object.hasOwn(object ?? {}, id);

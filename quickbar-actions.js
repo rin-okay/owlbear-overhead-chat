@@ -1,6 +1,6 @@
-import { conditionGrants } from "./conditions.js?v=4.3.6";
+import { conditionGrants } from "./conditions.js?v=4.3.16";
 import { genericActions } from "./generic-actions.js?v=4.3.12";
-import { tokenProfile } from "./token-profile.js?v=4.3.6";
+import { tokenProfile } from "./token-profile.js?v=4.3.16";
 import { availableSkills, availableWeapons, availableRangedWeapons, SKILLS, weaponNames } from "./skills.js?v=4.3.6";
 
 export const QUICKBAR_TYPES = {
