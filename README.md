@@ -87,7 +87,7 @@ Under **Settings → Movement and targeting**, choose **Directional** or **Forwa
 
 ## Combat log
 
-Click **combat log** in Overhead Chat to open the bottom-right panel. It stays open while you use the map. The avatar has the same move-mode controls while the log has focus. Press Space to focus chat, or use it to confirm a map target while targeting. The log shows recent casts, targets, misses, blocks, and the dice behind rolled damage. Each GM’s browser keeps the last 20 combat entries for the room and restores the ones for the open scene. Player combat logs are session-only.
+Open **Overhead Chat → Settings → Combat log** to see current entries. Use **Open detached combat log** to open the bottom-right panel, or click the button again to close it. The detached panel stays open while you use the map. The avatar has the same move-mode controls while the detached log has focus. Press Space to focus chat, or use it to confirm a map target while targeting. The log shows recent casts, targets, misses, blocks, and the dice behind rolled damage. Each GM’s browser keeps the last 20 combat entries for the room and restores the ones for the open scene. Player combat logs are session-only.
 
 Enable **GM → Combat → Show combat log in general chat** to show combat entries alongside regular messages for everyone in the room. Go to **Settings → Chat Appearance** to hide combat entries from General or choose whether they collapse **Always**, **Old only**, or **Never**. In **Old only**, the first entry collapses when the third arrives, and each following entry collapses when two newer entries arrive. Collapsed entries in General show only the actor and action. Select **Combat log** in the room dropdown to see combat entries on their own.
 

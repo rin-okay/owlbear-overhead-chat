@@ -100,6 +100,13 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 .settings-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .settings-actions button { min-height: 32px; background: #312940; color: #e2d4f6; }
 .settings-actions button:hover { background: #c7b6f8; color: #271c3a; }
+.combat-log-settings-header { align-items: center; justify-content: space-between; }
+#combat-log-open { font-size: 12px; }
+#settings-combat-transcript {
+  max-height: 17rem; overflow: auto; overscroll-behavior: contain; text-transform: none;
+}
+#settings-combat-entries { margin: 0; padding: 0; list-style: none; }
+#settings-combat-empty { margin: 0; color: #c5b2d9; font-size: 12px; }
 #open-keyboard {
   width: 100%; min-height: 42px; display: flex; align-items: center; justify-content: space-between;
   gap: 8px; padding: 8px 11px; border: 1px solid #c7b6f8; border-radius: 8px;

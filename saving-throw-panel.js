@@ -7,7 +7,7 @@ import { openSessionChannel, savedAppearance, savedAvatar } from "./session.js?v
 import { ABILITIES } from "./stats.js?v=4.2.18";
 import { bindSaveOptions, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=4.2.18";
 import { resolveRoll } from "./roll-resolution.js?v=4.2.15";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.2.20";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.2.21";
 
 OBR.onReady(() => {
   resumeMoveWhenClosed(OBR);

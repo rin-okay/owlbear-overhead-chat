@@ -2,7 +2,43 @@ import { conditionCatalog, TOKEN_CONDITIONS } from "../conditions.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { collapsedCombatIds, combatHitEffectReady, setupCombatLog } from "../combat-log.js";
+import { closeCombatLog, collapsedCombatIds, combatHitEffectReady, observeCombatLogPopover, setupCombatLog, toggleCombatLog } from "../combat-log.js";
+
+test("the Settings toggle reflects opening the detached log and closing it from its own window", async context => {
+  const saved = new Map();
+  const storage = {
+    getItem: key => saved.get(key) ?? null,
+    setItem: (key, value) => saved.set(key, value),
+    removeItem: key => saved.delete(key),
+  };
+  const events = {};
+  for (const [key, value] of Object.entries({
+    sessionStorage: storage,
+    window: { addEventListener(type, callback) { events[type] = callback; } },
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true });
+    context.after(() => previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]);
+  }
+  const commands = [], states = [];
+  const obr = {
+    room: { id: "room" }, player: { id: "player" },
+    viewport: { getWidth: async () => 900, getHeight: async () => 700 },
+    popover: { open: async () => commands.push("open"), close: async () => commands.push("close") },
+  };
+  const refresh = observeCombatLogPopover(obr, open => states.push(open));
+  await toggleCombatLog(obr);
+  refresh();
+  const [key] = saved.keys();
+  await closeCombatLog(obr);
+  events.storage({ key, storageArea: storage });
+  await toggleCombatLog(obr);
+  refresh();
+  await toggleCombatLog(obr);
+  refresh();
+  assert.deepEqual(commands, ["open", "close", "open", "close"]);
+  assert.deepEqual(states, [false, true, false, true, false]);
+});
 
 test("a GM restores only the latest 20 local entries for the room and sees the current scene's entries", async context => {
   const storage = new Map();

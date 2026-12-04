@@ -1,4 +1,4 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.2.20";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.2.21";
 import { GENERIC_ID } from "./generic-actions.js?v=4.2.18";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { parseDice, scoreDice } from "./dice.js";
@@ -55,6 +55,16 @@ function isCombatLogOpen(obr) {
   catch { return combatPopoverOpen; }
 }
 
+export function observeCombatLogPopover(obr, onChange) {
+  const key = combatPopoverKey(obr);
+  const refresh = () => onChange(isCombatLogOpen(obr));
+  window.addEventListener("storage", event => {
+    if (event.storageArea === sessionStorage && (event.key === key || event.key === null)) refresh();
+  });
+  refresh();
+  return refresh;
+}
+
 function setCombatLogOpen(obr, open) {
   combatPopoverOpen = open;
   try {
@@ -86,7 +96,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.2.20&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.2.21&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
