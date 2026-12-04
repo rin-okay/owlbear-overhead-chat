@@ -4,7 +4,7 @@ import { GENERIC_ID } from "./generic-actions.js?v=4.1.5";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.1.5";
 import OBR from "./obr.js";
-import { closeCombatLog, collapsedCombatIds, combatDamageParts, damageFormulaForRoll, damageNotation, isCriticalAttack, openCombatChannel } from "./combat-log.js?v=4.1.11";
+import { closeCombatLog, collapsedCombatIds, combatDamageParts, damageFormulaForRoll, damageNotation, isCriticalAttack, openCombatChannel } from "./combat-log.js?v=4.1.13";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.0.0";
 import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.1.2";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
@@ -186,29 +186,31 @@ function damageApplicationControls(entry, target, parent) {
 const saveMenu = document.createElement("div");
 saveMenu.className = "save-menu";
 saveMenu.popover = "auto";
-let menuRoll;
-for (const mode of ["advantage", "disadvantage"]) {
-  const option = document.createElement("button");
-  option.type = "button";
-  option.textContent = "roll with " + mode;
-  option.addEventListener("click", () => {
-    saveMenu.hidePopover();
-    focusRoot.focus({ preventScroll: true });
-    void menuRoll?.(mode);
-  });
-  saveMenu.append(option);
-}
+const rollModeOptions = [
+  ["advantage", "roll with advantage"],
+  ["disadvantage", "roll with disadvantage"],
+];
 
 function showRollError(error, fallback) {
   void OBR.notification.show(error.message || fallback).catch(console.error);
 }
 
-function bindRollModes(button, roll) {
+function bindRollModes(button, roll, { primary = "normal", choices = rollModeOptions } = {}) {
   button.setAttribute("aria-haspopup", "true");
   function openMenu(event) {
     event.preventDefault();
-    if (button.disabled || button.hidden) return;
-    menuRoll = roll;
+    if (button.disabled || button.hidden || !button.isConnected) return;
+    saveMenu.replaceChildren(...choices.map(([mode, label]) => {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.textContent = label;
+      option.addEventListener("click", () => {
+        saveMenu.hidePopover();
+        focusRoot.focus({ preventScroll: true });
+        if (button.isConnected && !button.disabled && !button.hidden) void roll(mode);
+      });
+      return option;
+    }));
     const bounds = button.getBoundingClientRect();
     if (!saveMenu.matches(":popover-open")) saveMenu.showPopover();
     const left = Math.max(4, Math.min(bounds.left, window.innerWidth - saveMenu.offsetWidth - 4));
@@ -218,7 +220,7 @@ function bindRollModes(button, roll) {
     saveMenu.style.top = top + "px";
     saveMenu.firstElementChild.focus({ preventScroll: true });
   }
-  button.addEventListener("click", () => roll("normal"));
+  button.addEventListener("click", () => roll(primary));
   button.addEventListener("contextmenu", openMenu);
   button.addEventListener("keydown", (event) => {
     if (actionForEvent(keyboardProfile(OBR).bindings, event)?.id === "save-options") {
@@ -304,9 +306,18 @@ function effectControl(entry, target, parent) {
   return update;
 }
 
+function styleCombatRollBubble(element, palette) {
+  const { fill, border, color } = normalizeAppearance(palette);
+  element.classList.add("combat-roll-bubble");
+  element.style.setProperty("--roll-fill", fill);
+  element.style.setProperty("--roll-border", border);
+  element.style.setProperty("--roll-color", color);
+}
+
 function damageLine(entry) {
   if (entry.damage) {
     const line = paragraph("", "damage");
+    if (entry.damage.criticalPalette) styleCombatRollBubble(line, entry.damage.criticalPalette);
     for (const part of combatDamageParts(entry.damage)) {
       if (typeof part === "string") line.append(part);
       else appendDieFace(line, part.text, part.value, part.sides);
@@ -322,20 +333,14 @@ function damageLine(entry) {
   button.textContent = "(" + [base, ...bonus].map(formula => damageNotation(formula, true) + " " + formula.type).join(" · ") + ")";
   button.setAttribute("aria-label", "Roll " + (critical ? "critical damage " : "damage ") + button.textContent);
   if (critical) {
-    const { fill, border, color } = normalizeAppearance(entry.attackRoll.palette);
-    button.classList.add("damage-roll--critical");
-    button.style.setProperty("--crit-fill", fill);
-    button.style.setProperty("--crit-border", border);
-    button.style.setProperty("--crit-color", color);
-    button.title = "Natural 20. Click to roll critical damage. Right-click to roll normal damage.";
-    button.addEventListener("contextmenu", event => {
-      event.preventDefault();
-      void roll("normal");
-    });
+    styleCombatRollBubble(button, entry.attackRoll.palette);
+    button.title = "Natural 20. Click to roll critical damage. Right-click for roll options.";
+    bindRollModes(button, roll, { primary: "critical", choices: [["normal", "Roll normal damage"]] });
+  } else {
+    button.addEventListener("click", () => void roll("normal"));
   }
-  button.addEventListener("click", () => void roll(mode));
   async function roll(damageMode) {
-    if (!rollDamage || button.disabled) return;
+    if (!rollDamage || button.disabled || !button.isConnected) return;
     restoreMovementFocus(button);
     button.disabled = true;
     try {
@@ -426,6 +431,7 @@ function createEntry(entry, inline) {
   if (entry.attackRoll) {
     const line = paragraph("Roll to hit: ", "attack-result");
     const value = rollResult("Roll to hit", entry.attackRoll);
+    if (entry.attackRoll.palette) styleCombatRollBubble(value, entry.attackRoll.palette);
     line.title = value.title;
     line.append(value);
     details.append(line);

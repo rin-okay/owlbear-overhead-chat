@@ -69,7 +69,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.1.11&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.1.13&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -456,7 +456,8 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
         if (claim?.expires > now) return;
         const formula = damageFormulaForRoll(entry, mode ?? "normal");
         if (formula && notation === damageNotation(formula)) {
-          damageClaims.set(id, { chatId, formula, expires: now + ROLL_TIMEOUT });
+          const criticalPalette = mode === "critical" ? entry.attackRoll?.palette ?? {} : undefined;
+          damageClaims.set(id, { chatId, formula, criticalPalette, expires: now + ROLL_TIMEOUT });
         }
         return;
       }
@@ -465,6 +466,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
       if (phase !== "resolved") return;
       result.damage = damageFromRoll(claim.formula, roll);
       if (!result.damage) return;
+      if (claim.criticalPalette) result.damage.criticalPalette = claim.criticalPalette;
     } else if (kind === "attack") {
       const attackMode = mode ?? "normal";
       const entry = entries[0];
@@ -485,8 +487,8 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
       attackClaims.delete(id);
       if (phase !== "resolved" || !validSavingThrowResult(claim.notation, roll)) return;
       result.attackRoll = { total: roll.total, notation: claim.notation, detail: roll.detail, effects: claim.effects,
-        ...(roll.breakdown ? { breakdown: roll.breakdown } : {}),
-        ...(isCriticalAttack(roll) ? { critical: true, palette: claim.palette } : {}) };
+        palette: claim.palette, ...(roll.breakdown ? { breakdown: roll.breakdown } : {}),
+        ...(isCriticalAttack(roll) ? { critical: true } : {}) };
     } else {
       if (phase !== "resolved" || notation !== expectedNotation ||
           !entries.some((entry) => entry.saveAbility === saveAbility && entry.hits.some((hit) => hit.id === tokenId)) ||

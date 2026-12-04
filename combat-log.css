@@ -50,11 +50,6 @@ body.combat-view, #combat-window { display: flex; flex-direction: column; height
 }
 .combat-log-entry .damage { margin-top: 3px; font-variant-numeric: tabular-nums; white-space: pre-line; }
 .combat-log-entry .damage-roll { margin-top: 3px; min-height: 21px; padding: 0 6px; }
-.combat-log-entry .damage-roll--critical {
-  min-height: 32px; padding: 3px 9px; font-weight: 650;
-  color: var(--crit-color); border-color: var(--crit-border); background: var(--crit-fill);
-}
-.combat-log-entry .damage-roll--critical:enabled:hover { filter: brightness(0.94); background: var(--crit-fill); }
 .combat-log-entry .target-line { margin-top: 5px; }
 .combat-log-entry .target-line .outcome { display: flex; align-items: center; min-width: 0; margin: 0; }
 .combat-log-entry .target-line .target-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -101,6 +96,15 @@ body.combat-view > main[hidden] { display: none; }
 .combat-log-entry .log-roll-result {
   padding: 0 2px; border: 0; background: transparent; text-decoration: underline dotted; text-underline-offset: .2em;
 }
+.combat-log-entry .combat-roll-bubble {
+  padding: 3px 9px; color: var(--roll-color); background: var(--roll-fill);
+  border: 1px solid var(--roll-border); border-radius: 6px;
+}
+.combat-log-entry .log-roll-result.combat-roll-bubble { padding: 1px 6px; }
+.combat-log-entry .damage-roll.combat-roll-bubble { min-height: 32px; font-weight: 650; }
+.combat-log-entry button.combat-roll-bubble:enabled:hover { filter: brightness(0.94); background: var(--roll-fill); }
+.combat-log-entry .damage.combat-roll-bubble { width: fit-content; max-width: 100%; }
+
 .combat-log-entry .attack-result { margin-top: 3px; font-variant-numeric: tabular-nums; }
 
 #entries .combat-log-entry {

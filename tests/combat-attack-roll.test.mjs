@@ -61,7 +61,8 @@ test("the combat log shares the completed attack roll and the buffs used when it
   delete token.metadata[TOKEN_CONDITIONS];
   const roll = { notation, total: 20, detail: "2d20 → [17 dropped, 12]\n1d4 → [3]\n+5" };
   await log.acceptRoll({ ...packet, roll, phase: "resolved" });
-  const result = { total: 20, notation, detail: roll.detail, effects };
+  const result = { total: 20, notation, detail: roll.detail, effects,
+    palette: { border: "#8b75b5", fill: "#fbf6ff", color: "#241d31" } };
   assert.deepEqual(updates.at(-1).entries[0].attackRoll, result);
   assert.deepEqual(broadcasts.at(-1).attackRoll, result);
   assert.equal(broadcasts.at(-1).chatId, packet.chatId);
@@ -109,6 +110,7 @@ test("natural 20 uses the kept attack die and applies critical or normal damage 
   const dropped = await attack("disadvantage", [20, 15]);
   assert.equal(entryFor(dropped).attackRoll.total, 20);
   assert.equal(entryFor(dropped).attackRoll.critical, undefined);
+  assert.deepEqual(entryFor(dropped).attackRoll.palette, palette);
 
   const critical = await attack("advantage", [10, 20]);
   assert.equal(entryFor(critical).attackRoll.critical, true);
@@ -128,6 +130,9 @@ test("natural 20 uses the kept attack die and applies critical or normal damage 
   }
   assert.deepEqual(entryFor(critical).damage.components.map(({ amount, type }) => [amount, type]), [[10, "slashing"], [2, "psychic"]]);
   assert.deepEqual(entryFor(normalOverride).damage.components.map(({ amount, type }) => [amount, type]), [[6, "slashing"], [1, "psychic"]]);
+  assert.deepEqual(entryFor(critical).damage.criticalPalette, palette);
+  assert.equal(entryFor(normalOverride).damage.criticalPalette, undefined);
+  assert.deepEqual(broadcasts.find(event => event.id === critical && event.damage).damage.criticalPalette, palette);
 
   const totalOnly = await attack("advantage", [9, 20], { totalOnly: true });
   assert.deepEqual(entryFor(totalOnly).attackRoll.palette, palette);
