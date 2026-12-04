@@ -9,7 +9,7 @@ import { ABILITIES, COMBAT_STATS, readTokenStats, validAbilityScore, validAbilit
 import { weaponDefinition } from "./melee-damage.js?v=4.2.10";
 import { skillAnimationSource } from "./skill-animation.js?v=4.2.10";
 import { validWeaponDelay } from "./weapon-timing.js?v=4.2.10";
-import { normalizeCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.10";
+import { normalizeCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.14";
 import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=3.6.20";
 import { genericActions } from "./generic-actions.js?v=4.2.12";
 

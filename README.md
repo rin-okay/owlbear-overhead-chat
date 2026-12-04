@@ -101,7 +101,7 @@ Enable **GM → Combat → Hide monster rolls** to show animated, unnumbered dic
 
 Set **Applies condition** in the Generic Actions editor, when mapping a Chronicle row to a Generic Action, or under **Create → Attack**. With **Roll from combat log** enabled, the named condition button appears beside the target's save, or beside the target name when there's no save. You can apply the condition before rolling damage. Click to apply it, then click the green button to remove it. Overhead Chat announces when a visible token gains or loses a condition.
 
-Apply **Concentrating** from the token's Conditions picker. A hit on a concentrating token adds a **CON save** button to the combat entry. Roll with the token's current saving throw bonuses and resolve the outcome at the table.
+**Flanking** is available in the token's Conditions picker and grants advantage on attack rolls. Apply **Concentrating** from the token's Conditions picker. A hit on a concentrating token adds a **CON save** button to the combat entry. Roll with the token's current saving throw bonuses and resolve the outcome at the table.
 
 For each damaging hit, the GM can choose **full**, **half** (rounded down), or **custom** and apply damage to the target’s mapped current HP in Forge!. The custom choice opens an amount dialog. Press Enter to confirm and apply. Hits with no extension damage roll accept a custom amount. Set current HP on the Forge! unit first. Hits with mixed damage have a separate **full**, **half**, and **custom** row for each type. Each row applies or undoes its own amount. Use **⟲** to reverse a damage application.
 

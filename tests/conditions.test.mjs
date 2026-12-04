@@ -34,7 +34,7 @@ test("token owners can apply regular conditions and granted effects as one durat
   const { obr, token, player } = fixture();
   await grantCondition(obr, token.id, "rage", { damage: { flat: 5 } });
   const choices = () => manualConditionChoices(token, conditionCatalog()).map(({ id }) => id);
-  assert.deepEqual(choices(), ["blinded", "concentrating", "incapacitated", "paralyzed", "prone", "rage", "restrained", "unconscious"]);
+  assert.deepEqual(choices(), ["blinded", "concentrating", "flanking", "incapacitated", "paralyzed", "prone", "rage", "restrained", "unconscious"]);
   player();
   await assert.rejects(applyManualConditions(obr, token.id, ["prone", "reckless"], 3), /does not have access/);
   assert.deepEqual(activeConditions(token), []);
@@ -49,6 +49,17 @@ test("token owners can apply regular conditions and granted effects as one durat
   player();
   assert.deepEqual(await removeActiveCondition(obr, token.id, active[0].instance), [active[1]]);
   assert.deepEqual(activeConditions(token), [active[1]]);
+});
+
+test("Flanking can be applied by the token owner and grants attack advantage until it ends", async () => {
+  const { obr, token, player } = fixture();
+  const [choice] = manualConditionChoices(token, conditionCatalog()).filter(({ id }) => id === "flanking");
+  assert.equal(choice.definition.duration, 1);
+  player();
+  const [effect] = await applyManualConditions(obr, token.id, ["flanking"], 1);
+  assert.equal(d20Notation(4, conditionAdjustment(token, "attack")), "2d20kh1+4");
+  await decrementCondition(obr, token.id, effect.instance);
+  assert.equal(d20Notation(4, conditionAdjustment(token, "attack")), "1d20+4");
 });
 
 test("condition notices follow real application and expiry, including removal and reapplication from combat", async () => {

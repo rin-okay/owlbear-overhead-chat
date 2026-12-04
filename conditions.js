@@ -18,7 +18,7 @@ export const CONDITION_MARKERS = Object.fromEntries(["blue", "green", "purple", 
 const abilityKeys = Object.keys(ABILITIES);
 const textId = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const maxActive = 8;
-const regularConditions = ["prone", "blinded", "restrained", "paralyzed", "unconscious", "incapacitated", "concentrating"];
+const regularConditions = ["prone", "blinded", "restrained", "paralyzed", "unconscious", "incapacitated", "concentrating", "flanking"];
 const maxGranted = 64;
 const maxBonusDice = 20;
 const dieSizes = [4, 6, 8, 10, 12, 20];
@@ -26,6 +26,8 @@ const isRecord = v => v && typeof v === "object" && !Array.isArray(v);
 const bounded = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 
 const builtinConditions = {
+  flanking: { name: "Flanking", kind: "buff", duration: 1, marker: CONDITION_TEXT_MARKER,
+    attack: { mode: "advantage" } },
   concentrating: { name: "Concentrating", kind: "buff", duration: 10, marker: CONDITION_TEXT_MARKER },
   prone: { name: "Prone", kind: "debuff", duration: 1, marker: CONDITION_TEXT_MARKER,
     attack: { mode: "disadvantage" }, incomingAttack: "prone" },
@@ -266,7 +268,7 @@ export function activeConditions(token) {
 const statusWords = {
   prone: "prone", blinded: "blinded", restrained: "restrained", paralyzed: "paralyzed",
   unconscious: "unconscious", incapacitated: "incapacitated", reckless: "attacking recklessly",
-  concentrating: "concentrating", bless: "blessed", rage: "raging", "sneak-attack": "ready to sneak attack",
+  concentrating: "concentrating", flanking: "flanking", bless: "blessed", rage: "raging", "sneak-attack": "ready to sneak attack",
 };
 
 export function conditionChatChanges(previous, current) {

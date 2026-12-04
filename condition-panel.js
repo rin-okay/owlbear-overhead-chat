@@ -4,7 +4,7 @@ import {
   ABILITY_CHECK_MODES, INCOMING_ATTACK_MODES, activeConditions, activateCondition, linkedSpellCondition, CONDITION_MARKERS, CONDITION_TEXT_MARKER, CONDITION_MODES, CONDITION_SCOPES,
   conditionCatalog, conditionGrants, decrementCondition, formatConditionDice, grantCondition, mayControlConditions,
   normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition,
-} from "./conditions.js?v=4.2.10";
+} from "./conditions.js?v=4.2.14";
 import { SKILLS, SPELLS } from "./skills.js?v=4.2.10";
 import { ABILITIES } from "./stats.js?v=4.0.0";
 

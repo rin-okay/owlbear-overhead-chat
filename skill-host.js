@@ -1,20 +1,20 @@
 import { genericAnimationSources } from "./generic-animation.js?v=4.2.10";
-import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.2.12";
-import { activeConditions, attackBlockingCondition, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions } from "./conditions.js?v=4.2.10";
-import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.2.12";
+import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.2.14";
+import { activeConditions, attackBlockingCondition, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions } from "./conditions.js?v=4.2.14";
+import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.2.14";
 import { tokenProfile, withTokenGrants } from "./token-profile.js?v=4.1.2";
 import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.2.12";
-import { genericTargets, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.2.12";
+import { genericTargets, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.2.14";
 import { addHeartEffects } from "./heart-spells.js?v=4.0.0";
-import { setupBless } from "./bless.js?v=4.2.10";
-import { combatDamage, damageNotation } from "./combat-log.js?v=4.2.13";
+import { setupBless } from "./bless.js?v=4.2.14";
+import { combatDamage, damageNotation } from "./combat-log.js?v=4.2.14";
 import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=4.2.10";
 import { setupSleep } from "./sleep.js?v=3.2.3";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
 } from "./projectile-collision.js?v=4.0.0";
-import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.2.12";
+import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.2.14";
 import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.2.10";
 import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage } from "./combat-catalog.js?v=4.2.10";
 import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=4.0.0";
@@ -24,7 +24,7 @@ import { BLANK_ROLL_DURATION, hideMonsterRoll, publicDamage } from "./monster-ro
 import { readTokenStats } from "./stats.js?v=4.0.0";
 import {
   BLOCKED_MAGIC_MISSILE, eldritchBeamCount, MAGIC_MISSILE_INTERVAL, rollAdjustedMagicMissile, rollMagicMissileDart, spellDamageFormula,
-} from "./spell-damage.js?v=4.2.10";
+} from "./spell-damage.js?v=4.2.14";
 import {
   DEFAULT_WEAPON, EMBERS_EFFECTS, MAX_CAST_LEVEL, SKILLS, SKILL_REQUEST, SKILL_RESULT,
   artworkFacingAngle, availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, friendlyFireMode,

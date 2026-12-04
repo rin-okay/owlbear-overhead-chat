@@ -1,4 +1,4 @@
-import { activeConditions, CONDITION_ANIMATION, CONDITION_MARKERS, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.10";
+import { activeConditions, CONDITION_ANIMATION, CONDITION_MARKERS, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.14";
 
 // The artwork is padded. The visible ring occupies about half of the video canvas.
 const LOOP_CELLS = 2;
