@@ -100,11 +100,11 @@ test("old-only collapse starts with the third entry and retains two expanded ent
   assert.deepEqual([...collapsedCombatIds(log, "off")], []);
 });
 
-test("the condition button waits for rolled damage or an applicable resolved attack", () => {
+test("the condition button is available before attack and damage rolls", () => {
   const entry = { appliedEffect: { id: "restrained", target: "hit", logOnly: true }, hitBonus: 5, damageFormula: {} };
   assert.equal(combatHitEffectReady(entry, false), false);
-  assert.equal(combatHitEffectReady(entry, true), false);
-  assert.equal(combatHitEffectReady({ ...entry, attackRoll: { total: 21 } }, true), false);
+  assert.equal(combatHitEffectReady(entry, true), true);
+  assert.equal(combatHitEffectReady({ ...entry, attackRoll: { total: 21 }, damagePending: true }, true), true);
   assert.equal(combatHitEffectReady({ ...entry, damage: { amount: 6 } }, true), true);
   assert.equal(combatHitEffectReady({ ...entry, damage: { blocked: true } }, true), false);
   assert.equal(combatHitEffectReady({ ...entry, damageFormula: undefined, attackRoll: { total: 21 } }, true), true);

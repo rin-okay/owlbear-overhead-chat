@@ -18,11 +18,7 @@ const combatId = (value) => typeof value === "string" && /^[0-9a-f-]{36}$/i.test
 const name = (value) => String(value || "unnamed token").slice(0, 80);
 
 export function combatHitEffectReady(entry, rollFromLog) {
-  if (entry.damage?.blocked || entry.appliedEffect?.logOnly && !rollFromLog) return false;
-  if (!rollFromLog || entry.appliedEffect?.target === "caster") return true;
-  if (entry.damage) return true;
-  return !entry.damageFormula && !entry.damagePending &&
-    (!Number.isSafeInteger(entry.hitBonus) || Boolean(entry.attackRoll));
+  return !entry.damage?.blocked && (!entry.appliedEffect?.logOnly || rollFromLog);
 }
 
 export function collapsedCombatIds(entries, mode) {
@@ -77,7 +73,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.2.12&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.2.13&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
