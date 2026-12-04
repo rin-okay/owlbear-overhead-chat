@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
-import { attackCheck, attackD20Face, attackPreviewText, prepareCombatAttack, attackTargetContext, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, requestAttackControl, setupCombatLog } from "../combat-log.js";
+import { armorOutcome, attackCheck, attackD20Face, attackPreviewText, prepareCombatAttack, attackTargetContext, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, requestAttackControl, resolveAutomaticCombat, setupCombatLog } from "../combat-log.js";
 import { combatRollAction, rollNotationLabel } from "../roll-presentation.js";
 import { chatParts, parseDice, scoreDice } from "../dice.js";
 import { activeConditions, conditionCatalog, endConcentration, TOKEN_CONDITIONS } from "../conditions.js";
 import { REQUIRE_HIT_CONFIRM, RUMBLE_DICE } from "../rules.js";
-import { TOKEN_STATS } from "../stats.js";
+import { readTokenStats, TOKEN_STATS } from "../stats.js";
 
 const disadvantage = {
   id: "hampered", instance: "h", source: "foe", remaining: 1,
@@ -14,6 +14,53 @@ const disadvantage = {
     attack: { mode: "disadvantage", flat: -2, dice: [{ sides: 6, count: 1, factor: -1 }] } },
 };
 const bless = { id: "bless", instance: "b", source: "cleric", remaining: 2, definition: conditionCatalog().bless };
+
+test("silent attacks classify failed attack totals against armor and Dexterity", async () => {
+  const target = { id: "target", metadata: { [TOKEN_STATS]: { scores: { dex: 16 }, details: { ac: 17 } } } };
+  assert.deepEqual([9, 10, 14, 15, 16, 17].map(n => armorOutcome(n, readTokenStats(target))),
+    ["miss", "blocked", "blocked", "dodged", "dodged", "hit"]);
+  let damageCalls = 0;
+  const resolved = await resolveAutomaticCombat({}, {
+    caster: {}, target, hitBonus: 0, compareArmor: true, damageFormula: () => { damageCalls++; },
+  }, () => 0.75);
+  assert.equal(resolved.attackRoll.total, 16);
+  assert.equal(resolved.defense, "dodged");
+  assert.equal(damageCalls, 0);
+});
+
+test("silent criticals double dice only, and successful automatic saves use the target's Spell DC", async () => {
+  const target = { id: "target", metadata: { [TOKEN_STATS]: { saves: { dex: 2 }, details: { ac: 25, spellDC: 14 } } } };
+  const caster = { id: "caster", metadata: { [TOKEN_STATS]: { details: { spellDC: 25 } } } };
+  const damageFormula = () => ({ count: 1, sides: 6, modifier: 3, type: "fire" });
+  const crit = await resolveAutomaticCombat({}, { caster, target, hitBonus: 0, damageFormula }, () => 0.99);
+  assert.equal(crit.attackRoll.total, 20);
+  assert.equal(crit.defense, "hit");
+  assert.equal(crit.damage.critical, true);
+  assert.deepEqual(crit.damage.dice, [6, 6]);
+  assert.equal(crit.damage.amount, 15);
+
+  const spell = { caster, target, saveAbility: "dex", damageFormula, compareArmor: true };
+  for (const [face, expected] of [[11, 9], [12, 4], [13, 4]]) {
+    const random = [(face - 0.5) / 20, 0.99];
+    const result = await resolveAutomaticCombat({}, spell, () => random.shift());
+    assert.equal(result.save, face + 2);
+    assert.equal(result.damage.amount, expected);
+    assert.equal(Boolean(result.damage.halved), face >= 12);
+  }
+  const summary = await resolveAutomaticCombat({}, { ...spell, compareArmor: false }, () => 0.99);
+  assert.equal(summary.save, undefined);
+  assert.equal(summary.damage.amount, 9);
+
+  const sharedDamage = {};
+  const draws = [0.99, 0.99, 0];
+  const shared = { ...spell, sharedDamage };
+  const saved = await resolveAutomaticCombat({}, shared, () => draws.shift());
+  const failed = await resolveAutomaticCombat({}, shared, () => draws.shift());
+  assert.equal(saved.damage.amount, 4);
+  assert.equal(failed.damage.amount, 9);
+  assert.deepEqual(saved.damage.dice, failed.damage.dice);
+  assert.equal(draws.length, 0);
+});
 
 test("attack roll modes override active advantage or disadvantage without removing other modifiers", () => {
   const advantage = { ...disadvantage, instance: "a", definition: { ...disadvantage.definition,

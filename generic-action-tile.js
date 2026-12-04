@@ -1,4 +1,4 @@
-import { genericActionLines, genericActionTooltip } from "./generic-actions.js?v=4.2.15";
+import { genericActionLines, genericActionTooltip } from "./generic-actions.js?v=4.2.18";
 
 export function genericActionTile(action, onClick) {
   const button = document.createElement("button");

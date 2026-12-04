@@ -1,17 +1,17 @@
-import { conditionCatalog } from "./conditions.js?v=4.2.15";
+import { conditionCatalog } from "./conditions.js?v=4.2.18";
 import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.2.7";
-import { writeGenericActions } from "./generic-action-profile.js?v=4.2.15";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.2.15";
-import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.2.15";
+import { writeGenericActions } from "./generic-action-profile.js?v=4.2.18";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.2.18";
+import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.2.18";
 import OBR from "./obr.js";
-import { genericActionTile } from "./generic-action-tile.js?v=4.2.15";
-import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.2.15";
-import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.2.15";
-import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.2.15";
-import { setupFormulaEditor } from "./formula-editor.js?v=4.2.15";
+import { genericActionTile } from "./generic-action-tile.js?v=4.2.18";
+import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.2.18";
+import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.2.18";
+import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.2.18";
+import { setupFormulaEditor } from "./formula-editor.js?v=4.2.18";
 import { AVATAR, canSpeak } from "./rules.js?v=4.2.15";
 import { savedAvatar } from "./session.js?v=4.2.15";
-import { ABILITIES } from "./stats.js?v=4.2.15";
+import { ABILITIES } from "./stats.js?v=4.2.18";
 import { tokenProfile } from "./token-profile.js?v=4.2.15";
 
 

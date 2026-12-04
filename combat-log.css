@@ -31,7 +31,7 @@ body.combat-view, #combat-window { display: flex; flex-direction: column; height
 #combat-empty { padding: 12px; color: #d2c4e1; }
 .combat-entry-details, .combat-entry-targets, .combat-log-entry .feedback { color: #c5b2d9; font-size: 12px; }
 .combat-entry-targets { margin-inline-start: 4px; }
-.combat-entry-details { margin-inline-start: 12px; --combat-name-column: min(7.5em, 32%); }
+.combat-entry-details { margin-inline-start: 12px; --combat-name-column: min(3.75em, 16%); }
 .combat-log-entry .outcome { margin-top: 3px; color: inherit; }
 .combat-entry-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .combat-log-entry .combat-entry-toggle { flex: none; inline-size: 26px; padding-inline: 0; }
@@ -42,7 +42,7 @@ body.combat-view, #combat-window { display: flex; flex-direction: column; height
 .combat-log-entry .effect-button.effect-active { color: #95e7a6; }
 .combat-log-entry .combat-control-row {
   display: grid; grid-template-columns: var(--combat-name-column) minmax(0, 1fr);
-  align-items: start; column-gap: 8px;
+  align-items: start; column-gap: 4px;
 }
 .combat-log-entry .combat-token-name {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 24px;

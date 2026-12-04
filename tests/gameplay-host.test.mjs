@@ -6,7 +6,7 @@ import { setupSkillHost } from "../skill-host.js";
 import { TOKEN_PROFILE } from "../token-profile.js?v=4.1.2";
 import { TOKEN_STATS } from "../stats.js?v=3.6.25";
 import { activeConditions } from "../conditions.js";
-import { HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG } from "../rules.js";
+import { HIDE_MONSTER_ROLLS, REQUIRE_HIT_CONFIRM, ROLL_DAMAGE_FROM_COMBAT_LOG } from "../rules.js";
 import { damageNotation } from "../combat-log.js";
 import { HIT_MARKERS } from "../hit-markers.js";
 import { spellTemplate } from "../spell-template.js";
@@ -268,6 +268,40 @@ test("an independently granted Eldritch Blast clone keeps scaling beams and uses
   const reply = caster.sends.find(entry => entry.type === SKILL_RESULT).data;
   assert.ok(reply.skills.includes(id));
   assert.ok(!reply.skills.includes("eldritch-blast"));
+});
+
+test("silent Eldritch Blast publishes separate armor outcomes or yellow critical damage for its beams", async context => {
+  for (const mode of ["automatic", "always"]) {
+    const share = await shareFixture();
+    share.metadata[REQUIRE_HIT_CONFIRM] = mode;
+    const caster = harness(share.party[1], share);
+    caster.token.metadata[TOKEN_PROFILE].grants.spells = ["eldritch-blast"];
+    caster.token.metadata[TOKEN_STATS] = { details: { level: 5 } };
+    caster.other.metadata = { [TOKEN_STATS]: { scores: { dex: 16 }, details: { ac: 17 } } };
+    caster.other.position = { x: 150, y: 0 };
+    const records = [];
+    setupSkillHost(caster.obr, undefined, entry => records.push(entry));
+    const faces = mode === "automatic" ? [0.65, 0.75] : [0.99, 0.45, 0.55, 0.45, 0.55];
+    const random = context.mock.method(Math, "random", () => faces.shift());
+    try {
+      await caster.handlers.get(SKILL_REQUEST)({ connectionId: "b", data: {
+        requestId: crypto.randomUUID(), type: "cast", skill: "eldritch-blast", facing: 0,
+        tokenId: "caster", executor: "b", gameplayRevision: revision,
+      } });
+    } finally { random.mock.restore(); }
+    const markers = caster.sends.filter(({ type }) => type === HIT_MARKERS).map(({ data }) => data);
+    assert.equal(records.length, 2);
+    assert.equal(new Set(markers.map(({ requestId }) => requestId)).size, 2);
+    if (mode === "automatic") {
+      assert.deepEqual(markers.map(({ defense }) => defense), ["blocked", "dodged"]);
+      assert.ok(markers.every(({ damage }) => damage === undefined));
+    } else {
+      assert.ok(records.every(({ resolution }) => resolution === "summary"));
+      assert.equal(markers[0].damage.critical, true);
+      assert.equal(markers[0].damage.dice.length, 2);
+      assert.equal(markers[1].damage.critical, undefined);
+    }
+  }
 });
 
 test("Eldritch Blast shows separate to-hit and damage rolls for each beam on shared or split targets", async () => {

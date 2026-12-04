@@ -1,6 +1,6 @@
-import { validAppliedEffect, validCombatFormulas } from "./combat-catalog.js?v=4.2.15";
+import { validAppliedEffect, validCombatFormulas } from "./combat-catalog.js?v=4.2.18";
 import { parseDice } from "./dice.js";
-import { ABILITIES } from "./stats.js?v=4.2.15";
+import { ABILITIES } from "./stats.js?v=4.2.18";
 
 export const GENERIC_ID = /^generic-[a-f0-9-]{36}$/i;
 export const genericActionId = id => "generic-" + id.replace(/^custom-/, "");

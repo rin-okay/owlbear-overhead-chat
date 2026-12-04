@@ -1,35 +1,35 @@
-import { genericAnimationSources } from "./generic-animation.js?v=4.2.15";
-import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.2.15";
-import { activeConditions, attackBlockingCondition, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions } from "./conditions.js?v=4.2.15";
-import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.2.15";
+import { genericAnimationSources } from "./generic-animation.js?v=4.2.18";
+import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.2.18";
+import { activeConditions, attackBlockingCondition, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions } from "./conditions.js?v=4.2.18";
+import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.2.18";
 import { tokenProfile, withTokenGrants } from "./token-profile.js?v=4.2.15";
-import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.2.15";
-import { genericTargets, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.2.15";
+import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.2.18";
+import { genericTargets, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.2.18";
 import { addHeartEffects } from "./heart-spells.js?v=4.0.0";
-import { setupBless } from "./bless.js?v=4.2.15";
-import { combatDamage, damageNotation } from "./combat-log.js?v=4.2.17";
-import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=4.2.15";
+import { setupBless } from "./bless.js?v=4.2.18";
+import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.2.18";
+import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=4.2.18";
 import { setupSleep } from "./sleep.js?v=3.2.3";
-import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.2.15";
+import { canSpeak, hitConfirmMode, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.2.15";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
 } from "./projectile-collision.js?v=4.0.0";
-import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.2.15";
-import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.2.15";
-import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage } from "./combat-catalog.js?v=4.2.15";
+import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.2.18";
+import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.2.18";
+import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage } from "./combat-catalog.js?v=4.2.18";
 import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=4.0.0";
-import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=4.2.15";
-import { cloneSkillAnimation } from "./skill-animation.js?v=4.2.15";
-import { BLANK_ROLL_DURATION, hideMonsterRoll, publicDamage } from "./monster-rolls.js?v=4.2.15";
-import { readTokenStats } from "./stats.js?v=4.2.15";
+import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=4.2.18";
+import { cloneSkillAnimation } from "./skill-animation.js?v=4.2.18";
+import { BLANK_ROLL_DURATION, hideMonsterRoll, publicDamage } from "./monster-rolls.js?v=4.2.18";
+import { readTokenStats } from "./stats.js?v=4.2.18";
 import {
   BLOCKED_MAGIC_MISSILE, eldritchBeamCount, MAGIC_MISSILE_INTERVAL, rollAdjustedMagicMissile, rollMagicMissileDart, spellDamageFormula,
-} from "./spell-damage.js?v=4.2.15";
+} from "./spell-damage.js?v=4.2.18";
 import {
   DEFAULT_WEAPON, EMBERS_EFFECTS, MAX_CAST_LEVEL, SKILLS, SKILL_REQUEST, SKILL_RESULT,
   artworkFacingAngle, availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, friendlyFireMode,
   readSkills, skillEffect, spellParameter, tokenTeams, turnToHeading,
-} from "./skills.js?v=4.2.15";
+} from "./skills.js?v=4.2.18";
 
 function aimAtTarget(source, target, range = 0, passThrough = false, maxRange = Infinity) {
   if (![target?.center?.x, target?.center?.y].every(Number.isFinite)) return;
@@ -44,6 +44,14 @@ function aimAtTarget(source, target, range = 0, passThrough = false, maxRange = 
   return {
     heading: Math.atan2(dy, dx) * 180 / Math.PI,
     destination: { x: source.x + dx / distance * reach, y: source.y + dy / distance * reach },
+  };
+}
+
+function automaticLogResult(resolution, target, { attackRoll, damage, defense, save, concentration }) {
+  return {
+    resolution, attackRoll, damage, defense,
+    ...(save !== undefined ? { saves: { [target.id]: save } } : {}),
+    ...(concentration !== undefined ? { concentrationSaves: { [target.id]: concentration } } : {}),
   };
 }
 
@@ -122,6 +130,9 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         return;
       }
       const hiddenRoll = hideMonsterRoll(roomSettings, token);
+      const compareArmor = hitConfirmMode(roomSettings) === "automatic";
+      const resolution = roomSettings[ROLL_DAMAGE_FROM_COMBAT_LOG] === true ? undefined :
+        compareArmor ? "automatic" : "summary";
       if (data.type === "generic") {
         const definition = genericActions(tokenProfile(token).genericActions)[data.skill];
         if (!definition || definition.output !== "combat" && !definition.animationFrom) {
@@ -180,12 +191,28 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           dice.reduce((total, group) => total + group.count, 0) <= 100 && damageNotation(formula).length <= 80;
         const effect = definition.appliedEffect;
         const effectName = effect && conditionCatalog(roomSettings, [token])[effect.id]?.name;
+        const hitBonus = definition.toHit ? evaluateToHit(definition.toHit, token) : undefined;
+        const attackAbility = formulaAbility(definition.toHit, token);
+        const resolved = resolution && await resolveAutomaticCombat(obr, {
+          caster: token, target: target.token, hitBonus, attackAbility, compareArmor,
+          saveAbility: definition.saveAbility, damageFormula: () => formula,
+          isAttack: Boolean(definition.toHit || formula),
+        });
+        if (version !== sceneVersion) return;
+        if (resolved?.damage || resolved && resolved.defense !== "hit") {
+          const defense = resolved.defense === "hit" ? undefined : resolved.defense;
+          const damage = hiddenRoll ? publicDamage(resolved.damage) : resolved.damage;
+          await obr.broadcast.sendMessage(HIT_MARKERS, {
+            requestId: data.requestId, tokenIds: [target.id], delay: 0, hiddenRoll, ...envelope,
+            ...(defense ? { defense } : { damage }),
+          }, { destination: "ALL" }).catch(console.error);
+        }
         await recordCombat?.({
           requestId: data.requestId, caster: token, skill: data.skill, definition, selected: target.token, hits: [target.token],
           ...(effectName ? { appliedEffect: { ...effect, name: effectName } } : {}),
-          hitBonus: definition.toHit ? evaluateToHit(definition.toHit, token) : undefined,
-          attackAbility: formulaAbility(definition.toHit, token),
-          ...(formula ? manual ? { damageFormula: formula } : { damage: rollAttackDamage(formula) } : {}),
+          hitBonus, attackAbility,
+          ...(resolved ? automaticLogResult(resolution, target.token, resolved) :
+            formula ? manual ? { damageFormula: formula } : { damage: rollAttackDamage(formula) } : {}),
           hiddenRoll, roomSettings, ...envelope,
         });
         await answer({});
@@ -280,10 +307,21 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         const name = conditionCatalog(roomSettings, [token])[skill.appliedEffect.id]?.name;
         if (name) appliedEffect = { ...skill.appliedEffect, name };
       }
-      const logCast = (details) => version === sceneVersion && recordCombat?.({
-        requestId: data.requestId, caster: token, skill: data.skill, level: spellLevel,
-        definition: skill, appliedEffect, hiddenRoll, roomSettings, ...details, ...envelope,
-      });
+      async function logCast(details) {
+        if (version !== sceneVersion) return;
+        if (missile && details.resolution === "automatic" && details.damage && !details.damage.blocked) {
+          const concentrationSaves = {};
+          for (const target of details.hits) {
+            const { concentration } = await resolveAutomaticCombat(obr, { caster: token, target, compareArmor: true });
+            if (concentration !== undefined) concentrationSaves[target.id] = concentration;
+          }
+          details = { ...details, concentrationSaves };
+        }
+        if (version === sceneVersion) await recordCombat?.({
+          requestId: data.requestId, caster: token, skill: data.skill, level: spellLevel,
+          definition: skill, appliedEffect, hiddenRoll, roomSettings, ...details, ...envelope,
+        });
+      }
       const linkEffect = (hits) => !Number.isInteger(skill.spellLevel) ? undefined :
         applySpellCondition(obr, data.skill, token.id, fallback ? hits.filter(id => id === token.id) : hits,
           0, () => version === sceneVersion, undefined, fallback ? self : undefined, permissions, cloneEffect)
@@ -710,27 +748,27 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       const flight = projectileFlight(instructions, dpi);
       const animationDuration = equipped && (visual?.duration ??
         weaponAnimationDuration(equipped, { source: visualSource, destination: end }, dpi));
-      const metadata = hitTokenIds.length || skill.appliedEffect ? await obr.room.getMetadata().catch(() => ({})) : {};
       if (version !== sceneVersion) return;
-      const manual = metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] === true && !(hiddenRoll && fallback);
+      const manual = !resolution && !(hiddenRoll && fallback);
       const rollManually = formula => Boolean(manual && formula && diceGroups(formula).length &&
         diceGroups(formula).reduce((total, group) => total + group.count, 0) <= 100 && damageNotation(formula).length <= 80);
       const sendMarkers = (delay, damage, {
-        useAnimationCue = false, missileFollowUps, dartCount, tokenIds = hitTokenIds, requestId = data.requestId,
+        useAnimationCue = false, missileFollowUps, dartCount, tokenIds = hitTokenIds, requestId = data.requestId, defense,
       } = {}) => {
-        if (fallback && hitSound && tokenIds.length) {
+        if (fallback && hitSound && tokenIds.length && !defense) {
           playCombatSounds(obr, hitSoundCues(hitSound, tokenIds.length, delay), skill.name, sender.id, envelope);
         }
         const shown = hiddenRoll && damage ? publicDamage(missileFollowUps ? combatDamage([damage, ...missileFollowUps]) : damage) : damage;
-        const hideCue = hiddenRoll && Boolean(damage);
+        const hideCue = hiddenRoll && Boolean(damage) && !resolution;
         return obr.broadcast.sendMessage(HIT_MARKERS, {
         requestId, tokenIds, delay: hideCue ? Math.max(delay, BLANK_ROLL_DURATION) : delay,
         useAnimationCue: useAnimationCue && !hideCue, hitSound: fallback ? undefined : hitSound, ...envelope,
-        splat: manual && !missileBlocked && !damage,
+        splat: manual && !missileBlocked && !damage && !defense,
         ...(shown ? { damage: shown } : {}),
         ...(hiddenRoll ? { hiddenRoll: true } : {}),
         ...(!hiddenRoll && missileFollowUps ? { missileFollowUps } : {}),
         ...(dartCount ? { dartCount } : {}),
+        ...(defense ? { defense } : {}),
         }, { destination: "ALL" }).catch((error) => console.error("Overhead Chat hit markers", error));
       };
       if (weaponHit) {
@@ -742,12 +780,14 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         } else if (!flight) {
           instructions.push({ ...cue, delay: cueDelay });
         }
-        const formula = applyConditionDamage(attackDamageFormula(equipped, skill, latestToken), await nextDamageEffect());
-        if (!current()) return;
-        if (rollManually(formula)) damageFormula = formula;
-        else damageRolls = [rollAttackDamage(formula)];
-        await sendMarkers(cueDelay + (flight ? 0 : 750), damageRolls?.[0], { useAnimationCue: !flight });
-        if (version !== sceneVersion) return;
+        if (!resolution) {
+          const formula = applyConditionDamage(attackDamageFormula(equipped, skill, latestToken), await nextDamageEffect());
+          if (!current()) return;
+          if (rollManually(formula)) damageFormula = formula;
+          else damageRolls = [rollAttackDamage(formula)];
+          await sendMarkers(cueDelay + (flight ? 0 : 750), damageRolls?.[0], { useAnimationCue: !flight });
+          if (!current()) return;
+        }
       }
       if (equipped) {
         playCombatSounds(obr, [
@@ -789,6 +829,46 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       if (doorId && version === sceneVersion) {
         await openMeleeDoor(obr, doorId, sender.role, () => version === sceneVersion)
           .catch((error) => console.error("Overhead Chat could not open the door", error));
+      }
+      const baseline = weaponHit ? attackDamageFormula(equipped, skill, latestToken) :
+        eldritch ? perProjectile : spellDamage ?? (skill.custom
+          ? attackDamageFormula(undefined, skill, latestToken) : spellDamageFormula(skill, latestToken, spellLevel));
+      const automaticAttack = resolution && !missile && !skill.heartMarker && skill.location !== "teleport" &&
+        (weaponHit || eldritch || baseline || skill.saveAbility || Number.isSafeInteger(hitBonus));
+      const action = !skill.custom && equipped && (ranged || weapon !== DEFAULT_WEAPON || latest.catalog?.[weapon]) ? equipped.name : skill.name;
+      if (automaticAttack && hitTokens.length) {
+        const byId = new Map(hitTokens.map(hit => [hit.id, hit]));
+        const shots = eldritch
+          ? (beamOutcomes ?? [{ hitId: hitTokenIds[0], count: beamFormula.count }]).flatMap(({ hitId, count }) =>
+            Array.from({ length: count }, () => byId.get(hitId)))
+          : hitTokens;
+        const affected = new Set();
+        const sharedDamage = shots.length > 1 && !eldritch && !Number.isSafeInteger(hitBonus) ? {} : undefined;
+        const cueDelay = weaponHit ? visual?.delay ?? weaponDelay(animationDuration, equipped.hitDelay)
+          : visual?.delay ?? skill.impact?.delay ?? skill.hitDelay ?? 0;
+        for (const [index, target] of shots.entries()) {
+          if (!current()) return;
+          if (!target) continue;
+          const requestId = index ? crypto.randomUUID() : data.requestId;
+          const resolved = await resolveAutomaticCombat(obr, {
+            caster: latestToken, target, hitBonus, attackAbility, compareArmor, saveAbility: skill.saveAbility,
+            sharedDamage, damageFormula: baseline && (async () => applyConditionDamage(baseline, await nextDamageEffect())),
+          });
+          if (!current()) return;
+          const defense = resolved.defense === "hit" ? undefined : resolved.defense;
+          if (!defense) affected.add(target.id);
+          if (defense || resolved.damage) await sendMarkers(cueDelay + (weaponHit && !flight && !index ? 750 : 0),
+            resolved.damage, { requestId, tokenIds: [target.id], useAnimationCue: weaponHit && !flight && !index, defense });
+          const label = eldritch && beamFormula.count > 1 ? " (beam " + (index + 1) + ")" : "";
+          await logCast({
+            requestId, action: action.slice(0, 80 - label.length) + label, selected: target, hits: [target], attack: true,
+            hitBonus, attackAbility,
+            ...automaticLogResult(resolution, target, resolved),
+          });
+        }
+        await linkEffect([...affected]);
+        if (current()) await answer(latestLoadout);
+        return;
       }
       if (eldritch) {
         const hitsById = new Map(hitTokens.map(item => [item.id, item]));
@@ -844,7 +924,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           }
           await logCast({
             requestId, selected, attack: true, hitBonus, attackAbility, hits: hit ? [hit] : [],
-            damage: combatDamage(rolls),
+            damage: combatDamage(rolls), resolution,
             damageFormula: pending ? adjusted : undefined,
           });
         }
@@ -867,7 +947,6 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           await sendMarkers(skill.hitDelay, damage, { missileFollowUps });
         }
       } else if (version === sceneVersion && hitTokenIds.length && !weaponHit && !skill.heartMarker) {
-        const baseline = spellDamage ?? (skill.custom ? attackDamageFormula(undefined, skill, latestToken) : spellDamageFormula(skill, latestToken, spellLevel));
         const effect = baseline ? await nextDamageEffect() : undefined;
         if (!current()) return;
         const formula = effect ? applyConditionDamage(baseline, effect) : baseline;
@@ -877,9 +956,10 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       }
       await linkEffect(missileBlocked ? [] : hitTokenIds);
       await logCast({
-        action: !skill.custom && equipped && (ranged || weapon !== DEFAULT_WEAPON || latest.catalog?.[weapon]) ? equipped.name : skill.name,
+        action,
         attack: checksHit && skill.location !== "teleport", hitBonus, attackAbility,
         selected: logSelected, hits: hitTokens, damage: combatDamage(damageRolls), damageFormula,
+        resolution: missile || automaticAttack ? resolution : undefined,
       });
       if (version === sceneVersion) await answer(latestLoadout);
     } catch (error) {

@@ -1,12 +1,13 @@
-import { acceptGameplayCast, gameplayConnections } from "./gameplay.js?v=4.2.15";
+import { acceptGameplayCast, gameplayConnections } from "./gameplay.js?v=4.2.18";
 import { hitSoundCues, playCombatSounds } from "./motif-cues.js?v=4.0.0";
 import { isProjectileToken } from "./projectile-collision.js?v=4.0.0";
-import { validMeleeDamage } from "./melee-damage.js?v=4.2.15";
-import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.2.15";
-import { MAGIC_MISSILE_INTERVAL, MAGIC_MISSILE_MAX_LEVEL, validMagicMissileDamage, validSpellDamage } from "./spell-damage.js?v=4.2.15";
+import { validMeleeDamage } from "./melee-damage.js?v=4.2.18";
+import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.2.18";
+import { MAGIC_MISSILE_INTERVAL, MAGIC_MISSILE_MAX_LEVEL, validMagicMissileDamage, validSpellDamage } from "./spell-damage.js?v=4.2.18";
 
 export const HIT_MARKERS = "chat.overhead.skills/hits.v1";
 export const MELEE_HIT_CUE = "chat.overhead.skills/melee-hit-cue.v1";
+const defenses = new Set(["miss", "blocked", "dodged"]);
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -58,15 +59,16 @@ export function setupHitMarkers(obr, buildLabel, buildPath, command) {
     });
   }
 
-  async function show(tokenIds, current, damage, { x = 0, y = 0, splat = false, sound } = {}) {
+  async function show(tokenIds, current, damage, { x = 0, y = 0, splat = false, sound, defense } = {}) {
     const [targets, scale] = await Promise.all([
       obr.scene.items.getItems(tokenIds), obr.viewport.getScale(),
     ]);
     if (!Number.isFinite(scale) || scale <= 0 || !current()) return;
-    const maxRoll = damage?.maxRoll === true;
+    const critical = damage?.critical === true;
+    const maxRoll = critical || damage?.maxRoll === true;
     const amount = damage?.amount ?? 1;
-    const blocked = damage?.blocked === true;
-    const text = blocked ? "blocked" : amount > 0 ? `-${amount}` : "0";
+    const defended = defense || (damage?.blocked === true ? "blocked" : undefined);
+    const text = defended ?? (amount > 0 ? `-${amount}` : "0");
     const step = (maxRoll ? 6 : 4) / scale;
     const labels = (await Promise.all(targets.filter(isProjectileToken).map(async (target) => {
       // A target may be deleted between fetching the items and getting its bounds.
@@ -77,9 +79,9 @@ export function setupHitMarkers(obr, buildLabel, buildPath, command) {
           .scale({ x: 0.5 / scale, y: 0.5 / scale })
         : buildLabel().plainText(text).padding(0).backgroundOpacity(0)
         .pointerWidth(0).pointerHeight(0).textAlign("CENTER")
-        .fontSize(blocked ? 15 : maxRoll ? 32 : 21).fontWeight(maxRoll ? 900 : 700)
-        .fillColor(blocked ? "#b3e7ff" : maxRoll ? "#ffc278" : "#ff4d61")
-        .strokeColor(blocked ? "#183149" : maxRoll ? "#78142b" : "#26070d").strokeWidth(maxRoll ? 2 : 1).strokeOpacity(1);
+        .fontSize(defended ? 15 : maxRoll ? 32 : 21).fontWeight(maxRoll ? 900 : 700)
+        .fillColor(defended ? "#b3e7ff" : critical ? "#ffe35c" : maxRoll ? "#ffc278" : "#ff4d61")
+        .strokeColor(defended ? "#183149" : maxRoll ? "#78142b" : "#26070d").strokeWidth(maxRoll ? 2 : 1).strokeOpacity(1);
       const label = graphic
         .position({ x: bounds.center.x + x / scale, y: bounds.min.y - (12 + y) / scale })
         .layer("ATTACHMENT").locked(true).attachedTo(target.id).build();
@@ -117,6 +119,8 @@ export function setupHitMarkers(obr, buildLabel, buildPath, command) {
         !Number.isFinite(data.delay) || data.delay < 0 || data.delay > 6000) return;
     const followUps = data.missileFollowUps;
     const { dartCount, splat } = data;
+    const { defense } = data;
+    if (defense !== undefined && (!defenses.has(defense) || splat || data.damage || followUps || dartCount)) return;
     if ((splat === true && (data.damage !== undefined || followUps !== undefined)) ||
         (dartCount !== undefined && (splat !== true || data.useAnimationCue === true ||
           !Number.isInteger(dartCount) || dartCount < 1 || dartCount > MAGIC_MISSILE_MAX_LEVEL + 2 ||
@@ -143,7 +147,7 @@ export function setupHitMarkers(obr, buildLabel, buildPath, command) {
       if (recent.has(data.requestId)) return;
       recent.set(data.requestId, now + 10000);
       const tokenIds = [...new Set(data.tokenIds)];
-      const sound = self.connectionId === (gm?.connectionId ?? connectionId) && typeof data.hitSound === "string" &&
+      const sound = !defense && self.connectionId === (gm?.connectionId ?? connectionId) && typeof data.hitSound === "string" &&
         /^(?:\$\.)?[\w-]{1,80}$/.test(data.hitSound) ? data.hitSound : undefined;
       if (followUps || dartCount) {
         // Separate splats that are still on screen when the next dart hits.
@@ -167,7 +171,7 @@ export function setupHitMarkers(obr, buildLabel, buildPath, command) {
       } else {
         await wait(data.delay);
       }
-      if (current()) await show(tokenIds, current, data.damage, { splat, sound });
+      if (current()) await show(tokenIds, current, data.damage, { splat, sound, defense });
     } catch (error) {
       console.error("Overhead Chat could not draw a hit marker", error);
     }

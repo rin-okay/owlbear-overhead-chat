@@ -1,4 +1,4 @@
-import { skillConnections } from "./skills.js?v=4.2.15";
+import { skillConnections } from "./skills.js?v=4.2.18";
 
 const SHIELD = "chat.overhead.shield.v1";
 const SHIELD_SPELL = SHIELD + "/spell";

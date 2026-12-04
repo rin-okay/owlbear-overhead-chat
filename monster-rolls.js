@@ -66,8 +66,9 @@ function damageDice(damage) {
 
 export function publicDamage(damage) {
   if (!damage) return;
-  const { amount, type, blocked, components } = damage;
+  const { amount, type, blocked, components, critical } = damage;
   return { amount, type, ...(blocked ? { blocked: true } : {}),
+    ...(critical ? { critical: true } : {}),
     ...(components ? { components: components.map(publicDamage) } : {}) };
 }
 
@@ -76,7 +77,7 @@ export function publicCombatRoll(entry) {
   return {
     ...summary, hiddenRoll: true, damagePending: Boolean(damageFormula && !damage),
     damage: publicDamage(damage),
-    ...(damage && !damage.blocked ? { diceSizes: describeDice(damageDice(damage)) } : {}),
+    ...(damage && !damage.blocked && !entry.resolution ? { diceSizes: describeDice(damageDice(damage)) } : {}),
     ...(attackRoll ? { attackRoll: { total: attackRoll.total } } : {}),
     ...(saveRoll ? { saveRoll: { ability: saveRoll.ability, total: saveRoll.total } } : {}),
   };

@@ -8,6 +8,7 @@ export const ABILITIES = {
 
 export const COMBAT_STATS = {
   ac: { label: "armor class", minimum: 0, initial: 10 },
+  spellDC: { label: "spell DC", minimum: 0, initial: 10 },
   level: { label: "level", minimum: 1, maximum: 20, initial: 1 },
   proficiency: { label: "proficiency bonus", minimum: 0, initial: 2 },
   spellLevel: { label: "spell level", minimum: 0, maximum: 9, initial: 9 },
@@ -45,7 +46,8 @@ export async function writeTokenStats(obr, tokenId, scores, { gm, editable, expe
     throw Error("Enter whole scores from 1 to 30.");
   }
   if (saves !== undefined && !validAbilitySaves(saves)) throw Error("Enter saving throw bonuses from −99 to 99.");
-  if (details && !Object.keys(COMBAT_STATS).every((key) => validDetail(key, details[key]))) {
+  if (details && !Object.keys(COMBAT_STATS).every(key =>
+    key === "spellDC" && details[key] === undefined || validDetail(key, details[key]))) {
     throw Error("Enter valid whole numbers for the combat stats. Spell level must be 0 to 9.");
   }
   const [role, permissions, ready] = await Promise.all([
@@ -62,7 +64,7 @@ export async function writeTokenStats(obr, tokenId, scores, { gm, editable, expe
     const saveValues = saves ?? previous.saves;
     item.metadata[TOKEN_STATS] = {
       scores: Object.fromEntries(keys.map((key) => [key, scores[key]])),
-      details: Object.fromEntries(Object.keys(COMBAT_STATS).map((key) => [key, (details ?? previous.details)[key]])),
+      details: Object.fromEntries(Object.keys(COMBAT_STATS).map(key => [key, details?.[key] ?? previous.details[key]])),
       ...(Object.keys(saveValues).length ? { saves: saveValues } : {}),
       editable: gm ? editable === true : previous.editable,
     };

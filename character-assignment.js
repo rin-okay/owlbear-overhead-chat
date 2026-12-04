@@ -1,5 +1,5 @@
-import { characterEntry, characterLibraryKey, CHARACTER_ENTRY, characterForItem, readCharacterLibrary, requestGMCharacterPlacement, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.2.15";
-import { skillConnections } from "./skills.js?v=4.2.15";
+import { characterEntry, characterLibraryKey, CHARACTER_ENTRY, characterForItem, readCharacterLibrary, requestGMCharacterPlacement, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.2.18";
+import { skillConnections } from "./skills.js?v=4.2.18";
 
 export function setupCharacterAssignment(obr, byId, currentItem, sceneVersion, access = {}) {
   const isHost = access.isHost ?? (() => true);

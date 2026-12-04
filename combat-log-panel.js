@@ -1,13 +1,13 @@
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
-import { ABILITIES } from "./stats.js?v=4.2.15";
-import { GENERIC_ID } from "./generic-actions.js?v=4.2.15";
+import { ABILITIES } from "./stats.js?v=4.2.18";
+import { GENERIC_ID } from "./generic-actions.js?v=4.2.18";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.2.15";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.2.15";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.2.18";
 import OBR from "./obr.js";
-import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.2.17";
+import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.2.18";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.2.15";
-import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.15";
-import { validAppliedEffect } from "./combat-catalog.js?v=4.2.15";
+import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.18";
+import { validAppliedEffect } from "./combat-catalog.js?v=4.2.18";
 import { rollDetailsButton } from "./roll-details.js?v=4.1.14";
 import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.0.4";
 
@@ -285,9 +285,20 @@ function bindAttackPreview(button, entry) {
 }
 
 function saveControl(entry, hit, concentration = false) {
-  const button = document.createElement("button");
   const ability = concentration ? "con" : entry.saveAbility;
   const label = (concentration ? "CON" : ability) + " save";
+  const saves = concentration ? entry.concentrationSaves : entry.saves;
+  if (entry.resolution === "automatic") {
+    const text = document.createElement("span");
+    const update = (total) => {
+      text.hidden = total === undefined;
+      text.textContent = total === undefined ? "" : label + ": " + total;
+    };
+    if (concentration) text.title = hit.name + " must maintain concentration.";
+    update(saves?.[hit.id]);
+    return { button: text, update };
+  }
+  const button = document.createElement("button");
   button.className = "compact-button save-button";
   button.type = "button";
   button.title = (concentration ? hit.name + " must maintain concentration. " : "") +
@@ -299,7 +310,7 @@ function saveControl(entry, hit, concentration = false) {
     button.textContent = total === undefined ? label : label + ": " + total;
     button.setAttribute("aria-label", button.textContent + " for " + hit.name);
   };
-  update((concentration ? entry.concentrationSaves : entry.saves)?.[hit.id]);
+  update(saves?.[hit.id]);
 
   async function roll(mode) {
     if (!rollSave || button.disabled || !button.isConnected) return;
@@ -481,6 +492,7 @@ function chatRollHeading(actor, text) {
 }
 
 function collapsedOutcomes(entry) {
+  if (entry.defense && entry.defense !== "hit") return entry.hits.map(({ name }) => name + ": " + entry.defense);
   if (!combatOutcomesReady(entry)) {
     return entry.hits.map(({ name }) => name + ": " + (entry.hitConfirmed === false ? "missed" : "hit pending"));
   }
@@ -519,6 +531,11 @@ function attackControl(entry, action, text, label) {
 function createEntry(entry, inline) {
   const item = document.createElement("li");
   item.className = inline ? "combat-log-entry combat-log-entry--inline roll-message" : "combat-log-entry";
+  if (entry.resolution === "summary") {
+    const text = " hits " + entry.hits.map(({ name }) => name).join(", ") + " with " + entry.action;
+    item.append(inline ? chatRollHeading(entry.actor, text) : paragraph(entry.actor + text, "action"));
+    return { item, inline, controls: [], targets: [], saves: new Map(), hasDamage: false };
+  }
   if (entry.saveRoll) {
     const { ability } = entry.saveRoll;
     const label = ABILITIES[ability];
@@ -574,17 +591,20 @@ function createEntry(entry, inline) {
       critical.textContent = combatOutcomesReady(entry) ? "Critical hit" : "Natural 20";
       content.append(critical);
     }
+    if (entry.defense && entry.defense !== "hit") content.append(entry.defense);
     if (entry.hitConfirmed === false) content.append("Miss");
     if (entry.hitConfirm === "always" && !entry.hitConfirmed) {
       const confirm = attackControl(entry, "confirm", "✓", "Confirm hit");
       controls.push(confirm.update);
       content.append(confirm.button);
     }
-    const undo = attackControl(entry, "reset", "⟲", "Undo to-hit roll");
-    controls.push(undo.update);
-    content.append(undo.button);
+    if (!entry.resolution) {
+      const undo = attackControl(entry, "reset", "⟲", "Undo to-hit roll");
+      controls.push(undo.update);
+      content.append(undo.button);
+    }
     details.append(row);
-  } else if (Number.isSafeInteger(entry.hitBonus) && Math.abs(entry.hitBonus) <= 10000) {
+  } else if (!entry.resolution && Number.isSafeInteger(entry.hitBonus) && Math.abs(entry.hitBonus) <= 10000) {
     const attackRoll = document.createElement("button");
     attackRoll.type = "button";
     attackRoll.className = "compact-button log-attack-roll";
@@ -648,7 +668,12 @@ function createEntry(entry, inline) {
     if (hasDamageLine && entry.hits.length) details.append(damageLine(entry));
     for (const hit of entry.hits) {
       if ((entry.attack || generic && hasDamageLine) && !entry.damage?.blocked) {
-        const { row, content } = combatControlRow(multiple ? hit.name : "");
+        const { row, content } = combatControlRow("gm");
+        if (multiple) {
+          const recipient = document.createElement("span");
+          recipient.textContent = hit.name;
+          content.append(recipient);
+        }
         row.classList.add("damage-target");
         controls.push(...damageApplicationControls(entry, hit, content));
         details.append(row);

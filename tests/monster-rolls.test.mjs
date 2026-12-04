@@ -159,4 +159,8 @@ test("automatic monster damage appears in the player log after the blank tray se
   settle();
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(local.at(-1).entries[0].damage, damage);
+  const automaticId = crypto.randomUUID();
+  await receive({ connectionId: gm.connectionId, data: { id: automaticId, skill: "spear", hits: [],
+    hiddenRoll: true, resolution: "automatic", damage } });
+  assert.deepEqual(local.at(-1).entries.find(({ id }) => id === automaticId).damage, damage);
 });

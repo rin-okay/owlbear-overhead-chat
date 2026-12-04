@@ -104,6 +104,7 @@ test("the condition button is available before attack and damage rolls", () => {
   const entry = { appliedEffect: { id: "restrained", target: "hit", logOnly: true }, hitBonus: 5, damageFormula: {} };
   assert.equal(combatHitEffectReady(entry, false), false);
   assert.equal(combatHitEffectReady(entry, true), true);
+  assert.equal(combatHitEffectReady({ ...entry, resolution: "automatic" }, false), true);
   assert.equal(combatHitEffectReady({ ...entry, attackRoll: { total: 21 }, damagePending: true }, true), true);
   assert.equal(combatHitEffectReady({ ...entry, damage: { amount: 6 } }, true), true);
   assert.equal(combatHitEffectReady({ ...entry, damage: { blocked: true } }, true), false);
@@ -134,5 +135,16 @@ test("combat payloads record concentration but omit Generic Action notes", async
       definition: { name: "Grab", text: "Only show this on hover" }, note: "Older clients used to pass this" });
     assert.equal(messages[2].action, "Grab");
     assert.equal(Object.hasOwn(messages[2], "note"), false);
+    const summary = { ...entry, requestId: crypto.randomUUID(), resolution: "summary", hiddenRoll: true,
+      attackRoll: { total: 20 }, damage: { amount: 12, type: "slashing" }, concentrationSaves: { defender: 15 } };
+    await log.record(summary);
+    assert.equal(messages[3].resolution, "summary");
+    assert.deepEqual(messages[3].hits, [{ id: "defender", name: "Defender" }]);
+    for (const key of ["attackRoll", "damage", "saves", "concentrationSaves", "hitConfirm"]) {
+      assert.equal(Object.hasOwn(messages[3], key), false);
+    }
+    await log.record({ ...summary, requestId: crypto.randomUUID(), hits: [] });
+    await log.record({ ...summary, requestId: crypto.randomUUID(), damage: { blocked: true } });
+    assert.equal(messages.length, 4);
   } finally { globalThis.BroadcastChannel = original; }
 });

@@ -1,17 +1,17 @@
 import { normalizeEquipment, normalizeQuickbar, quickbarSlots, tokenEquipment, tokenProfile, withTokenGrants } from "./token-profile.js?v=4.2.15";
-import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, defaultSpellFormulas, isWeapon, validAppliedEffect, validCombatFormulas, validDice } from "./combat-catalog.js?v=4.2.15";
+import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, defaultSpellFormulas, isWeapon, validAppliedEffect, validCombatFormulas, validDice } from "./combat-catalog.js?v=4.2.18";
 import {
   DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, RANGED_WEAPONS, SKILLS, SPELLS, TEAMS, WEAPONS,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons, canCloneSpell,
   friendlyFireMode, tokenTeams, validSpellParameter,
-} from "./skills.js?v=4.2.15";
-import { ABILITIES, COMBAT_STATS, readTokenStats, validAbilityScore, validAbilitySaves } from "./stats.js?v=4.2.15";
-import { weaponDefinition } from "./melee-damage.js?v=4.2.15";
-import { skillAnimationSource } from "./skill-animation.js?v=4.2.15";
-import { validWeaponDelay } from "./weapon-timing.js?v=4.2.15";
-import { normalizeCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.15";
+} from "./skills.js?v=4.2.18";
+import { ABILITIES, COMBAT_STATS, readTokenStats, validAbilityScore, validAbilitySaves } from "./stats.js?v=4.2.18";
+import { weaponDefinition } from "./melee-damage.js?v=4.2.18";
+import { skillAnimationSource } from "./skill-animation.js?v=4.2.18";
+import { validWeaponDelay } from "./weapon-timing.js?v=4.2.18";
+import { normalizeCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.18";
 import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=3.6.20";
-import { genericActions } from "./generic-actions.js?v=4.2.15";
+import { genericActions } from "./generic-actions.js?v=4.2.18";
 
 export const CATALOG_BACKUP = "overhead-chat-catalog";
 export const TOKEN_BACKUP = "overhead-chat-token";
