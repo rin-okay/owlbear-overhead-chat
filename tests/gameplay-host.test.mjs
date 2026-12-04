@@ -7,6 +7,7 @@ import { TOKEN_PROFILE } from "../token-profile.js?v=4.1.2";
 import { TOKEN_STATS } from "../stats.js?v=3.6.25";
 import { activeConditions } from "../conditions.js";
 import { HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG } from "../rules.js";
+import { damageNotation } from "../combat-log.js";
 import { HIT_MARKERS } from "../hit-markers.js";
 import { spellTemplate } from "../spell-template.js";
 import { HOSTING } from "../hosting-state.js?v=3.5.0";
@@ -43,7 +44,7 @@ function harness(self, share) {
       async updateItems(ids, update) { update(items.filter(item => ids.includes(item.id))); } } },
     broadcast: { onMessage(type, handler) { handlers.set(type, handler); }, async sendMessage(type, data) { sends.push({ type, data }); } },
   };
-  return { obr, sends, handlers, token, other };
+  return { obr, sends, handlers, token, other, items };
 }
 
 async function shareFixture() {
@@ -260,9 +261,47 @@ test("an independently granted Eldritch Blast clone keeps scaling beams and uses
   assert.equal(records[0].skill, id);
   assert.equal(records[0].definition.name, "Frozen Blast");
   assert.equal(records[0].hitBonus, 7);
-  assert.equal(records[0].damage.amount, 12);
-  assert.equal(records[0].damage.type, "cold");
+  assert.equal(records.length, 3);
+  assert.equal(new Set(records.map(entry => entry.requestId)).size, 3);
+  assert.deepEqual(records.map(entry => entry.damage.amount), [4, 4, 4]);
+  assert.ok(records.every(entry => entry.damage.type === "cold"));
   const reply = caster.sends.find(entry => entry.type === SKILL_RESULT).data;
   assert.ok(reply.skills.includes(id));
   assert.ok(!reply.skills.includes("eldritch-blast"));
+});
+
+test("Eldritch Blast shows separate to-hit and damage rolls for each beam on shared or split targets", async () => {
+  const share = await shareFixture();
+  share.metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] = true;
+  for (const [aim, expectedHits] of [
+    [{ targetIds: ["protected"] }, ["protected", "protected", "protected"]],
+    [{ targetIds: ["protected", "second"], projectileCounts: [2, 1] }, ["protected", "protected", "second"]],
+    [{ targetLocation: { x: 200, y: 0 } }, ["protected", "protected", "protected"]],
+  ]) {
+    const caster = harness(share.party[1], share);
+    caster.token.metadata[TOKEN_PROFILE].grants.spells = ["eldritch-blast"];
+    caster.token.metadata[TOKEN_STATS] = { details: { level: 11 } };
+    caster.other.position = { x: 200, y: 0 };
+    const second = { ...caster.other, id: "second", position: { x: 200, y: 200 } };
+    caster.items.push(second);
+    caster.obr.scene.items.getItemBounds = async ([id]) => ({
+      center: caster.items.find(item => item.id === id)?.position,
+    });
+    const records = [];
+    setupSkillHost(caster.obr, undefined, entry => records.push(entry));
+    const requestId = crypto.randomUUID();
+    await caster.handlers.get(SKILL_REQUEST)({ connectionId: "b", data: {
+      requestId, type: "cast", skill: "eldritch-blast", facing: 0, ...aim,
+      tokenId: "caster", executor: "b", gameplayRevision: revision,
+    } });
+    assert.equal(records.length, 3);
+    assert.equal(records[0].requestId, requestId);
+    assert.equal(new Set(records.map(entry => entry.requestId)).size, 3);
+    assert.deepEqual(records.map(entry => entry.hits[0].id), expectedHits);
+    assert.deepEqual(records.map(entry => damageNotation(entry.damageFormula)), ["1d10", "1d10", "1d10"]);
+    assert.ok(records.every(entry => entry.attack && Number.isInteger(entry.hitBonus) && !entry.damage));
+    assert.deepEqual(records.map(entry => entry.action), [
+      "eldritch blast (beam 1)", "eldritch blast (beam 2)", "eldritch blast (beam 3)",
+    ]);
+  }
 });

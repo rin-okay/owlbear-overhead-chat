@@ -486,7 +486,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
             const hitId = impact.hitTokenIds[0];
             if (!hitId) missedProjectiles.push(...Array.from({ length: count }, (_, i) =>
               missile ? (firstDart + i) * MAGIC_MISSILE_INTERVAL : i % 8 * 5));
-            const key = hitId ? `hit:${hitId}` : `miss:${selected.id}`;
+            const key = !eldritch && hitId ? `hit:${hitId}` : `target:${selected.id}`;
             const previous = outcomes.get(key);
             if (previous) {
               previous.count += count;
@@ -628,7 +628,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       }
       let damageRolls;
       let damageFormula;
-      const weaponHit = Boolean(equipped && hitTokenIds.length);
+      const weaponHit = Boolean(!eldritch && equipped && hitTokenIds.length);
       const sounds = skill.custom ? latest.catalog?.[data.skill] : latest.spellSounds?.[data.skill];
       const hitSound = sounds?.hitSound || equipped?.hitSound;
       const { destination, rotation } = instruction.effectProperties;
@@ -736,6 +736,37 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         await openMeleeDoor(obr, doorId, sender.role, () => version === sceneVersion)
           .catch((error) => console.error("Overhead Chat could not open the door", error));
       }
+      if (eldritch) {
+        const hitsById = new Map(hitTokens.map(item => [item.id, item]));
+        const outcomes = beamOutcomes ?? [{ hitId: hitTokenIds[0], selected: logSelected, count: beamFormula.count }];
+        let beam = 0;
+        for (const { hitId, selected, count } of outcomes) {
+          const hit = hitsById.get(hitId);
+          const records = [];
+          const rolls = [];
+          for (let index = 0; index < count; index++) {
+            if (!current()) return;
+            const requestId = beam === 0 ? data.requestId : crypto.randomUUID();
+            beam++;
+            const beamLabel = beamFormula.count > 1 ? " (beam " + beam + ")" : "";
+            const action = skill.name.slice(0, 80 - beamLabel.length) + beamLabel;
+            const formula = hit ? applyConditionDamage(perProjectile, await nextDamageEffect()) : undefined;
+            if (!current()) return;
+            const pending = rollManually(formula);
+            const damage = formula && !pending ? rollAttackDamage(formula) : undefined;
+            if (damage) rolls.push(damage);
+            records.push({ requestId, action, selected, attack: true, hitBonus, hits: hit ? [hit] : [],
+              damage, damageFormula: pending ? formula : undefined });
+          }
+          if (hit) await sendMarkers(visual?.delay ?? skill.hitDelay, combatDamage(rolls), {
+            requestId: records[0].requestId, tokenIds: [hit.id],
+          });
+          for (const record of records) await logCast(record);
+        }
+        await linkEffect(hitTokenIds);
+        if (current()) await answer(latestLoadout);
+        return;
+      }
       if (beamOutcomes) {
         const hitsById = new Map(hitTokens.map((item) => [item.id, item]));
         for (const { requestId, hitId, selected, count, blocked, firstDart } of beamOutcomes) {
@@ -748,7 +779,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           const formula = scaleDamage(perProjectile, count);
           const adjusted = effect ? applyConditionDamage(formula, effect) : formula;
           const pending = hit && !blocked && rollManually(adjusted);
-          if (hit && missile) {
+          if (hit) {
             const delay = skill.hitDelay + firstDart * MAGIC_MISSILE_INTERVAL;
             if (pending) await sendMarkers(delay, undefined, { ...marker, dartCount: count });
             else {
@@ -756,9 +787,6 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
               const [damage, ...followUps] = rolls;
               await sendMarkers(delay, damage, { ...marker, missileFollowUps: followUps.length ? followUps : undefined });
             }
-          } else if (hit) {
-            rolls = pending ? undefined : [rollAttackDamage(adjusted)];
-            await sendMarkers(skill.hitDelay, rolls?.[0], marker);
           }
           await logCast({
             requestId, selected, attack: true, hitBonus, hits: hit ? [hit] : [],
@@ -785,8 +813,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           await sendMarkers(skill.hitDelay, damage, { missileFollowUps });
         }
       } else if (version === sceneVersion && hitTokenIds.length && !weaponHit && !skill.heartMarker) {
-        const baseline = eldritch ? scaleDamage(perProjectile, beamFormula.count) :
-          spellDamage ?? (skill.custom ? attackDamageFormula(undefined, skill, latestToken) : spellDamageFormula(skill, latestToken, spellLevel));
+        const baseline = spellDamage ?? (skill.custom ? attackDamageFormula(undefined, skill, latestToken) : spellDamageFormula(skill, latestToken, spellLevel));
         const effect = baseline ? await nextDamageEffect() : undefined;
         if (!current()) return;
         const formula = effect ? applyConditionDamage(baseline, effect) : baseline;
