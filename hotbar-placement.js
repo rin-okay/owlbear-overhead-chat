@@ -1,4 +1,4 @@
-import { HOTBAR_PLACEMENT, HOTBAR_PLACEMENT_ERROR, HOTBAR_PLACEMENT_OUTLINE, sendHotbarCommand } from "./hotbar.js?v=4.3.8";
+import { HOTBAR_PLACEMENT, HOTBAR_PLACEMENT_ERROR, HOTBAR_PLACEMENT_OUTLINE, sendHotbarCommand } from "./hotbar.js?v=4.3.9";
 
 export function setupHotbarPlacement(obr, button, initialFrame) {
   const bar = document.body;

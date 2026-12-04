@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=4.3.7">
+  <link rel="stylesheet" href="./assignment.css?v=4.3.9">
   <link rel="stylesheet" href="./generic-buttons.css?v=4.3.1">
   <link rel="stylesheet" href="./generic-editor.css?v=4.2.1">
-  <script type="module" src="./assignment.js?v=4.3.8"></script>
+  <script type="module" src="./assignment.js?v=4.3.9"></script>
 </head>
 <body>
 <main>
@@ -38,8 +38,10 @@
               <button type="button" class="assignment-help" aria-label="About Recurring NPC" aria-controls="token-npc-help" aria-expanded="false">?</button>
             </div>
           </div>
-          <p id="token-player-help" class="assignment-help-text" hidden>Saves this token to the room’s character library. An assigned player can place it in other scenes. Hide monster rolls leaves this token’s rolls visible.</p>
-          <p id="token-npc-help" class="assignment-help-text" hidden>Saves this token to the same library for a GM to place in other scenes. Its rolls stay hidden when Hide monster rolls is enabled.</p>
+          <div class="token-registration-help">
+            <p id="token-player-help" class="assignment-help-text" hidden>Saves this token to the room’s character library. An assigned player can place it in other scenes. Hide monster rolls leaves this token’s rolls visible.</p>
+            <p id="token-npc-help" class="assignment-help-text" hidden>Saves this token to the same library for a GM to place in other scenes. Its rolls stay hidden when Hide monster rolls is enabled.</p>
+          </div>
           <p id="token-registration-status" role="status"></p>
         </fieldset>
       </div>

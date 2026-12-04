@@ -1,7 +1,7 @@
 import { quickbarActions } from "./quickbar-actions.js?v=4.3.6";
 import { genericActions } from "./generic-actions.js?v=4.3.6";
 import { groupedActions, setActionLabel } from "./action-groups.js";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.8";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.9";
 import { GAMEPLAY } from "./gameplay-format.js?v=3.6.8";
 import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.3.6";
 import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.3.6";

@@ -1,20 +1,20 @@
 import { genericAnimationSources } from "./generic-animation.js?v=4.3.6";
-import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.3.8";
+import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.3.9";
 import { activeConditions, attackBlockingCondition, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions } from "./conditions.js?v=4.3.6";
-import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.3.8";
+import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.3.9";
 import { tokenProfile, withTokenGrants } from "./token-profile.js?v=4.3.6";
 import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.3.6";
-import { genericTargets, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.3.8";
+import { genericTargets, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.3.9";
 import { addHeartEffects } from "./heart-spells.js?v=4.0.0";
 import { setupBless } from "./bless.js?v=4.3.6";
-import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.3.8";
+import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.3.9";
 import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=4.3.6";
 import { setupSleep } from "./sleep.js?v=3.2.3";
 import { canSpeak, hitConfirmMode, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.3.6";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
 } from "./projectile-collision.js?v=4.0.0";
-import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.3.8";
+import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.3.9";
 import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.3.6";
 import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage } from "./combat-catalog.js?v=4.3.6";
 import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=4.0.0";
