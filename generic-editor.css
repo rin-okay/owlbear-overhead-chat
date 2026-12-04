@@ -8,6 +8,8 @@
 #generic-definition .formula-row:not(:first-child) > label:first-child { grid-column: auto; }
 #generic-definition .formula-row label:has([data-to-hit]) { grid-column: 1 / -1; }
 #generic-definition :is(input, select, textarea) { width: 100%; min-width: 0; }
+#generic-definition .damage-type-error { color: #ffacb2; font-size: 12px; font-weight: 650; }
+#generic-definition select[aria-invalid="true"] { border-color: #ffacb2; }
 #generic-status:not(:empty) { margin-top: 6px; }
 #generic-preview-empty { color: var(--muted); }
 #generic-definition { display: grid; align-content: start; gap: 8px; }

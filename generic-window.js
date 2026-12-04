@@ -1,5 +1,5 @@
 import { openHotbarOutline } from "./hotbar-outline.js?v=4.0.9";
-import { cleanHotbarPlacement } from "./hotbar.js?v=4.3.22";
+import { cleanHotbarPlacement } from "./hotbar.js?v=4.3.23";
 
 export const GENERIC_EDITOR = "chat.overhead.generic-actions";
 export const GENERIC_PANEL = "chat.overhead.generic-action-buttons";
@@ -86,7 +86,7 @@ export async function toggleGenericActions(obr, tokenId, avatar) {
 }
 
 export async function openGenericActionEditor(obr, tokenId, actionId, { fromTokenMenu = false } = {}) {
-  const url = new URL("./generic-actions.html?v=4.3.22", import.meta.url);
+  const url = new URL("./generic-actions.html?v=4.3.23", import.meta.url);
   url.searchParams.set("token", tokenId);
   if (actionId) url.searchParams.set("action", actionId);
   if (fromTokenMenu) url.searchParams.set("target", "token");
@@ -127,7 +127,7 @@ async function panelGeometry(obr, wide, position = savedPosition(obr, wide)) {
 }
 
 async function openPanelAt(obr, wide, geometry, replace = false) {
-  const url = new URL("./generic-buttons.html?v=4.3.22", import.meta.url);
+  const url = new URL("./generic-buttons.html?v=4.3.23", import.meta.url);
   if (wide) url.searchParams.set("wide", "1");
   return openGenericWindow(obr, GENERIC_PANEL, url, {
     ...geometry.size,

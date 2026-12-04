@@ -1,14 +1,14 @@
 import { conditionCatalog } from "./conditions.js?v=4.3.21";
 import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.2.7";
 import { writeGenericActions } from "./generic-action-profile.js?v=4.3.21";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.22";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.23";
 import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.3.6";
 import OBR from "./obr.js";
 import { genericActionTile } from "./generic-action-tile.js?v=4.3.12";
-import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.3.22";
+import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.3.23";
 import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.3.21";
 import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.3.12";
-import { setupFormulaEditor } from "./formula-editor.js?v=4.3.6";
+import { setupFormulaEditor } from "./formula-editor.js?v=4.3.23";
 import { AVATAR, canSpeak } from "./rules.js?v=4.3.6";
 import { savedAvatar } from "./session.js?v=4.3.21";
 import { ABILITIES } from "./stats.js?v=4.3.6";
@@ -29,7 +29,7 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
   let menuTarget;
   const tiles = new Map();
   let previewActions = new Map();
-  const formulas = setupFormulaEditor(get("combat-fields"), { chooseType: true });
+  const formulas = setupFormulaEditor(get("combat-fields"), { chooseType: true, inlineTypeFeedback: true });
   let token;
   let editing;
   let editingDraft;
@@ -278,6 +278,10 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
   });
   form.onsubmit = async event => {
     event.preventDefault();
+    if (controls.output.value === "combat" && formulas.focusMissingType()) {
+      status.textContent = "";
+      return;
+    }
     try {
       const data = cleanGenericAction(actionFields(() => formulas.read(false)));
       if (editingDraft) {
@@ -368,7 +372,8 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
       const pending = selected.find(({ data }) => data.damageRows?.some(row => !row.type));
       if (pending) {
         edit(pending.key, pending);
-        status.textContent = "Choose a damage type for " + pending.data.name + " before importing.";
+        status.textContent = "";
+        formulas.focusMissingType();
         return;
       }
       const changes = selected.map(({ key, data }) => [key, data]);

@@ -1,6 +1,6 @@
 import { readForge } from "./forge-import.js?v=4.3.21";
 import { readClash } from "./clash-import.js?v=4.3.21";
-import { setupFormulaEditor } from "./formula-editor.js?v=4.3.6";
+import { setupFormulaEditor } from "./formula-editor.js?v=4.3.23";
 import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.3.21";
 import { setupEffectAdjustments } from "./condition-panel.js?v=4.3.21";
 import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.3.21";
