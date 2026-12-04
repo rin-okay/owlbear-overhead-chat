@@ -84,6 +84,7 @@ body.combat-view, #combat-window { display: flex; flex-direction: column; height
 .combat-log-entry .apply-button.applied {
   inline-size: auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; opacity: 1;
 }
+.combat-log-entry .apply-button.applied:enabled { cursor: context-menu; }
 .combat-log-entry .apply-button.hp-lost { color: #ffa0a0; }
 .combat-log-entry .apply-button.hp-restored { color: #a6edbf; }
 .combat-log-entry :is(.undo, .confirm-hit) { inline-size: 26px; padding-inline: 0; }

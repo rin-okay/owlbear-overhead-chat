@@ -4,7 +4,7 @@ import { GENERIC_ID } from "./generic-actions.js?v=4.2.22";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.2.15";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.2.22";
 import OBR from "./obr.js";
-import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.3.3";
+import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.3.4";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.2.15";
 import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.22";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.2.22";
@@ -91,15 +91,11 @@ function applyControls(entry, target, parent, { damage = entry.damage, type, vis
   const [full, , custom] = choices;
   (damage || pending ? full : custom).checked = true;
   const button = document.createElement("button");
-  button.type = "submit";
   button.className = "compact-button apply-button";
-  const undo = document.createElement("button");
-  undo.type = "button";
-  undo.className = "compact-button undo";
-  undo.textContent = "⟲";
   const feedback = paragraph("", "feedback");
   feedback.setAttribute("role", "status");
   let localReceipt;
+  let hasReceipt = false;
   let busy = false;
   let error = "";
 
@@ -108,33 +104,33 @@ function applyControls(entry, target, parent, { damage = entry.damage, type, vis
     if (localReceipt && localReceipt.token !== token) localReceipt = undefined;
     const receipt = localReceipt ? localReceipt.amount : appliedCombatDamage(token, entry.id, type);
     const applied = receipt !== undefined;
+    hasReceipt = applied;
     const ready = hasForgeHp(token, hpKey);
     const visibleToGM = role === "GM" && visible(token);
     const hidden = !visibleToGM || (!applied && !ready);
     if (hidden) restoreMovementFocus(form);
     form.hidden = hidden;
     choices.forEach((input) => { input.disabled = pending || applied || combined || busy || (!damage && input !== custom); });
-    button.disabled = pending || applied || combined || busy;
+    button.type = applied ? "button" : "submit";
+    button.disabled = pending || busy || combined && !applied;
     const healing = receipt < 0;
     const result = applied ? Math.abs(receipt) + " " + (healing ? "healing" : resultType) : "";
     button.textContent = result || "apply";
-    button.title = result;
+    button.title = applied ? "Right-click to revert " + result : "";
     button.classList.toggle("applied", applied);
     button.classList.toggle("hp-lost", receipt > 0);
     button.classList.toggle("hp-restored", healing);
     button.setAttribute("aria-label", applied
       ? result + " applied to " + target.name : "apply " + damageLabel + " to " + target.name);
-    undo.hidden = !applied;
-    undo.title = healing ? "undo healing" : "undo " + damageLabel;
-    undo.setAttribute("aria-label", undo.title + " to " + target.name);
-    undo.disabled = busy || !token;
+    if (applied) button.setAttribute("aria-haspopup", "true");
+    else button.removeAttribute("aria-haspopup");
     feedback.hidden = !visibleToGM;
     feedback.textContent = error || (!token ? "target unavailable"
       : !ready ? "set this token’s current HP in Forge! to apply damage" : "");
   }
 
   async function submit(kind, undoing = false) {
-    if (pending || busy || form.hidden || role !== "GM" || combined && !undoing) return;
+    if (pending || busy || form.hidden || role !== "GM" || hasReceipt !== undoing || combined && !undoing) return;
     const version = sceneVersion;
     const current = () => version === sceneVersion && displayed.has(entry.id);
     restoreMovementFocus(form);
@@ -161,10 +157,10 @@ function applyControls(entry, target, parent, { damage = entry.damage, type, vis
   custom.addEventListener("change", () => { if (custom.checked) void submit("custom"); });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (!button.disabled) return submit(choices.find((input) => input.checked)?.value);
+    if (button.type === "submit" && !button.disabled) return submit(choices.find((input) => input.checked)?.value);
   });
-  undo.addEventListener("click", () => submit(undefined, true));
-  form.append(button, undo);
+  bindCombatOptions(button, [["revert", "Revert"]], () => submit(undefined, true), () => hasReceipt);
+  form.append(button);
   parent.append(form, feedback);
   update();
   return update;
@@ -195,11 +191,11 @@ function showRollError(error, fallback) {
   void OBR.notification.show(error.message || fallback).catch(console.error);
 }
 
-function bindRollModes(button, roll, { primary = "normal", choices = rollModeOptions } = {}) {
-  button.setAttribute("aria-haspopup", "true");
+function bindCombatOptions(button, choices, choose, available = () => true) {
+  const enabled = () => button.isConnected && !button.disabled && !button.closest("[hidden]") && available();
   function openMenu(event) {
+    if (!enabled()) return;
     event.preventDefault();
-    if (button.disabled || button.hidden || !button.isConnected) return;
     saveMenu.replaceChildren(...choices.map(([mode, label]) => {
       const option = document.createElement("button");
       option.type = "button";
@@ -207,7 +203,7 @@ function bindRollModes(button, roll, { primary = "normal", choices = rollModeOpt
       option.addEventListener("click", () => {
         saveMenu.hidePopover();
         focusRoot.focus({ preventScroll: true });
-        if (button.isConnected && !button.disabled && !button.hidden) void roll(mode);
+        if (enabled()) void choose(mode);
       });
       return option;
     }));
@@ -220,14 +216,19 @@ function bindRollModes(button, roll, { primary = "normal", choices = rollModeOpt
     saveMenu.style.top = top + "px";
     saveMenu.firstElementChild.focus({ preventScroll: true });
   }
-  button.addEventListener("click", () => roll(primary));
   button.addEventListener("contextmenu", openMenu);
   button.addEventListener("keydown", (event) => {
-    if (actionForEvent(keyboardProfile(OBR).bindings, event)?.id === "save-options") {
+    if (enabled() && actionForEvent(keyboardProfile(OBR).bindings, event)?.id === "save-options") {
       event.stopPropagation();
       openMenu(event);
     }
   });
+}
+
+function bindRollModes(button, roll, { primary = "normal", choices = rollModeOptions } = {}) {
+  button.setAttribute("aria-haspopup", "true");
+  button.addEventListener("click", () => roll(primary));
+  bindCombatOptions(button, choices, roll);
 }
 
 let nextAttackTooltip = 0;
