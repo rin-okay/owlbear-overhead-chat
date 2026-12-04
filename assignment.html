@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=4.3.9">
+  <link rel="stylesheet" href="./assignment.css?v=4.3.10">
   <link rel="stylesheet" href="./generic-buttons.css?v=4.3.1">
   <link rel="stylesheet" href="./generic-editor.css?v=4.2.1">
-  <script type="module" src="./assignment.js?v=4.3.9"></script>
+  <script type="module" src="./assignment.js?v=4.3.10"></script>
 </head>
 <body>
 <main>
@@ -79,13 +79,13 @@
       </section>
       <section id="token-generic-actions" aria-label="Generic Actions" hidden></section>
       <section id="stats" aria-label="Token stats" hidden>
-        <form class="stats-form assignment-card">
-          <h2>Ability scores</h2>
+        <form class="stats-form">
           <fieldset aria-label="Ability scores"></fieldset>
-          <h2>Combat stats</h2>
           <fieldset class="stats-details" aria-label="Combat stats"></fieldset>
-          <label class="check"><input type="checkbox" name="editable"> Players can edit this token’s stats</label>
-          <div class="form-actions"><button type="submit">Save stats</button></div>
+          <div class="stats-actions">
+            <label class="check"><input type="checkbox" name="editable"> Players can edit this token’s stats</label>
+            <button type="submit">Save stats</button>
+          </div>
           <p role="status"></p>
         </form>
         <section class="active-effects assignment-card" data-condition-controls hidden>

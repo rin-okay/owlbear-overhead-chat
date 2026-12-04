@@ -14,26 +14,15 @@ function statCard(heading, fields) {
 export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, options) => writeTokenStats(obr, id, scores, options), rollSave } = {}) {
   const fields = form.querySelector("fieldset");
   const details = form.querySelector(".stats-details");
-  const saves = document.createElement("fieldset");
-  saves.className = "stats-saves";
-  saves.setAttribute("aria-label", "Saving throws");
   const skillFields = document.createElement("fieldset");
   skillFields.className = "stats-skill-bonuses";
   skillFields.setAttribute("aria-label", "Skill bonuses");
   details.after(skillFields);
   const skillCard = statCard("Skills", skillFields);
-  let abilityCard;
-  let saveCard;
-  let combatCard;
-  if (gm) {
-    fields.after(saves);
-    saveCard = statCard("Saving throws", saves);
-  } else {
-    fields.classList.add("stats-ability-grid");
-    fields.setAttribute("aria-label", "Ability scores and saving throws");
-    abilityCard = statCard("Ability scores and saves", fields);
-    combatCard = statCard("Combat stats", details);
-  }
+  fields.classList.add("stats-ability-grid");
+  fields.setAttribute("aria-label", "Ability scores and saving throws");
+  const abilityCard = statCard("Ability scores and saves", fields);
+  const combatCard = statCard("Combat stats", details);
   let displayed;
   let selectedSave;
   let rolling = false;
@@ -54,7 +43,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
       };
       rollMenu.append(option);
     }
-    (abilityCard ?? saveCard).after(rollMenu);
+    abilityCard.after(rollMenu);
   }
 
   async function startRoll(key, mode = "normal") {
@@ -96,18 +85,13 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     input.setAttribute("aria-label", name);
     const modifier = document.createElement("output");
     modifier.setAttribute("aria-label", name + " modifier");
-    const column = gm ? undefined : document.createElement("div");
-    if (column) {
-      column.className = "stats-ability-column";
-      label.className = "stats-score-pair";
-      label.append(input, modifier);
-      caption.className = "stats-ability-label";
-      column.append(label, caption);
-      fields.append(column);
-    } else {
-      label.append(caption, input, modifier);
-      fields.append(label);
-    }
+    const column = document.createElement("div");
+    column.className = "stats-ability-column";
+    label.className = "stats-score-pair";
+    label.append(input, modifier);
+    caption.className = "stats-ability-label";
+    column.append(label, caption);
+    fields.append(column);
     input.addEventListener("input", () => showModifier(input, modifier));
     return [key, { input, modifier, column }];
   }));
@@ -115,7 +99,6 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
   const saveControls = Object.fromEntries(Object.entries(ABILITIES).map(([key, name]) => {
     const row = document.createElement("div");
     const label = document.createElement("label");
-    if (gm) label.textContent = key.toUpperCase();
     const input = document.createElement("input");
     Object.assign(input, { type: "number", name: "save-" + key, min: -99, max: 99, step: 1 });
     input.setAttribute("aria-label", name + " saving throw bonus");
@@ -123,6 +106,13 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     const value = document.createElement("div");
     value.className = "stats-save-value";
     value.append(label);
+    if (gm) {
+      const caption = document.createElement("span");
+      caption.className = "stats-save-label";
+      caption.textContent = "Save";
+      caption.setAttribute("aria-hidden", "true");
+      label.append(caption);
+    }
     row.append(value);
     if (rollSave) {
       const roll = document.createElement("button");
@@ -144,7 +134,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     const bonus = document.createElement("small");
     bonus.className = "save-bonus";
     row.append(bonus);
-    (controls[key].column ?? saves).append(row);
+    controls[key].column.append(row);
     return [key, { input, bonus }];
   }));
 
@@ -243,8 +233,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
         return index ? [" · ", text] : [text];
       }));
     }
-    (abilityCard ?? fields).hidden = (combatCard ?? details).hidden = skillCard.hidden = !id;
-    if (saveCard) saveCard.hidden = !id;
+    abilityCard.hidden = combatCard.hidden = skillCard.hidden = !id;
     if (editable) editable.closest("label").hidden = !id;
     button.hidden = !id || (!gm && !permission);
     updateControls();

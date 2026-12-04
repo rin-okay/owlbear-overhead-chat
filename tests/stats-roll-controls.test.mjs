@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { setupStatsEditor } from "../stats-panel.js";
 
-test("six adjacent dice controls roll normally or use the right-click and keyboard menu", async (context) => {
+function statsEditorFixture(context) {
   function node(tag) {
     const attrs = {};
     return {
@@ -28,6 +28,11 @@ test("six adjacent dice controls roll normally or use the right-click and keyboa
   context.after(() => { globalThis.document = document; globalThis.window = window; });
   const section = { fieldset: node("fieldset"), ".stats-details": node("fieldset"), "[type=submit]": node("button"), "[role=status]": node("p") };
   const form = { querySelector: selector => section[selector], elements: { namedItem: () => undefined }, addEventListener() {} };
+  return { section, form };
+}
+
+test("six adjacent dice controls roll normally or use the right-click and keyboard menu", async (context) => {
+  const { section, form } = statsEditorFixture(context);
   const rolls = [];
   const render = setupStatsEditor({}, form, { rollSave: async (...args) => rolls.push(args) });
   render({ id: "avatar", metadata: {} });
@@ -58,4 +63,26 @@ test("six adjacent dice controls roll normally or use the right-click and keyboa
   assert.deepEqual(rolls, [
     ["avatar", "str", "normal"], ["avatar", "dex", "advantage"], ["avatar", "con", "disadvantage"],
   ]);
+});
+
+test("GM stats pair editable scores and saves and keep a separate field for every skill", context => {
+  const { section, form } = statsEditorFixture(context);
+  const render = setupStatsEditor({}, form, { gm: true });
+  const [abilityCard] = section.fieldset.beforeNodes;
+  assert.equal(abilityCard.hidden, true);
+  render({ id: "gm-token", metadata: {} });
+  assert.equal(abilityCard.hidden, false);
+  assert.equal(section.fieldset.children.length, 6);
+  for (const { children: [score, ability, row] } of section.fieldset.children) {
+    assert.equal(score.children[0].readOnly, false);
+    assert.equal(score.children[1].tag, "output");
+    assert.equal(row.children[0].children.length, 1);
+    const [save, caption] = row.children[0].children[0].children;
+    assert.equal(save.name, "save-" + ability.textContent);
+    assert.equal(save.readOnly, false);
+    assert.equal(caption.textContent, "Save");
+  }
+  const [skills] = section[".stats-details"].afterNodes;
+  assert.equal(skills.children.length, 18);
+  assert.ok(skills.children.every(label => label.children[1].readOnly === false));
 });
