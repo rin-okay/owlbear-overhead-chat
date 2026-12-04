@@ -2,7 +2,8 @@
 * { box-sizing: border-box; }
 body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) min(26px, 12%);
+  grid-template: "switch slots controls" minmax(0, 1fr) /
+    min(26px, 12%) minmax(0, 1fr) min(26px, 12%);
   height: 100dvh;
   margin: 0;
   background: #181217f5;
@@ -11,8 +12,8 @@ body {
   box-shadow: inset 0 0 0 1px #322634;
   pointer-events: none;
 }
-body:has(#switch-bar) { grid-template-columns: min(26px, 12%) minmax(0, 1fr) min(26px, 12%); }
 #hotbar {
+  grid-area: slots;
   display: grid;
   grid-template-columns: repeat(var(--slot-count, 10), minmax(0, 1fr));
   min-width: 0;
@@ -23,6 +24,7 @@ body:has(#switch-bar) { grid-template-columns: min(26px, 12%) minmax(0, 1fr) min
   list-style: none;
 }
 .bar-controls {
+  grid-area: controls;
   display: grid;
   grid-template-rows: repeat(2, minmax(0, 1fr));
   min-width: 0;
@@ -44,16 +46,18 @@ body:has(#switch-bar) { grid-template-columns: min(26px, 12%) minmax(0, 1fr) min
 .bar-controls button:enabled:hover, #switch-bar:enabled:hover { background: #594050; }
 .bar-controls button:focus-visible, #switch-bar:focus-visible { outline: 2px solid #f1cf99; outline-offset: -3px; }
 .bar-controls button:disabled, #switch-bar:disabled { opacity: .5; cursor: default; }
-#switch-bar { border-inline-end: 1px solid #71583f; }
+#switch-bar { grid-area: switch; border-inline-end: 1px solid #71583f; }
 #rotate-bar { border-top: 1px solid #71583f; }
 .placing-bar { cursor: grab; pointer-events: auto; touch-action: none; user-select: none; }
 .placing-bar #hotbar { outline: 2px dashed #f1cf99; outline-offset: -3px; border-radius: 4px; }
 .placing-bar #move-bar { color: #251b27; background: #f1cf99; }
 .dragging-bar { cursor: grabbing; }
 .left body {
-  grid-template: minmax(0, 1fr) min(26px, 12%) / minmax(0, 1fr);
+  grid-template:
+    "switch" min(26px, 12%)
+    "slots" minmax(0, 1fr)
+    "controls" min(26px, 12%) / minmax(0, 1fr);
 }
-.left body:has(#switch-bar) { grid-template-rows: min(26px, 12%) minmax(0, 1fr) min(26px, 12%); }
 .left #switch-bar { border-inline-end: 0; border-bottom: 1px solid #71583f; }
 .left .bar-controls {
   border-inline-start: 0;
