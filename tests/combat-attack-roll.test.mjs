@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
-import { attackCheck, attackD20Face, attackPreviewText, prepareCombatAttack, attackTargetContext, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, setupCombatLog } from "../combat-log.js";
+import { attackCheck, attackD20Face, attackPreviewText, prepareCombatAttack, attackTargetContext, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, requestAttackControl, setupCombatLog } from "../combat-log.js";
 import { combatRollAction, rollNotationLabel } from "../roll-presentation.js";
 import { chatParts, parseDice, scoreDice } from "../dice.js";
-import { conditionCatalog, TOKEN_CONDITIONS } from "../conditions.js";
-import { RUMBLE_DICE } from "../rules.js";
+import { activeConditions, conditionCatalog, endConcentration, TOKEN_CONDITIONS } from "../conditions.js";
+import { REQUIRE_HIT_CONFIRM, RUMBLE_DICE } from "../rules.js";
+import { TOKEN_STATS } from "../stats.js";
 
 const disadvantage = {
   id: "hampered", instance: "h", source: "foe", remaining: 1,
@@ -168,6 +169,102 @@ test("a doubled combat roll can exceed the usual chat dice limit and retain its 
   assert.equal(result.total, 162);
   assert.deepEqual(chatParts("/r " + notation, [result], true)[0].breakdown, result.breakdown);
   assert.equal(chatParts("/r " + notation, [result])[0].breakdown, undefined);
+});
+
+test("the host confirms hits, authorizes resets, and reports concentration saves on the same attack", async context => {
+  const original = globalThis.BroadcastChannel;
+  let entries = [], receive, mode;
+  const broadcasts = [];
+  globalThis.BroadcastChannel = class {
+    postMessage(update) { entries = update.entries; }
+  };
+  context.after(() => { globalThis.BroadcastChannel = original; });
+  const attacker = { id: "attacker", name: "Scout", type: "IMAGE", layer: "CHARACTER",
+    visible: true, createdUserId: "owner", metadata: {} };
+  const defender = { id: "defender", name: "Guard", type: "IMAGE", layer: "CHARACTER", visible: true, metadata: {
+    [TOKEN_STATS]: { details: { ac: 17 } },
+    [TOKEN_CONDITIONS]: { active: [bless, {
+      id: "concentrating", instance: "concentration", source: "defender", remaining: 2,
+      definition: conditionCatalog().concentrating,
+    }] },
+  } };
+  const tokens = new Map([attacker, defender].map(token => [token.id, token]));
+  const obr = {
+    room: { id: "room", getMetadata: async () => ({ [REQUIRE_HIT_CONFIRM]: mode }),
+      getPermissions: async () => ["CHARACTER_UPDATE", "CHARACTER_OWNER_ONLY"] },
+    player: { id: "gm", getRole: async () => "GM", getConnectionId: async () => "gm" },
+    party: { getPlayers: async () => ["owner", "other"].map(id => ({ id, role: "PLAYER", connectionId: id })) },
+    scene: { onReadyChange() {}, isReady: async () => true, items: {
+      getItems: async ids => ids.map(id => tokens.get(id)),
+      updateItems: async (ids, update) => update(ids.map(id => tokens.get(id))),
+    } },
+    broadcast: { onMessage(_topic, fn) { receive = fn; }, sendMessage: async (_topic, data) => broadcasts.push(data) },
+  };
+  const log = setupCombatLog(obr);
+  const find = id => entries.find(entry => entry.id === id);
+  async function cast(setting) {
+    mode = setting;
+    const id = crypto.randomUUID();
+    await log.record({ requestId: id, caster: attacker, skill: "spear", attack: true, hits: [defender],
+      hitBonus: 5, damageFormula: { count: 1, sides: 6, type: "piercing", modifier: 0 },
+      definition: { name: "Spear", saveAbility: "str" } });
+    return id;
+  }
+  const result = (notation, ...faces) => ({ notation, ...scoreDice(parseDice(notation), () => faces.shift()) });
+  async function attack(id, face) {
+    const notation = "1d20+5";
+    const packet = { id, kind: "attack", tokenId: attacker.id, token: attacker, notation, sender: "owner", chatId: crypto.randomUUID() };
+    await log.acceptRoll({ ...packet, phase: "pending" });
+    await log.acceptRoll({ ...packet, phase: "resolved", roll: result(notation, face) });
+    return packet;
+  }
+  async function control(id, action, connectionId) {
+    await requestAttackControl(obr, find(id), action);
+    const data = broadcasts.at(-1);
+    await receive({ connectionId, data });
+    return data;
+  }
+
+  const never = await cast(undefined);
+  assert.equal(combatOutcomesReady(find(never)), true);
+  const always = await cast("always");
+  assert.equal(combatOutcomesReady(find(always)), false);
+  const initial = await attack(always, 18);
+  assert.equal(combatOutcomesReady(find(always)), false);
+  await control(always, "confirm", "owner");
+  assert.equal(combatOutcomesReady(find(always)), false);
+  await control(always, "confirm", "gm");
+  assert.equal(combatOutcomesReady(find(always)), true);
+
+  const notation = "2d20kh1+0";
+  await log.acceptRoll({ id: always, kind: "concentration", token: defender, tokenId: defender.id, saveAbility: "con",
+    expectedNotation: notation, notation, phase: "resolved", chatId: "gm:concentration", sender: "gm",
+    roll: result(notation, 4, 17) });
+  assert.equal(find(always).concentrationSaves[defender.id], 17);
+  assert.equal(find(always).saves, undefined);
+
+  await control(always, "reset", "other");
+  assert.equal(find(always).attackRoll.total, 23);
+  const undo = await control(always, "reset", "owner");
+  assert.equal(find(always).attackRoll, undefined);
+  assert.equal(find(always).concentrationSaves[defender.id], 17);
+  assert.equal(combatOutcomesReady(find(always)), false);
+  await log.acceptRoll({ ...initial, phase: "resolved", roll: result(initial.notation, 18) });
+  assert.equal(find(always).attackRoll, undefined);
+  await attack(always, 14);
+  await receive({ connectionId: "owner", data: undo });
+  assert.equal(find(always).attackRoll.total, 19);
+
+  const automatic = await cast("automatic");
+  await attack(automatic, 11);
+  assert.equal(find(automatic).hitConfirmed, false);
+  assert.equal(combatOutcomesReady(find(automatic)), false);
+  await control(automatic, "reset", "gm");
+  await attack(automatic, 12);
+  assert.equal(find(automatic).attackRoll.total, 17);
+  assert.equal(combatOutcomesReady(find(automatic)), true);
+  await endConcentration(obr, defender.id);
+  assert.deepEqual(activeConditions(defender).map(({ id }) => id), ["bless"]);
 });
 
 test("to-hit and damage chat labels include the action and preserve the notation", () => {

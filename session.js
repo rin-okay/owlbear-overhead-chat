@@ -1,7 +1,7 @@
 import OBR from "./obr.js";
 import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=3.2.15";
-import { normalizeQuickbar, quickbarSlots, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.1.2";
-import { AVATAR } from "./rules.js?v=4.0.0";
+import { normalizeQuickbar, quickbarSlots, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.2.15";
+import { AVATAR } from "./rules.js?v=4.2.15";
 
 function avatarKey() {
   return JSON.stringify([AVATAR, OBR.room.id, OBR.player.id]);

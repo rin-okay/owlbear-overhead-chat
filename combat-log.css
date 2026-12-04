@@ -37,12 +37,11 @@ body.combat-view, #combat-window { display: flex; flex-direction: column; height
   inline-size: 76px; height: 16px; min-height: 0;
   border-radius: 4px; vertical-align: baseline; white-space: nowrap;
 }
-.combat-log-entry .log-attack-roll[hidden] { display: none; }
+.combat-log-entry .compact-button[hidden] { display: none; }
 .combat-log-entry .save-button { margin-left: 6px; }
 .combat-log-entry .effect-button { inline-size: auto; flex-shrink: 0; }
 .combat-log-entry .effect-button.effect-active { color: #95e7a6; }
 .combat-log-entry .target-controls { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
-.combat-log-entry .concentration-outcome { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
 .save-menu {
   position: fixed; margin: 0; padding: 3px;
   color: inherit; background: #211c2b; border: 1px solid #645775; border-radius: 6px;
@@ -80,6 +79,7 @@ body.combat-view, #combat-window { display: flex; flex-direction: column; height
 .combat-log-entry .apply-button.hp-lost { color: #ffa0a0; }
 .combat-log-entry .apply-button.hp-restored { color: #a6edbf; }
 .combat-log-entry .undo { inline-size: 26px; font-size: 14px; }
+.combat-log-entry .confirm-hit { inline-size: 26px; color: #95e7a6; }
 #custom-damage {
   width: min(260px, calc(100% - 24px)); padding: 14px;
   border: 1px solid #645775; border-radius: 8px; background: #211c2b; color: inherit;

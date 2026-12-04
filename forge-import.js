@@ -1,7 +1,7 @@
-import { DAMAGE_TYPES, MAX_DAMAGE_ROWS, parseCombatFormula } from "./combat-catalog.js?v=4.2.10";
-import { detectChronicleEffect } from "./chronicle-effects.js?v=4.2.14";
-import { parseConditionDice } from "./conditions.js?v=4.2.14";
-import { ABILITIES } from "./stats.js?v=4.0.0";
+import { DAMAGE_TYPES, MAX_DAMAGE_ROWS, parseCombatFormula } from "./combat-catalog.js?v=4.2.15";
+import { detectChronicleEffect } from "./chronicle-effects.js?v=4.2.15";
+import { parseConditionDice } from "./conditions.js?v=4.2.15";
+import { ABILITIES } from "./stats.js?v=4.2.15";
 
 const prefix = "com.battle-system.forge/";
 const sections = ["Z034", "Z035", "Z036", "Z037", "Z038", "Z039"];

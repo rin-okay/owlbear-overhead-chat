@@ -1,7 +1,7 @@
 import { parseDice } from "./dice.js?v=4.1.10";
 import { rollWithNativeDice } from "./native-dice.js?v=4.1.10";
 import { rollWithRumble } from "./rumble.js?v=4.1.10";
-import { RUMBLE_DICE } from "./rules.js?v=4.0.0";
+import { RUMBLE_DICE } from "./rules.js?v=4.2.15";
 
 export async function resolveRoll(obr, message, spans) {
   try {

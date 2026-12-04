@@ -1,5 +1,5 @@
 import OBR from "./obr.js";
-import { discordSettings, normalizeWebhook, saveDiscordSettings, sendDiscord } from "./discord.js?v=4.0.0";
+import { discordSettings, normalizeWebhook, saveDiscordSettings, sendDiscord } from "./discord.js?v=4.2.15";
 
 export function setupGMTab(openChat, openGm) {
   const tab = document.querySelector("#gm-tab");
@@ -119,7 +119,7 @@ export function setupDiscordPanel(discord) {
   return () => {
     load();
     status.textContent = "";
-    connection ??= import("./session.js?v=4.1.2").then(({ openSessionChannel }) => openSessionChannel()).then(channel => {
+    connection ??= import("./session.js?v=4.2.15").then(({ openSessionChannel }) => openSessionChannel()).then(channel => {
       if (closed) {
         channel.close();
         return;

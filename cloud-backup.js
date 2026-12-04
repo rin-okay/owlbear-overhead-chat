@@ -1,9 +1,9 @@
-import { catalogSnapshot } from "./assignment-backup.js?v=4.2.14";
-import { hostedSoundStorageKeys, readHostedSounds } from "./hosting-data.js?v=4.2.14";
+import { catalogSnapshot } from "./assignment-backup.js?v=4.2.15";
+import { hostedSoundStorageKeys, readHostedSounds } from "./hosting-data.js?v=4.2.15";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
-import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.2.14";
-import { playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.2.14";
-import { readSkills, skillConnections, skillsStorageKey } from "./skills.js?v=4.2.10";
+import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.2.15";
+import { playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.2.15";
+import { readSkills, skillConnections, skillsStorageKey } from "./skills.js?v=4.2.15";
 import { BACKUP_PARTS, backupDecision, CLOUD_INTERVAL, fingerprint, sectionCounts } from "./cloud-backup-format.js?v=3.6.7";
 
 export const CLOUD_CONFIG = "chat.overhead.cloud-backup.v1";

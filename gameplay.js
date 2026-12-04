@@ -1,7 +1,7 @@
-import { catalogSnapshot } from "./assignment-backup.js?v=4.2.14";
-import { validatedCombat, readHostedSounds, MOTIF_LIBRARY_KEY, MOTIF_SOUND_PREFIX } from "./hosting-data.js?v=4.2.14";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.0.0";
-import { SKILL_CHANGED, readSkills, skillConnections, skillsStorageKey } from "./skills.js?v=4.2.10";
+import { catalogSnapshot } from "./assignment-backup.js?v=4.2.15";
+import { validatedCombat, readHostedSounds, MOTIF_LIBRARY_KEY, MOTIF_SOUND_PREFIX } from "./hosting-data.js?v=4.2.15";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.2.15";
+import { SKILL_CHANGED, readSkills, skillConnections, skillsStorageKey } from "./skills.js?v=4.2.15";
 import { decodeGameplay, electPlayer, encodeGameplay, GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=3.6.8";
 
 const cache = new Map();

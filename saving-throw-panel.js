@@ -1,13 +1,13 @@
 import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.2.7";
-import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.2.0";
+import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.2.15";
 import OBR from "./obr.js";
-import { GENERAL_CHAT_ROOM, SPEECH } from "./rules.js?v=4.0.0";
+import { GENERAL_CHAT_ROOM, SPEECH } from "./rules.js?v=4.2.15";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
-import { openSessionChannel, savedAppearance, savedAvatar } from "./session.js?v=4.1.2";
-import { ABILITIES } from "./stats.js?v=4.0.0";
-import { bindSaveOptions, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=4.2.14";
-import { resolveRoll } from "./roll-resolution.js?v=4.1.14";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.2.14";
+import { openSessionChannel, savedAppearance, savedAvatar } from "./session.js?v=4.2.15";
+import { ABILITIES } from "./stats.js?v=4.2.15";
+import { bindSaveOptions, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=4.2.15";
+import { resolveRoll } from "./roll-resolution.js?v=4.2.15";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.2.15";
 
 OBR.onReady(() => {
   resumeMoveWhenClosed(OBR);

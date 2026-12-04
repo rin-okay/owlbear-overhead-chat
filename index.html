@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
   <link rel="stylesheet" href="./chat.css?v=4.2.0">
-  <link rel="stylesheet" href="./combat-log.css?v=4.2.11">
-  <script type="module" src="./chat.js?v=4.2.14"></script>
+  <link rel="stylesheet" href="./combat-log.css?v=4.2.15">
+  <script type="module" src="./chat.js?v=4.2.15"></script>
   <link rel="stylesheet" href="./action-groups.css">
 </head>
 <body>
@@ -278,6 +278,19 @@
             <button type="button" class="gm-help-toggle" aria-controls="roll-from-log-help" aria-expanded="false" aria-label="About Roll from combat log">?</button>
           </div>
           <p id="roll-from-log-help" hidden>Shows a roll-to-hit button and lets you roll eligible damage manually from the combat entry.</p>
+          <p role="status"></p>
+        </div>
+        <div id="gm-hit-confirm-settings" class="gm-setting gm-select-row" hidden>
+          <div class="gm-option-row">
+            <label for="require-hit-confirm">Require hit confirm</label>
+            <button type="button" class="gm-help-toggle" aria-controls="require-hit-confirm-help" aria-expanded="false" aria-label="About Require hit confirm">?</button>
+          </div>
+          <select id="require-hit-confirm" aria-describedby="require-hit-confirm-help" disabled>
+            <option value="never">Never</option>
+            <option value="always">Always</option>
+            <option value="automatic">Automatic</option>
+          </select>
+          <p id="require-hit-confirm-help" hidden>Never shows attack outcomes immediately. Always waits for a GM to confirm the roll. Automatic confirms rolls that meet or beat the target’s armor class.</p>
           <p role="status"></p>
         </div>
         <div id="gm-combine-combat-settings" class="gm-setting" hidden>

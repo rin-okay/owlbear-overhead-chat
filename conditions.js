@@ -1,8 +1,8 @@
 import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=3.6.20";
-import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.2.10";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.0.0";
-import { ABILITIES } from "./stats.js?v=4.0.0";
-import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.1.2";
+import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.2.15";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.2.15";
+import { ABILITIES } from "./stats.js?v=4.2.15";
+import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.2.15";
 
 export const CONDITION_KEY = "chat.overhead.condition-definition.v1/";
 const SPELL_CONDITION = "chat.overhead.spell-condition.v1/";
@@ -423,6 +423,12 @@ export async function removeActiveCondition(obr, tokenId, instance, current) {
     replaceState(token, { active: remaining });
   }, current);
   return remaining;
+}
+
+export function endConcentration(obr, tokenId, current) {
+  return editToken(obr, tokenId, token => {
+    replaceState(token, { active: activeConditions(token).filter(entry => entry.id !== "concentrating") });
+  }, current);
 }
 
 export function decrementCondition(obr, tokenId, instance, current) {

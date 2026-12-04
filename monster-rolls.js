@@ -1,4 +1,4 @@
-import { HIDE_MONSTER_ROLLS, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.0.0";
+import { HIDE_MONSTER_ROLLS, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.2.15";
 import { parseDice, rollSpans } from "./dice.js?v=4.1.10";
 import { isPhysicalDie, MAX_DICE_SHOWN } from "./dice-replay.js?v=4.0.0";
 
@@ -53,7 +53,8 @@ export function hiddenRollPacket(message, result) {
   const diceSizes = describeDice(rollSpans(message.text).flatMap(({ notation }) => parseDice(notation, critical)));
   return {
     tokenId, roomId, rollId, appearance, totals, diceSizes, standaloneSave, saveAbility,
-    ...(combatRoll?.kind === "save" ? { saveCastId: combatRoll.id } : {}),
+    ...(["save", "concentration"].includes(combatRoll?.kind) ? { saveCastId: combatRoll.id } : {}),
+    ...(combatRoll?.kind === "concentration" ? { concentration: true } : {}),
   };
 }
 

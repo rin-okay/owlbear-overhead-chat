@@ -1,5 +1,7 @@
 export const RUMBLE_DICE = "chat.overhead.rumble-dice.v1";
 export const ROLL_DAMAGE_FROM_COMBAT_LOG = "chat.overhead.roll-damage-from-combat-log.v1";
+export const REQUIRE_HIT_CONFIRM = "chat.overhead.require-hit-confirm.v1";
+export const HIT_CONFIRM_MODES = ["never", "always", "automatic"];
 export const COMBINE_COMBAT_CHAT = "chat.overhead.combine-combat-chat.v1";
 export const HIDE_MONSTER_ROLLS = "chat.overhead.hide-monster-rolls.v1";
 export const PLAYER_CHARACTER_MARKER = "chat.overhead.player-character.v1";
@@ -15,6 +17,11 @@ export const MAX_LENGTH = 180;
 export const BUBBLE_MS = 6000;
 export const GENERAL_CHAT_ROOM = "general";
 const CHAT_ROOMS = new Set([GENERAL_CHAT_ROOM, "rin", "kim"]);
+
+export function hitConfirmMode(metadata) {
+  const mode = metadata?.[REQUIRE_HIT_CONFIRM];
+  return HIT_CONFIRM_MODES.includes(mode) ? mode : "never";
+}
 
 export function normalizeHabboScale(value) {
   return Number.isFinite(value) ? Math.min(5, Math.max(0.5, value)) : DEFAULT_HABBO_SCALE;
