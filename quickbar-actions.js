@@ -1,7 +1,7 @@
-import { conditionGrants } from "./conditions.js?v=4.2.22";
-import { genericActions } from "./generic-actions.js?v=4.2.22";
-import { tokenProfile } from "./token-profile.js?v=4.2.15";
-import { availableSkills, availableWeapons, availableRangedWeapons, SKILLS, weaponNames } from "./skills.js?v=4.2.22";
+import { conditionGrants } from "./conditions.js?v=4.3.6";
+import { genericActions } from "./generic-actions.js?v=4.3.6";
+import { tokenProfile } from "./token-profile.js?v=4.3.6";
+import { availableSkills, availableWeapons, availableRangedWeapons, SKILLS, weaponNames } from "./skills.js?v=4.3.6";
 
 export const QUICKBAR_TYPES = {
   spell: "Spell", skill: "Skill", weapon: "Melee weapon", "ranged-weapon": "Ranged weapon", effect: "Buff or debuff", generic: "Generic action",

@@ -105,7 +105,7 @@ Turn **Roll from combat log** off to roll attacks silently. With **Automatic** c
 
 With **Never** or **Always** selected and **Roll from combat log** off, attacks that reach a target count as hits. Natural 20s double the damage dice and show a yellow damage number. The combat entry is a single line such as “Rin hits Goblin with Maul.” This mode skips saving throws.
 
-Enable **GM → Combat → Hide monster rolls** to show animated, unnumbered dice and final results for new rolls by tokens without player-character registration. The animation uses the sizes and count actually rolled. The tray animates up to eight standard dice and lists the remaining dice by type. The GM resolving the roll keeps the formula, dice values, and modifiers on their client. Registered player characters keep their usual roll display. Hidden rolls use Overhead Chat’s dice tray, including in rooms that use Rumble! for public rolls.
+Enable **GM → Combat → Hide monster rolls** to show animated, unnumbered dice and final results for new rolls by tokens without player-character registration. The animation uses the sizes and count actually rolled. The tray animates up to eight standard dice and lists the remaining dice by type. The GM resolving the roll keeps the formula, dice values, and modifiers on their client. Registered player characters keep their usual roll display. Hidden rolls use Overhead Chat’s dice tray.
 
 Set **Applies condition** in the Generic Actions editor, when mapping a Chronicle row to a Generic Action, or under **Create → Attack**. With **Roll from combat log** enabled, the named condition button appears beside the target's save, or beside the target name when there's no save. You can apply the condition before rolling damage. Click to apply it, then click the green button to remove it. Overhead Chat announces when a visible token gains or loses a condition.
 
@@ -222,15 +222,13 @@ The relay runs while the configured GM has the Owlbear room tab open. It mirrors
 
 Start a message with `/r` followed by the dice expression, such as `/r 1d20+7` or `/r 2d20kh1`. Hover over a result in the chat log to see the expression and dice breakdown.
 
-With Rumble! off, everyone in the Owlbear room running Overhead Chat, including the roller, sees the same 3D toss in a temporary popup. Chat and combat log results appear when the dice animation finishes. Overhead Chat estimates the animation time for Rumble!. The popup animates up to eight standard dice (d4, d6, d8, d10, d12, d20) and shows the roll totals. Custom dice and dice beyond the preview limit still count in the chat result.
+Everyone in the Owlbear room running Overhead Chat, including the roller, sees the same 3D toss in a temporary popup. Chat and combat log results appear when the dice animation finishes. The popup animates up to eight standard dice (d4, d6, d8, d10, d12, d20) and shows the roll totals. Custom dice and dice beyond the preview limit still count in the chat result.
 
 Roll `/r 1d100` or `/r 1d%` for percentile dice. The tens die (00–90) and the ones die (0–9) add together, with 00 + 0 counting as 100. Keep and drop modifiers apply to the combined percentile value.
 
 The dice use the roller’s bubble fill for the body, text color for the numbers, and bubble border for the 3 px edges. The tray shows each die and modifier in the final calculation, with dropped dice struck through.
 
 The shared replay uses the [Dicesuki](https://github.com/donovan-yohan/dicesuki) solo WebAssembly physics engine by Donovan Yohan (MIT), pinned to commit `8fae459b1b31a112d918ec3897e66c5f67b5e409`. Its Rapier simulation produces the faces and motion for the 3D dice. The popup uses Dicesuki's basic white dice styling and [face numbering](./DICESUKI-LICENSE.md).
-
-The GM can enable **use rumble! for dice rolls** in the **gm** tab to use Rumble’s notation and dice animations. Open Rumble! in the room before rolling in Overhead Chat.
 
 
 ## Player characters across scenes

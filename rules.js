@@ -1,4 +1,3 @@
-export const RUMBLE_DICE = "chat.overhead.rumble-dice.v1";
 export const ROLL_DAMAGE_FROM_COMBAT_LOG = "chat.overhead.roll-damage-from-combat-log.v1";
 export const REQUIRE_HIT_CONFIRM = "chat.overhead.require-hit-confirm.v1";
 export const HIT_CONFIRM_MODES = ["never", "always", "automatic"];

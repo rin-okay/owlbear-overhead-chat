@@ -5,7 +5,7 @@ import { armorOutcome, attackCheck, attackD20Face, attackPreviewText, prepareCom
 import { combatRollAction, rollNotationLabel } from "../roll-presentation.js";
 import { chatParts, parseDice, scoreDice } from "../dice.js";
 import { activeConditions, conditionCatalog, endConcentration, TOKEN_CONDITIONS } from "../conditions.js";
-import { REQUIRE_HIT_CONFIRM, RUMBLE_DICE } from "../rules.js";
+import { REQUIRE_HIT_CONFIRM } from "../rules.js";
 import { readTokenStats, TOKEN_STATS } from "../stats.js";
 
 const disadvantage = {
@@ -338,30 +338,26 @@ test("only the recorded kept d20 determines the crit, even when bonus dice roll 
   assert.equal(isCriticalAttack({ total: 20 }), false);
 });
 
-test("to-hit rolls use the native tray for a recorded d20 while ordinary rolls can use Rumble", async context => {
+test("ordinary and combat rolls use the native tray, with doubled dice for critical damage only", async context => {
   const hook = registerHooks({
     resolve(specifier, { parentURL, ...options }, next) {
-      if (parentURL?.endsWith("/roll-resolution.js")) {
-        if (specifier.startsWith("./native-dice.js")) {
-          return { url: "data:text/javascript,export async function rollWithNativeDice() { return { engine: 'native' }; }",
-            shortCircuit: true };
-        }
-        if (specifier.startsWith("./rumble.js")) {
-          return { url: "data:text/javascript,export async function rollWithRumble() { return { engine: 'rumble' }; }",
-            shortCircuit: true };
-        }
+      if (parentURL?.endsWith("/roll-resolution.js") && specifier.startsWith("./native-dice.js")) {
+        return { url: "data:text/javascript,export async function rollWithNativeDice(spans, critical) { return { spans, critical }; }",
+          shortCircuit: true };
       }
       return next(specifier, { parentURL, ...options });
     },
   });
   context.after(() => hook.deregister());
   const { resolveRoll } = await import("../roll-resolution.js");
-  const obr = { room: { getMetadata: async () => ({ [RUMBLE_DICE]: true }) } };
-  const attack = { combatRoll: { kind: "attack" } };
-  assert.equal((await resolveRoll(obr, attack, [{ notation: "2d20kh1+1d4+5" }])).engine, "native");
-  assert.equal((await resolveRoll(obr, attack, [{ notation: "2d20kh1+5" }])).engine, "native");
-  const ordinary = await resolveRoll(obr, {}, [{ notation: "1d20+5" }]);
-  assert.equal(ordinary.rolls[0].engine, "rumble");
+  for (const [combatRoll, notation, critical] of [
+    [undefined, "1d20+5", false],
+    [{ kind: "attack" }, "2d20kh1+1d4+5", false],
+    [{ kind: "damage", mode: "critical" }, "2d6+5", true],
+  ]) {
+    const spans = [{ notation }];
+    assert.deepEqual(await resolveRoll({ combatRoll }, spans), { spans, critical, rollPhase: "resolved" });
+  }
 });
 
 test("incoming condition modifiers and Reckless use the target, distance and attack ability", async () => {

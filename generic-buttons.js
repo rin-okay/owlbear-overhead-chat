@@ -1,11 +1,11 @@
 import OBR from "./obr.js";
-import { requestBarAction } from "./bar-actions.js?v=4.2.22";
-import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.3.1";
-import { genericActions } from "./generic-actions.js?v=4.2.22";
-import { closeGenericActionWindow, GENERIC_PANEL, openGenericActionEditor, watchGenericActionWindow } from "./generic-window.js?v=4.3.5";
-import { AVATAR, canSpeak } from "./rules.js?v=4.2.15";
-import { savedAvatar } from "./session.js?v=4.2.15";
-import { tokenProfile } from "./token-profile.js?v=4.2.15";
+import { requestBarAction } from "./bar-actions.js?v=4.3.6";
+import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.3.6";
+import { genericActions } from "./generic-actions.js?v=4.3.6";
+import { closeGenericActionWindow, GENERIC_PANEL, openGenericActionEditor, watchGenericActionWindow } from "./generic-window.js?v=4.3.6";
+import { AVATAR, canSpeak } from "./rules.js?v=4.3.6";
+import { savedAvatar } from "./session.js?v=4.3.6";
+import { tokenProfile } from "./token-profile.js?v=4.3.6";
 
 const list = document.getElementById("actions");
 const status = document.getElementById("status");

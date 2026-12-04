@@ -1,5 +1,5 @@
 import { parseEmote } from "./emotes.js?v=4.0.0";
-import { canSpeak } from "./rules.js?v=4.2.15";
+import { canSpeak } from "./rules.js?v=4.3.6";
 
 export const TOKEN_PROFILE = "chat.overhead.token-profile.v1";
 const grantKeys = {

@@ -1,4 +1,4 @@
-import { hideMonsterRoll, hiddenRollPacket, MONSTER_ROLL } from "./monster-rolls.js?v=4.2.22";
+import { hideMonsterRoll, hiddenRollPacket, MONSTER_ROLL } from "./monster-rolls.js?v=4.3.6";
 
 export function combatRollAction(combatRoll) {
   const { kind, action } = combatRoll ?? {};

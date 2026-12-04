@@ -65,7 +65,7 @@ export function parseDice(notation, critical = false) {
     term.lastIndex = cursor;
     const match = term.exec(expression);
     if (!match || (cursor && !match[1])) {
-      throw new Error("Use standard dice notation or enable Rumble! for more roll types.");
+      throw new Error("Use standard dice notation, such as 1d20+5 or 2d20kh1.");
     }
     cursor = term.lastIndex;
     const [, sign, count, sides, filter, amount, constant] = match;

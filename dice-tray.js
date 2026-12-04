@@ -1,6 +1,6 @@
-import { appendCalculation, dieFaceClass, rollResultClass } from "./roll-display.js?v=4.0.4";
+import { appendCalculation, dieFaceClass, rollResultClass } from "./roll-display.js?v=4.3.6";
 import { percentileLabel } from "./percentile.js";
-import { blankDiceLayout, readDiceSizes } from "./monster-rolls.js?v=4.2.22";
+import { blankDiceLayout, readDiceSizes } from "./monster-rolls.js?v=4.3.6";
 import { decodeReplay } from "./dice-replay.js?v=4.0.0";
 
 const channel = new BroadcastChannel(`chat.overhead.dice-tray:${location.hash.slice(1)}`);
@@ -29,7 +29,7 @@ async function playBlankDice(sizes, duration, colors) {
   if (dice.length) {
     try {
       const [{ simulateTray }, { animateTray }] = await Promise.all([
-        import("./native-dice.js?v=4.1.10"), import("./dice-render.js?v=3.6.26"),
+        import("./native-dice.js?v=4.3.6"), import("./dice-render.js?v=3.6.26"),
       ]);
       // Generate a cosmetic throw locally. A real replay’s final poses can reveal its face values.
       const { replay } = await simulateTray(dice.map(({ sides }) => sides));

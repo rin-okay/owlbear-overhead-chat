@@ -1,7 +1,7 @@
-import { cloudConfig, cloudCredential, cloudKey, workerUrl } from "./cloud-backup.js?v=4.3.5";
+import { cloudConfig, cloudCredential, cloudKey, workerUrl } from "./cloud-backup.js?v=4.3.6";
 import { GAMEPLAY } from "./gameplay-format.js?v=3.6.8";
-import { gameplayStatus } from "./gameplay.js?v=4.3.5";
-import { GENERAL_CHAT_ROOM } from "./rules.js?v=4.2.15";
+import { gameplayStatus } from "./gameplay.js?v=4.3.6";
+import { GENERAL_CHAT_ROOM } from "./rules.js?v=4.3.6";
 
 async function relayRequest(url, room, path, token, body, method = "POST") {
   const response = await fetch(workerUrl(url) + "/relay/v1/" + encodeURIComponent(room) + "/" + path, {

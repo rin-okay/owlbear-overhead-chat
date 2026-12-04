@@ -1,5 +1,5 @@
-import { readMonsterActions } from "./forge-import.js?v=4.2.22";
-import { ABILITIES, SKILL_ABILITIES, validAbilitySave, validAbilityScore } from "./stats.js?v=4.2.22";
+import { readMonsterActions } from "./forge-import.js?v=4.3.6";
+import { ABILITIES, SKILL_ABILITIES, validAbilitySave, validAbilityScore } from "./stats.js?v=4.3.6";
 
 const prefix = "com.battle-system.clash/clash_";
 const actionKeys = ["standardActions", "bonusActions", "reactions", "legendaryActions", "specialAbilities", "spellActions"];

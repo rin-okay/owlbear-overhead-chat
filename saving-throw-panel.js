@@ -1,14 +1,14 @@
 import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.2.7";
-import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.2.22";
+import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.3.6";
 import OBR from "./obr.js";
-import { GENERAL_CHAT_ROOM, SPEECH } from "./rules.js?v=4.2.15";
+import { GENERAL_CHAT_ROOM, SPEECH } from "./rules.js?v=4.3.6";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
-import { savedAppearance, savedAvatar } from "./session.js?v=4.2.15";
-import { TOKEN_CONDITIONS } from "./conditions.js?v=4.2.22";
-import { TOKEN_STATS } from "./stats.js?v=4.2.22";
-import { bindSaveOptions, checkNotation, matchingRollChoices, rollChoices, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=4.2.22";
-import { resolveRoll } from "./roll-resolution.js?v=4.2.15";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.3.5";
+import { savedAppearance, savedAvatar } from "./session.js?v=4.3.6";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.3.6";
+import { TOKEN_STATS } from "./stats.js?v=4.3.6";
+import { bindSaveOptions, checkNotation, matchingRollChoices, rollChoices, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=4.3.6";
+import { resolveRoll } from "./roll-resolution.js?v=4.3.6";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.3.6";
 
 OBR.onReady(() => {
   resumeMoveWhenClosed(OBR);
@@ -96,7 +96,7 @@ OBR.onReady(() => {
         rollId: crypto.randomUUID(), appearance: normalizeAppearance(savedAppearance(), role),
         ...(isSave ? { standaloneSave: true, saveAbility: key, saveMode: mode } : { abilityCheck: key }),
       }, current, role);
-      const result = await resolveRoll(OBR, message, [{ notation }]);
+      const result = await resolveRoll(message, [{ notation }]);
       await publishRollResult(OBR, SPEECH, message, result);
       if (result.rollPhase !== "resolved") throw Error(result.rollError);
       sent = true;
