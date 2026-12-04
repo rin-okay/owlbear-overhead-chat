@@ -1,15 +1,23 @@
 import OBR from "./obr.js";
-import { openAssignment } from "./assignment-window.js?v=4.2.6";
+import { openAssignment } from "./assignment-window.js?v=4.2.7";
 import { mayControlConditions } from "./conditions.js?v=4.2.4";
-import { toggleGenericActions } from "./generic-window.js?v=4.2.6";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.2.4";
+import { toggleGenericActions } from "./generic-window.js?v=4.2.7";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.2.7";
 import { AVATAR, canSpeak } from "./rules.js?v=4.0.0";
 import { savedAvatar, saveAvatar } from "./session.js?v=4.1.2";
 
 export const CONDITION_PICKER = "chat.overhead.condition-picker";
 const TOKEN_MENU = "chat.overhead.token-menu";
+const TOKEN_ACTION = TOKEN_MENU + "/action";
 
-export function setupTokenMenu(obr) {
+export function setupTokenMenu(obr, focus) {
+  let pending = Promise.resolve();
+  obr.broadcast.onMessage(TOKEN_ACTION, ({ connectionId, data }) => {
+    pending = pending.then(async () => {
+      if (connectionId !== await obr.player.getConnectionId()) return;
+      await runTokenAction(obr, data, focus);
+    }).catch(error => obr.notification.show(error.message).catch(console.error));
+  });
   return obr.contextMenu.create({
     id: TOKEN_MENU,
     icons: [{
@@ -17,12 +25,12 @@ export function setupTokenMenu(obr) {
       label: "Overhead Chat",
       filter: { min: 1, max: 1, every: [{ key: "type", value: "IMAGE" }, { key: "layer", value: "CHARACTER" }] },
     }],
-    embed: { url: new URL("./token-menu.html?v=4.2.6", import.meta.url).href, height: 210 },
+    embed: { url: new URL("./token-menu.html?v=4.2.7", import.meta.url).href, height: 210 },
   });
 }
 
 async function openConditions(obr, tokenId) {
-  const url = new URL("./condition-picker.html?v=4.2.6", import.meta.url);
+  const url = new URL("./condition-picker.html?v=4.2.7", import.meta.url);
   url.searchParams.set("token", tokenId);
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   return obr.modal.open({
@@ -45,6 +53,42 @@ async function selectedToken(obr) {
     canSpeak: canSpeak(actor, token, permissions),
     canApply: mayControlConditions(actor, token, permissions),
   };
+}
+
+export async function runTokenAction(obr, { action, tokenId } = {}, focus) {
+  if (!["avatar", "conditions", "saves", "actions", "assign"].includes(action) || typeof tokenId !== "string") return;
+  const state = await selectedToken(obr);
+  if (state.token?.id !== tokenId) throw Error("The selected character changed.");
+  if (action === "avatar" && !state.avatar && !state.canSpeak || action === "saves" && !state.canSpeak ||
+      action === "actions" && (!state.canSpeak || state.token.locked)) {
+    throw Error("Choose a visible character token you can update.");
+  }
+  if (action === "conditions" && !state.canApply) throw Error("Choose a character you own.");
+  if (action === "assign" && state.role !== "GM") throw Error("GM access is required.");
+
+  // Deselecting closes Owlbear's context menu and removes its iframe.
+  await obr.player.deselect([tokenId]);
+  const modal = action === "conditions" || action === "assign" || action === "actions" && !state.avatar;
+  if (modal) await focus("move").catch(console.error);
+  switch (action) {
+    case "avatar":
+      await obr.player.setMetadata({ [AVATAR]: { tokenId: state.avatar ? "" : tokenId } });
+      saveAvatar(state.avatar ? null : tokenId);
+      break;
+    case "conditions":
+      await openConditions(obr, tokenId);
+      break;
+    case "saves":
+      await openSavingThrow(obr, tokenId);
+      break;
+    case "actions":
+      await toggleGenericActions(obr, tokenId, state.avatar);
+      break;
+    case "assign":
+      await openAssignment(obr, tokenId, { resumeMove: true });
+      break;
+  }
+  if (!modal) await focus("move");
 }
 
 const row = document.querySelector("#token-menu");
@@ -74,36 +118,14 @@ if (row) OBR.onReady(() => {
     } catch (error) { if (revision === reading) status.textContent = error.message; }
   }
 
-  function bind(button, action) {
+  for (const [button, action] of [[avatar, "avatar"], [conditions, "conditions"], [saves, "saves"],
+    [generic, "actions"], [assign, "assign"]]) {
     button.onclick = async () => {
-      const intended = tokenId;
-      try {
-        const state = await selectedToken(OBR);
-        if (!intended || state.token?.id !== intended) throw Error("The selected character changed.");
-        await action(state, intended);
-      } catch (error) { status.textContent = error.message; }
+      if (!tokenId) return;
+      try { await OBR.broadcast.sendMessage(TOKEN_ACTION, { action, tokenId }, { destination: "LOCAL" }); }
+      catch (error) { status.textContent = error.message; }
     };
   }
-  bind(avatar, async (state, id) => {
-    if (!state.avatar && !state.canSpeak) throw Error("Choose a visible character token you can update.");
-    await OBR.player.setMetadata({ [AVATAR]: { tokenId: state.avatar ? "" : id } });
-    saveAvatar(state.avatar ? null : id);
-    if (!state.avatar) await OBR.action.open();
-    void refresh();
-  });
-  bind(conditions, (state, id) => {
-    if (!state.canApply) throw Error("Choose a character you own.");
-    return openConditions(OBR, id);
-  });
-  bind(saves, (state, id) => {
-    if (!state.canSpeak) throw Error("Choose a visible character you can update.");
-    return openSavingThrow(OBR, id);
-  });
-  bind(generic, (state, id) => {
-    if (!state.canSpeak || state.token.locked) throw Error("Choose an unlocked character you can update.");
-    return toggleGenericActions(OBR, id, state.avatar);
-  });
-  bind(assign, (_state, id) => openAssignment(OBR, id));
   OBR.player.onChange(() => void refresh());
   OBR.room.onPermissionsChange(() => void refresh());
   void refresh();

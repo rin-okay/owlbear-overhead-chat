@@ -60,7 +60,7 @@ export async function toggleGenericActions(obr, tokenId, avatar) {
 }
 
 export async function openGenericActionEditor(obr, tokenId, actionId, { fromTokenMenu = false } = {}) {
-  const url = new URL("./generic-actions.html?v=4.2.6", import.meta.url);
+  const url = new URL("./generic-actions.html?v=4.2.7", import.meta.url);
   url.searchParams.set("token", tokenId);
   if (actionId) url.searchParams.set("action", actionId);
   if (fromTokenMenu) url.searchParams.set("target", "token");
@@ -73,7 +73,7 @@ export async function openGenericActionEditor(obr, tokenId, actionId, { fromToke
 
 export async function openGenericActionPanel(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
-  const url = new URL("./generic-buttons.html?v=4.2.6", import.meta.url);
+  const url = new URL("./generic-buttons.html?v=4.2.7", import.meta.url);
   return openGenericWindow(obr, GENERIC_PANEL, url, {
     width: Math.max(1, Math.min(322, width - 24)),
     height: Math.max(1, Math.min(390, height - 24)),

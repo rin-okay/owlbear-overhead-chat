@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import test from "node:test";
+import { listenForMoveAfterClose, resumeMoveWhenClosed } from "../chat-shortcut.js";
+
+const oldDocument = globalThis.document;
+const oldWindow = globalThis.window;
+globalThis.document = { querySelector: () => null };
+globalThis.window = new EventTarget();
+const hook = registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === "./obr.js") {
+      return { url: "data:text/javascript,export default {}", shortCircuit: true };
+    }
+    return next(specifier, context);
+  },
+});
+const { runTokenAction } = await import("../token-menu.js");
+hook.deregister();
+globalThis.document = oldDocument;
+globalThis.window = oldWindow;
+
+function fixture() {
+  const token = { id: "chosen", visible: true, type: "IMAGE", layer: "CHARACTER", createdUserId: "owner" };
+  let selection = [token.id];
+  const events = [];
+  const obr = {
+    player: {
+      id: "owner", getSelection: async () => selection, getRole: async () => "PLAYER",
+      getMetadata: async () => ({ "chat.overhead.avatar.v1": { tokenId: "avatar" } }),
+      async deselect(ids) { events.push(["deselect", ...ids]); selection = []; },
+    },
+    room: { id: "room", getPermissions: async () => ["CHARACTER_UPDATE", "CHARACTER_OWNER_ONLY"] },
+    scene: { isReady: async () => true, items: { getItems: async ids => ids.includes(token.id) ? [token] : [] } },
+    viewport: { getWidth: async () => 1000, getHeight: async () => 700 },
+    popover: { async open({ url }) { events.push(["saves", new URL(url).searchParams.get("token")]); } },
+    modal: { async open({ url }) { events.push(["conditions", new URL(url).searchParams.get("token")]); } },
+  };
+  const focus = async mode => { events.push(["focus", mode]); };
+  return { obr, events, focus };
+}
+
+test("token menu releases the selection, keeps the chosen token and requests the move shortcut", async () => {
+  const { obr, events, focus } = fixture();
+  await assert.rejects(runTokenAction(obr, { action: "saves", tokenId: "stale" }, focus), /selected character changed/);
+  assert.deepEqual(events, []);
+  await runTokenAction(obr, { action: "saves", tokenId: "chosen" }, focus);
+  assert.deepEqual(events, [["deselect", "chosen"], ["saves", "chosen"], ["focus", "move"]]);
+});
+
+test("a modal can take focus after the token menu briefly returns to move mode", async () => {
+  const { obr, events, focus } = fixture();
+  await runTokenAction(obr, { action: "conditions", tokenId: "chosen" }, focus);
+  assert.deepEqual(events, [["deselect", "chosen"], ["focus", "move"], ["conditions", "chosen"]]);
+});
+
+test("when a picker closes the background requests move mode", async t => {
+  const { window: savedWindow } = globalThis;
+  const savedStorage = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  const events = [];
+  const obr = { room: { id: "room" }, player: { id: "owner" } };
+  const window = new EventTarget();
+  const sessionStorage = {
+    setItem(key, newValue) {
+      window.dispatchEvent(Object.assign(new Event("storage"), { key, newValue, storageArea: this }));
+    },
+  };
+  globalThis.window = window;
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: sessionStorage });
+  t.after(() => {
+    globalThis.window = savedWindow;
+    if (savedStorage) Object.defineProperty(globalThis, "sessionStorage", savedStorage);
+    else delete globalThis.sessionStorage;
+  });
+  listenForMoveAfterClose(obr, async mode => { events.push(mode); });
+  resumeMoveWhenClosed(obr);
+  assert.deepEqual(events, []);
+  window.dispatchEvent(new Event("pagehide"));
+  window.dispatchEvent(new Event("pagehide"));
+  assert.deepEqual(events, ["move"]);
+});

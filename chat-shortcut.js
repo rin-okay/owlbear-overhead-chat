@@ -28,3 +28,23 @@ export function listenForChatShortcut(obr, openChat) {
   });
   readRequest();
 }
+
+function closeFocusKey(obr) {
+  return JSON.stringify(["chat.overhead.move-after-close", obr.room.id, obr.player.id]);
+}
+
+export function resumeMoveWhenClosed(obr) {
+  const key = closeFocusKey(obr);
+  window.addEventListener("pagehide", () => {
+    try { sessionStorage.setItem(key, crypto.randomUUID()); } catch {}
+  }, { once: true });
+}
+
+export function listenForMoveAfterClose(obr, focus) {
+  const key = closeFocusKey(obr);
+  window.addEventListener("storage", event => {
+    if (event.key === key && event.storageArea === sessionStorage && event.newValue) {
+      void focus("move").catch(console.error);
+    }
+  });
+}
