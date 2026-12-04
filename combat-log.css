@@ -13,12 +13,17 @@ body.combat-view, #combat-window { display: flex; flex-direction: column; height
 .combat-view h1 { margin: 0; font-size: 15px; font-weight: 650; }
 :where(.combat-view, .combat-log-entry, .save-menu, #custom-damage) button,
 #custom-damage input[type="number"] {
-  min-height: 24px; font: inherit; color: inherit; background: #312940;
+  font: inherit; color: inherit; background: #312940;
   border: 1px solid #645775; border-radius: 6px; padding: 4px 8px;
+}
+:where(.combat-view, .combat-log-entry, .save-menu, #custom-damage) button,
+#entries .chat-roll {
+  height: 24px; min-height: 24px; padding-block: 0;
+  font-size: 12px; line-height: 16px; vertical-align: baseline;
 }
 :where(.combat-view, .combat-log-entry, .save-menu, #custom-damage) button:enabled:hover { background: #423353; }
 :where(.combat-view, .combat-log-entry, .save-menu, #custom-damage) button:disabled { cursor: default; opacity: .6; }
-#combat-close { line-height: 1; font-size: 19px; min-width: 29px; min-height: 29px; }
+#combat-close { min-width: 26px; }
 #combat-transcript { flex: 1; height: auto; padding: 0; display: block; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 #combat-entries { margin: 0; padding: 0; list-style: none; }
 :is(.combat-log-entry, #combat-projectile-prompt) { padding: 10px 12px; border-bottom: 1px solid #483c59; overflow-wrap: anywhere; }
@@ -26,41 +31,43 @@ body.combat-view, #combat-window { display: flex; flex-direction: column; height
 #combat-empty { padding: 12px; color: #d2c4e1; }
 .combat-entry-details, .combat-entry-targets, .combat-log-entry .feedback { color: #c5b2d9; font-size: 12px; }
 .combat-entry-targets { margin-inline-start: 4px; }
-.combat-entry-details { margin-inline-start: 12px; }
+.combat-entry-details { margin-inline-start: 12px; --combat-name-column: min(7.5em, 32%); }
 .combat-log-entry .outcome { margin-top: 3px; color: inherit; }
 .combat-entry-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.combat-log-entry .combat-entry-toggle {
-  flex: none; inline-size: 26px; min-height: 24px; padding: 0; line-height: 1;
-}
+.combat-log-entry .combat-entry-toggle { flex: none; inline-size: 26px; padding-inline: 0; }
 .combat-log-entry .compact-button {
-  display: inline-block; padding: 0 5px; font: 11px/14px system-ui, sans-serif;
-  inline-size: 76px; height: 16px; min-height: 0;
-  border-radius: 4px; vertical-align: baseline; white-space: nowrap;
+  display: inline-block; padding-inline: 6px; border-radius: 4px; white-space: nowrap;
+  max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis;
 }
-.combat-log-entry .compact-button[hidden] { display: none; }
-.combat-log-entry .save-button { margin-left: 6px; }
-.combat-log-entry .effect-button { inline-size: auto; flex-shrink: 0; }
 .combat-log-entry .effect-button.effect-active { color: #95e7a6; }
-.combat-log-entry .target-controls { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+.combat-log-entry .combat-control-row {
+  display: grid; grid-template-columns: var(--combat-name-column) minmax(0, 1fr);
+  align-items: start; column-gap: 8px;
+}
+.combat-log-entry .combat-token-name {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 24px;
+}
+.combat-log-entry .combat-row-controls {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-height: 24px;
+}
+.combat-log-entry .damage-target .combat-row-controls { display: block; }
 .save-menu {
   position: fixed; margin: 0; padding: 3px;
   color: inherit; background: #211c2b; border: 1px solid #645775; border-radius: 6px;
 }
 .save-menu button {
   display: block; width: 100%; background: transparent; border: 0;
-  min-height: 24px; text-align: left; white-space: nowrap; font-size: 12px;
+  text-align: left; white-space: nowrap;
 }
-.combat-log-entry .damage { margin-top: 3px; font-variant-numeric: tabular-nums; white-space: pre-line; }
-.combat-log-entry .damage-roll { margin-top: 3px; min-height: 21px; padding: 0 6px; }
+.combat-log-entry .damage { font-variant-numeric: tabular-nums; white-space: pre-line; }
+.combat-log-entry .damage-roll {
+  max-inline-size: 100%; padding-inline: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .combat-log-entry .target-line { margin-top: 5px; }
-.combat-log-entry .target-line .outcome { display: flex; align-items: center; min-width: 0; margin: 0; }
-.combat-log-entry .target-controls .target-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .combat-log-entry .damage-target:not(:has(.apply-row:not([hidden]), .feedback:not([hidden], :empty))) { display: none; }
-.combat-log-entry .target-line .save-button { flex-shrink: 0; }
-.combat-log-entry .target-line .apply-row { gap: 5px; margin-top: 2px; }
 .combat-log-entry .feedback:empty { display: none; }
 .combat-log-entry .apply-row {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 5px 0 0;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0;
   white-space: nowrap; font-size: 12px;
 }
 .combat-log-entry .apply-damage-type { font-weight: 650; font-variant-numeric: tabular-nums; }
@@ -79,8 +86,8 @@ body.combat-view, #combat-window { display: flex; flex-direction: column; height
 }
 .combat-log-entry .apply-button.hp-lost { color: #ffa0a0; }
 .combat-log-entry .apply-button.hp-restored { color: #a6edbf; }
-.combat-log-entry .undo { inline-size: 26px; font-size: 14px; }
-.combat-log-entry .confirm-hit { inline-size: 26px; color: #95e7a6; }
+.combat-log-entry :is(.undo, .confirm-hit) { inline-size: 26px; padding-inline: 0; }
+.combat-log-entry .confirm-hit { color: #95e7a6; }
 #custom-damage {
   width: min(260px, calc(100% - 24px)); padding: 14px;
   border: 1px solid #645775; border-radius: 8px; background: #211c2b; color: inherit;
@@ -94,23 +101,22 @@ body.combat-view, #combat-window { display: flex; flex-direction: column; height
 .combat-log-entry .feedback { margin-top: 4px; }
 body.combat-view { text-transform: none; }
 #combat-window header { flex: none; }
-#combat-window #combat-close { padding: 2px 6px; }
 body.combat-view > main[hidden] { display: none; }
 
 .combat-log-entry .log-roll-result {
   padding: 0 2px; border: 0; background: transparent; text-decoration: underline dotted; text-underline-offset: .2em;
 }
 .combat-log-entry .combat-roll-bubble {
-  padding: 3px 9px; color: var(--roll-color); background: var(--roll-fill);
+  padding-inline: 9px; color: var(--roll-color); background: var(--roll-fill);
   border: 1px solid var(--roll-border); border-radius: 6px;
 }
-.combat-log-entry .log-roll-result.combat-roll-bubble { padding: 1px 6px; }
-.combat-log-entry .damage-roll.combat-roll-bubble { min-height: 32px; font-weight: 650; }
+.combat-log-entry .log-roll-result.combat-roll-bubble { padding-inline: 6px; }
+.combat-log-entry .damage-roll.combat-roll-bubble { font-weight: 650; }
 .combat-log-entry button.combat-roll-bubble:enabled:hover { filter: brightness(0.94); background: var(--roll-fill); }
-.combat-log-entry .damage.combat-roll-bubble { width: fit-content; max-width: 100%; }
+.combat-log-entry .damage.combat-roll-bubble { width: fit-content; max-width: 100%; padding-block: 3px; }
 
-.combat-log-entry .attack-result { margin-top: 3px; font-variant-numeric: tabular-nums; }
-.combat-log-entry .attack-critical { margin-inline-start: 4px; color: #f4d38d; font-weight: 650; }
+.combat-log-entry .attack-result { font-variant-numeric: tabular-nums; }
+.combat-log-entry .attack-critical { color: #f4d38d; font-weight: 650; }
 
 #entries .combat-log-entry {
   padding: 6px 8px;
@@ -124,9 +130,9 @@ body.combat-view > main[hidden] { display: none; }
 }
 .combat-log-entry--inline .combat-entry-heading { align-items: center; }
 .combat-log-entry--inline .combat-entry-toggle {
-  inline-size: 20px; min-height: 20px; background: transparent; border-color: transparent;
+  background: transparent; border-color: transparent;
 }
-button.roll-detail-trigger { min-height: 0; line-height: inherit; cursor: pointer; }
+button.roll-detail-trigger { cursor: pointer; }
 .attack-preview {
   position: fixed;
   inset: auto;

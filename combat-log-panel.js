@@ -4,7 +4,7 @@ import { GENERIC_ID } from "./generic-actions.js?v=4.2.15";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.2.15";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.2.15";
 import OBR from "./obr.js";
-import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.2.16";
+import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.2.17";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.2.15";
 import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.15";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.2.15";
@@ -317,12 +317,12 @@ function saveControl(entry, hit, concentration = false) {
   return { button, update };
 }
 
-function effectControl(entry, target, parent, keepRowVisible = false) {
+function effectControl(entry, target, { row, content }, keepRowVisible = false) {
   const { id, name } = entry.appliedEffect;
   const button = document.createElement("button");
   button.type = "button";
   button.className = "compact-button effect-button";
-  parent.append(button);
+  content.append(button);
   let busy = false;
   let local;
   const active = token => local?.token === token ? local?.active : combatConditionActive(token, entry.id, id);
@@ -333,7 +333,7 @@ function effectControl(entry, target, parent, keepRowVisible = false) {
     button.hidden = !combatHitEffectReady(entry, rollFromLog) ||
       !mayControlConditions({ role, id: OBR.player.id }, token, permissions);
     if (button.hidden) restoreMovementFocus(button);
-    if (!keepRowVisible) parent.hidden = button.hidden;
+    if (!keepRowVisible) row.hidden = button.hidden;
     const applied = active(token);
     button.disabled = busy;
     button.textContent = name;
@@ -396,14 +396,17 @@ function concentrationControl(entry, hit) {
 }
 
 function combatControlRow(name, ...controls) {
-  const line = document.createElement("div");
-  line.className = "outcome target-controls";
+  const row = document.createElement("div");
+  row.className = "outcome combat-control-row";
   const label = document.createElement("span");
-  label.className = "target-name";
+  label.className = "combat-token-name";
   label.textContent = name;
   label.title = name;
-  line.append(label, ...controls);
-  return line;
+  const content = document.createElement("div");
+  content.className = "combat-row-controls";
+  content.append(...controls);
+  row.append(label, content);
+  return { row, content };
 }
 
 function styleCombatRollBubble(element, palette) {
@@ -422,7 +425,7 @@ function damageLine(entry) {
       if (typeof part === "string") line.append(part);
       else appendDieFace(line, part.text, part.value, part.sides);
     }
-    return combatControlRow(entry.actor, line);
+    return combatControlRow(entry.actor, line).row;
   }
   const button = document.createElement("button");
   button.type = "button";
@@ -435,9 +438,10 @@ function damageLine(entry) {
   if (critical) {
     styleCombatRollBubble(button, entry.attackRoll.palette);
     const reason = isCriticalAttack(entry.attackRoll) ? "Natural 20." : "The target takes critical damage if this attack hits.";
-    button.title = reason + " Click to roll critical damage. Right-click for roll options.";
+    button.title = button.textContent + " · " + reason + " Click to roll critical damage. Right-click for roll options.";
     bindRollModes(button, roll, { primary: "critical", choices: [["normal", "Roll normal damage"]] });
   } else {
+    button.title = "Roll damage · " + button.textContent;
     button.addEventListener("click", () => void roll("normal"));
   }
   async function roll(damageMode) {
@@ -453,7 +457,7 @@ function damageLine(entry) {
       showRollError(error, "Couldn’t roll damage.");
     }
   }
-  return combatControlRow(entry.actor, button);
+  return combatControlRow(entry.actor, button).row;
 }
 
 function rollResult(label, roll, faceClass) {
@@ -552,43 +556,43 @@ function createEntry(entry, inline) {
   if (effect?.target === "caster") {
     const line = combatControlRow(entry.actor);
     controls.push(effectControl(entry, { id: entry.casterId, name: entry.actor }, line));
-    details.append(line);
+    details.append(line.row);
   }
   if (entry.attackRoll) {
-    const line = combatControlRow(entry.actor);
+    const { row, content } = combatControlRow(entry.actor);
     const result = document.createElement("span");
     result.className = "attack-result";
     const face = attackD20Face(entry.attackRoll);
-    const value = rollResult("Roll to hit", entry.attackRoll, dieFaceClass(face, 20));
+    const value = rollResult("To hit", entry.attackRoll, dieFaceClass(face, 20));
     result.title = value.title;
-    result.append("Roll to hit: ", value);
-    line.append(result);
+    result.append("To hit: ", value);
+    content.append(result);
     if (face === 20) {
       styleCombatRollBubble(value, entry.attackRoll.palette);
       const critical = document.createElement("span");
       critical.className = "attack-critical";
       critical.textContent = combatOutcomesReady(entry) ? "Critical hit" : "Natural 20";
-      line.append(critical);
+      content.append(critical);
     }
-    if (entry.hitConfirmed === false) line.append("Miss");
+    if (entry.hitConfirmed === false) content.append("Miss");
     if (entry.hitConfirm === "always" && !entry.hitConfirmed) {
       const confirm = attackControl(entry, "confirm", "✓", "Confirm hit");
       controls.push(confirm.update);
-      line.append(confirm.button);
+      content.append(confirm.button);
     }
     const undo = attackControl(entry, "reset", "⟲", "Undo to-hit roll");
     controls.push(undo.update);
-    line.append(undo.button);
-    details.append(line);
+    content.append(undo.button);
+    details.append(row);
   } else if (Number.isSafeInteger(entry.hitBonus) && Math.abs(entry.hitBonus) <= 10000) {
     const attackRoll = document.createElement("button");
     attackRoll.type = "button";
     attackRoll.className = "compact-button log-attack-roll";
-    attackRoll.textContent = "Roll to hit";
-    const line = combatControlRow(entry.actor, attackRoll);
+    attackRoll.textContent = "To hit";
+    const { row } = combatControlRow(entry.actor, attackRoll);
     const preview = bindAttackPreview(attackRoll, entry);
     const canRollAttack = () => rollFromLog || needsHitConfirmation(entry);
-    attackRoll.setAttribute("aria-label", "Roll to hit. Right-click to choose advantage or disadvantage.");
+    attackRoll.setAttribute("aria-label", "To hit. Right-click to choose advantage or disadvantage.");
     bindRollModes(attackRoll, async (mode) => {
       if (!canRollAttack() || !rollAttack || attackRoll.disabled || !attackRoll.isConnected) return;
       restoreMovementFocus(attackRoll);
@@ -603,12 +607,12 @@ function createEntry(entry, inline) {
         preview.hide();
         restoreMovementFocus(attackRoll);
       }
-      line.hidden = !visible;
+      row.hidden = !visible;
       if (visible) preview.refresh();
     };
     showAttackRoll();
     controls.push(showAttackRoll);
-    details.append(line);
+    details.append(row);
   }
 
   const saves = new Map();
@@ -625,32 +629,29 @@ function createEntry(entry, inline) {
         if (entry.saveAbility) {
           const { button, update } = saveControl(entry, hit);
           saves.set(hit.id, update);
-          line.append(button);
+          line.content.append(button);
         }
         if (hitEffect) controls.push(effectControl(entry, hit, line, Boolean(entry.saveAbility || multiple)));
-        hitSection.append(line);
+        hitSection.append(line.row);
       }
       if (hit.concentration === true) {
-        const line = combatControlRow(hit.name);
+        const { row, content } = combatControlRow(hit.name);
         const { button, update } = saveControl(entry, hit, true);
         const remove = concentrationControl(entry, hit);
         concentrationSaves.set(hit.id, update);
         controls.push(remove.update);
-        line.append(button, remove.button);
-        hitSection.append(line);
+        content.append(button, remove.button);
+        hitSection.append(row);
       }
       if (hitSection.childElementCount) details.append(hitSection);
     }
     if (hasDamageLine && entry.hits.length) details.append(damageLine(entry));
     for (const hit of entry.hits) {
       if ((entry.attack || generic && hasDamageLine) && !entry.damage?.blocked) {
-        const application = document.createElement("section");
-        if (multiple) {
-          application.className = "target-line damage-target";
-          application.append(combatControlRow(hit.name));
-        }
-        controls.push(...damageApplicationControls(entry, hit, application));
-        details.append(application);
+        const { row, content } = combatControlRow(multiple ? hit.name : "");
+        row.classList.add("damage-target");
+        controls.push(...damageApplicationControls(entry, hit, content));
+        details.append(row);
       }
     }
   }
