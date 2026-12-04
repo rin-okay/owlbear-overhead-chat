@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=4.2.22">
+  <link rel="stylesheet" href="./chat.css?v=4.2.23">
   <link rel="stylesheet" href="./combat-log.css?v=4.2.18">
-  <script type="module" src="./chat.js?v=4.2.22"></script>
+  <script type="module" src="./chat.js?v=4.2.23"></script>
   <link rel="stylesheet" href="./action-groups.css">
 </head>
 <body>
@@ -68,10 +68,14 @@
           <h2 id="combat-log-settings-heading">Combat log</h2>
           <button type="button" id="combat-log-open" aria-haspopup="dialog">Open detached combat log</button>
         </div>
-        <div id="settings-combat-transcript" role="log" aria-label="Current combat log entries" tabindex="0">
-          <p id="settings-combat-empty">No combat yet.</p>
-          <ol id="settings-combat-entries"></ol>
-        </div>
+        <label class="discord-enabled"><input id="hide-combat" type="checkbox"> Hide combat log in General chat</label>
+        <label>Collapse combat log entries
+          <select id="collapse-combat">
+            <option value="on" selected>Always</option>
+            <option value="old">Old only</option>
+            <option value="off">Never</option>
+          </select>
+        </label>
       </section>
       <form class="settings-group" aria-labelledby="appearance-settings-heading">
         <h2 id="appearance-settings-heading">chat appearance</h2>
@@ -99,14 +103,6 @@
           <button id="reset-appearance" type="button">Reset to default</button>
           <button id="export-appearance" type="button">export color settings</button>
         </div>
-        <label class="discord-enabled"><input id="hide-combat" type="checkbox"> Hide combat log</label>
-        <label>Collapse combat log entries
-          <select id="collapse-combat">
-            <option value="on" selected>Always</option>
-            <option value="old">Old only</option>
-            <option value="off">Never</option>
-          </select>
-        </label>
       </form>
       <section class="settings-group" aria-labelledby="movement-settings-heading">
         <h2 id="movement-settings-heading">movement and targeting</h2>
@@ -299,7 +295,7 @@
             <label class="discord-enabled"><input type="checkbox" aria-describedby="combine-combat-help" disabled> Show combat log in general chat</label>
             <button type="button" class="gm-help-toggle" aria-controls="combine-combat-help" aria-expanded="false" aria-label="About Show combat log in general chat">?</button>
           </div>
-          <p id="combine-combat-help" hidden>Adds combat entries to General chat and a Combat log room to the dropdown. Each player can hide combat entries in Chat Appearance.</p>
+          <p id="combine-combat-help" hidden>Adds combat entries to General chat and a Combat log room to the dropdown. Each player can hide combat entries under Settings → Combat log.</p>
           <p role="status"></p>
         </div>
         <div id="gm-monster-roll-settings" class="gm-setting" hidden>

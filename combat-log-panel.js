@@ -4,7 +4,7 @@ import { GENERIC_ID } from "./generic-actions.js?v=4.2.22";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.2.15";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.2.22";
 import OBR from "./obr.js";
-import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.2.22";
+import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.2.23";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.2.15";
 import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.22";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.2.22";
@@ -733,10 +733,9 @@ function render(log, collapseMode, defaultChanged) {
     item.remove();
     displayed.delete(id);
   }
-  const newestFirst = !mixed || mixed.newestFirst;
-  const atTop = newestFirst && transcript.scrollTop < 12;
-  const atBottom = !newestFirst && transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop < 32;
-  const inline = mixed?.inline?.() === true;
+  const atTop = !mixed && transcript.scrollTop < 12;
+  const atBottom = mixed && transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop < 32;
+  const inline = mixed?.inline() === true;
   const previousDefaults = inlineDefaults;
   if (inline) {
     inlineDefaults = collapsedCombatIds(latest, collapseMode);
@@ -800,39 +799,28 @@ function updateItems(items) {
   }
 }
 
-export function setupCombatLogPanel(selectSurface) {
-  if (selectSurface) document.body.append(customDialog);
-  else {
-    focusRoot = document.querySelector("#combat-window") ?? document.body;
-    transcript = document.querySelector("#combat-transcript");
-    entries = document.querySelector("#combat-entries");
-    empty = document.querySelector("#combat-empty");
-    focusRoot.append(saveMenu);
-    document.querySelector("#combat-close").addEventListener("click", () => void closeCombatLog(OBR).catch(console.error));
-  }
-  let previousDefault;
+export function setupCombatLogPanel(options) {
+  mixed = options;
+  focusRoot = mixed?.transcript ?? document.querySelector("#combat-window") ?? document.body;
+  transcript = mixed?.transcript ?? document.querySelector("#combat-transcript");
+  entries = mixed?.entries ?? document.querySelector("#combat-entries");
+  empty = document.querySelector("#combat-empty");
+  focusRoot.append(saveMenu);
+  if (mixed) document.body.append(customDialog);
+  else document.querySelector("#combat-close").addEventListener("click", () => void closeCombatLog(OBR).catch(console.error));
+  let previousDefault = mixed?.collapseMode();
   const refresh = () => {
-    if (selectSurface) {
-      const next = selectSurface();
-      if (next !== mixed) {
-        if (customDialog.open) customDialog.close();
-        if (saveMenu.matches(":popover-open")) saveMenu.hidePopover();
-        if (mixed) render([], previousDefault, false);
-        mixed = next;
-        if (mixed) {
-          transcript = focusRoot = mixed.transcript;
-          focusRoot.append(saveMenu);
-        } else saveMenu.remove();
-      }
-      if (!mixed) return;
-    }
-    const collapseDefault = mixed?.collapseMode?.();
-    const defaultChanged = collapseDefault !== undefined && collapseDefault !== previousDefault;
+    const visible = !mixed || mixed.visible();
+    const collapseDefault = mixed?.collapseMode();
+    const defaultChanged = collapseDefault !== previousDefault;
     if (defaultChanged) inlineCollapse.clear();
-    if (collapseDefault !== undefined) previousDefault = collapseDefault;
-    render(latest, collapseDefault, defaultChanged);
+    previousDefault = collapseDefault;
+    if (!visible) {
+      if (customDialog.open) customDialog.close();
+      if (saveMenu.matches(":popover-open")) saveMenu.hidePopover();
+    }
+    render(visible ? latest : [], collapseDefault, defaultChanged);
   };
-  refresh();
   OBR.player.onChange((player) => {
     if (role === player.role) return;
     role = player.role;
