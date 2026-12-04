@@ -69,6 +69,15 @@ test("the shared Actions grid casts and edits the selected avatar's actions", co
   assert.match(status.textContent, /avatar/);
 });
 
+test("Generic Actions preserve explicit target modes and keep the legacy token-targeting default", () => {
+  const action = { name: "Pulse", output: "combat", toHit: "+4", damageRows: [] };
+  assert.equal(cleanGenericAction(action).targetMode, undefined);
+  assert.equal(cleanGenericAction({ ...action, targetMode: "target" }).targetMode, undefined);
+  assert.equal(cleanGenericAction({ ...action, targetMode: "any" }).targetMode, "any");
+  assert.equal(cleanGenericAction({ ...action, targetMode: "self" }).targetMode, "self");
+  assert.throws(() => cleanGenericAction({ ...action, targetMode: "party" }), /target mode/);
+});
+
 test("a Chronicle row can import a condition-only Generic Action and keep it on the token", () => {
   const definition = genericFromChronicle({ name: "Grab" }, undefined, { id: "restrained", target: "hit" });
   assert.deepEqual(definition.appliedEffect, { id: "restrained", target: "hit", logOnly: true });
@@ -252,7 +261,7 @@ test("a generic action can aim through empty tiles and retry after an invalid ca
     player: { getRole: () => "PLAYER" },
     scene: {
       onReadyChange() {},
-      grid: { getDpi: () => 10 },
+      grid: { getDpi: () => 10, getType: () => "SQUARE", snapPosition: point => point },
       items: {
         getItemBounds: () => ({ center: { x: 0, y: 0 } }),
         getItems: filter => { targetReads++; return items.filter(filter); },
@@ -281,10 +290,20 @@ test("a generic action can aim through empty tiles and retry after an invalid ca
   assert.deepEqual(marker.position, { x: 20, y: 0 });
 
   aiming.move([1, 0]);
-  assert.equal((await aiming.consumeGenericTarget()).id, "far");
+  assert.equal((await aiming.consumeGenericTarget()).token.id, "far");
   assert.equal(aiming.editing(), false);
   await flush();
   assert.equal(marker, undefined);
+
+  aiming.start("Rin", 90, { generic: action, targetMode: "any" });
+  await flush();
+  assert.deepEqual(marker.position, { x: 0, y: 10 });
+  assert.deepEqual(await aiming.consumeGenericTarget(), { point: { x: 0, y: 10 } });
+  assert.equal(aiming.editing(), false);
+
+  aiming.start("Rin", 0, { generic: action, targetMode: "any" });
+  await flush();
+  assert.equal((await aiming.consumeGenericTarget()).token.id, "near");
 });
 
 test("the Generic Actions panel opens at the vertical center of the left edge", async () => {

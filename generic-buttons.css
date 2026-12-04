@@ -91,6 +91,16 @@ body:has(> .generic-buttons) { background: transparent; }
 .generic-buttons .action-panel-controls button + button { border-inline-start: 0; }
 .action-panel-controls button:first-child { border-radius: 6px 0 0 6px; }
 .action-panel-controls button:last-child { border-radius: 0 6px 6px 0; }
+body:not(.action-panel-wide) .generic-buttons { height: auto; max-height: 100dvh; }
+body:not(.action-panel-wide) .generic-buttons .action-panel-controls {
+  margin-top: var(--action-panel-gap); padding: 0;
+  grid-template-columns: repeat(2, calc((100% - var(--action-panel-gap)) / 4));
+  justify-content: end; gap: var(--action-panel-gap);
+}
+body:not(.action-panel-wide) .generic-buttons .action-panel-controls button {
+  block-size: calc(var(--action-panel-row-height) / 2); min-height: 0;
+  border: 1px solid var(--hud-divider); border-radius: 5px;
+}
 .action-panel-wide .generic-buttons :is(.action-panel-heading-buttons, .action-panel-controls) {
   position: absolute; inset-inline-end: var(--panel-control-edge);
   display: grid; grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr); gap: 3px;

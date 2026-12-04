@@ -1,10 +1,10 @@
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { ABILITIES } from "./stats.js?v=4.3.6";
-import { GENERIC_ID } from "./generic-actions.js?v=4.3.12";
+import { GENERIC_ID } from "./generic-actions.js?v=4.4.3";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.3.6";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.3.21";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.4.3";
 import OBR from "./obr.js";
-import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.4.2";
+import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.4.3";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.3.6";
 import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.3.21";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.3.6";
@@ -502,6 +502,7 @@ function collapsedOutcomes(entry) {
     damage ? (damage.components ?? [damage]).map(({ amount, type }) => amount + " " + type).join(" + ") :
     entry.damageFormula || entry.damagePending ? "damage pending" : "no damage";
   if (entry.hits.length) return entry.hits.map(({ name }) => name + ": " + result);
+  if (entry.untargeted) return [result];
   if (entry.attack) return [entry.selected ? entry.selected.name + ": missed" : "Missed"];
   return [];
 }
@@ -548,7 +549,7 @@ function createEntry(entry, inline) {
   const level = entry.level > 0 ? " (level " + entry.level + ")" : "";
   const multiple = entry.hits.length > 1;
   const generic = GENERIC_ID.test(entry.skill);
-  const actionLabel = entry.action + (generic && entry.selected ? " → " + entry.selected.name : "");
+  const actionLabel = entry.action + (generic && entry.selected ? " → " + entry.selected.name : entry.untargeted ? " → empty cell" : "");
   const uses = " uses " + actionLabel;
   const heading = !entry.hits.length && entry.selected && entry.attack
     ? entry.actor + " attacks " + entry.selected.name + " with " + entry.action + level
@@ -644,7 +645,7 @@ function createEntry(entry, inline) {
   const concentrationSaves = new Map();
   if (combatOutcomesReady(entry)) {
     const hasDamageLine = entry.damage || entry.damageFormula;
-    if (entry.attack && !entry.hits.length) details.append(paragraph("it misses!", "outcome"));
+    if (entry.attack && !entry.hits.length && !entry.untargeted) details.append(paragraph("it misses!", "outcome"));
     for (const hit of entry.hits) {
       const hitSection = document.createElement("section");
       if (multiple) hitSection.className = "target-line";
@@ -670,7 +671,7 @@ function createEntry(entry, inline) {
       }
       if (hitSection.childElementCount) details.append(hitSection);
     }
-    if (hasDamageLine && entry.hits.length) details.append(damageLine(entry));
+    if (hasDamageLine && (entry.hits.length || entry.untargeted)) details.append(damageLine(entry));
     for (const hit of entry.hits) {
       if ((entry.attack || generic && hasDamageLine) && !entry.damage?.blocked) {
         const { row, content } = combatControlRow("gm");

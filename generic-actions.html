@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Generic Actions</title>
   <link rel="stylesheet" href="./assignment.css?v=4.3.10">
-  <link rel="stylesheet" href="./generic-buttons.css?v=4.4.2">
+  <link rel="stylesheet" href="./generic-buttons.css?v=4.4.3">
   <link rel="stylesheet" href="./generic-editor.css?v=4.3.23">
-  <script type="module" src="./generic-actions-panel.js?v=4.4.2"></script>
+  <script type="module" src="./generic-actions-panel.js?v=4.4.3"></script>
 </head>
 <body>
   <main id="standalone-generic-editor"><div class="generic-editor-shell">
@@ -32,6 +32,7 @@
         <form id="generic-definition" class="assignment-card" hidden>
           <label>Name <input name="label" required maxlength="80"></label>
           <label>Output <select name="output"></select></label>
+          <label>Target <select name="targetMode"></select></label>
           <label>Inherit animation from <select name="animationFrom"></select></label>
           <p id="generic-animation-status" role="status"></p>
           <label>Applies condition <select name="appliedEffect"></select></label>

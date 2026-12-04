@@ -152,6 +152,55 @@ test("a generic combat action reads the token definition during handoff and does
   assert.equal(records.length, 1);
 });
 
+test("Generic Actions validate Target, Any and Self and keep both empty-cell rolls", async () => {
+  const share = await shareFixture();
+  share.metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] = true;
+  share.metadata[REQUIRE_HIT_CONFIRM] = "always";
+  const caster = harness(share.party[1], share);
+  const records = [];
+  setupSkillHost(caster.obr, undefined, entry => records.push(entry));
+  const skill = "generic-00000000-0000-4000-8000-000000000001";
+  const definition = { name: "Bolt", output: "combat", toHit: "+4",
+    damageRows: [{ expression: "1d6+2", type: "force" }], saveAbility: "dex" };
+  caster.token.metadata[TOKEN_PROFILE].genericActions = { [skill]: definition };
+  const empty = { targetLocation: { x: 200, y: 0 } };
+  const receive = fields => caster.handlers.get(SKILL_REQUEST)({ connectionId: "b", data: {
+    requestId: crypto.randomUUID(), type: "generic", skill, tokenId: "caster", executor: "b", gameplayRevision: revision, ...fields,
+  } });
+
+  await receive(empty);
+  assert.equal(records.length, 0);
+  definition.targetMode = "any";
+  await receive({ targetLocation: { x: NaN, y: 200 } });
+  assert.equal(records.length, 0);
+  await receive(empty);
+  const manual = records.at(-1);
+  assert.equal(manual.untargeted, true);
+  assert.deepEqual(manual.hits, []);
+  assert.equal(manual.selected, undefined);
+  assert.equal(manual.hitBonus, 4);
+  assert.equal(damageNotation(manual.damageFormula), "1d6+2");
+  assert.equal(manual.resolution, undefined);
+
+  await receive({ targetId: "protected" });
+  assert.equal(records.at(-1).selected.id, "protected");
+  share.metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] = false;
+  await receive(empty);
+  const automatic = records.at(-1);
+  assert.equal(automatic.resolution, "automatic");
+  assert.ok(automatic.attackRoll.total >= 5);
+  assert.ok(automatic.damage.amount >= 3);
+  assert.equal(automatic.saves, undefined);
+  assert.deepEqual(automatic.hits, []);
+  assert.equal(caster.sends.some(entry => entry.type === HIT_MARKERS), false);
+
+  definition.targetMode = "self";
+  await receive({ targetId: "protected" });
+  assert.equal(records.at(-1), automatic);
+  await receive({ targetId: "caster" });
+  assert.deepEqual(records.at(-1).hits.map(token => token.id), ["caster"]);
+});
+
 test("player hosting resolves hidden monster damage and only shares the final hit-marker amount", async () => {
   const share = await shareFixture();
   share.metadata[HIDE_MONSTER_ROLLS] = true;

@@ -1,5 +1,5 @@
 import { buildPath, Command } from "./obr.js";
-import { fetchSpellTargets, genericTargetAt, genericTargets, nextTarget, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.4.2";
+import { fetchSpellTargets, genericTargetAt, genericTargets, nextTarget, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.4.3";
 
 const report = (error) => console.warn("Overhead Chat target selection", error);
 const validPoint = (point) => Number.isFinite(point?.x) && Number.isFinite(point?.y);
@@ -118,7 +118,7 @@ export function setupTargeting(obr, onChange) {
     if (target) place(state, target.center);
     else {
       if (!state.point && validPoint(source)) place(state, source);
-      state.feedback = "No visible targets. With fog active, select a visible token first.";
+      state.feedback = cast.targetMode === "any" ? undefined : "No visible targets. With fog active, select a visible token first.";
       onChange();
     }
   }
@@ -136,7 +136,12 @@ export function setupTargeting(obr, onChange) {
       const target = genericTargetAt(geometry, state.point, state.snappedTarget);
       if (target) {
         clear();
-        return target.token;
+        return { token: target.token };
+      }
+      if (cast.targetMode === "any" && validPoint(state.point)) {
+        const point = state.point;
+        clear();
+        return { point };
       }
       state.feedback = "Invalid target. Aim at a visible token.";
       onChange();
@@ -184,7 +189,7 @@ export function setupTargeting(obr, onChange) {
           throw Error("The scene grid or avatar is unavailable.");
         }
         state.dpi = dpi;
-        if (pendingCast?.generic) {
+        if (pendingCast?.generic && pendingCast.targetMode !== "any") {
           await pickGeneric(state, 1);
           return;
         }

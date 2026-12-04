@@ -1,20 +1,20 @@
 import { genericAnimationSources } from "./generic-animation.js?v=4.3.21";
-import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.4.2";
+import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.4.3";
 import { activeConditions, attackBlockingCondition, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions } from "./conditions.js?v=4.3.21";
-import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.4.2";
+import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.4.3";
 import { tokenProfile, withTokenGrants } from "./token-profile.js?v=4.3.21";
-import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.3.12";
-import { genericTargets, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.4.2";
+import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.4.3";
+import { reachableTargets, resolveGenericDestination, targetGeometry } from "./target-cycle.js?v=4.4.3";
 import { addHeartEffects } from "./heart-spells.js?v=4.0.0";
 import { setupBless } from "./bless.js?v=4.3.21";
-import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.4.2";
+import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.4.3";
 import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=4.3.6";
 import { setupSleep } from "./sleep.js?v=3.2.3";
 import { canSpeak, hitConfirmMode, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.3.6";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
 } from "./projectile-collision.js?v=4.0.0";
-import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.4.2";
+import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.4.3";
 import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.3.6";
 import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage } from "./combat-catalog.js?v=4.3.6";
 import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=4.0.0";
@@ -145,14 +145,12 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           await answer({ error: blocked + " prevents this token from attacking." });
           return;
         }
-        const { source, dpi, targets } = await genericTargets(obr, token.id, {
-          role: sender.role, selection: data.selectedInScene ? [data.targetId] : [],
-        });
-        const target = targets.find(({ id }) => id === data.targetId);
-        if (!target || version !== sceneVersion) {
+        const destination = await resolveGenericDestination(obr, token, definition.targetMode, data, sender.role);
+        if (!destination || version !== sceneVersion) {
           await answer({ error: "That target is no longer available." });
           return;
         }
+        const { source, dpi, point, target } = destination;
         const now = Date.now();
         for (const [id, expires] of seenCasts) if (now >= expires) seenCasts.delete(id);
         if (seenCasts.has(data.requestId)) return;
@@ -162,13 +160,12 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           const available = genericAnimationSources(withTokenGrants(sharedConfig(), [token]), token);
           const inherited = available.find(entry => entry.kind === kind && entry.id === id);
           if (inherited) {
-            const destination = target.center;
-            const dx = destination.x - source.x;
-            const dy = destination.y - source.y;
+            const dx = point.x - source.x;
+            const dy = point.y - source.y;
             const rotation = dx || dy ? Math.atan2(dy, dx) * 180 / Math.PI
               : (token.rotation ?? 0) + artworkFacingAngle(token, tokenProfile(token).equipment?.facing ?? 0);
             const visual = cloneSkillAnimation(inherited.animation, {
-              source, destination, rotation, radius: inherited.radius, dpi, casterId: token.id,
+              source, destination: point, rotation, radius: inherited.radius, dpi, casterId: token.id,
             });
             if (visual) {
               const flight = projectileFlight(visual.instructions, dpi);
@@ -194,12 +191,12 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         const hitBonus = definition.toHit ? evaluateToHit(definition.toHit, token) : undefined;
         const attackAbility = formulaAbility(definition.toHit, token);
         const resolved = resolution && await resolveAutomaticCombat(obr, {
-          caster: token, target: target.token, hitBonus, attackAbility, compareArmor,
+          caster: token, target, hitBonus, attackAbility, compareArmor,
           saveAbility: definition.saveAbility, damageFormula: () => formula,
           isAttack: Boolean(definition.toHit || formula),
         });
         if (version !== sceneVersion) return;
-        if (resolved?.damage || resolved && resolved.defense !== "hit") {
+        if (target && (resolved?.damage || resolved && resolved.defense !== "hit")) {
           const defense = resolved.defense === "hit" ? undefined : resolved.defense;
           const damage = hiddenRoll ? publicDamage(resolved.damage) : resolved.damage;
           await obr.broadcast.sendMessage(HIT_MARKERS, {
@@ -208,10 +205,11 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           }, { destination: "ALL" }).catch(console.error);
         }
         await recordCombat?.({
-          requestId: data.requestId, caster: token, skill: data.skill, definition, selected: target.token, hits: [target.token],
-          ...(effectName ? { appliedEffect: { ...effect, name: effectName } } : {}),
+          requestId: data.requestId, caster: token, skill: data.skill, definition, selected: target, hits: target ? [target] : [],
+          untargeted: !target,
+          ...(effectName && target ? { appliedEffect: { ...effect, name: effectName } } : {}),
           hitBonus, attackAbility,
-          ...(resolved ? automaticLogResult(resolution, target.token, resolved) :
+          ...(resolved ? automaticLogResult(target ? resolution : "automatic", target, resolved) :
             formula ? manual ? { damageFormula: formula } : { damage: rollAttackDamage(formula) } : {}),
           hiddenRoll, roomSettings, ...envelope,
         });

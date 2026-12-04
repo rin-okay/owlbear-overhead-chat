@@ -1,13 +1,13 @@
 import { conditionCatalog } from "./conditions.js?v=4.3.21";
 import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.2.7";
-import { writeGenericActions } from "./generic-action-profile.js?v=4.3.21";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.4.2";
+import { writeGenericActions } from "./generic-action-profile.js?v=4.4.3";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.4.3";
 import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.3.6";
 import OBR from "./obr.js";
-import { genericActionTile } from "./generic-action-tile.js?v=4.3.12";
-import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.4.2";
+import { genericActionTile } from "./generic-action-tile.js?v=4.4.3";
+import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.4.3";
 import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.3.21";
-import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.3.12";
+import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle, GENERIC_OUTPUTS, GENERIC_TARGETS } from "./generic-actions.js?v=4.4.3";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.3.23";
 import { AVATAR, canSpeak } from "./rules.js?v=4.3.6";
 import { savedAvatar } from "./session.js?v=4.3.21";
@@ -59,6 +59,7 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
   }
 
   controls.output.append(...Object.entries(GENERIC_OUTPUTS).map(([key, label]) => new Option(label, key)));
+  controls.targetMode.append(...Object.entries(GENERIC_TARGETS).map(([key, label]) => new Option(label, key)));
   controls.saveAbility.append(new Option("None", ""), ...Object.entries(ABILITIES).map(([key, label]) => new Option(label, key)));
 
   function showOutput() {
@@ -75,6 +76,7 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
     get("save-action").textContent = importing ? "Save + Back" : "Save action";
     controls.label.value = action?.name ?? "";
     controls.output.value = action?.output ?? "announce";
+    controls.targetMode.value = action?.targetMode ?? "target";
     controls.formula.value = action?.formula ?? "";
     controls.note.value = action?.text ?? "";
     controls.saveAbility.value = action?.saveAbility ?? "";
@@ -155,7 +157,7 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
 
   function actionFields(readCombat = () => formulas.draft()) {
     return {
-      name: controls.label.value.trim(), output: controls.output.value, text: controls.note.value,
+      name: controls.label.value.trim(), output: controls.output.value, text: controls.note.value, targetMode: controls.targetMode.value,
       formula: controls.formula.value, ...(controls.output.value === "combat" ? readCombat() : {}),
       saveAbility: controls.saveAbility.value,
       ...(controls.output.value === "combat" && controls.appliedEffect.value ?

@@ -1,5 +1,5 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.4.2";
-import { GENERIC_ID } from "./generic-actions.js?v=4.3.12";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.4.3";
+import { GENERIC_ID } from "./generic-actions.js?v=4.4.3";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { parseDice, scoreDice } from "./dice.js?v=4.3.6";
 import { CUSTOM_ID, damageComponents, damageFromDice, damageModifier, diceGroups, rollAttackDamage, validAppliedEffect } from "./combat-catalog.js?v=4.3.6";
@@ -96,7 +96,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.4.2&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.4.3&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -340,14 +340,14 @@ export async function resolveAutomaticCombat(obr, {
   const roll = notation => ({ notation, ...scoreDice(parseDice(notation), sides => 1 + Math.floor(random() * sides)) });
   let attackRoll;
   if (Number.isSafeInteger(hitBonus) && Math.abs(hitBonus) <= 10000) {
-    const context = await attackTargetContext(obr, { hits: [target], attackAbility }, caster, target);
+    const context = await attackTargetContext(obr, { hits: target ? [target] : [], attackAbility }, caster, target);
     const { notation, effects, criticalOnHit } = attackCheck(hitBonus, caster, "normal", context);
     attackRoll = { ...roll(notation), effects, criticalOnHit };
   }
-  const defense = compareArmor && attackRoll ? armorOutcome(attackRoll.total, readTokenStats(target)) : "hit";
+  const defense = target && compareArmor && attackRoll ? armorOutcome(attackRoll.total, readTokenStats(target)) : "hit";
   if (defense !== "hit") return { attackRoll, defense };
-  const save = compareArmor && saveAbility ? roll(savingThrowNotation(target, saveAbility, "normal")).total : undefined;
-  const concentration = compareArmor && isAttack && activeConditions(target).some(({ id }) => id === "concentrating")
+  const save = target && compareArmor && saveAbility ? roll(savingThrowNotation(target, saveAbility, "normal")).total : undefined;
+  const concentration = target && compareArmor && isAttack && activeConditions(target).some(({ id }) => id === "concentrating")
     ? roll(savingThrowNotation(target, "con", "normal")).total : undefined;
   const critical = compareArmor ? hasCriticalDamage(attackRoll) : isCriticalAttack(attackRoll);
   let damage = sharedDamage?.roll;
@@ -604,7 +604,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
 
   async function record({ requestId, caster, skill, level, selected, hits = [], damage, damageFormula, action,
     attack = false, hitBonus, attackAbility, appliedEffect, hiddenRoll = false, definition = SKILLS[skill], gameplayRevision,
-    roomSettings, resolution, attackRoll, saves, concentrationSaves, defense }) {
+    roomSettings, resolution, attackRoll, saves, concentrationSaves, defense, untargeted = false }) {
     const version = sceneVersion;
     const summary = resolution === "summary";
     if (summary && (!hits.length || damage?.blocked || defense && defense !== "hit")) return;
@@ -629,7 +629,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
           id: index ? perTarget ? crypto.randomUUID() : requestId + "." + index : requestId,
           actor: name(caster.name), casterId: caster.id, skill, action: action || definition.name, level, attack,
           selected: selected ? { id: selected.id, name: name(selected.name) } : undefined,
-          hits: group, ...(gameplayRevision ? { gameplayRevision } : {}),
+          hits: group, ...(untargeted ? { untargeted: true } : {}), ...(gameplayRevision ? { gameplayRevision } : {}),
           ...(resolution ? { resolution } : {}),
           ...(!summary ? {
             saveAbility: definition.saveAbility,

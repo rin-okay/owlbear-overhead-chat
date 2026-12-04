@@ -1,4 +1,4 @@
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.4.2";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.4.3";
 import { withTokenGrants } from "./token-profile.js?v=4.3.21";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, projectileImpact, projectileTokenContainsPoint, tokenCircle,
@@ -112,4 +112,22 @@ export async function genericTargets(obr, tokenId, { role, selection } = {}) {
     if (!center || actorRole !== "GM" && !clearSpellPath(source, center, items)) return [];
     return [{ id: item.id, center, token: item }];
   }) };
+}
+
+export async function resolveGenericDestination(obr, caster, mode, { targetId, targetLocation, selectedInScene }, role) {
+  if (mode === "self" || (mode === "any" && targetId === undefined)) {
+    if (mode === "self" && (targetLocation !== undefined || targetId !== undefined && targetId !== caster.id)) return;
+    if (mode === "any" && ![targetLocation?.x, targetLocation?.y].every(Number.isFinite)) return;
+    const [bounds, dpi] = await Promise.all([obr.scene.items.getItemBounds([caster.id]), obr.scene.grid.getDpi()]);
+    const source = bounds?.center;
+    if (![source?.x, source?.y, dpi].every(Number.isFinite) || dpi <= 0) return;
+    if (mode === "self") return { source, dpi, point: source, target: caster };
+    return { source, dpi, point: { x: targetLocation.x, y: targetLocation.y } };
+  }
+  if (typeof targetId !== "string" || !targetId || targetLocation !== undefined) return;
+  const { source, dpi, targets } = await genericTargets(obr, caster.id, {
+    role, selection: selectedInScene === true ? [targetId] : [],
+  });
+  const found = targets.find(({ id }) => id === targetId);
+  if (found) return { source, dpi, point: found.center, target: found.token };
 }

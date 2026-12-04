@@ -5,6 +5,7 @@ import { ABILITIES } from "./stats.js?v=4.3.6";
 export const GENERIC_ID = /^generic-[a-f0-9-]{36}$/i;
 export const genericActionId = id => "generic-" + id.replace(/^custom-/, "");
 export const GENERIC_OUTPUTS = { announce: "Chat message", check: "Chat roll", combat: "Combat log" };
+export const GENERIC_TARGETS = { target: "Target", any: "Any", self: "Self" };
 
 export function cleanGenericAnimation(value) {
   if (["weapon", "ranged-weapon", "skill"].includes(value?.kind) &&
@@ -18,7 +19,10 @@ export function cleanGenericAction(value) {
   if (!name || name.length > 80 || !Object.hasOwn(GENERIC_OUTPUTS, value.output)) throw Error("Enter a name and choose an output.");
   const text = typeof value.text === "string" ? value.text.trim().slice(0, 150) : "";
   const animationFrom = cleanGenericAnimation(value.animationFrom);
-  const presentation = { name, text, ...(animationFrom ? { animationFrom } : {}) };
+  const targetMode = value.targetMode ?? "target";
+  if (typeof targetMode !== "string" || !Object.hasOwn(GENERIC_TARGETS, targetMode)) throw Error("Choose a target mode.");
+  const presentation = { name, text, ...(animationFrom ? { animationFrom } : {}),
+    ...(targetMode !== "target" ? { targetMode } : {}) };
   if (value.output === "check") {
     const formula = typeof value.formula === "string" ? value.formula.trim() : "";
     if (!formula || formula.length > 80) throw Error("Enter a dice formula.");
