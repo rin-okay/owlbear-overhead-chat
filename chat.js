@@ -4,7 +4,6 @@ import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.0.0";
 import { quickbarAttack } from "./quickbar-actions.js?v=4.1.5";
 import { genericActions } from "./generic-actions.js?v=4.1.5";
 import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.5";
-import { genericTargets } from "./target-cycle.js?v=4.1.5";
 import { tokenProfile } from "./token-profile.js?v=4.1.2";
 import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.0.12";
 import { savingThrowNotation } from "./saving-throws.js?v=4.1.2";
@@ -28,12 +27,12 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupGMTab } from "./discord-panel.js?v=4.1.2";
-import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.1.5";
+import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.1.6";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.0.0";
 import { ABILITIES, readTokenStats } from "./stats.js?v=4.0.0";
 import { setupSkillPanel } from "./skill-panel.js?v=4.1.5";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.1.5";
+import { setupTargeting } from "./targeting.js?v=4.1.6";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.1.2";
 
@@ -210,7 +209,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.1.5");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.1.6");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -863,14 +862,12 @@ function genericFor(action) {
   if (slot?.kind === "generic") return slot.action;
 }
 
-async function executeGeneric(mode, id, targetId) {
+async function executeGeneric(mode, id, target) {
+  const targetId = target.id;
   const { token, role } = await getAvatar();
   if (mode !== tokenControl || token?.id !== mode.tokenId || token.locked) return;
   const definition = genericActions(tokenProfile(token).genericActions)[id];
   if (!definition) throw Error("That action is no longer on this token.");
-  const { targets } = await genericTargets(OBR, token.id, { role });
-  const target = targets.find(({ id }) => id === targetId)?.token;
-  if (mode !== tokenControl || !target) throw Error("That target is no longer visible.");
   if (definition.output === "combat") {
     const authority = await gameplayConnections(OBR);
     const executor = skillExecutor(authority, authority.self, "generic");
@@ -933,7 +930,7 @@ function handleTargetKey(event, action) {
   const pending = targeting.pendingCast()?.generic;
   if (pending || generic) {
     if (pending && action?.offset) {
-      if (!event.repeat) targeting.move(action.offset);
+      targeting.move(action.offset);
       return true;
     }
     if (event.repeat) return true;

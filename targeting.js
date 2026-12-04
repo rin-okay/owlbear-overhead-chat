@@ -1,5 +1,5 @@
 import { buildPath, Command } from "./obr.js";
-import { directionalTarget, fetchSpellTargets, genericTargets, nextTarget, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.1.5";
+import { fetchSpellTargets, genericTargetAt, genericTargets, nextTarget, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.1.6";
 
 const report = (error) => console.warn("Overhead Chat target selection", error);
 const validPoint = (point) => Number.isFinite(point?.x) && Number.isFinite(point?.y);
@@ -109,17 +109,15 @@ export function setupTargeting(obr, onChange) {
     });
   }
 
-  async function pickGeneric(state, direction, offset) {
+  async function pickGeneric(state, direction) {
     const cast = state.pendingCast;
     const { source, targets } = await genericTargets(obr, state.tokenId);
     if (current !== state || !state.editing || state.pendingCast !== cast) return;
-    const previous = targets.find(({ id }) => id === state.snappedTarget);
-    const target = offset && previous
-      ? directionalTarget(targets, previous.center, previous.id, offset) ?? previous
-      : nextTarget(targets, source, state.snappedTarget, direction, state.tokenId);
+    const target = nextTarget(targets, source, state.snappedTarget, direction, state.tokenId);
     state.snappedTarget = target?.id;
     if (target) place(state, target.center);
     else {
+      if (!state.point && validPoint(source)) place(state, source);
       state.feedback = "No visible targets. With fog active, select a visible token first.";
       onChange();
     }
@@ -127,14 +125,24 @@ export function setupTargeting(obr, onChange) {
 
   async function consumeGenericTarget() {
     const state = current;
-    if (!state?.pendingCast?.generic || state.consuming) return;
+    const cast = state?.pendingCast;
+    if (!state?.editing || !cast?.generic || state.consuming) return;
     state.consuming = true;
-    await state.work;
-    if (current !== state) return;
-    const id = state.snappedTarget;
-    if (id) clear();
-    else state.consuming = false;
-    return id;
+    try {
+      await state.work;
+      if (current !== state || state.pendingCast !== cast) return;
+      const geometry = await genericTargets(obr, state.tokenId);
+      if (current !== state || state.pendingCast !== cast) return;
+      const target = genericTargetAt(geometry, state.point, state.snappedTarget);
+      if (target) {
+        clear();
+        return target.token;
+      }
+      state.feedback = "Invalid target. Aim at a visible token.";
+      onChange();
+    } finally {
+      state.consuming = false;
+    }
   }
 
   async function confirm() {
@@ -229,16 +237,15 @@ export function setupTargeting(obr, onChange) {
       const cast = state.pendingCast;
       void enqueue(state, async () => {
         if (state.pendingCast !== cast) return;
-        if (cast?.generic) {
-          await pickGeneric(state, 1, offset);
-          return;
-        }
         if (!state.point) return;
         const point = {
           x: state.point.x + offset[0] * state.dpi,
           y: state.point.y + offset[1] * state.dpi,
         };
-        if (state.snappedTarget) place(state, point);
+        if (cast?.generic) {
+          state.snappedTarget = undefined;
+          place(state, point);
+        } else if (state.snappedTarget) place(state, point);
         else await setPoint(state, point);
       });
     },

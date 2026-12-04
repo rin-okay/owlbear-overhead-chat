@@ -3,10 +3,10 @@ import { activeConditions, applyConditionDamage, applySpellCondition, clearSpell
 import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.1.5";
 import { tokenProfile, withTokenGrants } from "./token-profile.js?v=4.1.2";
 import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.1.5";
-import { genericTargets, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.1.5";
+import { genericTargets, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.1.6";
 import { addHeartEffects } from "./heart-spells.js?v=4.0.0";
 import { setupBless } from "./bless.js?v=4.1.2";
-import { combatDamage, damageNotation } from "./combat-log.js?v=4.1.5";
+import { combatDamage, damageNotation } from "./combat-log.js?v=4.1.6";
 import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=4.0.0";
 import { setupSleep } from "./sleep.js?v=3.2.3";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";

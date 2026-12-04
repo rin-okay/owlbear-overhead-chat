@@ -89,19 +89,11 @@ export function nextTarget(candidates, origin, previous, direction, lastId) {
   return ordered[index < 0 ? 0 : (index + direction + ordered.length) % ordered.length];
 }
 
-export function directionalTarget(candidates, origin, previous, [x, y]) {
-  const length = Math.hypot(x, y);
-  if (!length) return;
-  const options = candidates.flatMap(target => {
-    if (target.id === previous) return [];
-    const dx = target.center.x - origin.x;
-    const dy = target.center.y - origin.y;
-    const ahead = (dx * x + dy * y) / length;
-    const across = Math.abs(dx * y - dy * x) / length;
-    return ahead > 0 && across <= ahead ? [{ target, distance: Math.hypot(dx, dy), across }] : [];
-  });
-  options.sort((a, b) => a.distance - b.distance || a.across - b.across || a.target.id.localeCompare(b.target.id));
-  return options[0]?.target;
+export function genericTargetAt({ targets, dpi }, point, snappedId) {
+  if (!point || ![point.x, point.y, dpi].every(Number.isFinite) || dpi <= 0) return;
+  const hits = targets.filter(({ id, token }) => (!snappedId || id === snappedId) &&
+    projectileTokenContainsPoint(token, point, dpi));
+  return nextTarget(hits, point, undefined, 1);
 }
 
 export async function genericTargets(obr, tokenId, { role, selection } = {}) {
@@ -114,7 +106,7 @@ export async function genericTargets(obr, tokenId, { role, selection } = {}) {
   if (![source?.x, source?.y, dpi].every(Number.isFinite) || dpi <= 0) return { source, targets: [] };
   const selectedOnly = actorRole !== "GM" && (fogFilled || fogItems.length);
   const selected = new Set(selectedOnly ? selection ?? await obr.player.getSelection() : []);
-  return { source, targets: items.flatMap(item => {
+  return { source, dpi, targets: items.flatMap(item => {
     if (!isProjectileToken(item) || selectedOnly && !selected.has(item.id)) return [];
     const center = tokenCircle(item, dpi)?.center;
     if (!center || actorRole !== "GM" && !clearSpellPath(source, center, items)) return [];

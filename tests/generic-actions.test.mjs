@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { registerHooks } from "node:module";
 import { genericActionLines, genericFromChronicle } from "../generic-actions.js";
 import { importToken, tokenSnapshot } from "../assignment-backup.js";
 import { conditionCatalog, conditionGrants, CONDITION_KEY, TOKEN_CONDITIONS } from "../conditions.js";
@@ -7,7 +8,7 @@ import { actionForChord, assignBinding, keyboardProfile, writeKeyboard } from ".
 import { openGenericActionPanel } from "../generic-window.js";
 import { handleRoomKey } from "../keyboard-shortcuts.js";
 import { gmQuickbarActions, quickbarActionKey } from "../quickbar-actions.js";
-import { directionalTarget, genericTargets, nextTarget } from "../target-cycle.js";
+import { genericTargetAt, genericTargets, nextTarget } from "../target-cycle.js";
 import { planImportMigration, splitTokenCombat, writeMigratedImports } from "../token-import-migration.js";
 import { TOKEN_PROFILE, tokenProfile, withTokenGrants } from "../token-profile.js";
 
@@ -157,19 +158,80 @@ test("target cycling wraps in both directions and places the caster after other 
   assert.equal(nextTarget([], origin, "nearest", 1), undefined);
 });
 
-test("directional aiming selects the nearest eligible target in the requested direction", () => {
-  const center = { x: 0, y: 0 };
+test("free aim only hits tokens under the marker and keeps a snapped choice when tokens overlap", async () => {
+  const center = { x: 5, y: 0 };
   const targets = [
-    { id: "current", center },
-    { id: "up", center: { x: 1, y: -10 } },
-    { id: "off-axis", center: { x: 2, y: -1 } },
-    { id: "right", center: { x: 12, y: 0 } },
-    { id: "down", center: { x: 0, y: 8 } },
+    { id: "a", center, token: item("a", 5) },
+    { id: "b", center, token: item("b", 5) },
   ];
-  assert.equal(directionalTarget(targets, center, "current", [0, -1]).id, "up");
-  assert.equal(directionalTarget(targets, center, "current", [0, 1]).id, "down");
-  assert.equal(directionalTarget(targets, center, "current", [1, 0]).id, "off-axis");
-  assert.equal(directionalTarget(targets, center, "current", [-1, 0]), undefined);
+  const geometry = { targets, dpi: 10 };
+  assert.equal(genericTargetAt(geometry, center).id, "a");
+  assert.equal(genericTargetAt(geometry, center, "b").id, "b");
+  assert.equal(genericTargetAt(geometry, { x: 12, y: 0 }), undefined);
+  assert.equal(genericTargetAt({ ...geometry, targets: [targets[0]] }, center, "b"), undefined);
+});
+
+test("a generic action can aim through empty tiles and retry after an invalid cast", async t => {
+  const mock = registerHooks({
+    resolve(specifier, context, next) {
+      if (specifier !== "./obr.js" || !context.parentURL.endsWith("/targeting.js")) return next(specifier, context);
+      const sdk = `export const Command = { MOVE: "M", LINE: "L" };
+        export function buildPath() {
+          let position;
+          const builder = new Proxy({}, { get(_, key) {
+            if (key === "build") return () => ({ id: "marker", position });
+            return value => { if (key === "position") position = value; return builder; };
+          } });
+          return builder;
+        }`;
+      return { url: "data:text/javascript," + encodeURIComponent(sdk), shortCircuit: true };
+    },
+  });
+  t.after(() => mock.deregister());
+  const original = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { configurable: true, value: new EventTarget() });
+  t.after(() => original ? Object.defineProperty(globalThis, "window", original) : delete globalThis.window);
+  const { setupTargeting } = await import("../targeting.js");
+  const items = [item("Rin"), item("near", 10), item("hidden", 20, { visible: false }), item("far", 30)];
+  let marker;
+  let targetReads = 0;
+  const sdk = {
+    player: { getRole: () => "PLAYER" },
+    scene: {
+      onReadyChange() {},
+      grid: { getDpi: () => 10 },
+      items: {
+        getItemBounds: () => ({ center: { x: 0, y: 0 } }),
+        getItems: filter => { targetReads++; return items.filter(filter); },
+      },
+      local: {
+        getItems: () => [],
+        addItems: ([next]) => { marker = next; },
+        updateItems: (_, update) => update([marker]),
+        deleteItems: () => { marker = undefined; },
+      },
+    },
+  };
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  const aiming = setupTargeting(sdk, () => {});
+  aiming.start("Rin", undefined, { generic: action });
+  await flush();
+  assert.deepEqual(marker.position, { x: 10, y: 0 });
+  const readsBeforeMove = targetReads;
+  aiming.move([1, 0]);
+  await flush();
+  assert.deepEqual(marker.position, { x: 20, y: 0 });
+  assert.equal(targetReads, readsBeforeMove);
+  assert.equal(await aiming.consumeGenericTarget(), undefined);
+  assert.match(aiming.feedback(), /Invalid target/);
+  assert.equal(aiming.editing(), true);
+  assert.deepEqual(marker.position, { x: 20, y: 0 });
+
+  aiming.move([1, 0]);
+  assert.equal((await aiming.consumeGenericTarget()).id, "far");
+  assert.equal(aiming.editing(), false);
+  await flush();
+  assert.equal(marker, undefined);
 });
 
 test("the Generic Actions panel opens at the vertical center of the left edge", async () => {
