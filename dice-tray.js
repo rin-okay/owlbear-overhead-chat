@@ -1,6 +1,6 @@
 import { appendCalculation, dieFaceClass, rollResultClass } from "./roll-display.js?v=4.3.6";
 import { percentileLabel } from "./percentile.js";
-import { blankDiceLayout, readDiceSizes } from "./monster-rolls.js?v=4.3.7";
+import { blankDiceLayout, readDiceSizes } from "./monster-rolls.js?v=4.4.11";
 import { decodeReplay } from "./dice-replay.js?v=4.0.0";
 
 const channel = new BroadcastChannel(`chat.overhead.dice-tray:${location.hash.slice(1)}`);

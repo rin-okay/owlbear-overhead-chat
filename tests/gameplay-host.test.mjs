@@ -5,7 +5,7 @@ import { acceptGameplayCast, gameplayConnections, publishGameplay, skillExecutor
 import { setupSkillHost } from "../skill-host.js";
 import { TOKEN_PROFILE } from "../token-profile.js?v=4.1.2";
 import { TOKEN_STATS } from "../stats.js?v=3.6.25";
-import { activeConditions } from "../conditions.js";
+import { activeConditions, conditionCatalog, TOKEN_CONDITIONS } from "../conditions.js";
 import { HIDE_MONSTER_ROLLS, REQUIRE_HIT_CONFIRM, ROLL_DAMAGE_FROM_COMBAT_LOG } from "../rules.js";
 import { damageNotation } from "../combat-log.js";
 import { HIT_MARKERS } from "../hit-markers.js";
@@ -119,10 +119,32 @@ test("targeted Magic Missile reaches distant single and split targets", async ()
       ...(split ? { targetIds: ["protected", "second"], projectileCounts: [1, 2] } : { targetId: "protected" }),
     });
     assert.deepEqual(records.flatMap(record => record.hits.map(hit => hit.id)), split ? ["protected", "second"] : ["protected"]);
+    assert.deepEqual(records.map(({ dartCount }) => dartCount), split ? [1, 2] : [3]);
     const flight = caster.sends.find(entry => entry.data.shots);
     assert.deepEqual(flight.data.shots.map(({ destination: { x, y } }) => [Math.round(x), Math.round(y)]),
       split ? [[4050, 0], [0, 5450], [0, 5450]] : [[4050, 0], [4050, 0], [4050, 0]]);
   }
+});
+
+test("automatic Magic Missile rolls a concentration save for each dart", async () => {
+  const share = await shareFixture();
+  share.metadata[REQUIRE_HIT_CONFIRM] = "automatic";
+  const caster = harness(share.party[1], share);
+  caster.other.position = { x: 100, y: 0 };
+  caster.other.metadata[TOKEN_CONDITIONS] = { active: [
+    { id: "concentrating", instance: "effect", source: caster.other.id, remaining: 2,
+      definition: conditionCatalog().concentrating },
+  ] };
+  const records = [];
+  setupSkillHost(caster.obr, undefined, entry => records.push(entry));
+  await caster.handlers.get(SKILL_REQUEST)({ connectionId: "b", data: {
+    requestId: crypto.randomUUID(), type: "cast", skill: "missile", spellLevel: 2,
+    facing: 0, tokenId: "caster", executor: "b", gameplayRevision: revision,
+  } });
+  assert.equal(records[0].dartCount, 4);
+  const totals = records[0].concentrationSaves[caster.other.id];
+  assert.equal(totals.length, 4);
+  assert.ok(totals.every(total => Number.isInteger(total) && total >= 1 && total <= 20));
 });
 
 test("Bite centers its effect one square ahead while checking melee hits from the caster", async () => {

@@ -1,26 +1,26 @@
 import { genericAnimationSources } from "./generic-animation.js?v=4.4.9";
-import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.4.10";
+import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.4.11";
 import { activeConditions, attackBlockingCondition, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions } from "./conditions.js?v=4.3.21";
-import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.4.10";
+import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.4.11";
 import { tokenProfile, withTokenGrants } from "./token-profile.js?v=4.3.21";
 import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.4.4";
-import { reachableTargets, resolveGenericDestination, targetGeometry } from "./target-cycle.js?v=4.4.10";
+import { reachableTargets, resolveGenericDestination, targetGeometry } from "./target-cycle.js?v=4.4.11";
 import { addHeartEffects } from "./heart-spells.js?v=4.0.0";
 import { setupBless } from "./bless.js?v=4.4.9";
-import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.4.10";
+import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.4.11";
 import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=4.4.9";
 import { setupSleep } from "./sleep.js?v=3.2.3";
 import { canSpeak, hitConfirmMode, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.3.6";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
 } from "./projectile-collision.js?v=4.0.0";
-import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.4.10";
+import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.4.11";
 import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.4.9";
 import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage } from "./combat-catalog.js?v=4.3.6";
 import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=4.0.0";
 import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=4.4.9";
 import { cloneSkillAnimation } from "./skill-animation.js?v=4.4.9";
-import { BLANK_ROLL_DURATION, hideMonsterRoll, publicDamage } from "./monster-rolls.js?v=4.3.7";
+import { BLANK_ROLL_DURATION, hideMonsterRoll, publicDamage } from "./monster-rolls.js?v=4.4.11";
 import { readTokenStats } from "./stats.js?v=4.3.6";
 import {
   BLOCKED_MAGIC_MISSILE, eldritchBeamCount, MAGIC_MISSILE_INTERVAL, rollAdjustedMagicMissile, rollMagicMissileDart, spellDamageFormula,
@@ -310,8 +310,12 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         if (missile && details.resolution === "automatic" && details.damage && !details.damage.blocked) {
           const concentrationSaves = {};
           for (const target of details.hits) {
-            const { concentration } = await resolveAutomaticCombat(obr, { caster: token, target, compareArmor: true });
-            if (concentration !== undefined) concentrationSaves[target.id] = concentration;
+            const count = details.dartCount ?? 1;
+            const rolls = await Promise.all(Array.from({ length: count }, () =>
+              resolveAutomaticCombat(obr, { caster: token, target, compareArmor: true })));
+            if (rolls[0].concentration !== undefined) {
+              concentrationSaves[target.id] = count === 1 ? rolls[0].concentration : rolls.map(roll => roll.concentration);
+            }
           }
           details = { ...details, concentrationSaves };
         }
@@ -923,6 +927,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           await logCast({
             requestId, selected, attack: true, hitBonus, attackAbility, hits: hit ? [hit] : [],
             damage: combatDamage(rolls), resolution,
+            dartCount: hit && !blocked ? count : undefined,
             damageFormula: pending ? adjusted : undefined,
           });
         }
@@ -957,6 +962,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         action,
         attack: checksHit && skill.location !== "teleport", hitBonus, attackAbility,
         selected: logSelected, hits: hitTokens, damage: combatDamage(damageRolls), damageFormula,
+        dartCount: missile && hitTokenIds.length && !missileBlocked ? spellLevel + 2 : undefined,
         resolution: missile || automaticAttack ? resolution : undefined,
       });
       if (version === sceneVersion) await answer(latestLoadout);

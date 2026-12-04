@@ -1,11 +1,11 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.4.10";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.4.11";
 import { GENERIC_ID } from "./generic-actions.js?v=4.4.4";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { parseDice, scoreDice } from "./dice.js?v=4.3.6";
 import { CUSTOM_ID, damageComponents, damageFromDice, damageModifier, diceGroups, rollAttackDamage, validAppliedEffect } from "./combat-catalog.js?v=4.3.6";
 import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.3.21";
-import { SKILLS, skillConnections } from "./skills.js?v=4.4.9";
-import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.3.7";
+import { MAX_CAST_LEVEL, SKILLS, skillConnections } from "./skills.js?v=4.4.9";
+import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.4.11";
 import { hitConfirmMode } from "./rules.js?v=4.3.6";
 import { readTokenStats } from "./stats.js?v=4.3.6";
 import { savingThrowNotation } from "./saving-throws.js?v=4.3.21";
@@ -27,6 +27,17 @@ export function combatHitEffectReady(entry, rollFromLog) {
 export const needsHitConfirmation = entry => entry.hitConfirm === "always" || entry.hitConfirm === "automatic";
 export const combatOutcomesReady = entry => (!entry.defense || entry.defense === "hit") &&
   (!needsHitConfirmation(entry) || entry.hitConfirmed === true);
+
+const multipleDarts = count => Number.isInteger(count) && count > 1 && count <= MAX_CAST_LEVEL + 2;
+
+export function concentrationSaveCount(hit) {
+  if (hit?.concentration !== true) return 0;
+  return multipleDarts(hit.concentrationCount) ? hit.concentrationCount : 1;
+}
+
+function validConcentrationIndex(count, index) {
+  return count === 1 ? index === undefined : Number.isInteger(index) && index >= 0 && index < count;
+}
 
 export async function requestAttackControl(obr, entry, action) {
   await obr.broadcast.sendMessage(COMBAT_EVENT, {
@@ -96,7 +107,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.4.10&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.4.11&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -487,9 +498,18 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
       if (damage && (entry.damageFormula || entry.damagePending) && !entry.damage) {
         entry = { ...entry, damage, damagePending: false };
       }
-      if (save?.concentration && entry.hits.some(hit => hit.id === save.tokenId && hit.concentration)) {
-        entry = { ...entry, concentrationSaves: { ...entry.concentrationSaves, [save.tokenId]: save.total } };
-      } else if (save && !save.concentration && entry.saveAbility && entry.hits.some(hit => hit.id === save.tokenId)) {
+      if (save?.concentration) {
+        const count = concentrationSaveCount(entry.hits.find(hit => hit.id === save.tokenId));
+        if (validConcentrationIndex(count, save.concentrationIndex)) {
+          let total = save.total;
+          if (count > 1) {
+            const previous = entry.concentrationSaves?.[save.tokenId];
+            total = Array.from({ length: count }, (_, index) =>
+              index === save.concentrationIndex ? save.total : previous?.[index] ?? null);
+          }
+          entry = { ...entry, concentrationSaves: { ...entry.concentrationSaves, [save.tokenId]: total } };
+        }
+      } else if (save && entry.saveAbility && entry.hits.some(hit => hit.id === save.tokenId)) {
         entry = { ...entry, saves: { ...entry.saves, [save.tokenId]: save.total } };
       }
       if (attackRoll && !entry.attackRoll && (entry.hiddenRoll || Number.isSafeInteger(entry.hitBonus)) &&
@@ -604,7 +624,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
 
   async function record({ requestId, caster, skill, level, selected, hits = [], damage, damageFormula, action,
     attack = false, hitBonus, attackAbility, appliedEffect, hiddenRoll = false, definition = SKILLS[skill], gameplayRevision,
-    roomSettings, resolution, attackRoll, saves, concentrationSaves, defense, untargeted = false }) {
+    roomSettings, resolution, attackRoll, saves, concentrationSaves, dartCount, defense, untargeted = false }) {
     const version = sceneVersion;
     const summary = resolution === "summary";
     if (summary && (!hits.length || damage?.blocked || defense && defense !== "hit")) return;
@@ -612,7 +632,9 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
     const targets = [...new Map(hits.map(token => [token.id, {
       id: token.id,
       name: name(token.name),
-      ...(!summary && damagingAttack && activeConditions(token).some(effect => effect.id === "concentrating") ? { concentration: true } : {}),
+      ...(!summary && damagingAttack && activeConditions(token).some(effect => effect.id === "concentrating") ? {
+        concentration: true, ...(multipleDarts(dartCount) ? { concentrationCount: dartCount } : {}),
+      } : {}),
     }])).values()];
     const groups = [];
     const perTarget = Number.isSafeInteger(hitBonus) && targets.length > 1;
@@ -648,7 +670,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
   }
 
   async function acceptRoll({ id, kind, token, tokenId, notation, roll, phase, chatId, saveAbility, expectedNotation,
-    sender, privateRoll, appearance, mode }) {
+    sender, privateRoll, appearance, mode, concentrationIndex }) {
     if (!combatId(id) || !["attack", "damage", "save", "concentration"].includes(kind)) return;
     const version = sceneVersion;
     const authority = await gameplayConnections(obr);
@@ -715,9 +737,10 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
     } else {
       const concentration = kind === "concentration";
       if (phase !== "resolved" || notation !== expectedNotation ||
-          !entries.some(entry => acceptsSave(entry, tokenId, saveAbility, concentration)) ||
+          !entries.some(entry => acceptsSave(entry, tokenId, saveAbility, concentration, concentrationIndex)) ||
           !validSavingThrowResult(expectedNotation, roll)) return;
-      result.save = { tokenId, total: roll.total, ...(concentration ? { concentration: true } : {}) };
+      result.save = { tokenId, total: roll.total, ...(concentration ? { concentration: true } : {}),
+        ...(concentrationIndex !== undefined ? { concentrationIndex } : {}) };
     }
     receiveResult(result);
     const shared = privateRoll || entries[0]?.hiddenRoll
@@ -738,15 +761,18 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
     receive({ id: "save:" + id, actor: name(token.name), saveRoll: { ability, total } });
   }
 
-  function acceptsSave(entry, tokenId, ability, concentration) {
-    return !entry.resolution && combatOutcomesReady(entry) && (concentration ? ability === "con" : entry.saveAbility === ability) &&
-      entry.hits.some(hit => hit.id === tokenId && (!concentration || hit.concentration));
+  function acceptsSave(entry, tokenId, ability, concentration, concentrationIndex) {
+    if (entry.resolution || !combatOutcomesReady(entry)) return false;
+    const hit = entry.hits.find(hit => hit.id === tokenId);
+    return concentration
+      ? ability === "con" && validConcentrationIndex(concentrationSaveCount(hit), concentrationIndex)
+      : Boolean(hit && entry.saveAbility === ability && concentrationIndex === undefined);
   }
 
-  function acceptPublicSave({ id, tokenId, ability, total, concentration }) {
+  function acceptPublicSave({ id, tokenId, ability, total, concentration, concentrationIndex }) {
     if (!combatId(id) || !validRollTotal(total) ||
-        !entriesForCast(id).some(entry => acceptsSave(entry, tokenId, ability, concentration))) return;
-    receiveResult({ id, save: { tokenId, total, concentration } });
+        !entriesForCast(id).some(entry => acceptsSave(entry, tokenId, ability, concentration, concentrationIndex))) return;
+    receiveResult({ id, save: { tokenId, total, concentration, concentrationIndex } });
   }
 
   return { record, recordSave, acceptRoll, recordPublicSave, acceptPublicSave };

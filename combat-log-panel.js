@@ -4,7 +4,7 @@ import { GENERIC_ID } from "./generic-actions.js?v=4.4.4";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.3.6";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.4.10";
 import OBR from "./obr.js";
-import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.4.10";
+import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.4.11";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.3.6";
 import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.3.21";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.3.6";
@@ -285,10 +285,12 @@ function bindAttackPreview(button, entry) {
   };
 }
 
-function saveControl(entry, hit, concentration = false) {
+function saveControl(entry, hit, concentration = false, concentrationIndex) {
   const ability = concentration ? "con" : entry.saveAbility;
-  const label = (concentration ? "CON" : ability) + " save";
+  const label = (concentration ? "CON" : ability) + " save" +
+    (concentrationIndex === undefined ? "" : " " + (concentrationIndex + 1));
   const saves = concentration ? entry.concentrationSaves : entry.saves;
+  const initial = concentrationIndex === undefined ? saves?.[hit.id] : saves?.[hit.id]?.[concentrationIndex];
   if (entry.resolution === "automatic") {
     const text = document.createElement("span");
     const update = (total) => {
@@ -296,7 +298,7 @@ function saveControl(entry, hit, concentration = false) {
       text.textContent = total === undefined ? "" : label + ": " + total;
     };
     if (concentration) text.title = hit.name + " must maintain concentration.";
-    update(saves?.[hit.id]);
+    update(initial ?? undefined);
     return { button: text, update };
   }
   const button = document.createElement("button");
@@ -311,14 +313,14 @@ function saveControl(entry, hit, concentration = false) {
     button.textContent = total === undefined ? label : label + ": " + total;
     button.setAttribute("aria-label", button.textContent + " for " + hit.name);
   };
-  update(saves?.[hit.id]);
+  update(initial ?? undefined);
 
   async function roll(mode) {
     if (!rollSave || button.disabled || !button.isConnected) return;
     restoreMovementFocus(button);
     button.disabled = true;
     try {
-      await rollSave(entry.id, hit.id, ability, mode, concentration);
+      await rollSave(entry.id, hit.id, ability, mode, concentration, concentrationIndex);
     } catch (error) {
       showRollError(error, "Couldn’t roll the save.");
     } finally {
@@ -378,7 +380,7 @@ function effectControl(entry, target, { row, content }, keepRowVisible = false) 
   return update;
 }
 
-function concentrationControl(entry, hit) {
+function concentrationControl(hit) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "compact-button effect-button";
@@ -405,6 +407,35 @@ function concentrationControl(entry, hit) {
     }
   });
   return { button, update };
+}
+
+function concentrationRows(entry, hit, count, collapsed) {
+  const remove = concentrationControl(hit);
+  if (count === 1) {
+    const { button, update } = saveControl(entry, hit, true);
+    return { rows: [combatControlRow(hit.name, button, remove.button).row], update, updateRemove: remove.update };
+  }
+  const saves = Array.from({ length: count }, (_, index) => saveControl(entry, hit, true, index));
+  const { row: rolls } = combatControlRow(hit.name, ...saves.map(({ button }) => button));
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "compact-button save-button";
+  toggle.textContent = "CON saves: " + count;
+  toggle.title = "Show or hide " + hit.name + "’s concentration saves";
+  const refresh = () => {
+    rolls.hidden = collapsed.has(hit.id);
+    toggle.setAttribute("aria-expanded", String(!rolls.hidden));
+  };
+  toggle.onclick = () => {
+    if (!collapsed.delete(hit.id)) collapsed.add(hit.id);
+    refresh();
+  };
+  refresh();
+  return {
+    rows: [combatControlRow(hit.name, toggle, remove.button).row, rolls],
+    update: totals => saves.forEach(({ update }, index) => update(totals?.[index] ?? undefined)),
+    updateRemove: remove.update,
+  };
 }
 
 function combatControlRow(name, ...controls) {
@@ -529,7 +560,7 @@ function confirmAttackControl(entry) {
   return { button, update };
 }
 
-function createEntry(entry, inline) {
+function createEntry(entry, inline, collapsedConcentration = new Set()) {
   const item = document.createElement("li");
   item.className = inline ? "combat-log-entry combat-log-entry--inline roll-message" : "combat-log-entry";
   if (entry.resolution === "summary") {
@@ -660,14 +691,12 @@ function createEntry(entry, inline) {
         if (hitEffect) controls.push(effectControl(entry, hit, line, Boolean(entry.saveAbility || multiple)));
         hitSection.append(line.row);
       }
-      if (hit.concentration === true) {
-        const { row, content } = combatControlRow(hit.name);
-        const { button, update } = saveControl(entry, hit, true);
-        const remove = concentrationControl(entry, hit);
+      const concentrationCount = concentrationSaveCount(hit);
+      if (concentrationCount) {
+        const { rows, update, updateRemove } = concentrationRows(entry, hit, concentrationCount, collapsedConcentration);
         concentrationSaves.set(hit.id, update);
-        controls.push(remove.update);
-        content.append(button, remove.button);
-        hitSection.append(row);
+        controls.push(updateRemove);
+        hitSection.append(...rows);
       }
       if (hitSection.childElementCount) details.append(hitSection);
     }
@@ -727,7 +756,7 @@ function createEntry(entry, inline) {
     updateExpansion();
   }
   return { item, inline, toggle, updateExpansion, controls, targets: [entry.casterId, ...entry.hits.map(hit => hit.id)],
-    saves, concentrationSaves, hasDamage: Boolean(entry.damage), attackTotal: entry.attackRoll?.total,
+    saves, concentrationSaves, collapsedConcentration, hasDamage: Boolean(entry.damage), attackTotal: entry.attackRoll?.total,
     attackRollId: entry.attackRollId, hitConfirmed: entry.hitConfirmed };
 }
 
@@ -761,7 +790,7 @@ function render(log, collapseMode, defaultChanged) {
       if (inline && (defaultChanged || wasCollapsed !== autoCollapse)) previous.updateExpansion?.();
       continue;
     }
-    const row = createEntry(entry, inline);
+    const row = createEntry(entry, inline, previous?.collapsedConcentration);
     row.item.dataset.activityAt = entry.receivedAt ?? 0;
     displayed.set(entry.id, row);
     if (previous) {

@@ -304,6 +304,23 @@ test("the host confirms hits, authorizes resets, and reports concentration saves
   await receive({ connectionId: "gm", data: undo });
   assert.equal(find(always).attackRoll.total, 19);
 
+  const missile = crypto.randomUUID();
+  await log.record({ requestId: missile, caster: attacker, skill: "missile",
+    attack: true, hits: [defender], dartCount: 3 });
+  assert.equal(find(missile).hits[0].concentrationCount, 3);
+  const packet = { id: missile, kind: "concentration", token: defender, tokenId: defender.id,
+    saveAbility: "con", expectedNotation: notation, notation, phase: "resolved", chatId: "gm:dart-save", sender: "gm" };
+  await log.acceptRoll({ ...packet, roll: result(notation, 4, 17) });
+  await log.acceptRoll({ ...packet, concentrationIndex: 3, roll: result(notation, 4, 17) });
+  assert.equal(find(missile).concentrationSaves, undefined);
+  await log.acceptRoll({ ...packet, concentrationIndex: 1, roll: result(notation, 4, 17) });
+  log.acceptPublicSave({ id: missile, tokenId: defender.id, ability: "con", total: 12,
+    concentration: true, concentrationIndex: 0 });
+  assert.deepEqual(find(missile).concentrationSaves[defender.id], [12, 17, null]);
+  assert.deepEqual(broadcasts.at(-1).save, { tokenId: defender.id, total: 17, concentration: true, concentrationIndex: 1 });
+  await log.acceptRoll({ ...packet, concentrationIndex: 2, roll: result(notation, 4, 7) });
+  assert.deepEqual(find(missile).concentrationSaves[defender.id], [12, 17, 7]);
+
   const automatic = await cast("automatic");
   await attack(automatic, 11);
   assert.equal(find(automatic).hitConfirmed, false);

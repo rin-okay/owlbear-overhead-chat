@@ -1,20 +1,20 @@
-import { resetGenericActionWindows, setupActionPanelPlacement } from "./generic-window.js?v=4.4.10";
-import { setupTokenMenu } from "./token-menu.js?v=4.4.10";
-import { combatRollAction, rollNotationLabel } from "./roll-presentation.js?v=4.3.7";
-import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.4.10";
-import { setupGameplayHosting } from "./gameplay.js?v=4.4.10";
-import { setupFallbackAudio } from "./gameplay-audio.js?v=4.4.10";
-import { setupCloudBackup } from "./cloud-backup.js?v=4.4.10";
+import { resetGenericActionWindows, setupActionPanelPlacement } from "./generic-window.js?v=4.4.11";
+import { setupTokenMenu } from "./token-menu.js?v=4.4.11";
+import { combatRollAction, rollNotationLabel } from "./roll-presentation.js?v=4.4.11";
+import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.4.11";
+import { setupGameplayHosting } from "./gameplay.js?v=4.4.11";
+import { setupFallbackAudio } from "./gameplay-audio.js?v=4.4.11";
+import { setupCloudBackup } from "./cloud-backup.js?v=4.4.11";
 import { CONDITION_MODES, conditionChatChanges } from "./conditions.js?v=4.3.21";
 import { savingThrowNotation } from "./saving-throws.js?v=4.3.21";
-import { registerRoomTools } from "./room-tools.js?v=4.4.10";
+import { registerRoomTools } from "./room-tools.js?v=4.4.11";
 import { setupConditionVisuals } from "./condition-visuals.js?v=4.3.21";
 import { setupGMActions } from "./gm-actions.js?v=4.4.9";
-import { setupHosting } from "./hosting.js?v=4.4.10";
+import { setupHosting } from "./hosting.js?v=4.4.11";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
 import { setupCharacterPlacement } from "./player-characters.js?v=4.4.9";
-import { setupPlayerProfiles } from "./player-profiles.js?v=4.4.10";
-import { openAssignment } from "./assignment-window.js?v=4.4.10";
+import { setupPlayerProfiles } from "./player-profiles.js?v=4.4.11";
+import { openAssignment } from "./assignment-window.js?v=4.4.11";
 import OBR, { buildImage, buildLabel, buildPath, buildShape, Command } from "./obr.js?v=4.2.2";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
@@ -29,20 +29,20 @@ import { openSessionChannel, saveAvatar } from "./session.js?v=4.3.21";
 import { chatParts, isRollCommand, rollSpans } from "./dice.js?v=4.3.6";
 import { queueDiscord } from "./discord.js?v=4.3.6";
 import { parseTray } from "./dice-replay.js?v=4.0.0";
-import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=4.3.7";
-import { setupSkillHost } from "./skill-host.js?v=4.4.10";
-import { setupProjectilePlayback } from "./projectile-playback.js?v=4.4.10";
-import { setupHotbar } from "./hotbar.js?v=4.4.10";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.4.10";
+import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=4.4.11";
+import { setupSkillHost } from "./skill-host.js?v=4.4.11";
+import { setupProjectilePlayback } from "./projectile-playback.js?v=4.4.11";
+import { setupHotbar } from "./hotbar.js?v=4.4.11";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.4.11";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=4.4.9";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=4.0.0";
 import { setupHeartProjectiles } from "./heart-spells.js?v=4.0.0";
-import { setupHitMarkers } from "./hit-markers.js?v=4.4.10";
+import { setupHitMarkers } from "./hit-markers.js?v=4.4.11";
 import { syncKeyboardLayout } from "./key-bindings.js?v=4.4.10";
 import { listenForMoveAfterClose, requestChatShortcut } from "./chat-shortcut.js?v=4.2.7";
 import { setupChatRecovery } from "./chat-recovery.js?v=4.3.6";
 import { setupCameraFollow } from "./avatar-viewport.js?v=4.4.10";
-import { hiddenRollText, MONSTER_ROLL, readDiceSizes, validRollTotal } from "./monster-rolls.js?v=4.3.7";
+import { hiddenRollText, MONSTER_ROLL, readDiceSizes, validRollTotal } from "./monster-rolls.js?v=4.4.11";
 
 const HISTORY_LIMIT = 1000;
 const HISTORY_PAGE_SIZE = 100;
@@ -361,7 +361,8 @@ async function acceptSpeech(event, speech, version, receivedAt, masked = false) 
     }
     if (combatRoll) {
       await combatLog?.acceptRoll({
-        id: combatRoll.id, kind: combatRoll.kind, mode: combatRoll.mode, appearance, token, tokenId,
+        id: combatRoll.id, kind: combatRoll.kind, mode: combatRoll.mode, concentrationIndex: combatRoll.concentrationIndex,
+        appearance, token, tokenId,
         notation: rollSpans(speech.text)[0]?.notation,
         roll: parts[0], phase, chatId: id, saveAbility, expectedNotation: saveNotation, sender: event.connectionId, privateRoll,
       }).catch(report);
@@ -394,7 +395,7 @@ function publicChatResult({ id, name, tokenId, senderId, roomId, receivedAt, seq
 }
 
 function acceptHiddenRoll(event, speech, sender, token, version, receivedAt) {
-  const { totals, rollId, saveAbility, saveCastId, standaloneSave, concentration, abilityCheck } = event.data;
+  const { totals, rollId, saveAbility, saveCastId, standaloneSave, concentration, concentrationIndex, abilityCheck } = event.data;
   const id = `${event.connectionId}:${rollId}`;
   if (transcript.has(id) || animatingRolls.has(id) || settledRolls.has(id)) return;
   const appearance = normalizeAppearance(event.data.appearance, sender.role ?? null);
@@ -416,7 +417,7 @@ function acceptHiddenRoll(event, speech, sender, token, version, receivedAt) {
       if (ability && totals.length === 1) {
         if (standaloneSave === true) combatLog?.recordPublicSave({ id, token, ability, total: totals[0] });
         else if (typeof saveCastId === "string") combatLog?.acceptPublicSave({
-          id: saveCastId, tokenId: token.id, ability, total: totals[0], concentration: concentration === true,
+          id: saveCastId, tokenId: token.id, ability, total: totals[0], concentration: concentration === true, concentrationIndex,
         });
       }
       queueBubble({ tokenId: token.id, text: entry.text, appearance, itemsAtValidation: sceneItems });
@@ -712,7 +713,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=4.4.10&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=4.4.11&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

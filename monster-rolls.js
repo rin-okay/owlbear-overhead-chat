@@ -57,7 +57,10 @@ export function hiddenRollPacket(message, result) {
     tokenId, roomId, rollId, appearance, totals, diceSizes, standaloneSave, saveAbility,
     ...(isCheck(abilityCheck) ? { abilityCheck } : {}),
     ...(["save", "concentration"].includes(combatRoll?.kind) ? { saveCastId: combatRoll.id } : {}),
-    ...(combatRoll?.kind === "concentration" ? { concentration: true } : {}),
+    ...(combatRoll?.kind === "concentration" ? {
+      concentration: true,
+      ...(Number.isInteger(combatRoll.concentrationIndex) ? { concentrationIndex: combatRoll.concentrationIndex } : {}),
+    } : {}),
   };
 }
 

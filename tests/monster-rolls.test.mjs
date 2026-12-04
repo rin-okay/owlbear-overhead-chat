@@ -28,6 +28,11 @@ test("monster speech and saving throws send only totals and routing fields to ot
     saveAbility: "dex", saveCastId: speech.combatRoll.id,
   });
   assert.equal(sends[2].data.tray.replay, "private replay");
+  const concentration = hiddenRollPacket({
+    ...speech, saveAbility: "con", combatRoll: { kind: "concentration", id: speech.combatRoll.id, concentrationIndex: 0 },
+  }, roll);
+  assert.equal(concentration.concentration, true);
+  assert.equal(concentration.concentrationIndex, 0);
   sends.length = 0;
   const player = await beginRoll(obr, "speech", speech, { metadata: {} }, "PLAYER");
   await publishRollResult(obr, "speech", player, roll, skipTray);
