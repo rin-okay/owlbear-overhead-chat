@@ -5,7 +5,7 @@ import { registerHooks } from "node:module";
 import test from "node:test";
 import {
   addedQuickbarGrants, fillQuickbar, TOKEN_PROFILE, tokenEquipment,
-  tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants,
+  effectiveTokenMovement, tokenGrants, tokenMovement, tokenProfile, updateTokenProfile, withTokenGrants,
 } from "../token-profile.js";
 import { catalogSnapshot, importCatalog, importToken, readBackup, tokenSnapshot } from "../assignment-backup.js";
 import { availableSpells, availableWeapons, tokenTeams } from "../skills.js?v=3.2.15";
@@ -81,7 +81,7 @@ const hooks = registerHooks({
   },
 });
 const { savedQuickbarSlots, saveQuickbarSlot } = await import("../session.js");
-const { setupQuickbar } = await import("../avatar-panel.js");
+const { setupQuickbar, setupTokenMovementControls } = await import("../avatar-panel.js");
 hooks.deregister();
 
 test("the quickbar editor refreshes when the assigned token changes", (t) => {
@@ -168,6 +168,54 @@ test("equipment is per token and respects native ownership in normal use", async
   assert.deepEqual(tokenEquipment(a), equipment);
   await assert.rejects(updateTokenProfile(sdk, b.id, {}, change), /edit this token/);
   assert.deepEqual(tokenEquipment(b), {});
+});
+
+test("token movement controls save and retain an override while disabled, including through backup", async () => {
+  const keys = ["#token-movement-override", "#token-movement-mode", "#token-mirror-x", "#token-mirror-y", "[role=status]"];
+  const nodes = new Map(keys.map(key => [key, {
+    addEventListener(_, listener) { this.change = listener; },
+  }]));
+  const [override, mode, x, y] = keys.map(key => nodes.get(key));
+  const a = token("a");
+  const b = token("b");
+  const { sdk } = fakeSDK([a, b]);
+  const playerSettings = { mode: "directional", x: true, y: false };
+  const show = setupTokenMovementControls(sdk, { querySelector: key => nodes.get(key) }, playerSettings);
+  const save = async control => {
+    control.change();
+    await new Promise(resolve => setImmediate(resolve));
+  };
+
+  show(a);
+  assert.equal(override.checked, false);
+  assert.ok(mode.disabled && x.disabled && y.disabled);
+  playerSettings.y = true;
+  override.checked = true;
+  await save(override);
+  assert.deepEqual(tokenMovement(a), { ...playerSettings, override: true });
+  assert.equal(mode.disabled, false);
+
+  y.checked = false;
+  await save(y);
+  assert.equal(effectiveTokenMovement(a, playerSettings).y, false);
+  assert.equal(effectiveTokenMovement(b, playerSettings).y, true);
+  mode.value = "forward";
+  await save(mode);
+  assert.equal(effectiveTokenMovement(a, playerSettings).mode, "forward");
+  assert.ok(x.disabled && y.disabled);
+
+  override.checked = false;
+  await save(override);
+  assert.equal(effectiveTokenMovement(a, playerSettings), playerSettings);
+  const snapshot = tokenSnapshot({}, a);
+  const restored = importToken({}, "restored", snapshot);
+  assert.deepEqual(restored.setup.movement, { mode: "forward", x: true, y: false, override: false });
+  assert.throws(() => importToken({}, "invalid", { ...snapshot, setup: { ...snapshot.setup, movement: { override: true } } }), /invalid movement/);
+  override.checked = true;
+  await save(override);
+  assert.equal(effectiveTokenMovement(a, playerSettings).mode, "forward");
+  show(b);
+  assert.equal(override.checked, false);
 });
 
 test("quickbar slots follow the selected token and ignore old browser slots", async () => {

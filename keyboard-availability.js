@@ -1,6 +1,6 @@
-import { conditionGrants, mayControlConditions } from "./conditions.js?v=4.3.16";
+import { conditionGrants, mayControlConditions } from "./conditions.js?v=4.3.21";
 import { canSpeak } from "./rules.js?v=4.3.6";
-import { tokenProfile } from "./token-profile.js?v=4.3.16";
+import { tokenProfile } from "./token-profile.js?v=4.3.21";
 import { genericActions } from "./generic-actions.js?v=4.3.12";
 
 export function avatarActionGrants(actor, token, permissions, catalog) {

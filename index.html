@@ -6,7 +6,7 @@
   <title>overhead chat</title>
   <link rel="stylesheet" href="./chat.css?v=4.3.18">
   <link rel="stylesheet" href="./combat-log.css?v=4.3.5">
-  <script type="module" src="./chat.js?v=4.3.20"></script>
+  <script type="module" src="./chat.js?v=4.3.21"></script>
   <link rel="stylesheet" href="./action-groups.css">
   <link rel="stylesheet" href="./generic-buttons.css?v=4.3.20">
 </head>
@@ -204,6 +204,19 @@
         <div id="avatar-art-slots"></div>
       </section>
       <section id="avatar-creator-panel" aria-label="create or choose an avatar" hidden>
+        <section class="settings-group" id="token-movement-settings" aria-labelledby="token-movement-heading">
+          <h2 id="token-movement-heading">Movement and targeting</h2>
+          <label class="discord-enabled"><input id="token-movement-override" type="checkbox" disabled> Override player movement settings</label>
+          <label>Move mode
+            <select id="token-movement-mode" disabled>
+              <option value="directional">Directional</option>
+              <option value="forward">Forward</option>
+            </select>
+          </label>
+          <label class="discord-enabled"><input id="token-mirror-x" data-directional-setting type="checkbox" checked disabled> Auto mirror token X</label>
+          <label class="discord-enabled"><input id="token-mirror-y" data-directional-setting type="checkbox" disabled> Auto mirror token Y</label>
+          <p class="skill-feedback" role="status"></p>
+        </section>
         <section class="settings-group" aria-labelledby="avatar-create-heading">
           <h2 id="avatar-create-heading">create a token</h2>
           <div class="settings-actions"><button id="avatar-pick-attachment" type="button">choose attachment</button></div>

@@ -1,4 +1,4 @@
-import { normalizeEquipment, normalizeQuickbar, quickbarSlots, tokenEquipment, tokenProfile, withTokenGrants } from "./token-profile.js?v=4.3.16";
+import { normalizeEquipment, normalizeQuickbar, normalizeTokenMovement, quickbarSlots, tokenEquipment, tokenMovement, tokenProfile, withTokenGrants } from "./token-profile.js?v=4.3.21";
 import { CUSTOM_ID, DAMAGE_MODIFIERS, DAMAGE_TYPES, customSkill, defaultSpellFormulas, isWeapon, validAppliedEffect, validCombatFormulas, validDice } from "./combat-catalog.js?v=4.3.6";
 import {
   DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, RANGED_WEAPONS, SKILLS, SPELLS, TEAMS, WEAPONS,
@@ -9,7 +9,7 @@ import { ABILITIES, COMBAT_STATS, readTokenStats, validAbilityScore, validAbilit
 import { weaponDefinition } from "./melee-damage.js?v=4.3.6";
 import { skillAnimationSource } from "./skill-animation.js?v=4.3.6";
 import { validWeaponDelay } from "./weapon-timing.js?v=4.3.6";
-import { normalizeCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.3.16";
+import { normalizeCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.3.21";
 import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.2.22";
 import { genericActions } from "./generic-actions.js?v=4.3.12";
 
@@ -128,6 +128,7 @@ export function tokenSnapshot(config, token) {
   const { scores, details, editable, saves, skillBonuses } = readTokenStats(token);
   const equipment = tokenEquipment(token);
   const profile = tokenProfile(token);
+  const movement = tokenMovement(token);
   const quickbar = quickbarSlots(profile.quickbar);
   const catalog = Object.fromEntries([
     ...grants.weaponsByToken.map(id => [id, weaponDefinition(config, "weapon", id)]),
@@ -138,7 +139,7 @@ export function tokenSnapshot(config, token) {
   return { name: token.name || "Character", stats: { scores, details, editable, ...(Object.keys(saves).length ? { saves } : {}),
     ...(Object.keys(skillBonuses).length ? { skillBonuses } : {}) }, grants, catalog,
     spellParameters: spellParameters(config.spellParametersByToken?.[id] ?? {}, grants.spellsByToken), setup: {
-      equipment, quickbar,
+      equipment, quickbar, ...(movement ? { movement } : {}),
       ...(profile.genericActions ? { genericActions: genericActions(profile.genericActions) } : {}),
       ...(profile.combatDefinitions ? { combatDefinitions: profile.combatDefinitions } : {}),
       ...(profile.conditionDefinitions ? { conditionDefinitions: profile.conditionDefinitions,
@@ -157,6 +158,8 @@ function readTokenSetup(setup) {
   requireValid(record(setup) && record(setup.equipment) && Array.isArray(setup.quickbar) && setup.quickbar.length === 10,
     "This token backup has invalid equipment or quickbar slots.");
   const equipment = normalizeEquipment(setup.equipment);
+  const movement = normalizeTokenMovement(setup.movement);
+  requireValid(setup.movement === undefined || movement, "This token backup has invalid movement settings.");
   for (const [field, stock] of [["weapon", WEAPONS], ["rangedWeapon", RANGED_WEAPONS]]) {
     const id = equipment[field];
     requireValid(setup.equipment[field] === undefined || id && (Object.hasOwn(stock, id) || CUSTOM_ID.test(id)),
@@ -188,7 +191,7 @@ function readTokenSetup(setup) {
       return [id, options];
     }));
   }
-  return { equipment, quickbar, ...(actions ? { genericActions: actions } : {}),
+  return { equipment, quickbar, ...(movement ? { movement } : {}), ...(actions ? { genericActions: actions } : {}),
     ...(combat ? { combatDefinitions: combat } : {}),
     ...(conditions ? { conditionDefinitions: conditions, conditionGrants } : {}) };
 }

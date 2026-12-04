@@ -56,6 +56,22 @@ export function withTokenGrants(config, items) {
   return combined;
 }
 
+export function normalizeTokenMovement(value) {
+  if (!record(value) || typeof value.override !== "boolean" ||
+      !["directional", "forward"].includes(value.mode) || typeof value.x !== "boolean" || typeof value.y !== "boolean") return;
+  const { override, mode, x, y } = value;
+  return { override, mode, x, y };
+}
+
+export function tokenMovement(item) {
+  return normalizeTokenMovement(tokenProfile(item).movement);
+}
+
+export function effectiveTokenMovement(item, playerMovement) {
+  const saved = tokenMovement(item);
+  return saved?.override ? saved : playerMovement;
+}
+
 export function tokenEquipment(item) {
   return normalizeEquipment(tokenProfile(item).equipment);
 }

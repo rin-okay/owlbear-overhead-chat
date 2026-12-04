@@ -3,9 +3,9 @@ import OBR from "./obr.js";
 import {
   activeConditions, applyManualConditions, conditionCatalog, manualConditionChoices, mayControlConditions,
   removeActiveCondition, TOKEN_CONDITIONS,
-} from "./conditions.js?v=4.3.16";
-import { CONDITION_PICKER } from "./token-menu.js?v=4.3.20";
-import { TOKEN_PROFILE } from "./token-profile.js?v=4.3.16";
+} from "./conditions.js?v=4.3.21";
+import { CONDITION_PICKER } from "./token-menu.js?v=4.3.21";
+import { TOKEN_PROFILE } from "./token-profile.js?v=4.3.21";
 
 OBR.onReady(() => {
   resumeMoveWhenClosed(OBR);

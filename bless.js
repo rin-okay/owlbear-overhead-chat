@@ -1,6 +1,6 @@
-import { activeConditions, applySpellCondition, clearSpellConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.3.16";
+import { activeConditions, applySpellCondition, clearSpellConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.3.21";
 import { updateSpellLoop } from "./motif-cues.js?v=4.0.0";
-import { withTokenGrants } from "./token-profile.js?v=4.3.16";
+import { withTokenGrants } from "./token-profile.js?v=4.3.21";
 import { isProjectileToken } from "./projectile-collision.js?v=4.0.0";
 import { skillConnections, spellParameter, tokenTeams } from "./skills.js?v=4.3.6";
 
