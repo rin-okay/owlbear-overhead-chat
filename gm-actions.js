@@ -1,11 +1,11 @@
-import { writeGenericActions } from "./generic-action-profile.js?v=4.2.11";
+import { writeGenericActions } from "./generic-action-profile.js?v=4.2.12";
 import { conditionCatalog } from "./conditions.js?v=4.2.10";
-import { gmQuickbarActions, quickbarActionKey } from "./quickbar-actions.js?v=4.2.11";
+import { gmQuickbarActions, quickbarActionKey } from "./quickbar-actions.js?v=4.2.12";
 import { ABOVE_FOG, COMBINE_COMBAT_CHAT, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, normalizeHabboScale } from "./rules.js?v=4.0.0";
-import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.2.11";
+import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.2.12";
 import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.2.10";
 import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=3.6.20";
-import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.2.11";
+import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.2.12";
 import { DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, readSkills, skillConnections, SKILL_CHANGED, TEAMS, validSpellParameter,
   writeSkills } from "./skills.js?v=4.2.10";
 import { writeTokenStats } from "./stats.js?v=4.0.0";

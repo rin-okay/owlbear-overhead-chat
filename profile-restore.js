@@ -1,5 +1,5 @@
 import OBR from "./obr.js";
-import { answerPlayerOffer, PROFILE_MODAL } from "./player-profiles.js?v=4.2.11";
+import { answerPlayerOffer, PROFILE_MODAL } from "./player-profiles.js?v=4.2.12";
 
 const params = new URLSearchParams(location.search);
 const name = params.get("name");

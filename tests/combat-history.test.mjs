@@ -110,7 +110,7 @@ test("the condition button waits for rolled damage or an applicable resolved att
   assert.equal(combatHitEffectReady({ ...entry, damageFormula: undefined, attackRoll: { total: 21 } }, true), true);
 });
 
-test("combat entries mark concentrating targets at the time of an attack", async () => {
+test("combat payloads record concentration but omit Generic Action notes", async () => {
   const messages = [];
   const obr = {
     room: { id: "room" },
@@ -130,5 +130,9 @@ test("combat entries mark concentrating targets at the time of an attack", async
     await log.record({ ...entry, requestId: crypto.randomUUID(), damage: { blocked: true } });
     assert.equal(messages[0].hits[0].concentration, true);
     assert.equal(messages[1].hits[0].concentration, undefined);
+    await log.record({ ...entry, requestId: crypto.randomUUID(), skill: "generic-00000000-0000-4000-8000-000000000001",
+      definition: { name: "Grab", text: "Only show this on hover" }, note: "Older clients used to pass this" });
+    assert.equal(messages[2].action, "Grab");
+    assert.equal(Object.hasOwn(messages[2], "note"), false);
   } finally { globalThis.BroadcastChannel = original; }
 });

@@ -1,10 +1,10 @@
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { ABILITIES } from "./stats.js?v=4.0.0";
-import { GENERIC_ID } from "./generic-actions.js?v=4.2.11";
+import { GENERIC_ID } from "./generic-actions.js?v=4.2.12";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.2.11";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.2.12";
 import OBR from "./obr.js";
-import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, openCombatChannel } from "./combat-log.js?v=4.2.11";
+import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, openCombatChannel } from "./combat-log.js?v=4.2.12";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.0.0";
 import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.10";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.2.10";
@@ -482,7 +482,6 @@ function createEntry(entry, inline) {
   const details = document.createElement("div");
   details.className = "combat-entry-details";
   item.append(header, details);
-  if (entry.note) details.append(paragraph(entry.note, "outcome"));
   if (inline && level) details.append(paragraph("Level " + entry.level, "outcome"));
   const controls = [];
   const effect = validAppliedEffect(entry.appliedEffect) && typeof entry.appliedEffect.name === "string" &&

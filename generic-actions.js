@@ -75,7 +75,6 @@ export function genericActionLines(action) {
   return [bonus ? action.name + " (" + bonus + ")" : action.name, damage.join(" · ") || "No damage"];
 }
 
-export function genericActionTooltip(action, lines = genericActionLines(action)) {
-  const note = typeof action.text === "string" ? action.text.trim() : "";
-  return [...lines, note].filter(Boolean).join("\n");
+export function genericActionTooltip(action) {
+  return typeof action.text === "string" ? action.text.trim() : "";
 }

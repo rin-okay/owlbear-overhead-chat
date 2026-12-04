@@ -1,5 +1,5 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.2.11";
-import { GENERIC_ID } from "./generic-actions.js?v=4.2.11";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.2.12";
+import { GENERIC_ID } from "./generic-actions.js?v=4.2.12";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { parseDice } from "./dice.js";
 import { CUSTOM_ID, damageComponents, damageFromDice, damageModifier, diceGroups, validAppliedEffect } from "./combat-catalog.js?v=4.2.10";
@@ -77,7 +77,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.2.11&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.2.12&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -494,7 +494,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
   });
 
   async function record({ requestId, caster, skill, level, selected, hits = [], damage, damageFormula, action,
-    attack = false, hitBonus, attackAbility, appliedEffect, note, hiddenRoll = false, definition = SKILLS[skill], gameplayRevision }) {
+    attack = false, hitBonus, attackAbility, appliedEffect, hiddenRoll = false, definition = SKILLS[skill], gameplayRevision }) {
     const version = sceneVersion;
     const damagingAttack = !damage?.blocked && (attack || GENERIC_ID.test(skill) && Boolean(definition.toHit || damage || damageFormula));
     const targets = [...new Map(hits.map(token => [token.id, {
@@ -516,7 +516,6 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
           actor: name(caster.name), casterId: caster.id, skill, action: action || definition.name, level, attack,
           selected: selected ? { id: selected.id, name: name(selected.name) } : undefined,
           hits: group, ...(gameplayRevision ? { gameplayRevision } : {}),
-          ...(note ? { note: String(note).slice(0, 150) } : {}),
           saveAbility: definition.saveAbility,
           appliedEffect: validAppliedEffect(appliedEffect) && (!index || appliedEffect.target === "hit") ? appliedEffect : undefined,
           hitBonus, attackAbility, hiddenRoll,
