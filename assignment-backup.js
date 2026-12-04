@@ -11,7 +11,7 @@ import { skillAnimationSource } from "./skill-animation.js?v=4.3.6";
 import { validWeaponDelay } from "./weapon-timing.js?v=4.3.6";
 import { normalizeCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.3.21";
 import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.2.22";
-import { genericActions } from "./generic-actions.js?v=4.4.3";
+import { genericActions } from "./generic-actions.js?v=4.4.4";
 
 export const CATALOG_BACKUP = "overhead-chat-catalog";
 export const TOKEN_BACKUP = "overhead-chat-token";
@@ -130,6 +130,7 @@ export function tokenSnapshot(config, token) {
   const profile = tokenProfile(token);
   const movement = tokenMovement(token);
   const quickbar = quickbarSlots(profile.quickbar);
+  const actions = profile.genericActions && genericActions(profile.genericActions, profile.genericActionOrder);
   const catalog = Object.fromEntries([
     ...grants.weaponsByToken.map(id => [id, weaponDefinition(config, "weapon", id)]),
     ...grants.rangedWeaponsByToken.map(id => [id, weaponDefinition(config, "ranged-weapon", id)]),
@@ -140,7 +141,7 @@ export function tokenSnapshot(config, token) {
     ...(Object.keys(skillBonuses).length ? { skillBonuses } : {}) }, grants, catalog,
     spellParameters: spellParameters(config.spellParametersByToken?.[id] ?? {}, grants.spellsByToken), setup: {
       equipment, quickbar, ...(movement ? { movement } : {}),
-      ...(profile.genericActions ? { genericActions: genericActions(profile.genericActions) } : {}),
+      ...(actions ? { genericActions: actions, genericActionOrder: Object.keys(actions) } : {}),
       ...(profile.combatDefinitions ? { combatDefinitions: profile.combatDefinitions } : {}),
       ...(profile.conditionDefinitions ? { conditionDefinitions: profile.conditionDefinitions,
         conditionGrants: Object.fromEntries(Object.entries(token.metadata?.[TOKEN_CONDITIONS]?.grants ?? {}).filter(([id]) =>
@@ -173,7 +174,7 @@ function readTokenSetup(setup) {
       "This token backup has an invalid quickbar slot.");
     return slot;
   });
-  const actions = setup.genericActions && genericActions(setup.genericActions);
+  const actions = setup.genericActions && genericActions(setup.genericActions, setup.genericActionOrder);
   if (actions) requireValid(record(setup.genericActions) && Object.keys(actions).length === Object.keys(setup.genericActions).length,
     "This token backup has invalid generic actions.");
   const combat = setup.combatDefinitions && checkCatalog(setup.combatDefinitions);
@@ -191,7 +192,7 @@ function readTokenSetup(setup) {
       return [id, options];
     }));
   }
-  return { equipment, quickbar, ...(movement ? { movement } : {}), ...(actions ? { genericActions: actions } : {}),
+  return { equipment, quickbar, ...(movement ? { movement } : {}), ...(actions ? { genericActions: actions, genericActionOrder: Object.keys(actions) } : {}),
     ...(combat ? { combatDefinitions: combat } : {}),
     ...(conditions ? { conditionDefinitions: conditions, conditionGrants } : {}) };
 }

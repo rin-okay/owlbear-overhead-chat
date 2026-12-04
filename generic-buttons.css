@@ -29,6 +29,7 @@
 .generic-buttons {
   --action-panel-row-height: 52px;
   --action-panel-gap: 6px;
+  --action-panel-tile-radius: 3px;
   height: 100dvh; margin: 0; padding: 10px; font-size: 13px;
   display: flex; flex-direction: column;
   color: var(--hud-text);
@@ -68,7 +69,7 @@ body:has(> .generic-buttons) { background: transparent; }
   color: var(--hud-text);
   background: var(--hud-slot);
   border: 1px solid var(--hud-slot-border);
-  border-radius: 3px;
+  border-radius: var(--action-panel-tile-radius);
   box-shadow: inset 0 0 0 1px var(--hud-slot-inset);
 }
 .generic-buttons .generic-tile strong { color: inherit; }
@@ -94,12 +95,14 @@ body:has(> .generic-buttons) { background: transparent; }
 body:not(.action-panel-wide) .generic-buttons { height: auto; max-height: 100dvh; }
 body:not(.action-panel-wide) .generic-buttons .action-panel-controls {
   margin-top: var(--action-panel-gap); padding: 0;
-  grid-template-columns: repeat(2, calc((100% - var(--action-panel-gap)) / 4));
-  justify-content: end; gap: var(--action-panel-gap);
+  gap: var(--action-panel-gap); overflow: hidden;
+}
+body:not(.action-panel-wide) .generic-buttons :is(.action-panel-list, .action-panel-controls) {
+  scrollbar-gutter: stable;
 }
 body:not(.action-panel-wide) .generic-buttons .action-panel-controls button {
   block-size: calc(var(--action-panel-row-height) / 2); min-height: 0;
-  border: 1px solid var(--hud-divider); border-radius: 5px;
+  border: 1px solid var(--hud-divider); border-radius: var(--action-panel-tile-radius);
 }
 .action-panel-wide .generic-buttons :is(.action-panel-heading-buttons, .action-panel-controls) {
   position: absolute; inset-inline-end: var(--panel-control-edge);

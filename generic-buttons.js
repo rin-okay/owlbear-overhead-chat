@@ -1,11 +1,11 @@
 import OBR from "./obr.js";
 import { requestBarAction } from "./bar-actions.js?v=4.3.6";
-import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.4.3";
-import { genericActions } from "./generic-actions.js?v=4.4.3";
+import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.4.4";
+import { genericActions } from "./generic-actions.js?v=4.4.4";
 import {
   ACTION_PANEL_PLACEMENT, closeGenericActionWindow, GENERIC_PANEL, openGenericActionEditor, sendActionPanelCommand, watchGenericActionWindow,
-} from "./generic-window.js?v=4.4.3";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.4.3";
+} from "./generic-window.js?v=4.4.4";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.4.4";
 import { AVATAR, canSpeak } from "./rules.js?v=4.3.6";
 import { savedAvatar } from "./session.js?v=4.3.21";
 import { tokenProfile } from "./token-profile.js?v=4.3.21";
@@ -42,7 +42,8 @@ function render(item) {
   const token = canSpeak({ role, id: OBR.player.id }, item, permissions) && !item.locked ? item : undefined;
   activeTokenId = token?.id;
   editor.disabled = !activeTokenId;
-  displayActions(activeTokenId, genericActions(tokenProfile(token).genericActions));
+  const { genericActions: actions, genericActionOrder } = tokenProfile(token);
+  displayActions(activeTokenId, genericActions(actions, genericActionOrder));
 }
 
 async function refresh() {

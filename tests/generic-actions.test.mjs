@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
-import { cleanGenericAction, genericActionLines, genericActionTooltip, genericFromChronicle } from "../generic-actions.js";
+import { cleanGenericAction, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle } from "../generic-actions.js";
+import { writeGenericActions } from "../generic-action-profile.js";
 import { setupGenericActionGrid } from "../generic-action-tile.js";
 import { importToken, tokenSnapshot } from "../assignment-backup.js";
 import { conditionCatalog, conditionGrants, CONDITION_KEY, TOKEN_CONDITIONS } from "../conditions.js";
@@ -457,4 +458,36 @@ test("Generic Action tooltips show only the action's note", () => {
     damageRows: [], text: "The target can try to get free.\nUse an action." });
   assert.equal(genericActionTooltip(definition), definition.text);
   assert.equal(genericActionTooltip({ ...definition, text: "" }), "");
+});
+
+test("reordering generic actions preserves their definitions and quickbar and survives token export", async () => {
+  const other = "generic-00000000-0000-4000-8000-000000000002";
+  const added = "generic-00000000-0000-4000-8000-000000000003";
+  const first = cleanGenericAction({ name: "First", output: "announce" });
+  const second = cleanGenericAction({ name: "Second", output: "announce" });
+  const quickbar = [{ kind: "generic", action }, { kind: "generic", action: other }];
+  const token = item("Rin", 0, { metadata: { [TOKEN_PROFILE]: {
+    genericActions: { [action]: first, [other]: second }, quickbar,
+  } } });
+  const sdk = { player: { async getRole() { return "GM"; } }, scene: {
+    async isReady() { return true; },
+    items: {
+      async getItems() { return [token]; },
+      async updateItems(ids, update) { update([token]); },
+    },
+  } };
+  const order = [other, action];
+  await writeGenericActions(sdk, token.id, [], { gm: true, allowDelete: false, order });
+  const profile = tokenProfile(token);
+  assert.deepEqual(profile.genericActions, { [action]: first, [other]: second });
+  assert.deepEqual(profile.quickbar, quickbar);
+  assert.deepEqual(Object.keys(genericActions(profile.genericActions, profile.genericActionOrder)), order);
+  const snapshot = tokenSnapshot({}, token);
+  const restore = importToken({}, token.id, JSON.parse(JSON.stringify(snapshot))).setup;
+  assert.deepEqual(restore.genericActionOrder, order);
+
+  await writeGenericActions(sdk, token.id, [[added, first]], { gm: true });
+  await assert.rejects(writeGenericActions(sdk, token.id, [], { gm: true, order }), /list changed/);
+  await assert.rejects(writeGenericActions(sdk, token.id, [], { gm: true, order: [other, other, added] }), /Invalid/);
+  assert.deepEqual(tokenProfile(token).genericActionOrder, [other, action, added]);
 });

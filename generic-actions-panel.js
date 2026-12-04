@@ -1,13 +1,13 @@
 import { conditionCatalog } from "./conditions.js?v=4.3.21";
 import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.2.7";
-import { writeGenericActions } from "./generic-action-profile.js?v=4.4.3";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.4.3";
+import { writeGenericActions } from "./generic-action-profile.js?v=4.4.4";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.4.4";
 import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.3.6";
 import OBR from "./obr.js";
-import { genericActionTile } from "./generic-action-tile.js?v=4.4.3";
-import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.4.3";
+import { genericActionTile } from "./generic-action-tile.js?v=4.4.4";
+import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.4.4";
 import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.3.21";
-import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle, GENERIC_OUTPUTS, GENERIC_TARGETS } from "./generic-actions.js?v=4.4.3";
+import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle, GENERIC_OUTPUTS, GENERIC_TARGETS } from "./generic-actions.js?v=4.4.4";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.3.23";
 import { AVATAR, canSpeak } from "./rules.js?v=4.3.6";
 import { savedAvatar } from "./session.js?v=4.3.21";
@@ -40,6 +40,7 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
   let sourceOptions = [];
   let effectOptions = [];
   let signature;
+  let dragged;
 
   function putAnimationOptions(selected = controls.animationFrom.value) {
     const options = [new Option("No animation", ""), ...sourceOptions.map(({ kind, id, name }) =>
@@ -166,8 +167,75 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
     };
   }
 
+  function savedActions() {
+    const { genericActions: actions, genericActionOrder } = tokenProfile(token);
+    return genericActions(actions, genericActionOrder);
+  }
+
+  function endDrag() {
+    dragged = undefined;
+    preview.querySelector(".generic-drop-target")?.classList.remove("generic-drop-target");
+  }
+
+  async function moveAction(key, order, from, to) {
+    if (from < 0 || to < 0 || to >= order.length || from === to) return;
+    order.splice(from, 1);
+    order.splice(to, 0, key);
+    if (await save([], order)) tiles.get(key)?.handle.focus({ preventScroll: true });
+  }
+
+  function reorderHandle(key, wrapper) {
+    const handle = document.createElement("button");
+    handle.type = "button";
+    handle.className = "generic-reorder-handle";
+    handle.textContent = "⠿";
+    handle.draggable = true;
+    handle.ondragstart = event => {
+      if (busy || !token) {
+        event.preventDefault();
+        return;
+      }
+      dragged = { key, tokenId: token.id };
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("application/x-overhead-action", key);
+      const rect = wrapper.getBoundingClientRect();
+      event.dataTransfer.setDragImage(wrapper, event.clientX - rect.left, event.clientY - rect.top);
+    };
+    handle.ondragend = endDrag;
+    const canDrop = () => dragged && dragged.tokenId === token?.id && dragged.key !== key && !busy && !handle.hidden;
+    wrapper.ondragover = event => {
+      if (!canDrop()) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      preview.querySelector(".generic-drop-target")?.classList.remove("generic-drop-target");
+      wrapper.classList.add("generic-drop-target");
+    };
+    wrapper.ondragleave = event => {
+      if (!wrapper.contains(event.relatedTarget)) wrapper.classList.remove("generic-drop-target");
+    };
+    wrapper.ondrop = event => {
+      if (!canDrop()) return;
+      event.preventDefault();
+      const source = dragged.key;
+      endDrag();
+      const order = Object.keys(savedActions());
+      void moveAction(source, order, order.indexOf(source), order.indexOf(key));
+    };
+    handle.onkeydown = event => {
+      const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 }[event.key];
+      if (!Number.isInteger(offset) || busy) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const order = Object.keys(savedActions());
+      const from = order.indexOf(key);
+      void moveAction(key, order, from, from + offset);
+    };
+    return handle;
+  }
+
   function renderPreview() {
-    const saved = genericActions(tokenProfile(token).genericActions);
+    const saved = savedActions();
+    const reorderable = Object.keys(saved).length > 1;
     const actions = new Map(Object.entries(saved).map(([key, data]) => [key, { data }]));
     for (const draft of drafts) {
       if (draft.check.checked) actions.set(draft.key, { data: draft.data, draft });
@@ -202,13 +270,19 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
           const remove = quickDeleteButton(() => {
             void deleteAction(key, previewActions.get(key)?.draft, remove);
           });
-          wrapper.append(button, remove);
-          tile = { label, wrapper, button, remove };
+          const handle = reorderHandle(key, wrapper);
+          wrapper.append(button, handle, remove);
+          tile = { label, wrapper, button, remove, handle };
           tiles.set(key, tile);
         }
       }
       const title = genericActionTooltip(data);
       if (tile.button.title !== title) tile.button.title = title;
+      tile.handle.hidden = !reorderable || !saved[key];
+      if (!tile.handle.hidden) {
+        tile.handle.title = "Drag to reorder " + data.name + ", or use the arrow keys";
+        tile.handle.setAttribute("aria-label", tile.handle.title);
+      }
       tile.remove.hidden = !draft && (!allowDelete || !saved[key]);
       if (!tile.remove.hidden) nameDeleteButton(tile.remove, data.name, draft);
       const before = preview.children[index++] ?? null;
@@ -232,16 +306,16 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
     renderPreview();
   }
 
-  async function save(changes) {
+  async function save(changes, order) {
     if (!token || busy) return;
     const id = token.id;
     busy = true;
     try {
-      const updated = await writeChanges(id, changes);
+      const updated = await writeChanges(id, changes, order);
       if (token?.id !== id) return;
       token = updated;
       renderPreview();
-      status.textContent = "Saved to " + (token.name || "the selected token") + ".";
+      status.textContent = order ? "Action order saved." : "Saved to " + (token.name || "the selected token") + ".";
       return true;
     } catch (error) { status.textContent = error.message; }
     finally { busy = false; }
@@ -388,8 +462,9 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
     token = item;
     allowDelete = canDelete;
     const conditions = Object.entries(effects).map(([id, { name }]) => [id, name]).sort((a, b) => a[1].localeCompare(b[1]));
-    const next = JSON.stringify([item?.name, tokenProfile(item).genericActions, options, canDelete, sourceStatus, conditions]);
+    const next = JSON.stringify([item?.name, savedActions(), options, canDelete, sourceStatus, conditions]);
     if (changed) {
+      endDrag();
       closeActionMenu(false);
       signature = undefined;
       form.hidden = true;
@@ -463,9 +538,9 @@ if (standalone) OBR.onReady(async () => {
   const close = () => closeGenericActionWindow(OBR, GENERIC_EDITOR);
   let displayed;
   const editor = setupGenericActionEditor(standalone, {
-    async writeChanges(tokenId, changes) {
+    async writeChanges(tokenId, changes, order) {
       await readToken();
-      await writeGenericActions(OBR, tokenId, changes);
+      await writeGenericActions(OBR, tokenId, changes, { order });
       displayed = await readToken();
       return displayed;
     },

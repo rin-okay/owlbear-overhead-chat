@@ -5,7 +5,7 @@ import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatal
 import { setupEffectAdjustments } from "./condition-panel.js?v=4.3.21";
 import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.3.21";
 import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.3.21";
-import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.4.3";
+import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.4.4";
 import { tokenProfile } from "./token-profile.js?v=4.3.21";
 import { isWeapon } from "./combat-catalog.js?v=4.3.6";
 import { ABILITIES, TOKEN_STATS } from "./stats.js?v=4.3.6";

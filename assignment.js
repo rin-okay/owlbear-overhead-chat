@@ -1,28 +1,28 @@
 import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.2.7";
 import { genericAnimationSources } from "./generic-animation.js?v=4.3.21";
-import { writeGenericActions } from "./generic-action-profile.js?v=4.4.3";
+import { writeGenericActions } from "./generic-action-profile.js?v=4.4.4";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.3.23";
 import { chronicleTokenLabel, chronicleTokenTag, matchesGrantFilters } from "./chronicle-source.js?v=4.2.22";
 import { planImportMigration, splitTokenCombat, writeMigratedImports } from "./token-import-migration.js?v=4.3.21";
 import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=4.3.21";
-import { setupGameplayPanel } from "./gameplay-panel.js?v=4.4.3";
+import { setupGameplayPanel } from "./gameplay-panel.js?v=4.4.4";
 import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.3.21";
-import { setupChronicleImport } from "./chronicle-panel.js?v=4.4.3";
-import { gmScene } from "./gm-actions.js?v=4.4.3";
-import { setupHostingPanel } from "./hosting-panel.js?v=4.4.3";
+import { setupChronicleImport } from "./chronicle-panel.js?v=4.4.4";
+import { gmScene } from "./gm-actions.js?v=4.4.4";
+import { setupHostingPanel } from "./hosting-panel.js?v=4.4.4";
 import { setupDiscordPanel } from "./discord-panel.js?v=4.3.21";
 import { callHost } from "./hosting-rpc.js?v=4.3.6";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
-import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.4.3";
+import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.4.4";
 import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=4.3.16";
-import { setupCharacterAssignment } from "./character-assignment.js?v=4.4.3";
-import { CHARACTER_ID, characterLibraryKey } from "./player-characters.js?v=4.4.3";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.4.3";
-import { setupPlayerRoster } from "./profile-roster.js?v=4.4.3";
+import { setupCharacterAssignment } from "./character-assignment.js?v=4.4.4";
+import { CHARACTER_ID, characterLibraryKey } from "./player-characters.js?v=4.4.4";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.4.4";
+import { setupPlayerRoster } from "./profile-roster.js?v=4.4.4";
 import OBR from "./obr.js";
-import { TOKEN_BACKUP, importToken, readBackup, restoredConditions, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=4.4.3";
+import { TOKEN_BACKUP, importToken, readBackup, restoredConditions, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=4.4.4";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.3.6";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.4.3";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.4.4";
 import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.3.6";
 import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.3.6";
 import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.3.6";
@@ -225,8 +225,8 @@ function initialize(obr) {
     const pane = byId("token-generic-actions");
     pane.textContent = "Loading Generic Actions…";
     loadingGenericEditor = Promise.all([
-      import("./generic-actions-panel.js?v=4.4.3"),
-      fetch(new URL("./generic-actions.html?v=4.4.3", import.meta.url), { signal: AbortSignal.timeout(10_000) }).then(response => {
+      import("./generic-actions-panel.js?v=4.4.4"),
+      fetch(new URL("./generic-actions.html?v=4.4.4", import.meta.url), { signal: AbortSignal.timeout(10_000) }).then(response => {
         if (!response.ok) throw Error("Couldn’t load the Generic Actions editor.");
         return response.text();
       }),
@@ -235,12 +235,12 @@ function initialize(obr) {
       if (!editor) throw Error("Couldn’t load the Generic Actions editor.");
       pane.replaceChildren(document.importNode(editor, true));
       genericEditor = setupGenericActionEditor(pane, {
-        async writeChanges(tokenId, changes) {
+        async writeChanges(tokenId, changes, order) {
           const version = scene;
           const current = () => allowed && !restoringBackup && scene === version && token.value === tokenId;
           if (!current()) throw Error("The selected token changed.");
-          if (isHost) await writeGenericActions(obr, tokenId, changes, { gm: true, current });
-          else await delegate("generic-actions", { tokenId, changes });
+          if (isHost) await writeGenericActions(obr, tokenId, changes, { gm: true, current, order });
+          else await delegate("generic-actions", { tokenId, changes, ...(order ? { order } : {}) });
           if (!current()) throw Error("The selected token changed.");
           const [updated] = await obr.scene.items.getItems([tokenId]);
           if (!updated || !current()) throw Error("The selected token changed.");

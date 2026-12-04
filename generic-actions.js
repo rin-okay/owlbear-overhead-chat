@@ -43,12 +43,15 @@ export function cleanGenericAction(value) {
   return { ...presentation, output: "announce" };
 }
 
-export function genericActions(value) {
+export function genericActions(value, order) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  return Object.fromEntries(Object.entries(value).slice(0, 100).flatMap(([id, action]) => {
+  const actions = Object.fromEntries(Object.entries(value).slice(0, 100).flatMap(([id, action]) => {
     if (!GENERIC_ID.test(id)) return [];
     try { return [[id, cleanGenericAction(action)]]; } catch { return []; }
   }));
+  if (!Array.isArray(order)) return actions;
+  const ids = new Set([...order.filter(id => typeof id === "string" && Object.hasOwn(actions, id)), ...Object.keys(actions)]);
+  return Object.fromEntries([...ids].map(id => [id, actions[id]]));
 }
 
 export function genericFromChronicle(action, formulas = action.forge ?? action.combat ?? {}, appliedEffect, { draft = false } = {}) {

@@ -20,10 +20,17 @@
 .generic-editor-tile { position: relative; min-width: 0; }
 .generic-editor-tile > .generic-tile { width: 100%; }
 .generic-editor-tile:has(> .generic-quick-delete:not([hidden])) > .generic-tile { padding-inline-end: 30px; }
-.generic-editor .generic-quick-delete {
+.generic-editor-tile:has(> .generic-reorder-handle:not([hidden])) > .generic-tile { padding-inline-start: 30px; }
+.generic-editor .generic-drop-target > .generic-tile { border-color: #d3b9fa; background: #39294b; }
+.generic-editor :is(.generic-quick-delete, .generic-reorder-handle) {
   display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
   border-radius: 4px; color: #ffacb2; font-size: 15px; line-height: 1;
 }
+.generic-editor .generic-reorder-handle {
+  position: absolute; inset-block-start: 4px; inset-inline-start: 4px;
+  color: #d3b9fa; cursor: grab;
+}
+.generic-editor .generic-reorder-handle:active { cursor: grabbing; }
 .generic-editor .generic-quick-delete:hover { background: #472936; }
 .generic-editor-tile > .generic-quick-delete { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; }
 #generic-action-menu {

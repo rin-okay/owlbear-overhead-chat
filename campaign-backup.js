@@ -1,7 +1,7 @@
-import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.4.3";
-import { catalogSnapshot, importCatalog, importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.4.3";
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.4.4";
+import { catalogSnapshot, importCatalog, importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.4.4";
 import { TOKEN_CONDITIONS } from "./conditions.js?v=4.3.21";
-import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.4.3";
+import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.4.4";
 import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.3.6";
 import { TOKEN_STATS } from "./stats.js?v=4.3.6";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile } from "./token-profile.js?v=4.3.21";
@@ -132,7 +132,7 @@ const setting = (label, incoming, live, changed = incoming !== live) =>
 const tokenFields = {
   stats: "stats and player edit access", grants: "grants and teams", spellParameters: "spell options",
 };
-const setupFields = { equipment: "equipment and facing", movement: "token movement settings", quickbar: "quickbar", genericActions: "generic actions",
+const setupFields = { equipment: "equipment and facing", movement: "token movement settings", quickbar: "quickbar", genericActions: "generic actions", genericActionOrder: "generic action order",
   combatDefinitions: "token combat definitions", conditionDefinitions: "token effect definitions" };
 
 function chatPlan(obr, incoming, snapshot, sourceRoom, parts) {
