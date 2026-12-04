@@ -6,7 +6,7 @@
   <title>overhead chat</title>
   <link rel="stylesheet" href="./chat.css?v=4.3.5">
   <link rel="stylesheet" href="./combat-log.css?v=4.3.5">
-  <script type="module" src="./chat.js?v=4.3.13"></script>
+  <script type="module" src="./chat.js?v=4.3.14"></script>
   <link rel="stylesheet" href="./action-groups.css">
   <link rel="stylesheet" href="./generic-buttons.css?v=4.3.1">
 </head>
@@ -247,19 +247,21 @@
         <div id="player-action-menu" class="generic-action-menu" popover><button type="button">Edit action</button></div>
       </section>
       <section id="player-skills" aria-label="skill loadout" hidden>
-        <div class="skill-facing-controls">
-          <div id="skill-avatar-preview" hidden aria-hidden="true"><img alt=""><span>➜</span></div>
-          <label>forward at zero rotation <select id="skill-facing" disabled></select></label>
-        </div>
-        <label class="skill-field">melee weapon <select id="skill-weapon" disabled></select></label>
-        <label class="skill-field" hidden>ranged weapon <select id="skill-ranged-weapon" disabled></select></label>
-        <p id="skill-settings-status" class="skill-feedback" role="status"></p>
         <div class="compact-actions"><div id="generic-panel-binding" class="action-group-rows"></div></div>
         <div id="skill-key-summary" class="compact-actions" role="group" aria-label="Available skills and shortcuts"></div>
         <p id="skill-binding-status" class="skill-feedback" role="status"></p>
         <button type="button" id="edit-skill-keys" aria-haspopup="dialog">edit skill shortcuts</button>
       </section>
       <section id="player-stats" aria-label="avatar stats">
+        <section class="stats-card" aria-label="Facing and weapons">
+          <div class="skill-facing-controls">
+            <div id="skill-avatar-preview" hidden aria-hidden="true"><img alt=""><span>➜</span></div>
+            <label>forward at zero rotation <select id="skill-facing" disabled></select></label>
+          </div>
+          <label class="skill-field">melee weapon <select id="skill-weapon" disabled></select></label>
+          <label class="skill-field" hidden>ranged weapon <select id="skill-ranged-weapon" disabled></select></label>
+          <p id="skill-settings-status" class="skill-feedback" role="status"></p>
+        </section>
         <form class="stats-form">
           <fieldset aria-label="ability scores"></fieldset>
           <fieldset class="stats-details" aria-label="combat stats"></fieldset>
