@@ -2,6 +2,7 @@ import { chronicleTokenLabel, matchesGrantFilters } from "../chronicle-source.js
 import assert from "node:assert/strict";
 import test from "node:test";
 import { applyChronicle, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "../chronicle-import.js";
+import { cleanGenericAction, genericFromChronicle } from "../generic-actions.js";
 import { importToken, tokenSnapshot } from "../assignment-backup.js";
 import { catalogEntries, deleteCustomDefinition, updateGrant } from "../gm-combat.js";
 import { spellParameter } from "../skills.js";
@@ -29,6 +30,41 @@ test("Chronicle suggests a matching attack, skips incomplete damage types and pa
   assert.equal(sheet.actions[0].damageBonus, 4);
   assert.equal(sheet.actions[1].kind, "ranged-weapon");
   assert.throws(() => readChronicle('{"System":"OTHER","Action":[]}'), /D&D 5e/);
+});
+
+test("Chronicle reads Skerris-style weapon damage and spell saves without dropping the dice", () => {
+  const { actions } = readChronicle(JSON.stringify({
+    System: "DND5E", 9: "14", 10: "12",
+    Action: [
+      { Name: "Greatsword", O5: "2d6", A9: "+5", A8: "Melee", A4: "Strength", O1: "Slashing Damage, Two-Handed" },
+      { Name: "Jackhammer Maul", O5: "2d6+1", A9: "+5", A8: "Self", A4: "Strength",
+        O1: "Heavy weapon, bludgeoning damage. When overcharged, add 1d6 thunder damage." },
+      { Name: "Unknown Blade", O5: "1d6", A9: "+5", O1: "The target takes fire damage and cold damage." },
+    ],
+    Spells: [
+      { Name: "ATK: Electric Whip", O5: "2d8",
+        O1: "The target must succeed on a Strength saving throw or take 1d8 lightning damage." },
+      { Name: "ATK: Magnify Gravity", O5: "2d8", A9: "CON/half", O1: "The creature takes force damage." },
+      { Name: "ATK: Radioactive Beacon", O5: "4d6", O6: "Radiant", A9: "+5",
+        O1: "The secondary effect calls for a Constitution saving throw." },
+      { Name: "Alternate Save", O5: "1d6", O6: "Fire", O1: "The target makes a Strength or Dexterity saving throw." },
+      { Name: "Cure Wounds", O5: "1d8+2", O6: "Healing", O1: "Cures ongoing fire damage." },
+    ],
+  }));
+  const [sword, maul, ambiguous, whip, gravity, beacon, alternate, cure] = actions;
+  assert.deepEqual(genericFromChronicle(sword).damageRows, [{ expression: "2d6+2", type: "slashing" }]);
+  assert.deepEqual(genericFromChronicle(maul).damageRows, [{ expression: "2d6+3", type: "bludgeoning" }]);
+  assert.equal(suggestChronicleMapping(maul, []), "weapon");
+  const draft = genericFromChronicle(ambiguous, undefined, undefined, { draft: true });
+  assert.deepEqual(draft.damageRows, [{ expression: "1d6", type: "" }]);
+  assert.throws(() => genericFromChronicle(ambiguous), /Choose a damage type for Unknown Blade/);
+  assert.throws(() => cleanGenericAction(draft), /Enter valid attack and damage formulas/);
+  assert.deepEqual(genericFromChronicle(whip).damageRows, [{ expression: "2d8", type: "lightning" }]);
+  assert.equal(genericFromChronicle(whip).saveAbility, "str");
+  assert.equal(genericFromChronicle(gravity).saveAbility, "con");
+  assert.equal(genericFromChronicle(beacon).toHit, "5");
+  assert.equal(genericFromChronicle(alternate).saveAbility, undefined);
+  assert.equal(genericFromChronicle(cure).output, "check");
 });
 
 test("Chronicle and Clash skill bonuses merge into token stats and survive backup and restore", () => {

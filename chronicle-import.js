@@ -21,10 +21,42 @@ function validExpression(value, allowDice = true) {
 const signed = value => value ? (value > 0 ? "+" : "") + value : "";
 const normalized = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
+const damagePattern = new RegExp(String.raw`\b(${DAMAGE_TYPES.join("|")})\s+damage\b`, "gi");
+const abilityNames = Object.values(ABILITIES).join("|");
+const savePattern = new RegExp(String.raw`\b(${abilityNames})(?:\s+or\s+(${abilityNames}))?\s+saving throws?\b`, "gi");
+const abilityKey = value => abilities.find(key => ABILITIES[key] === value || key === value);
+
+function chronicleDamageType(explicit, description) {
+  if (DAMAGE_TYPES.includes(explicit)) return explicit;
+  if (explicit === "healing") return "";
+  const types = new Set(Array.from(description.matchAll(damagePattern), ([, type]) => type.toLowerCase()));
+  if (types.size <= 1) return [...types][0] ?? "";
+  // A base damage type can precede a separate conditional rider.
+  const [base, ...riders] = description.split(/(?<=[.!?])\s+(?=(?:when|while|if|at higher levels)\b)/i);
+  if (riders.length) {
+    const baseTypes = new Set(Array.from(base.matchAll(damagePattern), ([, type]) => type.toLowerCase()));
+    if (baseTypes.size === 1) return [...baseTypes][0];
+  }
+  return "";
+}
+
+function chronicleSave(value, description) {
+  const structured = /^([a-z]+)(?:\s*\/\s*half)?$/i.exec(String(value ?? "").trim());
+  const explicit = structured && abilityKey(structured[1].toLowerCase());
+  if (explicit) return explicit;
+  if (validExpression(value, false)) return;
+  const saves = new Set([...description.matchAll(savePattern)].flatMap(([, first, second]) =>
+    [first, second].filter(Boolean).map(ability => abilityKey(ability.toLowerCase()))));
+  if (saves.size === 1) return [...saves][0];
+}
+
 export function readChronicle(text) {
   let sheet;
   try { sheet = JSON.parse(text); } catch { throw Error("Choose a valid Chronicle JSON export."); }
-  if (sheet?.System !== "DND5E" || !Array.isArray(sheet.Action) || sheet.Action.length > 250) {
+  const spells = Array.isArray(sheet?.Spells) ? sheet.Spells : [];
+  const actionRows = Array.isArray(sheet?.Action) ? sheet.Action : [];
+  if (sheet?.System !== "DND5E" || !Array.isArray(sheet.Action) && !Array.isArray(sheet.Spells) ||
+      actionRows.length + spells.length > 250) {
     throw Error("Choose a Chronicle D&D 5e character export with up to 250 actions.");
   }
   const scores = Object.fromEntries(abilities.flatMap((key, i) => {
@@ -52,20 +84,24 @@ export function readChronicle(text) {
     return validAbilitySave(derived) ? [[key, derived]] : [];
   }));
   const ids = new Set();
-  const actions = sheet.Action.map((action, i) => {
+  const actions = [...actionRows, ...spells].map((action, i) => {
+    const spell = i >= actionRows.length;
     const name = typeof action?.Name === "string" ? action.Name.trim() : "";
     if (!name || name.length > 80) throw Error("Action " + (i + 1) + " needs a name of up to 80 characters.");
-    const id = uuid.test(action.Id) ? action.Id.toLowerCase() : name + "/" + i;
+    const id = uuid.test(action.Id) ? action.Id.toLowerCase()
+      : spell ? "spell/" + name + "/" + (i - actionRows.length) : name + "/" + i;
     if (ids.has(id)) throw Error("The Chronicle export has duplicate action IDs.");
     ids.add(id);
     const source = String(action.O5 ?? "").trim();
     const formula = /^(\d{0,2}d\d{1,2})\s*(?:([+-])\s*(\d{1,2}))?$/i.exec(source);
-    const attribute = abilities.find((key) => ABILITIES[key] === String(action.A4 ?? "").toLowerCase());
+    const attribute = spell ? undefined : abilityKey(String(action.A4 ?? "").trim().toLowerCase());
     const modifier = attribute && Object.hasOwn(scores, attribute) ? abilityModifier(scores[attribute]) : 0;
     const hitBonus = integer(action.A9);
     const damageBonus = formula ? modifier + (formula[3] ? Number(formula[3]) * (formula[2] === "-" ? -1 : 1) : 0) : undefined;
-    const rawType = String(action.O6 ?? "").toLowerCase();
-    const damageType = DAMAGE_TYPES.includes(rawType) ? rawType : "";
+    const rawType = String(action.O6 ?? "").trim().toLowerCase();
+    const description = typeof action.O1 === "string" ? action.O1.slice(0, 2000) : "";
+    const damageType = chronicleDamageType(rawType, description);
+    const saveAbility = spell ? chronicleSave(action.A9, description) : undefined;
     const mode = String(action.A8 ?? "").toLowerCase();
     const ranged = mode.includes("ranged") || rawType.includes("ranged") || /^\s*\d+\s*\/\s*\d+/.test(action.O2 ?? "");
     const kind = ranged ? "ranged-weapon" : "weapon";
@@ -73,13 +109,13 @@ export function readChronicle(text) {
     if (formula) {
       try { parseDamageDice(formula[1]); dice = formula[1]; } catch { /* Leave unsupported dice for review. */ }
     }
-    const toHit = bounded(hitBonus) ? String(hitBonus) : validExpression(action.A9, false);
+    const toHit = saveAbility ? "" : bounded(hitBonus) ? String(hitBonus) : validExpression(action.A9, false);
     const expression = dice && bounded(damageBonus) ? dice + signed(damageBonus) : validExpression(source);
     const damageRows = expression ? [{ expression, type: damageType }] : [];
-    const attack = (ranged || mode.includes("melee")) && Boolean(expression && toHit);
+    const attack = !spell && Boolean(expression && toHit);
     const combat = { toHit, damageRows };
     const parsed = { id, name, kind, attack, dice, source, damageType, damageBonus, attribute, combat, hitBonus: bounded(hitBonus) ? hitBonus : undefined,
-      description: typeof action.O1 === "string" ? action.O1.slice(0, 2000) : "" };
+      description, spell, saveAbility };
     return { ...parsed, effect: detectChronicleEffect(parsed, action) };
   });
   const rage = actions.find(action => normalized(action.name) === "rage" && action.effect?.kind === "buff");
@@ -95,16 +131,17 @@ export function suggestChronicleMapping(action, entries) {
   if (action.includedWith) return "skip";
   const name = normalized(action.name);
   const effect = entries.find(entry => (entry.kind === "buff" || entry.kind === "debuff") && normalized(entry.name) === name);
-  if (action.effect?.explicit) return effect?.kind === action.effect.kind ? effect.kind + ":" + effect.id : action.effect.kind;
+  if (!action.spell && action.effect?.explicit) return effect?.kind === action.effect.kind ? effect.kind + ":" + effect.id : action.effect.kind;
   const spell = entries.find((entry) => entry.kind === "spell" && normalized(entry.name) === name);
   if (spell) return "spell:" + spell.id;
   if (action.forge?.suggested === "skill") return "skill";
-  if (!action.attack || !action.damageType) {
-    if (effect) return effect.kind + ":" + effect.id;
-    return action.effect?.kind ?? "skip";
+  if (action.spell && (action.combat.toHit || action.combat.damageRows.length && action.damageType)) return "generic";
+  if (action.attack && action.damageType) {
+    const weapon = entries.find((entry) => entry.kind === action.kind && normalized(entry.name) === name);
+    return weapon ? weapon.kind + ":" + weapon.id : action.kind;
   }
-  const weapon = entries.find((entry) => entry.kind === action.kind && normalized(entry.name) === name);
-  return weapon ? weapon.kind + ":" + weapon.id : action.kind;
+  if (effect) return effect.kind + ":" + effect.id;
+  return action.effect?.kind ?? "skip";
 }
 
 export function chronicleDamageForSpell(id) {

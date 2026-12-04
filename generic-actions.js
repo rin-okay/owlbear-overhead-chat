@@ -47,14 +47,21 @@ export function genericActions(value) {
   }));
 }
 
-export function genericFromChronicle(action, formulas = action.forge ?? action.combat ?? {}, appliedEffect) {
-  const damageRows = (formulas.damageRows ?? []).filter(row => row.type);
-  const toHit = formulas.toHit || "";
-  if (appliedEffect || (damageRows.length || toHit) && validCombatFormulas({ toHit, damageRows })) {
-    return cleanGenericAction({ name: action.name, output: "combat", toHit, damageRows, appliedEffect,
-      saveAbility: action.forge?.saves?.length === 1 ? action.forge.saves[0] : undefined });
+export function genericFromChronicle(action, formulas = action.forge ?? action.combat ?? {}, appliedEffect, { draft = false } = {}) {
+  const { toHit = "", damageRows = [] } = formulas;
+  const saveAbility = action.saveAbility ?? (action.forge?.saves?.length === 1 ? action.forge.saves[0] : undefined);
+  const needsDamageType = damageRows.some(row => !row.type);
+  const combat = appliedEffect || toHit || damageRows.some(row => row.type) ||
+    saveAbility && !needsDamageType || action.spell && needsDamageType && /^ATK\s*:/i.test(action.name);
+  if (combat) {
+    const data = { name: action.name, output: "combat", toHit, damageRows, appliedEffect, saveAbility };
+    if (needsDamageType) {
+      if (draft) return data;
+      throw Error("Choose a damage type for " + action.name + " before importing.");
+    }
+    return cleanGenericAction(data);
   }
-  const formula = formulas.damageRows?.[0]?.expression ?? action.source;
+  const formula = damageRows[0]?.expression ?? action.source;
   if (formula) {
     try { return cleanGenericAction({ name: action.name, output: "check", formula }); } catch {}
   }

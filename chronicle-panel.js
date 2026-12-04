@@ -4,8 +4,8 @@ import { setupFormulaEditor } from "./formula-editor.js?v=4.3.6";
 import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.3.6";
 import { setupEffectAdjustments } from "./condition-panel.js?v=4.3.6";
 import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.3.6";
-import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.3.6";
-import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.3.6";
+import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.3.12";
+import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.3.12";
 import { tokenProfile } from "./token-profile.js?v=4.3.6";
 import { isWeapon } from "./combat-catalog.js?v=4.3.6";
 import { ABILITIES, TOKEN_STATS } from "./stats.js?v=4.3.6";
@@ -164,7 +164,9 @@ function actionRow(parent, action, id, entries, source) {
     for (const [key, editor] of Object.entries(effectEditors)) editor.show(createEffect && key === kind);
     effectOverrideField.hidden = !(effect && target && (action.effect?.damage || action.effect?.hasDuration));
     effectOverride.disabled = effectOverrideField.hidden;
-    const create = !target && (isWeapon(kind) || action.forge && kind === "skill");
+    const create = !target && (isWeapon(kind) || action.forge && kind === "skill" ||
+      kind === "generic" && (action.attack || action.forge || action.combat?.toHit ||
+        action.spell && (action.damageType || /^ATK\s*:/i.test(action.name))));
     const canOverride = Boolean(target && (isWeapon(kind) || kind === "spell" && chronicleDamageForSpell(target)));
     overrideField.hidden = !canOverride;
     const showFormulas = create || canOverride && override.checked;
@@ -189,7 +191,7 @@ function actionRow(parent, action, id, entries, source) {
   return () => {
     const [kind, target] = mapping.value.split(":");
     const useOverride = !overrideField.hidden && override.checked;
-    const hasFormulas = formulaEditor && (!target && (isWeapon(kind) || kind === "skill") || target && useOverride);
+    const hasFormulas = formulaEditor && (!target && (isWeapon(kind) || kind === "skill" || kind === "generic") || target && useOverride);
     return { action, id, mapping: mapping.value, override: useOverride,
       ...(hasFormulas ? formulaEditor.read(isWeapon(kind) && (!target || Boolean(action.forge))) : {}),
       effectOverride: !effectOverrideField.hidden && effectOverride.checked,
@@ -276,8 +278,8 @@ export function setupChronicleImport({ active, selected, scene, entries, roomMet
       const combat = applyChronicle(config, currentItem, sheet, rows, importStats);
       const conditions = planChronicleEffects(await roomMetadata(), currentItem, rows, sheet.source);
       const profile = tokenProfile(currentItem);
-      const generic = await Promise.all(rows.filter(row => row.mapping === "generic").map(async ({ action, appliedEffect }) => [
-        genericActionId(await chronicleDefinitionId("generic", action.id)), genericFromChronicle(action, undefined, appliedEffect),
+      const generic = await Promise.all(rows.filter(row => row.mapping === "generic").map(async ({ action, formulas, appliedEffect }) => [
+        genericActionId(await chronicleDefinitionId("generic", action.id)), genericFromChronicle(action, formulas, appliedEffect),
       ]));
       const definitions = Object.fromEntries(Object.entries(conditions?.definitions ?? {}).map(([key, definition]) =>
         [key.slice(CONDITION_KEY.length), definition]));

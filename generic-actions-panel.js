@@ -1,13 +1,13 @@
 import { conditionCatalog } from "./conditions.js?v=4.3.6";
 import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.2.7";
-import { writeGenericActions } from "./generic-action-profile.js?v=4.3.6";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.11";
+import { writeGenericActions } from "./generic-action-profile.js?v=4.3.12";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.12";
 import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.3.6";
 import OBR from "./obr.js";
-import { genericActionTile } from "./generic-action-tile.js?v=4.3.6";
-import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.3.11";
-import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.3.6";
-import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.3.6";
+import { genericActionTile } from "./generic-action-tile.js?v=4.3.12";
+import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.3.12";
+import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.3.12";
+import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.3.12";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.3.6";
 import { AVATAR, canSpeak } from "./rules.js?v=4.3.6";
 import { savedAvatar } from "./session.js?v=4.3.6";
@@ -301,9 +301,10 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
         check.type = "checkbox";
         const button = document.createElement("button");
         button.type = "button";
-        const draft = { key, data: genericFromChronicle(action), row, check, button, updateLabel };
+        const draft = { key, data: genericFromChronicle(action, undefined, undefined, { draft: true }), row, check, button, updateLabel };
         function updateLabel() {
-          button.textContent = draft.data.name + " · " + GENERIC_OUTPUTS[draft.data.output];
+          const needsType = draft.data.damageRows?.some(row => !row.type);
+          button.textContent = draft.data.name + " · " + (needsType ? "Choose damage type" : GENERIC_OUTPUTS[draft.data.output]);
           button.title = genericActionTooltip(draft.data);
           check.setAttribute("aria-label", "Import " + draft.data.name);
         }
@@ -335,7 +336,14 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
   get("cancel-import").onclick = clearImport;
   get("save-import").onclick = async () => {
     try {
-      const changes = drafts.filter(draft => draft.check.checked).map(({ key, data }) => [key, data]);
+      const selected = drafts.filter(draft => draft.check.checked);
+      const pending = selected.find(({ data }) => data.damageRows?.some(row => !row.type));
+      if (pending) {
+        edit(pending.key, pending);
+        status.textContent = "Choose a damage type for " + pending.data.name + " before importing.";
+        return;
+      }
+      const changes = selected.map(({ key, data }) => [key, data]);
       if (!changes.length) { status.textContent = "Select at least one action."; return; }
       if (await save(changes)) clearImport();
     } catch (error) { status.textContent = error.message; }

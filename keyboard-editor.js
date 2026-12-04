@@ -1,6 +1,6 @@
 import { groupedActions, setActionLabel } from "./action-groups.js";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.11";
-import { avatarActionGrants, canBindAvatarAction } from "./keyboard-availability.js?v=4.3.6";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.12";
+import { avatarActionGrants, canBindAvatarAction } from "./keyboard-availability.js?v=4.3.12";
 import { AVATAR } from "./rules.js?v=4.3.6";
 import { savedAvatar } from "./session.js?v=4.3.6";
 import { conditionCatalog } from "./conditions.js?v=4.3.6";
@@ -9,8 +9,8 @@ import OBR from "./obr.js";
 import {
   KEY_ACTIONS, KEYBOARD_KEYS, INTERNATIONAL_KEYS, FIXED_KEYS, KEYBOARD_LAYOUTS, MODIFIERS, actionForEvent, assignBinding, bindingLabel, bindingStorageKey, editableTarget, eventChord,
   keyLabel, readKeyboard, resolveBindings, setKeyboardLayout, syncConditionActions, syncKeyboardLayout, syncWeaponActions, unassignedSpellDefaults, weaponLabelStorageKey, writeKeyboard,
-} from "./key-bindings.js?v=4.3.6";
-import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=4.3.11";
+} from "./key-bindings.js?v=4.3.12";
+import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=4.3.12";
 
 OBR.onReady(() => {
   const board = document.querySelector("#board");

@@ -1,7 +1,7 @@
 import OBR from "./obr.js";
-import { openAssignment } from "./assignment-window.js?v=4.3.11";
+import { openAssignment } from "./assignment-window.js?v=4.3.12";
 import { mayControlConditions } from "./conditions.js?v=4.3.6";
-import { toggleGenericActions } from "./generic-window.js?v=4.3.11";
+import { toggleGenericActions } from "./generic-window.js?v=4.3.12";
 import { openSavingThrow } from "./saving-throw-window.js?v=4.3.7";
 import { AVATAR, canSpeak } from "./rules.js?v=4.3.6";
 import { savedAvatar, saveAvatar } from "./session.js?v=4.3.6";
@@ -25,12 +25,12 @@ export function setupTokenMenu(obr, focus) {
       label: "Overhead Chat",
       filter: { min: 1, max: 1, every: [{ key: "type", value: "IMAGE" }, { key: "layer", value: "CHARACTER" }] },
     }],
-    embed: { url: new URL("./token-menu.html?v=4.3.11", import.meta.url).href, height: 210 },
+    embed: { url: new URL("./token-menu.html?v=4.3.12", import.meta.url).href, height: 210 },
   });
 }
 
 async function openConditions(obr, tokenId) {
-  const url = new URL("./condition-picker.html?v=4.3.11", import.meta.url);
+  const url = new URL("./condition-picker.html?v=4.3.12", import.meta.url);
   url.searchParams.set("token", tokenId);
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   return obr.modal.open({
