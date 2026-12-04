@@ -1,13 +1,13 @@
 import { conditionCatalog } from "./conditions.js?v=4.2.10";
 import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.2.7";
-import { writeGenericActions } from "./generic-action-profile.js?v=4.2.10";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.2.10";
+import { writeGenericActions } from "./generic-action-profile.js?v=4.2.11";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.2.11";
 import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.2.10";
 import OBR from "./obr.js";
-import { genericActionTile } from "./generic-action-tile.js?v=4.2.10";
-import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.2.10";
+import { genericActionTile } from "./generic-action-tile.js?v=4.2.11";
+import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.2.11";
 import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.2.10";
-import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.2.10";
+import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.2.11";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.2.10";
 import { AVATAR, canSpeak } from "./rules.js?v=4.0.0";
 import { savedAvatar } from "./session.js?v=4.1.2";
@@ -171,7 +171,8 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
     }
     let index = 0;
     for (const [key, { data }] of actions) {
-      const label = genericActionLines(data).join("\n");
+      const lines = genericActionLines(data);
+      const label = lines.join("\n");
       let tile = tiles.get(key);
       if (tile?.label !== label) {
         const button = genericActionTile(data, () => editPreview(key, previewActions.get(key)?.draft));
@@ -180,6 +181,8 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
         tile = { label, button };
         tiles.set(key, tile);
       }
+      const title = genericActionTooltip(data, lines);
+      if (tile.button.title !== title) tile.button.title = title;
       const before = preview.children[index++] ?? null;
       if (before !== tile.button) preview.insertBefore(tile.button, before);
     }
@@ -261,7 +264,7 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
       const key = editing ?? "generic-" + crypto.randomUUID();
       if (await save([[key, data]])) {
         if (importing) returnToImport();
-        else edit(key);
+        else edit();
       }
     } catch (error) { status.textContent = error.message; }
   };
@@ -301,6 +304,7 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
         const draft = { key, data: genericFromChronicle(action), row, check, button, updateLabel };
         function updateLabel() {
           button.textContent = draft.data.name + " · " + GENERIC_OUTPUTS[draft.data.output];
+          button.title = genericActionTooltip(draft.data);
           check.setAttribute("aria-label", "Import " + draft.data.name);
         }
         updateLabel();

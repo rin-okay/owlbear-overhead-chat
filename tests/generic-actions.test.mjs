@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
-import { cleanGenericAction, genericActionLines, genericFromChronicle } from "../generic-actions.js";
+import { cleanGenericAction, genericActionLines, genericActionTooltip, genericFromChronicle } from "../generic-actions.js";
 import { importToken, tokenSnapshot } from "../assignment-backup.js";
 import { conditionCatalog, conditionGrants, CONDITION_KEY, TOKEN_CONDITIONS } from "../conditions.js";
 import { actionForChord, assignBinding, keyboardProfile, writeKeyboard } from "../key-bindings.js";
@@ -288,4 +288,12 @@ test("the token menu toggles either Actions window and reopens after outside dis
     ["open", GENERIC_PANEL], ["close", GENERIC_PANEL], ["open", GENERIC_EDITOR], ["close", GENERIC_EDITOR],
     ["open", GENERIC_PANEL], ["open", GENERIC_PANEL],
   ]);
+});
+
+
+test("Generic Action tooltips retain the roll summary and include the action's note", () => {
+  const definition = cleanGenericAction({ name: "Grab", output: "combat", toHit: "+4",
+    damageRows: [], text: "The target can try to get free.\nUse an action." });
+  assert.equal(genericActionTooltip(definition), [...genericActionLines(definition), definition.text].join("\n"));
+  assert.equal(genericActionTooltip({ ...definition, text: "" }), genericActionLines(definition).join("\n"));
 });

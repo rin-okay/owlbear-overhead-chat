@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
-import { attackCheck, attackD20Face, attackTargetContext, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, setupCombatLog } from "../combat-log.js";
+import { attackCheck, attackD20Face, attackPreviewText, prepareCombatAttack, attackTargetContext, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, setupCombatLog } from "../combat-log.js";
 import { combatRollAction, rollNotationLabel } from "../roll-presentation.js";
 import { chatParts, parseDice, scoreDice } from "../dice.js";
 import { conditionCatalog, TOKEN_CONDITIONS } from "../conditions.js";
@@ -251,4 +251,18 @@ test("incoming condition modifiers and Reckless use the target, distance and att
     damageFormula: { count: 1, sides: 6, modifier: 2, type: "slashing" } }, "critical")), "2d6+2");
   const conflicted = state("one", "blinded", "reckless");
   assert.equal(attackCheck(7, conflicted, "normal", { ...near, ability: "str" }).notation, "1d20+7");
+});
+
+test("Roll to hit previews show the exact dice and both opposing condition sources", async () => {
+  const actor = (...conditions) => ({ id: "attacker", metadata: { [TOKEN_CONDITIONS]: { active: conditions.map(id => ({
+    id, instance: id, remaining: 1, source: "attacker", definition: conditionCatalog()[id],
+  })) } } });
+  const entry = { hitBonus: 4, attackAbility: "str", hits: [] };
+  assert.equal(attackPreviewText(await prepareCombatAttack({}, entry, actor("blinded"))),
+    "2d20kl1+4\nDisadvantage: Blinded");
+  assert.equal(attackPreviewText(await prepareCombatAttack({}, entry, actor("prone", "reckless"))),
+    "1d20+4\nDisadvantage: Prone\nAdvantage: Reckless");
+  const preview = attackPreviewText(await prepareCombatAttack({}, entry, actor("bless")));
+  assert.equal(preview, "1d20+1d4+4\nModifier: Bless (+1d4)");
+  await assert.rejects(prepareCombatAttack({}, entry, actor("incapacitated")), /prevents this token from attacking/);
 });

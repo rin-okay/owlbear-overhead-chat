@@ -1,4 +1,4 @@
-import { genericActionLines } from "./generic-actions.js?v=4.2.10";
+import { genericActionLines, genericActionTooltip } from "./generic-actions.js?v=4.2.11";
 
 export function genericActionTile(action, onClick) {
   const button = document.createElement("button");
@@ -11,7 +11,7 @@ export function genericActionTile(action, onClick) {
   roll.className = "generic-tile-roll";
   roll.textContent = detail;
   button.append(name, roll);
-  button.title = heading + "\n" + detail;
+  button.title = genericActionTooltip(action, [heading, detail]);
   button.addEventListener("click", onClick);
   return button;
 }

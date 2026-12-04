@@ -1,5 +1,5 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.2.10";
-import { GENERIC_ID } from "./generic-actions.js?v=4.2.10";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.2.11";
+import { GENERIC_ID } from "./generic-actions.js?v=4.2.11";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { parseDice } from "./dice.js";
 import { CUSTOM_ID, damageComponents, damageFromDice, damageModifier, diceGroups, validAppliedEffect } from "./combat-catalog.js?v=4.2.10";
@@ -77,7 +77,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.2.10&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.2.11&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -223,15 +223,19 @@ export function validSavingThrowResult(expectedNotation, roll) {
 export function attackCheck(hitBonus, token, mode = "normal", { target, withinFiveFeet, ability } = {}) {
   const conditions = activeConditions(token);
   const modes = new Set(conditions.map(({ definition }) => definition.attack.mode));
+  const sources = [];
   const effects = conditions.flatMap(({ definition: { name, attack } }) => {
     const modifier = formatConditionDice(attack.dice) + (attack.flat > 0 ? "+" + attack.flat : attack.flat || "");
     const parts = [attack.mode === "normal" ? "" : attack.mode, modifier].filter(Boolean);
+    if (attack.mode !== "normal") sources.push({ kind: attack.mode, name });
+    if (modifier) sources.push({ kind: "modifier", name: name + " (" + modifier + ")" });
     return parts.length ? [name + ": " + parts.join(", ")] : [];
   });
   for (const { definition } of conditions) {
     if (definition.strengthAttack && ability === "str") {
       modes.add("advantage");
       effects.push(definition.name + ": advantage on Strength attacks");
+      sources.push({ kind: "advantage", name: definition.name });
     }
   }
   let criticalOnHit = false;
@@ -242,6 +246,7 @@ export function attackCheck(hitBonus, token, mode = "normal", { target, withinFi
     if (incoming === "advantage" || incoming === "disadvantage") {
       modes.add(incoming);
       effects.push(name + " (target): " + incoming);
+      sources.push({ kind: incoming, name: name + " (target)" });
     }
     if (withinFiveFeet && criticalNear) {
       criticalOnHit = true;
@@ -255,7 +260,19 @@ export function attackCheck(hitBonus, token, mode = "normal", { target, withinFi
     adjustment.mode = mode;
     effects.unshift("Roll override: " + mode);
   }
-  return { notation: d20Notation(hitBonus, adjustment), effects, ...(criticalOnHit ? { criticalOnHit } : {}) };
+  return { notation: d20Notation(hitBonus, adjustment), effects, sources, ...(criticalOnHit ? { criticalOnHit } : {}) };
+}
+
+export function attackPreviewText({ notation, sources }) {
+  return [notation, ...["disadvantage", "advantage", "modifier"].flatMap(kind =>
+    sources.filter(source => source.kind === kind).map(({ name }) => kind[0].toUpperCase() + kind.slice(1) + ": " + name))]
+    .join("\n");
+}
+
+export async function prepareCombatAttack(obr, entry, token, mode) {
+  const blocked = attackBlockingCondition(token);
+  if (blocked) throw Error(blocked + " prevents this token from attacking.");
+  return attackCheck(entry.hitBonus, token, mode, await attackTargetContext(obr, entry, token));
 }
 
 export async function attackTargetContext(obr, entry, token) {

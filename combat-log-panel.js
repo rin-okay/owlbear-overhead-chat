@@ -1,10 +1,10 @@
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { ABILITIES } from "./stats.js?v=4.0.0";
-import { GENERIC_ID } from "./generic-actions.js?v=4.2.10";
-import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.2.10";
+import { GENERIC_ID } from "./generic-actions.js?v=4.2.11";
+import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.2.11";
 import OBR from "./obr.js";
-import { attackD20Face, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, openCombatChannel } from "./combat-log.js?v=4.2.10";
+import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, openCombatChannel } from "./combat-log.js?v=4.2.11";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.0.0";
 import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.2.10";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.2.10";
@@ -232,6 +232,60 @@ function bindRollModes(button, roll, { primary = "normal", choices = rollModeOpt
   });
 }
 
+let nextAttackTooltip = 0;
+
+function bindAttackPreview(button, entry) {
+  let tooltip;
+  let hovered = false;
+  let generation = 0;
+  const inspected = () => button.isConnected && !button.closest("[hidden]") && !button.disabled &&
+    (hovered || document.activeElement === button);
+  function hide() {
+    generation++;
+    if (tooltip?.matches(":popover-open")) tooltip.hidePopover();
+  }
+  async function show() {
+    if (!inspected()) return;
+    const request = ++generation;
+    const token = tokens.get(entry.casterId);
+    let details;
+    try {
+      if (!canSpeak({ id: OBR.player.id, role }, token, permissions ?? [])) {
+        throw Error("You can only roll for a token you control.");
+      }
+      details = attackPreviewText(await prepareCombatAttack(OBR, entry, token));
+    } catch (error) { details = error.message; }
+    if (generation !== request || !inspected()) return;
+    if (!tooltip) {
+      tooltip = document.createElement("span");
+      tooltip.id = "attack-preview-" + ++nextAttackTooltip;
+      tooltip.className = "attack-preview";
+      tooltip.setAttribute("role", "tooltip");
+      tooltip.setAttribute("popover", "manual");
+      button.setAttribute("aria-describedby", tooltip.id);
+      button.after(tooltip);
+    }
+    tooltip.textContent = details;
+    if (!tooltip.matches(":popover-open")) tooltip.showPopover();
+    const bounds = button.getBoundingClientRect();
+    const { width, height } = tooltip.getBoundingClientRect();
+    tooltip.style.left = Math.max(6, Math.min(bounds.left, window.innerWidth - width - 6)) + "px";
+    tooltip.style.top = (bounds.bottom + height + 12 <= window.innerHeight
+      ? bounds.bottom + 6 : Math.max(6, bounds.top - height - 6)) + "px";
+  }
+  button.addEventListener("pointerenter", () => { hovered = true; void show(); });
+  button.addEventListener("pointerleave", () => { hovered = false; if (document.activeElement !== button) hide(); });
+  button.addEventListener("focus", () => { if (!hovered) void show(); });
+  button.addEventListener("blur", () => { if (!hovered) hide(); });
+  button.addEventListener("click", hide);
+  button.addEventListener("contextmenu", hide);
+  button.addEventListener("keydown", event => { if (event.key === "Escape") hide(); });
+  return {
+    hide,
+    refresh() { if (tooltip?.matches(":popover-open")) void show(); },
+  };
+}
+
 function saveControl(entry, hit, concentration = false) {
   const button = document.createElement("button");
   const ability = concentration ? "con" : entry.saveAbility;
@@ -266,7 +320,7 @@ function saveControl(entry, hit, concentration = false) {
   return { button, update };
 }
 
-function effectControl(entry, target, parent) {
+function effectControl(entry, target, parent, keepRowVisible = false) {
   const { id, name } = entry.appliedEffect;
   const button = document.createElement("button");
   button.type = "button";
@@ -282,7 +336,7 @@ function effectControl(entry, target, parent) {
     button.hidden = !combatHitEffectReady(entry, rollFromLog) ||
       !mayControlConditions({ role, id: OBR.player.id }, token, permissions);
     if (button.hidden) restoreMovementFocus(button);
-    parent.hidden = button.hidden;
+    if (!keepRowVisible) parent.hidden = button.hidden;
     const applied = active(token);
     button.disabled = busy;
     button.textContent = name;
@@ -457,7 +511,8 @@ function createEntry(entry, inline) {
     attackRoll.type = "button";
     attackRoll.className = "compact-button log-attack-roll";
     attackRoll.textContent = "Roll to hit";
-    attackRoll.title = "Click to use current buffs and debuffs. Right-click to choose advantage or disadvantage.";
+    const preview = bindAttackPreview(attackRoll, entry);
+    attackRoll.setAttribute("aria-label", "Roll to hit. Right-click to choose advantage or disadvantage.");
     bindRollModes(attackRoll, async (mode) => {
       if (!rollFromLog || !rollAttack || attackRoll.disabled || !attackRoll.isConnected) return;
       restoreMovementFocus(attackRoll);
@@ -467,8 +522,12 @@ function createEntry(entry, inline) {
       finally { attackRoll.disabled = false; }
     });
     const showAttackRoll = () => {
-      if (!rollFromLog) restoreMovementFocus(attackRoll);
+      if (!rollFromLog) {
+        preview.hide();
+        restoreMovementFocus(attackRoll);
+      }
       attackRoll.hidden = !rollFromLog;
+      if (rollFromLog) preview.refresh();
     };
     showAttackRoll();
     controls.push(showAttackRoll);
@@ -483,30 +542,24 @@ function createEntry(entry, inline) {
     const hitSection = document.createElement("section");
     if (multiple) hitSection.className = "target-line";
     const hitEffect = effect?.target === "hit" && !entry.damage?.blocked;
-    if (entry.saveAbility || multiple) {
-      const line = paragraph(generic && !multiple ? hit.name : "", "outcome");
-      if (multiple) {
-        const label = document.createElement("span");
-        label.className = "target-name";
-        label.textContent = hit.name;
-        label.title = hit.name;
-        line.append(label);
-      }
+    if (entry.saveAbility || multiple || hitEffect) {
+      const line = paragraph("", "outcome target-controls");
+      const label = document.createElement("span");
+      label.className = "target-name";
+      label.textContent = hit.name;
+      label.title = hit.name;
+      line.append(label);
       if (entry.saveAbility) {
         const { button, update } = saveControl(entry, hit);
         saves.set(hit.id, update);
         line.append(button);
       }
+      if (hitEffect) controls.push(effectControl(entry, hit, line, Boolean(entry.saveAbility || multiple)));
       hitSection.append(line);
     }
     if (!multiple && hasDamageLine) hitSection.append(damageLine(entry));
     if ((entry.attack || generic && hasDamageLine) && !entry.damage?.blocked) {
       controls.push(...damageApplicationControls(entry, hit, hitSection));
-    }
-    if (hitEffect) {
-      const line = paragraph("", "condition-outcome");
-      controls.push(effectControl(entry, hit, line));
-      hitSection.append(line);
     }
     if (hit.concentration === true) {
       const line = paragraph(hit.name + " must maintain concentration", "outcome concentration-outcome");
@@ -536,7 +589,7 @@ function createEntry(entry, inline) {
       if (summary) summary.hidden = !collapsed;
       if (collapsed) {
         if (details.contains(document.activeElement)) toggle.focus({ preventScroll: true });
-        details.querySelector(".roll-details-popover:popover-open")?.hidePopover();
+        for (const popup of details.querySelectorAll(".roll-details-popover:popover-open, .attack-preview:popover-open")) popup.hidePopover();
       }
       details.hidden = collapsed;
       toggle.textContent = collapsed ? "▸" : "▾";

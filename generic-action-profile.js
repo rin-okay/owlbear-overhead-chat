@@ -1,4 +1,4 @@
-import { cleanGenericAction, GENERIC_ID, genericActions } from "./generic-actions.js?v=4.2.10";
+import { cleanGenericAction, GENERIC_ID, genericActions } from "./generic-actions.js?v=4.2.11";
 import { fillQuickbar, updateTokenProfile } from "./token-profile.js?v=4.1.2";
 
 export async function writeGenericActions(obr, tokenId, changes, { allowDelete = true, ...options } = {}) {
