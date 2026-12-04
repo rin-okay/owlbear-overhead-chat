@@ -4,10 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=4.2.23">
+  <link rel="stylesheet" href="./chat.css?v=4.3.1">
   <link rel="stylesheet" href="./combat-log.css?v=4.2.18">
-  <script type="module" src="./chat.js?v=4.2.23"></script>
+  <script type="module" src="./chat.js?v=4.3.1"></script>
   <link rel="stylesheet" href="./action-groups.css">
+  <link rel="stylesheet" href="./generic-buttons.css?v=4.3.1">
 </head>
 <body>
   <main tabindex="-1">
@@ -220,10 +221,21 @@
       <div class="skills-toolbar">
         <nav id="skills-views" aria-label="skills views">
           <button type="button" id="skill-stats-tab" aria-controls="player-stats" aria-pressed="true">Stats</button>
-          <button type="button" id="open-generic-actions" aria-haspopup="dialog">Actions</button>
+          <button type="button" id="skill-actions-tab" aria-controls="player-actions" aria-pressed="false">Actions</button>
           <button type="button" id="skill-loadout-tab" aria-controls="player-skills" aria-pressed="false">Loadout</button>
         </nav>
       </div>
+      <section id="player-actions" aria-labelledby="skill-actions-tab" hidden>
+        <div class="settings-group action-launchers">
+          <button type="button" id="open-action-panel" aria-haspopup="dialog" disabled>Open action panel</button>
+          <button type="button" id="open-action-editor" aria-haspopup="dialog" disabled>Open action editor</button>
+        </div>
+        <section class="settings-group" aria-label="Generic actions">
+          <p id="player-actions-status" class="skill-feedback" role="status"></p>
+          <div id="player-action-grid" class="generic-tiles"></div>
+        </section>
+        <div id="player-action-menu" class="generic-action-menu" popover><button type="button">Edit action</button></div>
+      </section>
       <section id="player-skills" aria-label="skill loadout" hidden>
         <div class="skill-facing-controls">
           <div id="skill-avatar-preview" hidden aria-hidden="true"><img alt=""><span>➜</span></div>

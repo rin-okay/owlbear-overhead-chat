@@ -10,25 +10,38 @@
   padding: 7px 8px;
   text-align: left;
   line-height: 1.25;
+  font-size: 13px;
+  font-weight: 400;
+  color: #f1edf7;
+  background: #211a29;
+  border: 1px solid #4a3b56;
+  border-radius: 7px;
+  text-transform: none;
 }
+.generic-tile:enabled:hover { background: #211a29; border-color: #d3b9fa; }
 .generic-tile > * {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .generic-tile strong { color: #f1edf7; }
-.generic-tile-roll { color: var(--muted); }
+.generic-tile-roll { color: #c7bbd1; }
 .generic-buttons { margin: 0; padding: 10px; font-size: 13px; }
 .generic-buttons header { align-items: center; margin-bottom: 8px; }
 .generic-buttons h1 { font-size: 16px; margin: 0; }
 .generic-buttons #status:not(:empty) { margin-bottom: 8px; }
-.generic-buttons #edit-menu {
+.generic-action-menu {
   position: fixed;
   inset: auto;
   margin: 0;
   padding: 4px;
-  border: 1px solid var(--line);
+  border: 1px solid #4a3b56;
   border-radius: 7px;
-  background: var(--card);
+  background: #282031;
   color: inherit;
 }
+.generic-action-menu button {
+  min-height: 30px; padding: 4px 8px; color: #f1edf7; background: #211a29;
+  border: 1px solid #4a3b56; border-radius: 5px; font-size: 13px;
+}
+.generic-action-menu button:enabled:hover { background: #493958; }

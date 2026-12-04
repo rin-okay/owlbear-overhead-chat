@@ -1,18 +1,19 @@
-import { openGenericActionEditor, openGenericActionPanel } from "./generic-window.js?v=4.2.23";
+import { openGenericActionEditor, openGenericActionPanel } from "./generic-window.js?v=4.3.1";
 import { applyAvatarStep } from "./avatar-mirroring.js?v=4.2.22";
 import { beginRoll, createRollQueue, publishRollResult, rollNotationLabel } from "./roll-presentation.js?v=4.2.22";
 import { quickbarAttack } from "./quickbar-actions.js?v=4.2.22";
 import { genericActions } from "./generic-actions.js?v=4.2.22";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.2.23";
+import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.3.1";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.1";
 import { tokenProfile } from "./token-profile.js?v=4.2.15";
 import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.2.22";
 import { savingThrowNotation } from "./saving-throws.js?v=4.2.22";
 import { resolveRoll } from "./roll-resolution.js?v=4.2.15";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.2.23";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.3.1";
 import { callHost } from "./hosting-rpc.js?v=4.2.22";
 import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.2.22";
-import { preferenceKeys } from "./player-profiles.js?v=4.2.23";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.2.23";
+import { preferenceKeys } from "./player-profiles.js?v=4.3.1";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.3.1";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -27,12 +28,12 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupGMTab } from "./discord-panel.js?v=4.2.15";
-import { attackD20Face, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.2.23";
+import { attackD20Face, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.3.1";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.2.22";
 import { ABILITIES, checkLabel } from "./stats.js?v=4.2.22";
-import { setupSkillPanel } from "./skill-panel.js?v=4.2.23";
+import { setupSkillPanel } from "./skill-panel.js?v=4.3.1";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.2.23";
+import { setupTargeting } from "./targeting.js?v=4.3.1";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=4.2.7";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.2.15";
 
@@ -40,9 +41,9 @@ import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } f
 import { rollSpans, validateRollSpans } from "./dice.js";
 import { dieFaceClass } from "./roll-display.js?v=4.0.4";
 import { rollDetailsButton } from "./roll-details.js?v=4.1.14";
-import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.2.23";
+import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.3.1";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.2.22";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.2.23";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.3.1";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -110,6 +111,7 @@ let modeExitKey;
 let refreshAvatarPanel;
 let skillPanel;
 let showPlayerStats;
+let showPlayerActions;
 let targeting;
 let quickcastEnabled = true;
 const autoMirror = { x: true, y: false };
@@ -214,7 +216,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.2.23");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.3.1");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -444,6 +446,7 @@ async function refresh() {
     updateQuickbarToken?.(avatar);
     skillPanel?.refresh(avatar);
     showPlayerStats?.(avatar);
+    showPlayerActions?.(avatar);
     updateControls();
     const shortcut = pendingChatShortcut;
     pendingChatShortcut = undefined;
@@ -471,6 +474,7 @@ async function refresh() {
     updateQuickbarToken?.(null);
     skillPanel?.refresh(null);
     showPlayerStats?.();
+    showPlayerActions?.();
     speaker.textContent = "Pick an avatar";
     status.textContent = "Couldn’t read your avatar. Close and reopen chat to retry.";
     updateControls();
@@ -1671,7 +1675,7 @@ function setupSettings() {
   let latestActions;
   refreshAvatarPanel = () => {};
   function loadAvatarView() {
-    avatarView ??= import("./avatar-panel.js?v=4.2.23").then(({ setupAvatarPanel }) => {
+    avatarView ??= import("./avatar-panel.js?v=4.3.1").then(({ setupAvatarPanel }) => {
       const { refresh: updateAvatarPanel, showActions, setQuickbarToken } = setupAvatarPanel(avatarPanel, openPanelDialog);
       updateQuickbarToken = setQuickbarToken;
       refreshAvatarPanel = items => updateAvatarPanel(items, playerRole);
@@ -1690,8 +1694,33 @@ function setupSettings() {
   }, (text) => sendChatNotice?.(text), updateMoveModeLabel);
   const loadoutTab = document.querySelector("#skill-loadout-tab");
   const statsTab = document.querySelector("#skill-stats-tab");
+  const actionsTab = document.querySelector("#skill-actions-tab");
   const loadout = document.querySelector("#player-skills");
   const stats = document.querySelector("#player-stats");
+  const actions = document.querySelector("#player-actions");
+  const actionStatus = actions.querySelector("#player-actions-status");
+  const actionMenu = actions.querySelector("#player-action-menu");
+  const panelButton = actions.querySelector("#open-action-panel");
+  const editorButton = actions.querySelector("#open-action-editor");
+  const reportActionWindow = error => {
+    console.error(error);
+    actionStatus.textContent = "Couldn’t open the action window.";
+  };
+  const openEditor = (tokenId, actionId) =>
+    void openPanelDialog(() => openGenericActionEditor(OBR, tokenId, actionId)).catch(reportActionWindow);
+  const displayActions = setupGenericActionGrid({
+    list: actions.querySelector("#player-action-grid"), status: actionStatus, menu: actionMenu,
+    onCast: (tokenId, actionId) => queueBarAction({ tokenId, actionId, variant: "default" }),
+    onEdit: openEditor,
+  });
+  showPlayerActions = (item) => {
+    if (actions.hidden || skillsPanel.hidden) return;
+    const token = item && !item.locked ? item : undefined;
+    panelButton.disabled = editorButton.disabled = !token;
+    displayActions(token?.id, genericActions(tokenProfile(token).genericActions));
+  };
+  panelButton.addEventListener("click", () => void openPanelDialog(() => openGenericActionPanel(OBR)).catch(reportActionWindow));
+  editorButton.addEventListener("click", () => { if (avatar && !avatar.locked) openEditor(avatar.id); });
   let statsView;
   function loadStatsView() {
     statsView ??= import("./stats-panel.js?v=4.2.22")
@@ -1706,6 +1735,7 @@ function setupSettings() {
   }
   const skillViews = [
     { tab: statsTab, panel: stats },
+    { tab: actionsTab, panel: actions },
     { tab: loadoutTab, panel: loadout },
   ];
   let skillView = 0;
@@ -1715,8 +1745,10 @@ function setupSettings() {
       panel.hidden = i !== skillView;
       tab.setAttribute("aria-pressed", String(!panel.hidden));
     });
+    if (actions.hidden && actionMenu.matches(":popover-open")) actionMenu.hidePopover();
     if (skillsPanel.hidden) return;
     if (skillViews[skillView].panel === loadout) skillPanel.refresh(avatar, true);
+    else if (skillViews[skillView].panel === actions) showPlayerActions(avatar);
     else void loadStatsView().catch(console.error);
   }
   skillViews.forEach(({ tab }, index) => tab.addEventListener("click", () => selectSkillView(index)));
@@ -1787,6 +1819,7 @@ function setupSettings() {
       tab.setAttribute("aria-pressed", String(index === view));
       panel.hidden = index !== view;
     });
+    if (skillsPanel.hidden && actionMenu.matches(":popover-open")) actionMenu.hidePopover();
     if (index === 0) scrollToLatest();
     if (index === 4) selectSkillView(skillView);
   }
@@ -1817,10 +1850,6 @@ function setupSettings() {
     }).catch(console.error);
   });
   skillsTab.addEventListener("click", () => select(4));
-  document.querySelector("#open-generic-actions")?.addEventListener("click", () => {
-    if (!avatar) { select(0); status.textContent = "Choose an avatar first."; return; }
-    void openPanelDialog(() => openGenericActionEditor(OBR, avatar.id)).catch(console.error);
-  });
   function openFromShortcut(mode) {
     if (mode === "toggle-move") mode = tokenControl ? "chat" : "move";
     if (mode === "chat") {
@@ -1833,40 +1862,41 @@ function setupSettings() {
     void refresh();
   }
   setupPanelKeys(cameraFollow, openFromShortcut);
+  let barWork = Promise.resolve();
+  function queueBarAction({ tokenId, actionId, variant }) {
+    barWork = barWork.then(async () => {
+      select(0);
+      if (avatar?.id !== tokenId) await refresh();
+      if (avatar?.id !== tokenId || avatar.locked) return;
+      keyboardProfile(OBR, avatar);
+      let action = KEY_ACTIONS[actionId];
+      if (!action || action.skill || action.weapon || action.digit || action.condition) {
+        await skillPanel.whenLoadoutReady();
+        if (avatar?.id !== tokenId || avatar.locked) return;
+        const { bindings } = keyboardProfile(OBR, avatar);
+        action = KEY_ACTIONS[actionId];
+        if (!action?.digit && !bindings[actionId]) return;
+      }
+      if (!action) return;
+      const skill = boundSkill(action);
+      if (variant !== "default") {
+        if (!barAlternateCasts(skill).some(option => option.id === variant)) return;
+        action = { id: "bar-cast", skill, aim: variant !== "upcast", upcast: variant !== "aim" };
+      }
+      if (skill && !tokenControl?.projectilePrompt && !tokenControl?.upcast && !skillPanel.hasSkill(skill)) {
+        status.textContent = "This avatar doesn’t have that action available.";
+        return;
+      }
+      if (!tokenControl) {
+        window.focus();
+        startTokenControl();
+      }
+      if (tokenControl?.tokenId === tokenId) handleControlKeyDown({ preventDefault() {} }, action);
+    }).catch(console.error);
+  }
   if (!welcome && !combatWindow) {
     listenForChatShortcut(OBR, openFromShortcut);
-    let barWork = Promise.resolve();
-    listenForBarActions(OBR, ({ tokenId, actionId, variant }) => {
-      barWork = barWork.then(async () => {
-        select(0);
-        if (avatar?.id !== tokenId) await refresh();
-        if (avatar?.id !== tokenId || avatar.locked) return;
-        keyboardProfile(OBR, avatar);
-        let action = KEY_ACTIONS[actionId];
-        if (!action || action.skill || action.weapon || action.digit || action.condition) {
-          await skillPanel.whenLoadoutReady();
-          if (avatar?.id !== tokenId || avatar.locked) return;
-          const { bindings } = keyboardProfile(OBR, avatar);
-          action = KEY_ACTIONS[actionId];
-          if (!action?.digit && !bindings[actionId]) return;
-        }
-        if (!action) return;
-        const skill = boundSkill(action);
-        if (variant !== "default") {
-          if (!barAlternateCasts(skill).some(option => option.id === variant)) return;
-          action = { id: "bar-cast", skill, aim: variant !== "upcast", upcast: variant !== "aim" };
-        }
-        if (skill && !tokenControl?.projectilePrompt && !tokenControl?.upcast && !skillPanel.hasSkill(skill)) {
-          status.textContent = "This avatar doesn’t have that action available.";
-          return;
-        }
-        if (!tokenControl) {
-          window.focus();
-          startTokenControl();
-        }
-        if (tokenControl?.tokenId === tokenId) handleControlKeyDown({ preventDefault() {} }, action);
-      }).catch(console.error);
-    });
+    listenForBarActions(OBR, queueBarAction);
   }
   setupGMTab(() => select(0), () => select(2));
   for (const button of document.querySelectorAll("#gm-panel .gm-help-toggle")) {
@@ -1985,6 +2015,7 @@ OBR.onReady(() => {
       tokenFocusHandoff = undefined;
       suspendTokenControl();
       showPlayerStats?.();
+      showPlayerActions?.();
     }
     void refresh();
     void refreshAvatarPanel();
@@ -1997,6 +2028,7 @@ OBR.onReady(() => {
     if (fields.some((field) => next?.[field] !== observedToken?.[field]) || next?.image?.url !== observedToken?.image?.url) {
       observedToken = next;
       showPlayerStats?.();
+      showPlayerActions?.();
       void refresh();
     } else if (next && avatar?.id === next.id) {
       avatar = next;
@@ -2004,6 +2036,7 @@ OBR.onReady(() => {
       updateQuickbarToken?.(next);
       skillPanel?.refresh(next);
       showPlayerStats?.(next);
+      showPlayerActions?.(next);
     }
   });
   OBR.room.onPermissionsChange(() => {

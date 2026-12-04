@@ -1,8 +1,8 @@
 import OBR from "./obr.js";
 import { requestBarAction } from "./bar-actions.js?v=4.2.22";
-import { genericActionTile } from "./generic-action-tile.js?v=4.2.22";
+import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.3.1";
 import { genericActions } from "./generic-actions.js?v=4.2.22";
-import { closeGenericActionWindow, GENERIC_PANEL, openGenericActionEditor, watchGenericActionWindow } from "./generic-window.js?v=4.2.23";
+import { closeGenericActionWindow, GENERIC_PANEL, openGenericActionEditor, watchGenericActionWindow } from "./generic-window.js?v=4.3.1";
 import { AVATAR, canSpeak } from "./rules.js?v=4.2.15";
 import { savedAvatar } from "./session.js?v=4.2.15";
 import { tokenProfile } from "./token-profile.js?v=4.2.15";
@@ -10,50 +10,25 @@ import { tokenProfile } from "./token-profile.js?v=4.2.15";
 const list = document.getElementById("actions");
 const status = document.getElementById("status");
 const menu = document.getElementById("edit-menu");
-const editButton = document.getElementById("edit");
 let id;
 let role;
 let permissions = [];
-let signature;
 let revision = 0;
-
-function showEditMenu(event, button, tokenId, actionId) {
-  event.preventDefault();
-  const rect = button.getBoundingClientRect();
-  const x = event.clientX || rect.left;
-  const y = event.clientY || rect.bottom;
-  menu.showPopover();
-  menu.style.left = Math.max(0, Math.min(x, window.innerWidth - menu.offsetWidth)) + "px";
-  menu.style.top = Math.max(0, Math.min(y, window.innerHeight - menu.offsetHeight)) + "px";
-  editButton.onclick = () => {
-    menu.hidePopover();
-    void openGenericActionEditor(OBR, tokenId, actionId).catch(report);
-  };
-  editButton.focus();
-}
 
 function report(error) {
   console.error(error);
   status.textContent = "Couldn’t open the action.";
 }
 
+const displayActions = setupGenericActionGrid({
+  list, status, menu,
+  onCast: (tokenId, actionId) => void requestBarAction(OBR, tokenId, actionId).catch(report),
+  onEdit: (tokenId, actionId) => void openGenericActionEditor(OBR, tokenId, actionId).catch(report),
+});
+
 function render(item) {
   const token = canSpeak({ role, id: OBR.player.id }, item, permissions) && !item.locked ? item : undefined;
-  const actions = genericActions(tokenProfile(token).genericActions);
-  const next = JSON.stringify([token?.id, actions]);
-  if (next === signature) return;
-  signature = next;
-  menu.hidePopover();
-  status.textContent = !token ? "Choose an unlocked avatar you control."
-    : Object.keys(actions).length ? "" : "This avatar has no generic actions.";
-  list.replaceChildren(...Object.entries(actions).map(([actionId, action]) => {
-    const tile = genericActionTile(action, () => {
-      void requestBarAction(OBR, token.id, actionId).catch(report);
-    });
-    tile.addEventListener("pointerdown", event => { if (event.button === 0) event.preventDefault(); });
-    tile.addEventListener("contextmenu", event => showEditMenu(event, tile, token.id, actionId));
-    return tile;
-  }));
+  displayActions(token?.id, genericActions(tokenProfile(token).genericActions));
 }
 
 async function refresh() {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
 import { cleanGenericAction, genericActionLines, genericActionTooltip, genericFromChronicle } from "../generic-actions.js";
+import { setupGenericActionGrid } from "../generic-action-tile.js";
 import { importToken, tokenSnapshot } from "../assignment-backup.js";
 import { conditionCatalog, conditionGrants, CONDITION_KEY, TOKEN_CONDITIONS } from "../conditions.js";
 import { actionForChord, assignBinding, keyboardProfile, writeKeyboard } from "../key-bindings.js";
@@ -24,6 +25,49 @@ const weaponDef = id => ({
   damageRows: [{ expression: "1d6+STR", type: "piercing" }], chronicleToken: source(id),
 });
 const effectDef = id => ({ name: "Imported Rage", kind: "buff", duration: 4, marker: "", chronicleToken: source(id) });
+
+test("the shared Actions grid casts and edits the selected avatar's actions", context => {
+  const originalDocument = globalThis.document;
+  const originalWindow = globalThis.window;
+  globalThis.window = { innerWidth: 380, innerHeight: 440 };
+  globalThis.document = { createElement: () => ({
+    children: [], listeners: {},
+    append(...items) { this.children.push(...items); },
+    addEventListener(name, callback) { this.listeners[name] = callback; },
+    setAttribute() {},
+    getBoundingClientRect: () => ({ left: 10, bottom: 80 }),
+  }) };
+  context.after(() => { globalThis.document = originalDocument; globalThis.window = originalWindow; });
+  const calls = [], edit = { focus() {} }, status = {};
+  const menu = {
+    style: {}, offsetWidth: 80, offsetHeight: 40,
+    querySelector: () => edit,
+    matches() { return Boolean(this.open); },
+    showPopover() { this.open = true; },
+    hidePopover() { this.open = false; },
+  };
+  const list = { replaceChildren(...children) { this.children = children; } };
+  const show = setupGenericActionGrid({ list, status, menu,
+    onCast: (...args) => calls.push(["cast", ...args]),
+    onEdit: (...args) => calls.push(["edit", ...args]),
+  });
+  const definitions = { [action]: cleanGenericAction({ name: "History", output: "check", formula: "1d20+7", text: "Recall lore" }) };
+  show("rin", definitions);
+  const [button] = list.children;
+  assert.equal(button.className, "generic-tile");
+  assert.deepEqual(button.children.map(part => part.textContent), ["History", "1d20+7"]);
+  assert.equal(button.title, "Recall lore");
+  button.listeners.click();
+  button.listeners.contextmenu({ preventDefault() {}, stopPropagation() {}, clientX: 20, clientY: 50 });
+  assert.equal(menu.open, true);
+  edit.onclick();
+  assert.deepEqual(calls, [["cast", "rin", action], ["edit", "rin", action]]);
+  show("rin", definitions);
+  assert.equal(list.children[0], button);
+  show(undefined, {});
+  assert.deepEqual(list.children, []);
+  assert.match(status.textContent, /avatar/);
+});
 
 test("a Chronicle row can import a condition-only Generic Action and keep it on the token", () => {
   const definition = genericFromChronicle({ name: "Grab" }, undefined, { id: "restrained", target: "hit" });
