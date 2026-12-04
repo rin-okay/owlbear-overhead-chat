@@ -1,11 +1,11 @@
 import { conditionCatalog } from "./conditions.js?v=4.3.6";
 import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.2.7";
 import { writeGenericActions } from "./generic-action-profile.js?v=4.3.12";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.13";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.15";
 import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.3.6";
 import OBR from "./obr.js";
 import { genericActionTile } from "./generic-action-tile.js?v=4.3.12";
-import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.3.13";
+import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.3.15";
 import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.3.12";
 import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle, GENERIC_OUTPUTS } from "./generic-actions.js?v=4.3.12";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.3.6";
@@ -121,23 +121,37 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
     if (draft ? drafts.includes(draft) : previewActions.has(key)) editPreview(key, draft);
   };
 
-  menuDelete.onclick = async () => {
+  menuDelete.onclick = () => {
     const target = closeActionMenu();
-    if (!target || busy) return;
-    const { key, draft } = target;
-    if (draft) {
-      const index = drafts.indexOf(draft);
-      if (index < 0) return;
-      drafts.splice(index, 1);
-      draft.row.remove();
-      if (editingDraft === draft) returnToImport();
-      renderImportSelection();
-      (drafts[index]?.button ?? drafts.at(-1)?.button ?? get("import")).focus();
-      status.textContent = "Removed from this import.";
-    } else {
-      await removeSavedAction(key, target.origin);
-    }
+    if (target) void deleteAction(target.key, target.draft, target.origin);
   };
+
+  async function deleteAction(key, draft, origin) {
+    if (busy) return;
+    if (!draft) return removeSavedAction(key, origin);
+    const index = drafts.indexOf(draft);
+    if (index < 0) return;
+    drafts.splice(index, 1);
+    draft.row.remove();
+    if (editingDraft === draft) returnToImport();
+    renderImportSelection();
+    (drafts[index]?.button ?? drafts.at(-1)?.button ?? get("import")).focus();
+    status.textContent = "Removed from this import.";
+  }
+
+  function quickDeleteButton(onClick) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "generic-quick-delete";
+    button.textContent = "−";
+    button.onclick = onClick;
+    return button;
+  }
+
+  function nameDeleteButton(button, name, draft) {
+    button.title = (draft ? "Remove from import: " : "Delete action: ") + name;
+    button.setAttribute("aria-label", button.title);
+  }
 
   function actionFields(readCombat = () => formulas.draft()) {
     return {
@@ -151,8 +165,8 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
   }
 
   function renderPreview() {
-    const actions = new Map(Object.entries(genericActions(tokenProfile(token).genericActions))
-      .map(([key, data]) => [key, { data }]));
+    const saved = genericActions(tokenProfile(token).genericActions);
+    const actions = new Map(Object.entries(saved).map(([key, data]) => [key, { data }]));
     for (const draft of drafts) {
       if (draft.check.checked) actions.set(draft.key, { data: draft.data, draft });
     }
@@ -165,26 +179,38 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
     previewActions = actions;
     for (const [key, tile] of tiles) {
       if (!actions.has(key)) {
-        tile.button.remove();
+        tile.wrapper.remove();
         tiles.delete(key);
       }
     }
     let index = 0;
-    for (const [key, { data }] of actions) {
+    for (const [key, { data, draft }] of actions) {
       const lines = genericActionLines(data);
       const label = lines.join("\n");
       let tile = tiles.get(key);
       if (tile?.label !== label) {
         const button = genericActionTile(data, () => editPreview(key, previewActions.get(key)?.draft));
         button.addEventListener("contextmenu", event => showActionMenu(event, button, key, previewActions.get(key)?.draft));
-        tile?.button.replaceWith(button);
-        tile = { label, button };
-        tiles.set(key, tile);
+        if (tile) {
+          tile.button.replaceWith(button);
+          Object.assign(tile, { label, button });
+        } else {
+          const wrapper = document.createElement("div");
+          wrapper.className = "generic-editor-tile";
+          const remove = quickDeleteButton(() => {
+            void deleteAction(key, previewActions.get(key)?.draft, remove);
+          });
+          wrapper.append(button, remove);
+          tile = { label, wrapper, button, remove };
+          tiles.set(key, tile);
+        }
       }
       const title = genericActionTooltip(data);
       if (tile.button.title !== title) tile.button.title = title;
+      tile.remove.hidden = !draft && (!allowDelete || !saved[key]);
+      if (!tile.remove.hidden) nameDeleteButton(tile.remove, data.name, draft);
       const before = preview.children[index++] ?? null;
-      if (before !== tile.button) preview.insertBefore(tile.button, before);
+      if (before !== tile.wrapper) preview.insertBefore(tile.wrapper, before);
     }
   }
 
@@ -280,7 +306,7 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
       }
     }
     if (!origin.isConnected || origin.hidden || form.hidden && origin === get("remove")) {
-      (preview.firstElementChild ?? get("new")).focus();
+      (preview.querySelector(".generic-tile") ?? get("new")).focus();
     }
   }
   get("remove").onclick = () => removeSavedAction(editing, get("remove"));
@@ -302,7 +328,9 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
         const button = document.createElement("button");
         button.type = "button";
         const draft = { key, data: genericFromChronicle(action, undefined, undefined, { draft: true }), row, check, button, updateLabel };
+        const remove = quickDeleteButton(() => void deleteAction(key, draft, remove));
         function updateLabel() {
+          nameDeleteButton(remove, draft.data.name, true);
           const needsType = draft.data.damageRows?.some(row => !row.type);
           button.textContent = draft.data.name + " · " + (needsType ? "Choose damage type" : GENERIC_OUTPUTS[draft.data.output]);
           button.title = genericActionTooltip(draft.data);
@@ -311,7 +339,7 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
         updateLabel();
         button.onclick = () => edit(key, draft);
         row.addEventListener("contextmenu", event => showActionMenu(event, button, key, draft));
-        row.append(check, button);
+        row.append(check, button, remove);
         return draft;
       }));
       if (token?.id !== tokenId) return;

@@ -2,7 +2,7 @@ import OBR from "./obr.js";
 import { requestBarAction } from "./bar-actions.js?v=4.3.6";
 import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.3.12";
 import { genericActions } from "./generic-actions.js?v=4.3.12";
-import { closeGenericActionWindow, GENERIC_PANEL, openGenericActionEditor, watchGenericActionWindow } from "./generic-window.js?v=4.3.13";
+import { closeGenericActionWindow, GENERIC_PANEL, openGenericActionEditor, watchGenericActionWindow } from "./generic-window.js?v=4.3.15";
 import { AVATAR, canSpeak } from "./rules.js?v=4.3.6";
 import { savedAvatar } from "./session.js?v=4.3.6";
 import { tokenProfile } from "./token-profile.js?v=4.3.6";

@@ -13,8 +13,17 @@
 #generic-definition { display: grid; align-content: start; gap: 8px; }
 #generic-definition label { display: grid; gap: 4px; }
 #generic-import-rows { display: grid; gap: 5px; max-height: 50dvh; overflow: auto; margin-block: 10px; }
-.import-action { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
-.import-action button { text-align: left; overflow-wrap: anywhere; }
+.import-action { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.import-action button:not(.generic-quick-delete) { text-align: left; overflow-wrap: anywhere; }
+.generic-editor-tile { position: relative; min-width: 0; }
+.generic-editor-tile > .generic-tile { width: 100%; }
+.generic-editor-tile:has(> .generic-quick-delete:not([hidden])) > .generic-tile { padding-inline-end: 30px; }
+.generic-editor .generic-quick-delete {
+  display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
+  border-radius: 4px; color: #ffacb2; font-size: 15px; line-height: 1;
+}
+.generic-editor .generic-quick-delete:hover { background: #472936; }
+.generic-editor-tile > .generic-quick-delete { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; }
 #generic-action-menu {
   position: fixed;
   inset: auto;

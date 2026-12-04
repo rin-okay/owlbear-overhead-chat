@@ -7,7 +7,7 @@ import { isPublicToken } from "./rules.js?v=4.3.6";
 import { bindingStorageKey, eventChord } from "./key-bindings.js?v=4.3.12";
 import { hudHotbarSlots } from "./hud-hotbar-slots.js?v=4.3.12";
 import { hotbarSlotKeysStorageKey, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, resizeHotbarSlotLayout, setHotbarSlotKey } from "./hotbar-slot-layout.js?v=4.3.12";
-import { sendHotbarCommand } from "./hotbar.js?v=4.3.13";
+import { sendHotbarCommand } from "./hotbar.js?v=4.3.15";
 import {
   savedAvatarSlots, saveAvatarSlot, savedAvatarMode, saveAvatarMode,
   savedQuickbarSlots, saveQuickbarSlot,
