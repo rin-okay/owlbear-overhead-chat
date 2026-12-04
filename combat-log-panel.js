@@ -4,7 +4,7 @@ import { GENERIC_ID } from "./generic-actions.js?v=4.1.5";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.1.5";
 import OBR from "./obr.js";
-import { attackD20Face, closeCombatLog, collapsedCombatIds, combatDamageParts, damageFormulaForRoll, damageNotation, isCriticalAttack, openCombatChannel } from "./combat-log.js?v=4.1.14";
+import { attackD20Face, closeCombatLog, collapsedCombatIds, combatDamageParts, damageFormulaForRoll, damageNotation, isCriticalAttack, openCombatChannel } from "./combat-log.js?v=4.1.15";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.0.0";
 import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.1.2";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
@@ -432,10 +432,10 @@ function createEntry(entry, inline) {
     const line = paragraph("Roll to hit: ", "attack-result");
     const face = attackD20Face(entry.attackRoll);
     const value = rollResult("Roll to hit", entry.attackRoll, dieFaceClass(face, 20));
-    if (entry.attackRoll.palette) styleCombatRollBubble(value, entry.attackRoll.palette);
     line.title = value.title;
     line.append(value);
     if (face === 20) {
+      styleCombatRollBubble(value, entry.attackRoll.palette);
       const critical = document.createElement("span");
       critical.className = "attack-critical";
       critical.textContent = "Critical hit";
