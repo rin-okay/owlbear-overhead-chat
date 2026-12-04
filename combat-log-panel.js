@@ -1,12 +1,12 @@
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { ABILITIES } from "./stats.js?v=4.0.0";
-import { GENERIC_ID } from "./generic-actions.js?v=4.1.5";
+import { GENERIC_ID } from "./generic-actions.js?v=4.1.16";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.1.5";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.1.16";
 import OBR from "./obr.js";
-import { attackD20Face, closeCombatLog, collapsedCombatIds, combatDamageParts, damageFormulaForRoll, damageNotation, isCriticalAttack, openCombatChannel } from "./combat-log.js?v=4.1.15";
+import { attackD20Face, closeCombatLog, collapsedCombatIds, combatDamageParts, damageFormulaForRoll, damageNotation, isCriticalAttack, openCombatChannel } from "./combat-log.js?v=4.1.16";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.0.0";
-import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.1.2";
+import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.1.16";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
 import { rollDetailsButton } from "./roll-details.js?v=4.1.14";
 import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.0.4";

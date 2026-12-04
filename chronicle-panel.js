@@ -1,10 +1,10 @@
-import { readForge } from "./forge-import.js?v=4.1.2";
+import { readForge } from "./forge-import.js?v=4.1.16";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
-import { CONDITION_KEY, CONDITION_MARKERS, conditionCatalog } from "./conditions.js?v=4.1.2";
-import { setupEffectAdjustments } from "./condition-panel.js?v=4.1.2";
-import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.1.2";
-import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.1.2";
-import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.1.5";
+import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.1.16";
+import { setupEffectAdjustments } from "./condition-panel.js?v=4.1.16";
+import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.1.16";
+import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.1.16";
+import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.1.16";
 import { tokenProfile } from "./token-profile.js?v=4.1.2";
 import { isWeapon } from "./combat-catalog.js?v=4.0.0";
 import { ABILITIES, TOKEN_STATS } from "./stats.js?v=4.0.0";
@@ -33,7 +33,7 @@ function createEffectEditor(parent, action, id, kind, base) {
   const duration = element("input");
   Object.assign(duration, { type: "number", min: 1, max: 999, step: 1, required: true });
   const marker = element("select");
-  marker.append(new Option("No animation", ""), new Option("Bless loop", "bless"),
+  marker.append(new Option("No animation", ""), new Option("Bless loop", "bless"), new Option("Text above token", CONDITION_TEXT_MARKER),
     ...Object.entries(CONDITION_MARKERS).map(([key, color]) => new Option(color + " marker", key)));
   field(details, "Name", name);
   field(details, "Duration", duration);

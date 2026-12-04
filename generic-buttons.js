@@ -1,8 +1,8 @@
 import OBR from "./obr.js";
 import { requestBarAction } from "./bar-actions.js?v=4.1.2";
-import { genericActionTile } from "./generic-action-tile.js?v=4.1.5";
-import { genericActions } from "./generic-actions.js?v=4.1.5";
-import { GENERIC_PANEL, openGenericActionEditor } from "./generic-window.js?v=4.1.5";
+import { genericActionTile } from "./generic-action-tile.js?v=4.1.16";
+import { genericActions } from "./generic-actions.js?v=4.1.16";
+import { GENERIC_PANEL, openGenericActionEditor } from "./generic-window.js?v=4.1.16";
 import { AVATAR, canSpeak } from "./rules.js?v=4.0.0";
 import { savedAvatar } from "./session.js?v=4.1.2";
 import { tokenProfile } from "./token-profile.js?v=4.1.2";

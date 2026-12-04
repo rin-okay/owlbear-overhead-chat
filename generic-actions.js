@@ -6,24 +6,33 @@ export const GENERIC_ID = /^generic-[a-f0-9-]{36}$/i;
 export const genericActionId = id => "generic-" + id.replace(/^custom-/, "");
 export const GENERIC_OUTPUTS = { announce: "Chat message", check: "Chat roll", combat: "Combat log" };
 
+export function cleanGenericAnimation(value) {
+  if (["weapon", "ranged-weapon", "skill"].includes(value?.kind) &&
+      typeof value.id === "string" && /^[a-z0-9_.-]{1,80}$/i.test(value.id)) {
+    return { kind: value.kind, id: value.id };
+  }
+}
+
 export function cleanGenericAction(value) {
   const name = typeof value?.name === "string" ? value.name.trim() : "";
   if (!name || name.length > 80 || !Object.hasOwn(GENERIC_OUTPUTS, value.output)) throw Error("Enter a name and choose an output.");
   const text = typeof value.text === "string" ? value.text.trim().slice(0, 150) : "";
+  const animationFrom = cleanGenericAnimation(value.animationFrom);
+  const presentation = { name, text, ...(animationFrom ? { animationFrom } : {}) };
   if (value.output === "check") {
     const formula = typeof value.formula === "string" ? value.formula.trim() : "";
     if (!formula || formula.length > 80) throw Error("Enter a dice formula.");
     parseDice(formula);
-    return { name, output: "check", formula, text };
+    return { ...presentation, output: "check", formula };
   }
   if (value.output === "combat") {
     const toHit = value.toHit || "";
     const damageRows = value.damageRows ?? [];
     if (!validCombatFormulas({ toHit, damageRows })) throw Error("Enter valid attack and damage formulas.");
     if (value.saveAbility && !Object.hasOwn(ABILITIES, value.saveAbility)) throw Error("Choose a valid saving throw.");
-    return { name, output: "combat", text, toHit, damageRows, ...(value.saveAbility ? { saveAbility: value.saveAbility } : {}) };
+    return { ...presentation, output: "combat", toHit, damageRows, ...(value.saveAbility ? { saveAbility: value.saveAbility } : {}) };
   }
-  return { name, output: "announce", text };
+  return { ...presentation, output: "announce" };
 }
 
 export function genericActions(value) {

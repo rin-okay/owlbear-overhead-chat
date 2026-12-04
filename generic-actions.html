@@ -6,74 +6,55 @@
   <title>Generic Actions</title>
   <link rel="stylesheet" href="./assignment.css?v=3.6.16">
   <link rel="stylesheet" href="./generic-buttons.css?v=4.1.5">
-  <style>
-    main { max-width: 920px; margin: auto; padding: 16px; }
-    header, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    header { justify-content: space-between; }
-    .generic-editor { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 12px; }
-    .generic-editor > section { min-width: 0; }
-    #definition:not([hidden]), #import-preview:not([hidden]) { margin-top: 12px; }
-    #definition .formula-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    #definition .formula-row:not(:first-child) > label:first-child { grid-column: auto; }
-    #definition .formula-row label:has([data-to-hit]) { grid-column: 1 / -1; }
-    #definition :is(input, select, textarea) { width: 100%; min-width: 0; }
-    #status:not(:empty) { margin-top: 6px; }
-    #preview-empty { color: var(--muted); }
-    #definition { display: grid; align-content: start; gap: 8px; }
-    #definition label { display: grid; gap: 4px; }
-    #import-rows { max-height: 50dvh; overflow: auto; margin-block: 10px; }
-    #import-rows { display: grid; gap: 5px; }
-    .import-action { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
-    .import-action button { text-align: left; overflow-wrap: anywhere; }
-    [hidden] { display: none !important; }
-    @media (max-width: 560px) { .generic-editor { grid-template-columns: 1fr; } }
-  </style>
-  <script type="module" src="./generic-actions-panel.js?v=4.1.5"></script>
+  <link rel="stylesheet" href="./generic-editor.css?v=4.1.16">
+  <script type="module" src="./generic-actions-panel.js?v=4.1.16"></script>
 </head>
 <body>
-  <main>
-    <header><h1>Generic Actions</h1><button id="close" type="button">Close</button></header>
-    <p id="token-name"></p>
-    <p id="status" role="status"></p>
+  <main id="standalone-generic-editor"><div class="generic-editor-shell">
+    <header><h1>Generic Actions</h1><button id="generic-close" type="button">Close</button></header>
+    <p id="generic-token-name"></p>
+    <p id="generic-status" role="status"></p>
     <div class="generic-editor">
       <section aria-label="Edit or import actions">
         <div class="actions">
-          <button id="new" type="button" disabled>New action</button>
-          <button id="import" type="button" disabled>Import Chronicle</button>
-          <input id="file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
+          <button id="generic-new" type="button" disabled>New action</button>
+          <button id="generic-import" type="button" disabled>Import Chronicle</button>
+          <input id="generic-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
         </div>
-        <section id="import-preview" class="assignment-card" aria-label="Chronicle actions" hidden>
-          <button id="select-all" type="button">Select all</button>
-          <div id="import-rows"></div>
+        <section id="generic-import-preview" class="assignment-card" aria-label="Chronicle actions" hidden>
+          <button id="generic-select-all" type="button">Select all</button>
+          <div id="generic-import-rows"></div>
           <div class="actions">
-            <button id="save-import" type="button">Import selected actions</button>
-            <button id="cancel-import" type="button">Cancel</button>
+            <button id="generic-save-import" type="button">Import selected actions</button>
+            <button id="generic-cancel-import" type="button">Cancel</button>
           </div>
         </section>
-        <form id="definition" class="assignment-card" hidden>
+        <form id="generic-definition" class="assignment-card" hidden>
           <label>Name <input name="label" required maxlength="80"></label>
           <label>Output <select name="output"></select></label>
+          <label>Inherit animation from <select name="animationFrom"></select></label>
+          <p id="generic-animation-status" role="status"></p>
           <label>Message or note <textarea name="note" rows="2" maxlength="150"></textarea></label>
-          <label id="check-fields" hidden>Roll formula <input name="formula" maxlength="80" placeholder="1d20+5"></label>
-          <fieldset id="combat-fields" class="formula-editor" hidden>
+          <label id="generic-check-fields" hidden>Roll formula <input name="formula" maxlength="80" placeholder="1d20+5"></label>
+          <fieldset id="generic-combat-fields" class="formula-editor" hidden>
             <legend>Combat log controls</legend>
             <label>To hit <input data-to-hit maxlength="80" placeholder="+STR+PROF"></label>
             <div data-damage-rows></div>
             <button data-add-damage type="button">Add another damage type</button>
             <label>Saving throw <select name="saveAbility"></select></label>
           </fieldset>
-          <div class="actions"><button id="save-action" type="submit">Save action</button><button id="remove" type="button">Delete action</button></div>
+          <div class="actions"><button id="generic-save-action" type="submit">Save action</button><button id="generic-remove" type="button">Delete action</button></div>
         </form>
       </section>
-      <section aria-labelledby="preview-heading">
+      <section aria-labelledby="generic-preview-heading">
         <header>
-          <h2 id="preview-heading">Button panel preview</h2>
-          <button id="open-panel" type="button" disabled>Open button panel</button>
+          <h2 id="generic-preview-heading">Button panel preview</h2>
+          <button id="generic-open-panel" type="button" disabled>Open button panel</button>
         </header>
-        <p id="preview-empty">Create an action or check a Chronicle action to preview it here.</p>
-        <div id="preview" class="generic-tiles"></div>
+        <p id="generic-preview-empty">Create an action or check a Chronicle action to preview it here.</p>
+        <div id="generic-preview" class="generic-tiles"></div>
       </section>
     </div>
-  </main>
+  </div></main>
 </body>
 </html>

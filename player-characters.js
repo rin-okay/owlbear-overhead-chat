@@ -1,5 +1,5 @@
-import { importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.1.5";
-import { TOKEN_CONDITIONS } from "./conditions.js?v=4.1.2";
+import { importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.1.16";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.1.16";
 import { canSpeak, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.0.0";
 import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.0.0";
 import { TOKEN_STATS } from "./stats.js?v=4.0.0";

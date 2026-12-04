@@ -1,6 +1,6 @@
 import { DAMAGE_TYPES, MAX_DAMAGE_ROWS, parseCombatFormula } from "./combat-catalog.js?v=4.0.0";
-import { detectChronicleEffect } from "./chronicle-effects.js?v=4.1.2";
-import { parseConditionDice } from "./conditions.js?v=4.1.2";
+import { detectChronicleEffect } from "./chronicle-effects.js?v=4.1.16";
+import { parseConditionDice } from "./conditions.js?v=4.1.16";
 import { ABILITIES } from "./stats.js?v=4.0.0";
 
 const prefix = "com.battle-system.forge/";

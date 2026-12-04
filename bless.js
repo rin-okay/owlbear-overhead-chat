@@ -1,4 +1,4 @@
-import { activeConditions, applySpellCondition, clearSpellConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.1.2";
+import { activeConditions, applySpellCondition, clearSpellConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.1.16";
 import { updateSpellLoop } from "./motif-cues.js?v=4.0.0";
 import { withTokenGrants } from "./token-profile.js?v=4.1.2";
 import { isProjectileToken } from "./projectile-collision.js?v=4.0.0";

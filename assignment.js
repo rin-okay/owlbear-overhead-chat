@@ -1,28 +1,30 @@
+import { genericAnimationSources } from "./generic-animation.js?v=4.1.16";
+import { writeGenericActions } from "./generic-action-profile.js?v=4.1.16";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.0.0";
 import { chronicleTokenLabel, chronicleTokenTag, matchesGrantFilters } from "./chronicle-source.js?v=3.6.20";
-import { planImportMigration, splitTokenCombat, writeMigratedImports } from "./token-import-migration.js?v=4.1.2";
-import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=4.1.2";
-import { setupGameplayPanel } from "./gameplay-panel.js?v=4.1.14";
-import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.1.2";
-import { setupChronicleImport } from "./chronicle-panel.js?v=4.1.5";
-import { gmScene } from "./gm-actions.js?v=4.1.5";
-import { setupHostingPanel } from "./hosting-panel.js?v=4.1.14";
+import { planImportMigration, splitTokenCombat, writeMigratedImports } from "./token-import-migration.js?v=4.1.16";
+import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=4.1.16";
+import { setupGameplayPanel } from "./gameplay-panel.js?v=4.1.16";
+import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.1.16";
+import { setupChronicleImport } from "./chronicle-panel.js?v=4.1.16";
+import { gmScene } from "./gm-actions.js?v=4.1.16";
+import { setupHostingPanel } from "./hosting-panel.js?v=4.1.16";
 import { setupDiscordPanel } from "./discord-panel.js?v=4.1.2";
 import { callHost } from "./hosting-rpc.js?v=4.0.0";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
-import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.1.5";
+import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.1.16";
 import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=4.0.0";
-import { setupCharacterAssignment } from "./character-assignment.js?v=4.1.5";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.1.14";
-import { setupPlayerRoster } from "./profile-roster.js?v=4.1.14";
+import { setupCharacterAssignment } from "./character-assignment.js?v=4.1.16";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.1.16";
+import { setupPlayerRoster } from "./profile-roster.js?v=4.1.16";
 import OBR from "./obr.js";
-import { TOKEN_BACKUP, importToken, readBackup, restoredConditions, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=4.1.5";
+import { TOKEN_BACKUP, importToken, readBackup, restoredConditions, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=4.1.16";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.0.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.1.14";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.1.16";
 import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.0.0";
 import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.0.0";
 import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.0.0";
-import { spellTemplate } from "./spell-template.js?v=4.1.2";
+import { spellTemplate } from "./spell-template.js?v=4.1.16";
 import { areaSound, motifSoundEffects } from "./motif-cues.js?v=4.0.0";
 import {
   DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SPELLS, TEAMS, WEAPONS, canCloneSpell,
@@ -31,7 +33,7 @@ import {
 } from "./skills.js?v=4.0.0";
 import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=4.0.0";
 import { addedQuickbarGrants, fillQuickbar, isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.1.2";
-import { setupStatsEditor } from "./stats-panel.js?v=4.1.2";
+import { setupStatsEditor } from "./stats-panel.js?v=4.1.16";
 
 const labels = { spell: "Spell", weapon: "Weapon", "ranged-weapon": "Ranged weapon", skill: "Skill", ability: "Special ability" };
 const byId = (id) => document.getElementById(id);
@@ -149,6 +151,8 @@ function initialize(obr) {
   let scene = 0;
   let firstLoad = true;
   let roster;
+  let genericEditor;
+  let loadingGenericEditor;
 
   const delegate = async (action, data) => {
     if (!allowed) throw Error("An active host is required.");
@@ -207,6 +211,43 @@ function initialize(obr) {
   });
   document.addEventListener("pointerdown", (event) => { if (!menu.contains(event.target)) closeMenu(); });
 
+  function showGenericActions() {
+    if (activeView !== "token-panel" || activeTokenPane !== "token-generic-actions") return;
+    const item = allowed && !restoringBackup ? tokens.get(token.value) : undefined;
+    if (genericEditor) {
+      genericEditor.show(item, item ? genericAnimationSources(config, item) : [], isHost);
+      return;
+    }
+    if (loadingGenericEditor) return;
+    const pane = byId("token-generic-actions");
+    pane.textContent = "Loading Generic Actions…";
+    loadingGenericEditor = Promise.all([
+      import("./generic-actions-panel.js?v=4.1.16"),
+      fetch(new URL("./generic-actions.html?v=4.1.16", import.meta.url)).then(response => {
+        if (!response.ok) throw Error("Couldn’t load the Generic Actions editor.");
+        return response.text();
+      }),
+    ]).then(([{ setupGenericActionEditor }, html]) => {
+      const editor = new DOMParser().parseFromString(html, "text/html").querySelector(".generic-editor-shell");
+      if (!editor) throw Error("Couldn’t load the Generic Actions editor.");
+      pane.replaceChildren(document.importNode(editor, true));
+      genericEditor = setupGenericActionEditor(pane, {
+        async writeChanges(tokenId, changes) {
+          const version = scene;
+          const current = () => allowed && !restoringBackup && scene === version && token.value === tokenId;
+          if (!current()) throw Error("The selected token changed.");
+          if (isHost) await writeGenericActions(obr, tokenId, changes, { gm: true, current });
+          else await delegate("generic-actions", { tokenId, changes });
+          if (!current()) throw Error("The selected token changed.");
+          const [updated] = await obr.scene.items.getItems([tokenId]);
+          if (!updated || !current()) throw Error("The selected token changed.");
+          return updated;
+        },
+      });
+      showGenericActions();
+    }).catch(error => { pane.textContent = error.message; }).finally(() => { loadingGenericEditor = undefined; });
+  }
+
   function showTokenPane(name) {
     if (activeTokenPane === "skills" && !byId("skills").hidden) resultsScroll = results.scrollTop;
     activeTokenPane = name;
@@ -216,6 +257,7 @@ function initialize(obr) {
       byId(id).hidden = id !== name;
     }
     if (name === "skills") results.scrollTop = resultsScroll;
+    showGenericActions();
     closeMenu();
   }
   for (const tab of tokenTabs) tab.addEventListener("click", () => showTokenPane(tab.getAttribute("aria-controls")));
@@ -249,6 +291,7 @@ function initialize(obr) {
     }
     if (name === "token-panel" && activeTokenPane === "skills") results.scrollTop = resultsScroll;
     if (enteringHost) openDiscordPanel();
+    showGenericActions();
     closeMenu();
   };
   for (const tab of views) tab.addEventListener("click", () => {
@@ -278,6 +321,7 @@ function initialize(obr) {
     const local = tokenProfile(tokens.get(token.value)).combatDefinitions;
     if (local) config.catalog = { ...config.catalog, ...local };
     chronicle.render();
+    showGenericActions();
     gmConditions.render(tokens.get(token.value), allowed && !saving);
     showConditions(tokens.get(token.value));
     token.disabled = !allowed || saving;
@@ -1168,6 +1212,7 @@ function initialize(obr) {
       config = withTokenGrants(isHost ? readSkills(obr, "gm") : hostEditor?.config ?? {}, sceneCharacters);
       if (JSON.stringify(config) !== before) render();
       else {
+        showGenericActions();
         showStats(tokens.get(token.value), allowed);
         gmConditions.render(tokens.get(token.value), allowed && !saving);
         showConditions(tokens.get(token.value));

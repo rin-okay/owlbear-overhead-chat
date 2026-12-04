@@ -1,10 +1,10 @@
 import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=3.6.20";
 import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.0.0";
 import {
-  activeConditions, activateCondition, linkedSpellCondition, CONDITION_MARKERS, CONDITION_MODES, CONDITION_SCOPES,
+  activeConditions, activateCondition, linkedSpellCondition, CONDITION_MARKERS, CONDITION_TEXT_MARKER, CONDITION_MODES, CONDITION_SCOPES,
   conditionCatalog, conditionGrants, decrementCondition, formatConditionDice, grantCondition, mayControlConditions,
   normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition,
-} from "./conditions.js?v=4.1.2";
+} from "./conditions.js?v=4.1.16";
 import { SKILLS, SPELLS } from "./skills.js?v=4.0.0";
 import { ABILITIES } from "./stats.js?v=4.0.0";
 
@@ -277,7 +277,7 @@ export function setupGMConditionPanel(obr, { onCreate, current, report, findToke
   const editorFields = editor.querySelector(".effect-editor-fields");
   const fields = editor.elements;
   const marker = fields.namedItem("marker");
-  marker.append(new Option("No animation", ""), new Option("Bless loop", "bless"),
+  marker.append(new Option("No animation", ""), new Option("Bless loop", "bless"), new Option("Text above token", CONDITION_TEXT_MARKER),
     ...Object.entries(CONDITION_MARKERS).map(([id, name]) => new Option(capitalize(name) + " marker", id)));
   let metadata;
   let catalog = conditionCatalog();

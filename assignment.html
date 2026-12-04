@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
   <link rel="stylesheet" href="./assignment.css?v=3.6.16">
-  <script type="module" src="./assignment.js?v=4.1.14"></script>
+  <link rel="stylesheet" href="./generic-buttons.css?v=4.1.5">
+  <link rel="stylesheet" href="./generic-editor.css?v=4.1.16">
+  <script type="module" src="./assignment.js?v=4.1.16"></script>
 </head>
 <body>
 <main>
@@ -26,6 +28,7 @@
       <label class="token-picker">Selected token <select id="token"></select></label>
       <div class="editor-tabs" id="token-views" role="group" aria-label="Token editor">
         <button type="button" aria-controls="skills" aria-pressed="true">Skills</button>
+        <button type="button" aria-controls="token-generic-actions" aria-pressed="false">Generic Actions</button>
         <button type="button" aria-controls="stats" aria-pressed="false">Stats</button>
         <button type="button" aria-controls="condition-grants" aria-pressed="false">Buffs &amp; debuffs</button>
         <button type="button" aria-controls="token-other" aria-pressed="false">Other</button>
@@ -55,6 +58,7 @@
           <form id="customize" hidden></form>
         </aside>
       </section>
+      <section id="token-generic-actions" aria-label="Generic Actions" hidden></section>
       <section id="stats" aria-label="Token stats" hidden>
         <form class="stats-form assignment-card">
           <h2>Ability scores</h2>

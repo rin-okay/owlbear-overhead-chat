@@ -8,6 +8,7 @@ export const CONDITION_KEY = "chat.overhead.condition-definition.v1/";
 const SPELL_CONDITION = "chat.overhead.spell-condition.v1/";
 export const TOKEN_CONDITIONS = "chat.overhead.conditions.v1";
 export const CONDITION_ANIMATION = "chat.overhead.condition-animation.v1";
+export const CONDITION_TEXT_MARKER = "text";
 export const CONDITION_MODES = ["normal", "advantage", "disadvantage"];
 export const CONDITION_SCOPES = { any: "Any damage", weapon: "Weapon attacks", "strength-melee": "Strength melee attacks", "finesse-ranged": "Finesse or ranged weapon attacks" };
 export const CONDITION_MARKERS = Object.fromEntries(["blue", "green", "purple", "red", "yellow"].map(color =>
@@ -22,6 +23,7 @@ const isRecord = v => v && typeof v === "object" && !Array.isArray(v);
 const bounded = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 
 const builtinConditions = {
+  prone: { name: "Prone", kind: "debuff", duration: 1, marker: CONDITION_TEXT_MARKER, attack: { mode: "disadvantage" } },
   bless: { name: "Bless", kind: "buff", duration: 10, marker: "bless", attack: { dice: [{ count: 1, sides: 4, factor: 1 }] },
     saves: { all: { dice: [{ count: 1, sides: 4, factor: 1 }] } } },
   rage: { name: "Rage", kind: "buff", duration: 10, marker: "generic.marker.simple.red.loop",
@@ -63,7 +65,7 @@ function adjustment(value = {}) {
 export function normalizeCondition(value) {
   const name = typeof value?.name === "string" ? value.name.trim() : "";
   if (!name || name.length > 60 || !["buff", "debuff"].includes(value.kind) || !bounded(value.duration, 1, 999) ||
-      !(value.marker === "" || value.marker === "bless" || Object.hasOwn(CONDITION_MARKERS, value.marker))) {
+      !(value.marker === "" || value.marker === "bless" || value.marker === CONDITION_TEXT_MARKER || Object.hasOwn(CONDITION_MARKERS, value.marker))) {
     throw Error("Enter a name, effect type, and duration from 1 to 999.");
   }
   const { scope = "any", consume = false, type = "", ...damage } = value.damage ?? {};

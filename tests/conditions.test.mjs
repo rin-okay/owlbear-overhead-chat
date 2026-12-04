@@ -224,3 +224,53 @@ test("typed buff damage stays separate in automatic damage and combat-log rolls"
   const spell = applyConditionDamage(attack, conditionAdjustment(token, "damage", {}));
   assert.equal(spell, attack);
 });
+
+test("Prone and other text conditions stack above the token without rotating", async () => {
+  const { obr, token } = fixture();
+  const { setupConditionVisuals } = await import("../condition-visuals.js");
+  let onChange;
+  let boundReads = 0;
+  const markers = [];
+  obr.scene.onReadyChange = () => {};
+  obr.scene.items.onChange = handler => { onChange = handler; };
+  obr.scene.items.getItems = async filter => [token].filter(filter);
+  obr.scene.items.getItemBounds = async () => {
+    boundReads++;
+    return { max: { x: token.rotation ? 62 : 50 }, min: { y: 25 } };
+  };
+  obr.scene.local = {
+    getItems: async filter => markers.filter(filter),
+    addItems: async items => markers.push(...items),
+    deleteItems: async ids => { markers.splice(0, markers.length, ...markers.filter(item => !ids.includes(item.id))); },
+  };
+  function buildLabel() {
+    const item = { id: crypto.randomUUID() };
+    const builder = new Proxy({}, { get(_, key) {
+      if (key === "build") return () => item;
+      return value => { item[key] = value; return builder; };
+    } });
+    return builder;
+  }
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  await saveCondition(obr, "condition-shaken", { name: "Shaken", kind: "debuff", duration: 1, marker: "text" });
+  for (const id of ["prone", "condition-shaken"]) {
+    await grantCondition(obr, token.id, id);
+    await activateCondition(obr, token.id, id);
+  }
+  assert.equal(conditionAdjustment(token, "attack").mode, "disadvantage");
+  setupConditionVisuals(obr, undefined, buildLabel);
+  await flush();
+  assert.equal(boundReads, 1);
+  assert.deepEqual(markers.map(marker => marker.plainText), ["prone", "Shaken"]);
+  assert.deepEqual(markers.map(marker => marker.position), [{ x: 50, y: 18 }, { x: 50, y: 2 }]);
+  assert.ok(markers.every(marker => marker.attachedTo === token.id && marker.disableAttachmentBehavior.includes("ROTATION")));
+
+  token.rotation = 45;
+  onChange([token]);
+  await flush();
+  assert.deepEqual(markers.map(marker => marker.position.x), [62, 62]);
+  await decrementCondition(obr, token.id, activeConditions(token)[0].instance);
+  onChange([token]);
+  await flush();
+  assert.deepEqual(markers.map(marker => [marker.plainText, marker.position.y]), [["Shaken", 18]]);
+});

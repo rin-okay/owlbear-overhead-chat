@@ -1,6 +1,6 @@
-import { actionForChord, bindingLabel, keyboardProfile } from "./key-bindings.js?v=4.1.5";
-import { hotbarSlotLayout } from "./hotbar-slot-layout.js?v=4.1.5";
-import { activeHotbarEffects } from "./hotbar-effects.js?v=4.1.2";
+import { actionForChord, bindingLabel, keyboardProfile } from "./key-bindings.js?v=4.1.16";
+import { hotbarSlotLayout } from "./hotbar-slot-layout.js?v=4.1.16";
+import { activeHotbarEffects } from "./hotbar-effects.js?v=4.1.16";
 import { SKILLS } from "./skills.js?v=4.0.0";
 
 const PRIORITY = "fghjklxcvbnmtyuiop";

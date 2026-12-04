@@ -1,10 +1,11 @@
-import { conditionCatalog } from "./conditions.js?v=4.1.2";
-import { gmQuickbarActions, quickbarActionKey } from "./quickbar-actions.js?v=4.1.5";
+import { writeGenericActions } from "./generic-action-profile.js?v=4.1.16";
+import { conditionCatalog } from "./conditions.js?v=4.1.16";
+import { gmQuickbarActions, quickbarActionKey } from "./quickbar-actions.js?v=4.1.16";
 import { ABOVE_FOG, COMBINE_COMBAT_CHAT, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, RUMBLE_DICE, normalizeHabboScale } from "./rules.js?v=4.0.0";
-import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.1.5";
+import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.1.16";
 import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.0.0";
 import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=3.6.20";
-import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.1.5";
+import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.1.16";
 import { DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, readSkills, skillConnections, SKILL_CHANGED, TEAMS, validSpellParameter,
   writeSkills } from "./skills.js?v=4.0.0";
 import { writeTokenStats } from "./stats.js?v=4.0.0";
@@ -43,7 +44,7 @@ export function setupGMActions(obr, buildImage) {
         characters: readCharacterLibrary(obr).characters.map(({ id, owner, art }) => ({ id, owner, art: { token: { name: art.token.name } } })) };
     }
     checked(record(data), "Invalid GM action.");
-    const tokenAction = ["grant", "token-definition", "team", "stats", "equipment", "quickbar", "register-character", "set-entry"].includes(action);
+    const tokenAction = ["generic-actions", "grant", "token-definition", "team", "stats", "equipment", "quickbar", "register-character", "set-entry"].includes(action);
     const roomAction = ["definition", "spell-sounds", "combat", "room-setting"].includes(action);
     const sceneAction = tokenAction || ["character-owner", "place-character", "disable-entry"].includes(action);
     checked(roomAction || sceneAction);
@@ -74,6 +75,11 @@ export function setupGMActions(obr, buildImage) {
       const position = item ? { x: item.position?.x, y: item.position?.y } : null;
       checked(!position || Number.isFinite(position.x) && Number.isFinite(position.y), "Choose a map item at the entry point.");
       return obr.scene.setMetadata({ [CHARACTER_ENTRY]: position });
+    }
+    if (action === "generic-actions") {
+      return writeGenericActions(obr, item.id, data.changes, {
+        gm: true, current, allowDelete: actor.connectionId === authority.self.connectionId,
+      });
     }
     if (action === "stats") {
       checked(typeof data.expected === "string" && data.expected.length <= 4000 && typeof data.editable === "boolean", "Invalid token stats.");

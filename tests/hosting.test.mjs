@@ -180,6 +180,13 @@ test("co-GM edits use the host scene and persist grants, stats, quickbar, equipm
   assert.equal(token.metadata[TOKEN_STATS].details.ac, 17);
   assert.equal(token.createdUserId, "b");
   assert.deepEqual(h.scene[CHARACTER_ENTRY], { x: 22, y: 7 });
+  const genericId = "generic-00000000-0000-4000-8000-000000000053";
+  const action = { name: "Strike", text: "", output: "announce", animationFrom: { kind: "weapon", id: "maul" } };
+  await send("generic-actions", { changes: [[genericId, action]] });
+  assert.deepEqual(token.metadata[TOKEN_PROFILE].genericActions[genericId], action);
+  assert.ok(token.metadata[TOKEN_PROFILE].quickbar.some(slot => slot?.action === genericId));
+  await assert.rejects(send("generic-actions", { changes: [[genericId, null]] }), /Only the host can delete/);
+
 });
 
 test("reclaim with the primary copy preserves the acting host’s copy for recovery", async t => {

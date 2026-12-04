@@ -1,0 +1,18 @@
+#standalone-generic-editor { max-width: 920px; margin: auto; padding: 16px; }
+.generic-editor-shell :is(header, .actions) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.generic-editor-shell header { justify-content: space-between; }
+.generic-editor { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 12px; }
+.generic-editor > section { min-width: 0; }
+#generic-definition:not([hidden]), #generic-import-preview:not([hidden]) { margin-top: 12px; }
+#generic-definition .formula-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#generic-definition .formula-row:not(:first-child) > label:first-child { grid-column: auto; }
+#generic-definition .formula-row label:has([data-to-hit]) { grid-column: 1 / -1; }
+#generic-definition :is(input, select, textarea) { width: 100%; min-width: 0; }
+#generic-status:not(:empty) { margin-top: 6px; }
+#generic-preview-empty { color: var(--muted); }
+#generic-definition { display: grid; align-content: start; gap: 8px; }
+#generic-definition label { display: grid; gap: 4px; }
+#generic-import-rows { display: grid; gap: 5px; max-height: 50dvh; overflow: auto; margin-block: 10px; }
+.import-action { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.import-action button { text-align: left; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .generic-editor { grid-template-columns: 1fr; } }

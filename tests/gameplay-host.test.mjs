@@ -305,3 +305,50 @@ test("Eldritch Blast shows separate to-hit and damage rolls for each beam on sha
     ]);
   }
 });
+
+test("generic actions inherit only a granted attack animation and keep their own damage", async () => {
+  const share = await shareFixture();
+  share.metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] = true;
+  const leader = harness(share.party[0], share);
+  const caster = harness(share.party[1], share);
+  const skill = "generic-00000000-0000-4000-8000-000000000099";
+  const profile = caster.token.metadata[TOKEN_PROFILE];
+  profile.grants.weapons = ["maul"];
+  profile.genericActions = {
+    [skill]: { name: "Arcane slam", output: "combat", toHit: "2", damageRows: [{ expression: "1d8+3", type: "force" }],
+      animationFrom: { kind: "weapon", id: "maul" } },
+  };
+  caster.other.position = { x: 120, y: 60 };
+  const records = [];
+  leader.obr.scene.items.getItems = caster.obr.scene.items.getItems;
+  setupSkillHost(leader.obr);
+  setupSkillHost(caster.obr, undefined, entry => records.push(entry));
+  const request = { tokenId: "caster", gameplayRevision: revision };
+  await leader.handlers.get(SKILL_REQUEST)({ connectionId: "b", data: {
+    ...request, requestId: crypto.randomUUID(), type: "list", executor: "a", genericAnimations: true,
+  } });
+  const { genericAnimations } = leader.sends.find(entry => entry.type === SKILL_RESULT).data;
+  assert.ok(genericAnimations.some(entry => entry.kind === "weapon" && entry.id === "maul"));
+  assert.ok(!genericAnimations.some(entry => entry.id === "bite"));
+
+  const cast = () => caster.handlers.get(SKILL_REQUEST)({ connectionId: "b", data: {
+    ...request, requestId: crypto.randomUUID(), type: "generic", skill, targetId: "protected", executor: "b",
+  } });
+  await cast();
+  const visual = caster.sends.find(entry => entry.type === EMBERS_EFFECTS).data.instructions[0];
+  assert.equal(visual.id, "generic.weapon_attacks.melee.single.maul");
+  assert.equal(visual.effectProperties.rotation, Math.atan2(60, 120) * 180 / Math.PI);
+  assert.equal(records[0].hitBonus, 2);
+  assert.equal(damageNotation(records[0].damageFormula), "1d8+3");
+  assert.equal(records[0].damageFormula.type, "force");
+
+  profile.genericActions[skill] = { name: "Display only", output: "announce", animationFrom: { kind: "weapon", id: "maul" } };
+  await cast();
+  assert.equal(caster.sends.filter(entry => entry.type === EMBERS_EFFECTS).length, 2);
+  assert.equal(records.length, 1);
+
+  profile.grants.weapons = [];
+  await cast();
+  assert.equal(caster.sends.filter(entry => entry.type === EMBERS_EFFECTS).length, 2);
+  assert.equal(records.length, 1);
+});
