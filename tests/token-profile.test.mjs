@@ -81,10 +81,10 @@ const hooks = registerHooks({
   },
 });
 const { savedQuickbarSlots, saveQuickbarSlot } = await import("../session.js");
-const { setupAvatarPanel } = await import("../avatar-panel.js");
+const { setupQuickbar } = await import("../avatar-panel.js");
 hooks.deregister();
 
-test("the avatar panel refreshes the quickbar when the assigned token changes", (t) => {
+test("the quickbar editor refreshes when the assigned token changes", (t) => {
   class Element {
     children = [];
     textContent = "";
@@ -97,16 +97,10 @@ test("the avatar panel refreshes the quickbar when the assigned token changes", 
   }
   const slots = new Element();
   const status = new Element();
-  const change = new Element();
-  const talk = new Element();
   const controls = new Map(["#avatar-scene-art", "#avatar-art-source", "#avatar-art-use",
     "#avatar-art-cancel"].map((key) => [key, new Element()]));
   controls.set("#avatar-art-slots", slots);
   controls.set("[role=status]", status);
-  change.querySelector = (selector) => controls.get(selector) ?? null;
-  talk.querySelector = () => new Element();
-  const panel = new Map([["#avatar-slots", new Element()], ["#avatar-talk-panel", talk],
-    ["#avatar-change-panel", change], ["#avatar-talk", new Element()], ["#avatar-change", new Element()]]);
   const oldDocument = globalThis.document;
   const oldOption = globalThis.Option;
   globalThis.document = { createElement: () => new Element() };
@@ -117,16 +111,16 @@ test("the avatar panel refreshes the quickbar when the assigned token changes", 
     { kind: "emote", emote: { id: "heart" } },
   ] } } });
   const second = token("second");
-  const { setQuickbarToken } = setupAvatarPanel({ querySelector: (selector) => panel.get(selector) ?? null });
+  const { setToken } = setupQuickbar({ querySelector: (selector) => controls.get(selector) ?? null });
   const [, type, , emote] = slots.children[0].children;
   assert.equal(type.disabled, true);
-  setQuickbarToken(first);
+  setToken(first);
   assert.equal(type.disabled, false);
   assert.equal(type.value, "emote");
   assert.equal(emote.value, "heart");
-  setQuickbarToken(second);
+  setToken(second);
   assert.equal(type.value, "");
-  setQuickbarToken(null);
+  setToken(null);
   assert.equal(type.disabled, true);
   assert.match(status.textContent, /Choose an avatar/);
 });

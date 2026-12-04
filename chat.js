@@ -1,20 +1,20 @@
-import { openGenericActionEditor, openGenericActionPanel } from "./generic-window.js?v=4.3.16";
+import { openGenericActionEditor, openGenericActionPanel } from "./generic-window.js?v=4.3.17";
 import { applyAvatarStep } from "./avatar-mirroring.js?v=4.3.6";
 import { beginRoll, createRollQueue, publishRollResult, rollNotationLabel } from "./roll-presentation.js?v=4.3.7";
 import { quickbarAttack } from "./quickbar-actions.js?v=4.3.16";
 import { genericActions } from "./generic-actions.js?v=4.3.12";
 import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.3.12";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.16";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.3.17";
 import { tokenProfile } from "./token-profile.js?v=4.3.16";
 import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.3.6";
 import { savingThrowNotation } from "./saving-throws.js?v=4.3.16";
 import { resolveRoll } from "./roll-resolution.js?v=4.3.6";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.3.16";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.3.17";
 import { callHost } from "./hosting-rpc.js?v=4.3.6";
 import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.3.16";
-import { preferenceKeys } from "./player-profiles.js?v=4.3.16";
+import { preferenceKeys } from "./player-profiles.js?v=4.3.17";
 import { setupChatWindowSize } from "./chat-window-size.js?v=4.3.3";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.3.16";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.3.17";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -23,18 +23,18 @@ import {
 } from "./rules.js?v=4.3.6";
 
 import {
-  openSessionChannel, savedAvatar, saveAvatar, savedAvatarSlots, savedAvatarMode, savedQuickbarSlots,
+  openSessionChannel, savedAvatar, saveAvatar, savedAvatarSlots, savedAvatarMode, saveAvatarMode, savedQuickbarSlots,
   savedAppearance, saveAppearance,
 } from "./session.js?v=4.3.16";
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupGMTab } from "./discord-panel.js?v=4.3.16";
-import { attackD20Face, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.3.16";
+import { attackD20Face, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.3.17";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.3.6";
 import { ABILITIES, checkLabel } from "./stats.js?v=4.3.6";
-import { setupSkillPanel } from "./skill-panel.js?v=4.3.16";
+import { setupSkillPanel } from "./skill-panel.js?v=4.3.17";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.3.16";
+import { setupTargeting } from "./targeting.js?v=4.3.17";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=4.2.7";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.3.16";
 
@@ -42,9 +42,9 @@ import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } f
 import { rollSpans, validateRollSpans } from "./dice.js?v=4.3.6";
 import { dieFaceClass } from "./roll-display.js?v=4.3.6";
 import { rollDetailsButton } from "./roll-details.js?v=4.3.6";
-import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.3.16";
+import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.3.17";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.3.16";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.3.16";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.3.17";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -217,7 +217,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.3.16");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.3.17");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -1570,8 +1570,8 @@ function setupPanelKeys(cameraFollow, openFromShortcut) {
 function setupSettings() {
   const chatTab = document.querySelector("#chat-tab");
   const settingsTab = document.querySelector("#settings-tab");
-  const avatarTab = document.querySelector("#avatar-tab");
-  const skillsTab = document.querySelector("#skills-tab");
+  const playerTab = document.querySelector("#player-tab");
+  const tokenTab = document.querySelector("#token-tab");
   const chatPanel = document.querySelector("#chat-panel");
   const settingsPanel = document.querySelector("#settings-panel");
   const followCamera = settingsPanel.querySelector("#follow-camera");
@@ -1667,21 +1667,35 @@ function setupSettings() {
       void sendHotbarCommand(OBR, "layout").catch(console.error);
     });
   }
-  const avatarPanel = document.querySelector("#avatar-panel");
-  const skillsPanel = document.querySelector("#skills-panel");
+  const playerPanel = document.querySelector("#player-panel");
+  const tokenPanel = document.querySelector("#token-panel");
+  const quickbarPanel = document.querySelector("#hud-quickbar-panel");
+  const hotbarPanel = document.querySelector("#hud-hotbar-panel");
+  const creatorPanel = document.querySelector("#avatar-creator-panel");
+  const talkPanel = document.querySelector("#avatar-talk-panel");
+  const talkTab = document.querySelector("#avatar-talk");
   const tutorialPanel = document.querySelector("#tutorial-panel");
   const tutorialButton = document.querySelector("#open-tutorial");
   const doneButton = document.querySelector("#tutorial-done");
   let avatarView;
   let showAvatarActions;
+  let drawPlayerHotbar;
   let latestActions;
-  refreshAvatarPanel = () => {};
+  let playerView = 0;
+  let refreshTalkSlots;
+
+  refreshAvatarPanel = (items) => {
+    talkTab.hidden = playerRole !== "GM";
+    if (talkTab.hidden && playerView === 2) selectPlayerView(0);
+    return refreshTalkSlots?.(items, playerRole);
+  };
   function loadAvatarView() {
-    avatarView ??= import("./avatar-panel.js?v=4.3.16").then(({ setupAvatarPanel }) => {
-      const { refresh: updateAvatarPanel, showActions, setQuickbarToken } = setupAvatarPanel(avatarPanel, openPanelDialog);
-      updateQuickbarToken = setQuickbarToken;
-      refreshAvatarPanel = items => updateAvatarPanel(items, playerRole);
-      showAvatarActions = showActions;
+    avatarView ??= import("./avatar-panel.js?v=4.3.17").then(({ setupAvatarPanel }) => {
+      const controller = setupAvatarPanel({ quickbarPanel, hotbarPanel, creatorPanel, talkPanel }, openPanelDialog);
+      updateQuickbarToken = controller.setQuickbarToken;
+      refreshTalkSlots = controller.refresh;
+      showAvatarActions = controller.showActions;
+      drawPlayerHotbar = controller.drawHotbar;
       updateQuickbarToken(avatar);
       if (latestActions) showAvatarActions(latestActions);
     }).catch(error => {
@@ -1694,7 +1708,7 @@ function setupSettings() {
     latestActions = actions;
     showAvatarActions?.(actions);
   }, (text) => sendChatNotice?.(text), updateMoveModeLabel);
-  const loadoutTab = document.querySelector("#skill-loadout-tab");
+  const loadoutTab = document.querySelector("#player-loadout-tab");
   const statsTab = document.querySelector("#skill-stats-tab");
   const actionsTab = document.querySelector("#skill-actions-tab");
   const loadout = document.querySelector("#player-skills");
@@ -1716,7 +1730,7 @@ function setupSettings() {
     onEdit: openEditor,
   });
   showPlayerActions = (item) => {
-    if (actions.hidden || skillsPanel.hidden) return;
+    if (actions.hidden || tokenPanel.hidden) return;
     const token = item && !item.locked ? item : undefined;
     panelButton.disabled = editorButton.disabled = !token;
     displayActions(token?.id, genericActions(tokenProfile(token).genericActions));
@@ -1735,25 +1749,69 @@ function setupSettings() {
       });
     return statsView;
   }
-  const skillViews = [
+  const tokenViews = [
     { tab: statsTab, panel: stats },
     { tab: actionsTab, panel: actions },
-    { tab: loadoutTab, panel: loadout },
+    { tab: document.querySelector("#token-quickbar-tab"), panel: quickbarPanel },
+    { tab: document.querySelector("#token-avatar-tab"), panel: creatorPanel },
   ];
-  let skillView = 0;
-  function selectSkillView(index) {
-    skillView = skillViews[index].tab.hidden ? 0 : index;
-    skillViews.forEach(({ tab, panel }, i) => {
-      panel.hidden = i !== skillView;
+  const playerViews = [
+    { tab: loadoutTab, panel: loadout },
+    { tab: document.querySelector("#player-hotbar-tab"), panel: hotbarPanel },
+    { tab: talkTab, panel: talkPanel },
+  ];
+
+  function showSubview(views, index) {
+    views.forEach(({ tab, panel }, i) => {
+      panel.hidden = i !== index;
       tab.setAttribute("aria-pressed", String(!panel.hidden));
     });
-    if (actions.hidden && actionMenu.matches(":popover-open")) actionMenu.hidePopover();
-    if (skillsPanel.hidden) return;
-    if (skillViews[skillView].panel === loadout) skillPanel.refresh(avatar, true);
-    else if (skillViews[skillView].panel === actions) showPlayerActions(avatar);
-    else void loadStatsView().catch(console.error);
   }
-  skillViews.forEach(({ tab }, index) => tab.addEventListener("click", () => selectSkillView(index)));
+
+  let tokenView = 0;
+  function selectTokenView(index) {
+    tokenView = index;
+    showSubview(tokenViews, index);
+    if (actions.hidden && actionMenu.matches(":popover-open")) actionMenu.hidePopover();
+    if (tokenPanel.hidden) return;
+    const panel = tokenViews[index].panel;
+    if (panel === actions) showPlayerActions(avatar);
+    else if (panel === stats) void loadStatsView().catch(console.error);
+    else {
+      if (panel === quickbarPanel && playerRole === "GM") saveAvatarMode("change");
+      void loadAvatarView().then(() => {
+        if (panel === quickbarPanel) skillPanel.refresh(avatar, true);
+      }).catch(console.error);
+    }
+  }
+
+  function selectPlayerView(index) {
+    playerView = playerViews[index].tab.hidden ? 0 : index;
+    showSubview(playerViews, playerView);
+    if (playerPanel.hidden) return;
+    const panel = playerViews[playerView].panel;
+    if (panel === loadout) skillPanel.refresh(avatar, true);
+    else {
+      if (panel === talkPanel) saveAvatarMode("talk");
+      void loadAvatarView().then(() => {
+        if (panel === talkPanel) void refreshAvatarPanel();
+        else {
+          drawPlayerHotbar();
+          skillPanel.refresh(avatar, true);
+        }
+      }).catch(console.error);
+    }
+  }
+
+  tokenViews.forEach(({ tab }, index) => tab.addEventListener("click", () => selectTokenView(index)));
+  playerViews.forEach(({ tab }, index) => tab.addEventListener("click", () => selectPlayerView(index)));
+  for (const [buttonId, panel, command] of [["hud-quickbar", quickbarPanel, "mode"], ["hud-hotbar", hotbarPanel, "toggle"]]) {
+    panel.querySelector("#" + buttonId).addEventListener("click", () => {
+      void sendHotbarCommand(OBR, command).catch(() => {
+        panel.querySelector("[role=status]").textContent = "Couldn’t change the bar.";
+      });
+    });
+  }
   const fields = settingsPanel.querySelector("form");
   const preview = settingsPanel.querySelector("#bubble-preview");
   const fontPicker = fields.elements.namedItem("font");
@@ -1810,8 +1868,8 @@ function setupSettings() {
     { tab: chatTab, panel: chatPanel },
     { tab: settingsTab, panel: settingsPanel },
     { tab: document.querySelector("#gm-tab"), panel: document.querySelector("#gm-panel") },
-    { tab: avatarTab, panel: avatarPanel },
-    { tab: skillsTab, panel: skillsPanel },
+    { tab: playerTab, panel: playerPanel },
+    { tab: tokenTab, panel: tokenPanel },
   ];
 
   function select(index) {
@@ -1821,9 +1879,10 @@ function setupSettings() {
       tab.setAttribute("aria-pressed", String(index === view));
       panel.hidden = index !== view;
     });
-    if (skillsPanel.hidden && actionMenu.matches(":popover-open")) actionMenu.hidePopover();
+    if (tokenPanel.hidden && actionMenu.matches(":popover-open")) actionMenu.hidePopover();
     if (index === 0) scrollToLatest();
-    if (index === 4) selectSkillView(skillView);
+    if (index === 3) selectPlayerView(playerView);
+    if (index === 4) selectTokenView(tokenView);
   }
 
   function showTutorial() {
@@ -1844,14 +1903,8 @@ function setupSettings() {
 
   chatTab.addEventListener("click", () => select(0));
   settingsTab.addEventListener("click", () => select(1));
-  avatarTab.addEventListener("click", () => {
-    select(3);
-    void loadAvatarView().then(() => {
-      void refreshAvatarPanel();
-      skillPanel.refresh(avatar, true);
-    }).catch(console.error);
-  });
-  skillsTab.addEventListener("click", () => select(4));
+  playerTab.addEventListener("click", () => select(3));
+  tokenTab.addEventListener("click", () => select(4));
   function openFromShortcut(mode) {
     if (mode === "toggle-move") mode = tokenControl ? "chat" : "move";
     if (mode === "chat") {
@@ -1901,7 +1954,7 @@ function setupSettings() {
     listenForBarActions(OBR, queueBarAction);
   }
   setupGMTab(() => select(0), () => select(2));
-  for (const button of document.querySelectorAll("#gm-panel .gm-help-toggle")) {
+  for (const button of document.querySelectorAll("#gm-panel .gm-help-toggle, .bar-settings .gm-help-toggle")) {
     const help = document.getElementById(button.getAttribute("aria-controls"));
     button.addEventListener("click", () => {
       help.hidden = !help.hidden;

@@ -7,28 +7,16 @@ import { isPublicToken } from "./rules.js?v=4.3.6";
 import { bindingStorageKey, eventChord } from "./key-bindings.js?v=4.3.16";
 import { hudHotbarSlots } from "./hud-hotbar-slots.js?v=4.3.16";
 import { hotbarSlotKeysStorageKey, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, resizeHotbarSlotLayout, setHotbarSlotKey } from "./hotbar-slot-layout.js?v=4.3.16";
-import { sendHotbarCommand } from "./hotbar.js?v=4.3.16";
 import {
-  savedAvatarSlots, saveAvatarSlot, savedAvatarMode, saveAvatarMode,
+  savedAvatarSlots, saveAvatarSlot,
   savedQuickbarSlots, saveQuickbarSlot,
 } from "./session.js?v=4.3.16";
 
-export function setupAvatarPanel(panel, openDialog = (open) => open()) {
-  const list = panel.querySelector("#avatar-slots");
-  const talkPanel = panel.querySelector("#avatar-talk-panel");
-  const changePanel = panel.querySelector("#avatar-change-panel");
-  const talkButton = panel.querySelector("#avatar-talk");
-  const changeButton = panel.querySelector("#avatar-change");
-  const views = [
-    ["talk", talkButton, talkPanel],
-    ["change", changeButton, changePanel],
-  ];
-  const creatorButton = panel.querySelector("#avatar-creator");
-  const creatorPanel = panel.querySelector("#avatar-creator-panel");
-  if (creatorButton && creatorPanel) {
-    views.push(["creator", creatorButton, creatorPanel]);
-    setupAvatarCreator(creatorPanel, openDialog);
-  }
+export function setupAvatarPanel({ quickbarPanel, hotbarPanel, creatorPanel, talkPanel }, openDialog) {
+  const list = talkPanel.querySelector("#avatar-slots");
+  const quickbar = setupQuickbar(quickbarPanel, openDialog);
+  const hotbar = setupHotbarEditor(hotbarPanel);
+  setupAvatarCreator(creatorPanel, openDialog);
 
   const status = talkPanel.querySelector("[role=status]");
   let canTalk = false;
@@ -47,44 +35,33 @@ export function setupAvatarPanel(panel, openDialog = (open) => open()) {
   let revision = 0;
   let lastChoices;
 
-  const { setToken: setQuickbarToken, showActions } = setupHud(changePanel, openDialog);
-
-  let activeView = "change";
-  function selectView(mode) {
-    activeView = mode;
-    for (const [id, button, view] of views) {
-      button.setAttribute("aria-pressed", String(id === mode));
-      view.hidden = id !== mode;
-    }
-  }
-
-  for (const [mode, button] of views) {
-    button.addEventListener("click", () => {
-      if (mode === "talk" && !canTalk) return;
-      if (canTalk && (mode === "talk" || mode === "change")) saveAvatarMode(mode);
-      selectView(mode);
-      if (mode === "talk") void loadTokens();
-    });
-  }
-  const refresh = (items, role) => {
-    const gm = role === "GM";
-    if (gm !== canTalk) {
-      canTalk = gm;
-      talkButton.hidden = !gm;
-      if (activeView === "talk" || activeView === "change") selectView(gm ? savedAvatarMode() : "change");
-      ++revision;
-    }
-    return loadTokens(items);
+  return {
+    refresh(items, role) {
+      const gm = role === "GM";
+      if (gm !== canTalk) {
+        canTalk = gm;
+        ++revision;
+      }
+      return loadTokens(items);
+    },
+    setQuickbarToken(token) {
+      quickbar.setToken(token);
+      hotbar.setToken(token);
+    },
+    showActions(actions) {
+      quickbar.showActions(actions);
+      hotbar.showActions(actions);
+    },
+    drawHotbar: hotbar.draw,
   };
-  return { refresh, showActions, setQuickbarToken };
 
   async function loadTokens(items) {
-    if (!canTalk || panel.hidden || talkPanel.hidden) return;
+    if (!canTalk || talkPanel.closest("[hidden]")) return;
     const requested = ++revision;
     try {
       const ready = await OBR.scene.isReady();
       const tokens = ready ? (items ?? await OBR.scene.items.getItems()) : [];
-      if (requested !== revision || panel.hidden || talkPanel.hidden) return;
+      if (requested !== revision || talkPanel.closest("[hidden]")) return;
       const choices = tokens.filter((token) => isPublicToken(token) && !token.locked)
         .map(({ id, name }) => ({ id, name: name || "Unnamed token" }))
         .sort((a, b) => a.name.localeCompare(b.name));
@@ -108,27 +85,10 @@ export function setupAvatarPanel(panel, openDialog = (open) => open()) {
   }
 }
 
-function setupHud(panel, openDialog) {
-  const quickbarPanel = panel.querySelector("#hud-quickbar-panel");
-  const helpToggle = panel.querySelector("#quickbar-help-toggle");
-  const help = panel.querySelector("#quickbar-help");
-  helpToggle?.addEventListener("click", () => {
-    help.hidden = !help.hidden;
-    helpToggle.setAttribute("aria-expanded", String(!help.hidden));
-  });
-  if (!quickbarPanel) {
-    panel.querySelector("#open-quickbar")?.addEventListener("click", () => {
-      void sendHotbarCommand(OBR, "open-quickbar").catch(console.error);
-    });
-    return setupQuickbar(panel, openDialog);
-  }
-  const hotbarPanel = panel.querySelector("#hud-hotbar-panel");
+function setupHotbarEditor(panel) {
   const hotbarList = panel.querySelector("#hud-hotbar-slots");
   const hotbarStatus = panel.querySelector("#hud-hotbar-status");
   const addSlot = panel.querySelector("#hud-hotbar-add");
-  const quickbar = setupQuickbar(quickbarPanel, openDialog);
-  const quickbarButton = panel.querySelector("#hud-quickbar");
-  const hotbarButton = panel.querySelector("#hud-hotbar");
   let token;
   let actions = [];
   let capture;
@@ -136,7 +96,7 @@ function setupHud(panel, openDialog) {
   let slotCount = 0;
 
   function drawHotbar(focusSlot) {
-    if (hotbarPanel.hidden) return;
+    if (panel.closest("[hidden]")) return;
     const slots = hudHotbarSlots(OBR, token, actions);
     slotCount = slots.length;
     if (addSlot) addSlot.hidden = slotCount >= MAX_HOTBAR_SLOTS;
@@ -220,20 +180,6 @@ function setupHud(panel, openDialog) {
     }
   });
 
-  function chooseHotbar(showHotbar) {
-    clearCapture();
-    quickbarPanel.hidden = showHotbar;
-    hotbarPanel.hidden = !showHotbar;
-    quickbarButton.setAttribute("aria-pressed", String(!showHotbar));
-    hotbarButton.setAttribute("aria-pressed", String(showHotbar));
-    drawHotbar();
-    const command = showHotbar ? "toggle" : "mode";
-    const status = showHotbar ? hotbarStatus : quickbarPanel.querySelector("[role=status]");
-    void sendHotbarCommand(OBR, command).catch(() => { status.textContent = "Couldn’t change the bar."; });
-  }
-
-  quickbarButton.addEventListener("click", () => chooseHotbar(false));
-  hotbarButton.addEventListener("click", () => chooseHotbar(true));
   window.addEventListener("storage", ({ key }) => {
     if (key === null || key === bindingStorageKey(OBR) || key === hotbarSlotKeysStorageKey(OBR)) {
       clearCapture();
@@ -241,20 +187,19 @@ function setupHud(panel, openDialog) {
     }
   });
   return {
+    draw: drawHotbar,
     setToken(next) {
       token = next;
-      quickbar.setToken(next);
       drawHotbar();
     },
     showActions(next) {
       actions = next;
-      quickbar.showActions(next);
       drawHotbar();
     },
   };
 }
 
-function setupQuickbar(panel, openDialog) {
+export function setupQuickbar(panel, openDialog) {
   const list = panel.querySelector("#avatar-art-slots");
   const status = panel.querySelector("[role=status]");
   const picker = panel.querySelector("#avatar-scene-art");
