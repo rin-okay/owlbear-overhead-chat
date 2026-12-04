@@ -410,16 +410,16 @@ test("the detached Action Panel rotates, drags without snapping, and remembers e
   await sendActionPanelCommand(obr, instance(), "rotate");
   const wide = opened.at(-1);
   assert.equal(new URL(wide.url).searchParams.get("wide"), "1");
-  assert.deepEqual([wide.width, wide.height], [960, 152]);
+  assert.deepEqual([wide.width, wide.height], [966, 124]);
   assert.deepEqual(closed, [GENERIC_PANEL]);
   assert.notEqual(wide.id, GENERIC_PANEL);
 
   await sendActionPanelCommand(obr, instance(), "place");
   const frame = frames.at(-1);
-  assert.deepEqual([frame.left, frame.top, frame.travelX, frame.travelY], [12, 324, 240, 648]);
+  assert.deepEqual([frame.left, frame.top, frame.travelX, frame.travelY], [12, 338, 234, 676]);
   await sendActionPanelCommand(obr, instance(), "move", { id: frame.id, x: 0.27, y: 0.64 });
   const moved = opened.at(-1);
-  assert.deepEqual(moved.anchorPosition, { left: 0.27 * 240, top: 0.64 * 648 });
+  assert.deepEqual(moved.anchorPosition, { left: 0.27 * 234, top: 0.64 * 676 });
   assert.equal(closed.at(-1), wide.id);
 
   await sendActionPanelCommand(obr, instance(), "rotate");

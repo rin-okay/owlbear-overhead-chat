@@ -42,16 +42,17 @@ body:has(> .generic-buttons) { background: transparent; }
 .generic-buttons #status:not(:empty) { margin-bottom: 8px; }
 .action-panel-heading-buttons { display: flex; gap: 5px; }
 .action-panel-heading-buttons button { padding-inline: 8px; }
-.action-panel-close-icon { display: none; }
-.action-panel-wide .generic-buttons { position: relative; padding: 6px 30px 6px 6px; }
-.action-panel-wide .generic-buttons :is(header, .action-panel-heading-buttons) { display: contents; }
-.action-panel-wide .generic-buttons :is(h1, #editor, .action-panel-close-text) { display: none; }
-.action-panel-wide .action-panel-close-icon { display: block; }
-.action-panel-wide .generic-buttons #close {
-  position: absolute; inset-block-start: 6px; inset-inline-end: 6px;
-  display: grid; place-items: center; inline-size: 22px; block-size: 22px; padding: 0;
-  font-size: 16px; line-height: 1;
+.action-panel-close-icon, .action-panel-edit-icon { display: none; }
+.action-panel-wide .generic-buttons {
+  --panel-control-size: 20px;
+  --panel-control-gap: 3px;
+  --panel-control-inset: 2px;
+  --panel-control-edge: 6px;
+  position: relative; padding: 6px 36px 6px 6px;
 }
+.action-panel-wide .generic-buttons header { display: contents; }
+.action-panel-wide .generic-buttons :is(h1, .action-panel-close-text, .action-panel-edit-text) { display: none; }
+.action-panel-wide .generic-buttons :is(.action-panel-close-icon, .action-panel-edit-icon) { display: block; }
 .generic-buttons #actions {
   min-height: 0; overflow: auto; overscroll-behavior: contain;
   grid-auto-rows: 52px; align-content: start;
@@ -87,10 +88,20 @@ body:has(> .generic-buttons) { background: transparent; }
 .generic-buttons .action-panel-controls button + button { border-inline-start: 0; }
 .action-panel-controls button:first-child { border-radius: 6px 0 0 6px; }
 .action-panel-controls button:last-child { border-radius: 0 6px 6px 0; }
-.action-panel-wide .action-panel-controls {
-  align-self: flex-end; grid-template-columns: repeat(2, 22px); padding-top: 4px;
+.action-panel-wide .generic-buttons :is(.action-panel-heading-buttons, .action-panel-controls) {
+  position: absolute; inset-inline-end: var(--panel-control-edge);
+  display: grid; grid-template-columns: var(--panel-control-size); gap: var(--panel-control-gap);
+  margin: 0; padding: var(--panel-control-inset); border: 1px solid var(--hud-divider); border-radius: 5px;
 }
-.action-panel-wide .action-panel-controls button { min-height: 20px; font-size: 13px; }
+.action-panel-wide .action-panel-heading-buttons { inset-block-start: var(--panel-control-edge); }
+.action-panel-wide .action-panel-controls {
+  inset-block-start: calc(var(--panel-control-edge) + 2 * var(--panel-control-size) +
+    2 * var(--panel-control-gap) + 2 * var(--panel-control-inset) + 2px);
+}
+.action-panel-wide .generic-buttons :is(.action-panel-heading-buttons, .action-panel-controls) button {
+  display: grid; place-items: center; block-size: var(--panel-control-size); min-height: 0;
+  padding: 0; border: 1px solid var(--hud-divider); border-radius: 3px; font: 14px/1 system-ui, sans-serif;
+}
 body.placing-bar:has(.generic-buttons) { cursor: grab; touch-action: none; user-select: none; }
 .placing-bar .generic-buttons { outline: 2px dashed var(--hud-focus); outline-offset: -3px; }
 .placing-bar .generic-buttons :is(header, #actions, #rotate-panel) { pointer-events: none; }

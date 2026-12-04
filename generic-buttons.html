@@ -6,15 +6,18 @@
   <title>Generic Actions Panel</title>
   <link rel="stylesheet" href="./assignment.css?v=4.3.10">
   <link rel="stylesheet" href="./hud-theme.css?v=4.3.22">
-  <link rel="stylesheet" href="./generic-buttons.css?v=4.4.0">
-  <script type="module" src="./generic-buttons.js?v=4.4.0"></script>
+  <link rel="stylesheet" href="./generic-buttons.css?v=4.4.1">
+  <script type="module" src="./generic-buttons.js?v=4.4.1"></script>
 </head>
 <body>
   <main class="generic-buttons">
     <header>
       <h1>Generic Actions</h1>
       <div class="action-panel-heading-buttons">
-        <button id="editor" type="button" aria-haspopup="dialog" disabled>Editor</button>
+        <button id="editor" type="button" aria-haspopup="dialog" aria-label="Open action editor" title="Open action editor" disabled>
+          <span class="action-panel-edit-text" aria-hidden="true">Editor</span>
+          <span class="action-panel-edit-icon" aria-hidden="true">✎</span>
+        </button>
         <button id="close" type="button" aria-label="Close action panel" title="Close action panel">
           <span class="action-panel-close-text" aria-hidden="true">Close</span>
           <span class="action-panel-close-icon" aria-hidden="true">×</span>
