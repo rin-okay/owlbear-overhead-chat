@@ -3,6 +3,8 @@ import { activeConditions, CONDITION_ANIMATION, CONDITION_MARKERS, TOKEN_CONDITI
 // The artwork is padded. The visible ring occupies about half of the video canvas.
 const LOOP_CELLS = 2;
 const ORB_LAYOUT = CONDITION_ANIMATION + "/orb-layout";
+const ORB_LAYER = "TEXT";
+const squareCellSize = ({ type, dpi }) => type === "SQUARE" && Number.isFinite(dpi) && dpi > 0 ? dpi : 0;
 const tokenGeometry = token => [token.rotation, token.scale, token.grid, token.image?.width, token.image?.height];
 const orbColors = {
   prone: "#ff974f",
@@ -43,6 +45,7 @@ export function setupConditionVisuals(obr, buildImage, buildShape) {
   let pending = false;
   let syncing = false;
   let signature;
+  let cellSizeRequest;
 
   async function sync() {
     pending = true;
@@ -58,6 +61,14 @@ export function setupConditionVisuals(obr, buildImage, buildShape) {
           obr.scene.local.getItems(item => item.metadata[CONDITION_ANIMATION]),
         ]);
         if (version !== scene) continue;
+        let cellSize = 0;
+        if (buildShape && items.some(item => item.metadata[TOKEN_CONDITIONS]?.active?.length)) {
+          const grid = obr.scene.grid;
+          cellSizeRequest ??= Promise.all([grid.getType(), grid.getDpi()])
+            .then(([type, dpi]) => squareCellSize({ type, dpi })).catch(() => 0);
+          cellSize = await cellSizeRequest;
+          if (version !== scene) continue;
+        }
         const now = Date.now();
         const visuals = new Map();
         let next = Infinity;
@@ -77,7 +88,7 @@ export function setupConditionVisuals(obr, buildImage, buildShape) {
             if (buildShape) {
               const color = conditionOrbColor(effect.id);
               const count = effects.length;
-              const layout = JSON.stringify([color, row, count, geometry]);
+              const layout = JSON.stringify([color, row, count, cellSize, geometry]);
               visuals.set(effect.instance + "/orb", { color, row, count, layout, token });
             }
           }
@@ -89,7 +100,7 @@ export function setupConditionVisuals(obr, buildImage, buildShape) {
           const marker = item.metadata[CONDITION_ANIMATION];
           if (!marker) continue;
           const visual = visuals.get(marker);
-          const matches = visual?.layout ? item.metadata[ORB_LAYOUT] === visual.layout
+          const matches = visual?.layout ? item.layer === ORB_LAYER && item.metadata[ORB_LAYOUT] === visual.layout
             : visual?.art && item.grid?.dpi === visual.art.size / LOOP_CELLS && item.scale?.x === 1 && item.scale?.y === 1;
           if (matches && visual.token.id === item.attachedTo && item.visible === (visual.token.visible !== false) &&
               item.disableHit === true && item.disableAttachmentBehavior?.includes("SCALE")) visuals.delete(marker);
@@ -106,21 +117,30 @@ export function setupConditionVisuals(obr, buildImage, buildShape) {
           let position;
           if (color) {
             if (![bounds?.min?.x, bounds?.min?.y, bounds?.max?.x, bounds?.max?.y].every(Number.isFinite)) return;
-            const diameter = Math.min(14, Math.min(bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y) * 0.1);
+            const width = bounds.max.x - bounds.min.x;
+            const height = bounds.max.y - bounds.min.y;
+            const diameter = 1.5 * Math.min(14, Math.min(width, height) * 0.1);
             if (diameter <= 0) return;
+            let leftEdge = bounds.min.x;
+            if (cellSize) {
+              const imageColumns = token.image?.width / token.grid?.dpi * Math.abs(token.scale?.x ?? 1);
+              const footprint = Number.isFinite(imageColumns) && imageColumns > 0 ? imageColumns : width / cellSize;
+              const columns = Math.max(1, Math.round(footprint));
+              leftEdge = (bounds.min.x + bounds.max.x - columns * cellSize) / 2;
+            }
             position = {
-              x: bounds.min.x - diameter,
+              x: leftEdge + diameter / 2,
               y: (bounds.min.y + bounds.max.y) / 2 + (row - (count - 1) / 2) * diameter * 1.4,
             };
             builder = buildShape().shapeType("CIRCLE").width(diameter).height(diameter)
-              .fillColor(color).fillOpacity(1).strokeColor("#1f2028").strokeOpacity(1).strokeWidth(1.5);
+              .fillColor(color).fillOpacity(1).strokeColor("#000000").strokeOpacity(1).strokeWidth(2.5);
           } else if (art) {
             if (![bounds?.center?.x, bounds?.center?.y].every(Number.isFinite)) return;
             position = bounds.center;
             builder = buildImage({ url: ASSETS + art.path, mime: "video/webm", width: art.size, height: art.size },
               { dpi: art.size / LOOP_CELLS, offset: { x: art.size / 2, y: art.size / 2 } }).scale({ x: 1, y: 1 });
           } else return;
-          const built = builder.position(position).layer("ATTACHMENT")
+          const built = builder.position(position).layer(color ? ORB_LAYER : "ATTACHMENT")
             .attachedTo(token.id).locked(true).visible(token.visible !== false)
             .metadata({ [CONDITION_ANIMATION]: id, ...(layout ? { [ORB_LAYOUT]: layout } : {}) }).build();
           built.disableHit = true;
@@ -148,9 +168,14 @@ export function setupConditionVisuals(obr, buildImage, buildShape) {
     }));
     if (signature !== current) { signature = current; void sync(); }
   });
+  obr.scene.grid?.onChange(grid => {
+    cellSizeRequest = Promise.resolve(squareCellSize(grid));
+    void sync();
+  });
   obr.scene.onReadyChange(ready => {
     scene++;
     signature = undefined;
+    cellSizeRequest = undefined;
     clearTimeout(timer);
     if (ready) void sync();
   });

@@ -225,18 +225,28 @@ test("typed buff damage stays separate in automatic damage and combat-log rolls"
   assert.equal(spell, attack);
 });
 
-test("active buffs and debuffs stack as noninteractive colored orbs on the left", async () => {
+test("active buffs and debuffs stack as outlined foreground orbs on the left cell edge", async () => {
   const { obr, token } = fixture();
   const { conditionOrbColor, setupConditionVisuals } = await import("../condition-visuals.js");
   let onChange;
+  let gridChange;
+  let gridReads = 0;
   let boundReads = 0;
+  token.image = { width: 100, height: 100 };
+  token.grid = { dpi: 100 };
   const markers = [];
   obr.scene.onReadyChange = () => {};
+  obr.scene.grid = {
+    getType: async () => "SQUARE",
+    getDpi: async () => { gridReads++; return 100; },
+    onChange: handler => { gridChange = handler; },
+  };
   obr.scene.items.onChange = handler => { onChange = handler; };
   obr.scene.items.getItems = async filter => [token].filter(filter);
   obr.scene.items.getItemBounds = async () => {
     boundReads++;
-    return { center: { x: 65, y: 80 }, min: { x: token.rotation ? 5 : 15, y: 30 }, max: { x: 115, y: 130 } };
+    return { center: { x: 65, y: 80 }, min: { x: token.rotation ? 5 : 15, y: 30 },
+      max: { x: token.rotation ? 125 : 115, y: 130 } };
   };
   obr.scene.local = {
     getItems: async filter => markers.filter(filter),
@@ -266,13 +276,16 @@ test("active buffs and debuffs stack as noninteractive colored orbs on the left"
   onChange([token]);
   await flush();
   assert.equal(boundReads, 1);
+  assert.equal(gridReads, 1);
   assert.ok(markers.every(marker => marker.id !== "legacy-label"));
   assert.equal(markers.length, 4);
   assert.deepEqual(orbs().map(({ fillColor }) => fillColor), keys.map(conditionOrbColor));
   assert.equal(new Set(orbs().map(({ fillColor }) => fillColor)).size, 3);
-  assert.deepEqual(orbs().map(({ position }) => position), [{ x: 5, y: 66 }, { x: 5, y: 80 }, { x: 5, y: 94 }]);
+  assert.deepEqual(orbs().map(({ position }) => position), [{ x: 22.5, y: 59 }, { x: 22.5, y: 80 }, { x: 22.5, y: 101 }]);
   assert.ok(orbs().every(marker => marker.attachedTo === token.id && marker.disableHit &&
-    marker.disableAttachmentBehavior.includes("ROTATION")));
+    marker.disableAttachmentBehavior.includes("ROTATION") && marker.layer === "TEXT" &&
+    marker.width === 15 && marker.height === 15 && marker.strokeColor === "#000000" && marker.strokeWidth === 2.5));
+  assert.equal(markers.find(marker => !marker.shapeType).layer, "ATTACHMENT");
 
   token.position = { x: 300, y: 400 };
   onChange([token]);
@@ -282,12 +295,16 @@ test("active buffs and debuffs stack as noninteractive colored orbs on the left"
   token.rotation = 45;
   onChange([token]);
   await flush();
-  assert.deepEqual(orbs().map(marker => marker.position.x), [-5, -5, -5]);
+  assert.deepEqual(orbs().map(marker => marker.position.x), [22.5, 22.5, 22.5]);
+  assert.equal(gridReads, 1);
+  gridChange({ type: "SQUARE", dpi: 120 });
+  await flush();
+  assert.deepEqual(orbs().map(marker => marker.position.x), [12.5, 12.5, 12.5]);
   await decrementCondition(obr, token.id, prone.instance);
   onChange([token]);
   await flush();
   assert.deepEqual(orbs().map(({ fillColor, position }) => [fillColor, position.y]),
-    [[conditionOrbColor("rage"), 73], [conditionOrbColor("condition-shaken"), 87]]);
+    [[conditionOrbColor("rage"), 69.5], [conditionOrbColor("condition-shaken"), 90.5]]);
 });
 
 test("preset conditions cover sight checks, attack restrictions, and legacy Prone", async () => {

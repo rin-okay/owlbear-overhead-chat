@@ -6,7 +6,7 @@ import { setupCloudBackup } from "./cloud-backup.js?v=4.2.2";
 import { CONDITION_MODES } from "./conditions.js?v=4.2.0";
 import { savingThrowNotation } from "./saving-throws.js?v=4.2.0";
 import { registerSavingThrowTool } from "./saving-throw-window.js?v=4.2.0";
-import { setupConditionVisuals } from "./condition-visuals.js?v=4.2.2";
+import { setupConditionVisuals } from "./condition-visuals.js?v=4.2.3";
 import { setupGMActions } from "./gm-actions.js?v=4.2.0";
 import { setupHosting } from "./hosting.js?v=4.2.2";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
@@ -702,7 +702,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=4.2.2&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=4.2.3&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
