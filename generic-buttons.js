@@ -4,8 +4,8 @@ import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.3.12";
 import { genericActions } from "./generic-actions.js?v=4.3.12";
 import {
   ACTION_PANEL_PLACEMENT, closeGenericActionWindow, GENERIC_PANEL, openGenericActionEditor, sendActionPanelCommand, watchGenericActionWindow,
-} from "./generic-window.js?v=4.4.1";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.4.1";
+} from "./generic-window.js?v=4.4.2";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.4.2";
 import { AVATAR, canSpeak } from "./rules.js?v=4.3.6";
 import { savedAvatar } from "./session.js?v=4.3.21";
 import { tokenProfile } from "./token-profile.js?v=4.3.21";

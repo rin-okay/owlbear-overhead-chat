@@ -27,6 +27,8 @@
 .generic-tile strong { color: #f1edf7; }
 .generic-tile-roll { color: #c7bbd1; }
 .generic-buttons {
+  --action-panel-row-height: 52px;
+  --action-panel-gap: 6px;
   height: 100dvh; margin: 0; padding: 10px; font-size: 13px;
   display: flex; flex-direction: column;
   color: var(--hud-text);
@@ -44,23 +46,24 @@ body:has(> .generic-buttons) { background: transparent; }
 .action-panel-heading-buttons button { padding-inline: 8px; }
 .action-panel-close-icon, .action-panel-edit-icon { display: none; }
 .action-panel-wide .generic-buttons {
-  --panel-control-size: 20px;
-  --panel-control-gap: 3px;
-  --panel-control-inset: 2px;
+  --panel-control-width: 26px;
   --panel-control-edge: 6px;
-  position: relative; padding: 6px 36px 6px 6px;
+  position: relative;
+  padding: var(--panel-control-edge);
+  padding-inline-end: calc(var(--panel-control-edge) + var(--panel-control-width) + var(--action-panel-gap));
 }
 .action-panel-wide .generic-buttons header { display: contents; }
 .action-panel-wide .generic-buttons :is(h1, .action-panel-close-text, .action-panel-edit-text) { display: none; }
 .action-panel-wide .generic-buttons :is(.action-panel-close-icon, .action-panel-edit-icon) { display: block; }
+.action-panel-list { min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .generic-buttons #actions {
-  min-height: 0; overflow: auto; overscroll-behavior: contain;
-  grid-auto-rows: 52px; align-content: start;
+  grid-auto-rows: var(--action-panel-row-height); gap: var(--action-panel-gap); align-content: start;
 }
-.action-panel-wide #actions {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  max-height: 110px;
+.action-panel-wide .action-panel-list {
+  max-height: calc(2 * var(--action-panel-row-height) + var(--action-panel-gap));
+  direction: rtl; /* Leave the gap next to the controls clear when the scrollbar takes up space. */
 }
+.action-panel-wide #actions { grid-template-columns: repeat(6, minmax(0, 1fr)); direction: ltr; }
 .generic-buttons .generic-tile {
   color: var(--hud-text);
   background: var(--hud-slot);
@@ -90,21 +93,21 @@ body:has(> .generic-buttons) { background: transparent; }
 .action-panel-controls button:last-child { border-radius: 0 6px 6px 0; }
 .action-panel-wide .generic-buttons :is(.action-panel-heading-buttons, .action-panel-controls) {
   position: absolute; inset-inline-end: var(--panel-control-edge);
-  display: grid; grid-template-columns: var(--panel-control-size); gap: var(--panel-control-gap);
-  margin: 0; padding: var(--panel-control-inset); border: 1px solid var(--hud-divider); border-radius: 5px;
+  display: grid; grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr); gap: 3px;
+  inline-size: var(--panel-control-width); block-size: var(--action-panel-row-height);
+  margin: 0; padding: 2px; border: 1px solid var(--hud-divider); border-radius: 5px;
 }
 .action-panel-wide .action-panel-heading-buttons { inset-block-start: var(--panel-control-edge); }
 .action-panel-wide .action-panel-controls {
-  inset-block-start: calc(var(--panel-control-edge) + 2 * var(--panel-control-size) +
-    2 * var(--panel-control-gap) + 2 * var(--panel-control-inset) + 2px);
+  inset-block-start: calc(var(--panel-control-edge) + var(--action-panel-row-height) + var(--action-panel-gap));
 }
 .action-panel-wide .generic-buttons :is(.action-panel-heading-buttons, .action-panel-controls) button {
-  display: grid; place-items: center; block-size: var(--panel-control-size); min-height: 0;
+  display: grid; place-items: center; min-height: 0;
   padding: 0; border: 1px solid var(--hud-divider); border-radius: 3px; font: 14px/1 system-ui, sans-serif;
 }
 body.placing-bar:has(.generic-buttons) { cursor: grab; touch-action: none; user-select: none; }
 .placing-bar .generic-buttons { outline: 2px dashed var(--hud-focus); outline-offset: -3px; }
-.placing-bar .generic-buttons :is(header, #actions, #rotate-panel) { pointer-events: none; }
+.placing-bar .generic-buttons :is(header, .action-panel-list, #rotate-panel) { pointer-events: none; }
 .placing-bar .generic-buttons #move-panel { color: var(--hud-picked-text); background: var(--hud-focus); }
 .generic-buttons .generic-action-menu { color: var(--hud-text); background: var(--hud-frame); border-color: var(--hud-frame-border); }
 body.dragging-bar:has(.generic-buttons) { cursor: grabbing; }

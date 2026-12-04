@@ -1,4 +1,4 @@
-import { assignPlayerProfile, deletePlayerProfile, mergePlayerRoster, parseProfileBackup, playerRosterBackup, playerRosterKey, readPlayerRoster } from "./player-profiles.js?v=4.4.1";
+import { assignPlayerProfile, deletePlayerProfile, mergePlayerRoster, parseProfileBackup, playerRosterBackup, playerRosterKey, readPlayerRoster } from "./player-profiles.js?v=4.4.2";
 import { skillConnections } from "./skills.js?v=4.3.6";
 
 export function setupPlayerRoster(obr, panel) {

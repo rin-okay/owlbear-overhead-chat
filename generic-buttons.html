@@ -6,8 +6,8 @@
   <title>Generic Actions Panel</title>
   <link rel="stylesheet" href="./assignment.css?v=4.3.10">
   <link rel="stylesheet" href="./hud-theme.css?v=4.3.22">
-  <link rel="stylesheet" href="./generic-buttons.css?v=4.4.1">
-  <script type="module" src="./generic-buttons.js?v=4.4.1"></script>
+  <link rel="stylesheet" href="./generic-buttons.css?v=4.4.2">
+  <script type="module" src="./generic-buttons.js?v=4.4.2"></script>
 </head>
 <body>
   <main class="generic-buttons">
@@ -25,7 +25,9 @@
       </div>
     </header>
     <p id="status" role="status">Loading actions…</p>
-    <div id="actions" class="generic-tiles"></div>
+    <div class="action-panel-list">
+      <div id="actions" class="generic-tiles"></div>
+    </div>
     <div class="action-panel-controls">
       <button id="rotate-panel" type="button" aria-label="Rotate action panel" aria-pressed="false" title="Rotate action panel" disabled>
         <span aria-hidden="true">↻</span>
