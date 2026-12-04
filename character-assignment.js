@@ -113,7 +113,7 @@ export function setupCharacterAssignment(obr, byId, currentItem, sceneVersion, a
       await access.delegate("register-character", { tokenId: item.id, owner: player, kind });
       await access.refreshed();
     },
-      enroll ? (kind === "npc" ? "Saved as a recurring NPC." : "Saved as a player character.") : "Removed from the character library.",
+      feedback === registrationStatus ? "" : enroll ? "Saved as a player character." : "Removed from the character library.",
       feedback);
   }
 
