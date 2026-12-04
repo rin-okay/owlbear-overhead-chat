@@ -63,20 +63,6 @@
     </div>
     <section id="settings-panel" aria-label="chat settings" hidden>
       <button id="open-keyboard" type="button" aria-haspopup="dialog" aria-keyshortcuts="F10"><span>Open Keyboard Settings</span><kbd>F10</kbd></button>
-      <section class="settings-group" aria-labelledby="combat-log-settings-heading">
-        <div class="settings-actions combat-log-settings-header">
-          <h2 id="combat-log-settings-heading">Combat log</h2>
-          <button type="button" id="combat-log-open" aria-haspopup="dialog">Open detached combat log</button>
-        </div>
-        <label class="discord-enabled"><input id="hide-combat" type="checkbox"> Hide combat log in General chat</label>
-        <label>Collapse combat log entries
-          <select id="collapse-combat">
-            <option value="on" selected>Always</option>
-            <option value="old">Old only</option>
-            <option value="off">Never</option>
-          </select>
-        </label>
-      </section>
       <form class="settings-group" aria-labelledby="appearance-settings-heading">
         <h2 id="appearance-settings-heading">chat appearance</h2>
         <label>Display name <input name="name" type="text" maxlength="32" placeholder="Use character name"></label>
@@ -115,6 +101,20 @@
           <button id="center-chat-avatar" type="button" aria-keyshortcuts="F3">center avatar</button>
           <button id="open-tutorial" type="button" aria-controls="tutorial-panel">movement tutorial</button>
         </div>
+      </section>
+      <section class="settings-group" aria-labelledby="combat-log-settings-heading">
+        <div class="settings-actions combat-log-settings-header">
+          <h2 id="combat-log-settings-heading">Combat log</h2>
+          <button type="button" id="combat-log-open" aria-haspopup="dialog">Open detached combat log</button>
+        </div>
+        <label class="discord-enabled"><input id="hide-combat" type="checkbox"> Hide combat log in General chat</label>
+        <label>Collapse combat log entries
+          <select id="collapse-combat">
+            <option value="on" selected>Always</option>
+            <option value="old">Old only</option>
+            <option value="off">Never</option>
+          </select>
+        </label>
       </section>
     </section>
     <section id="tutorial-panel" aria-labelledby="tutorial-title" hidden>
