@@ -6,8 +6,8 @@
   <title>Generic Actions Panel</title>
   <link rel="stylesheet" href="./assignment.css?v=4.3.10">
   <link rel="stylesheet" href="./hud-theme.css?v=4.3.22">
-  <link rel="stylesheet" href="./generic-buttons.css?v=4.3.22">
-  <script type="module" src="./generic-buttons.js?v=4.3.23"></script>
+  <link rel="stylesheet" href="./generic-buttons.css?v=4.4.0">
+  <script type="module" src="./generic-buttons.js?v=4.4.0"></script>
 </head>
 <body>
   <main class="generic-buttons">
@@ -15,7 +15,10 @@
       <h1>Generic Actions</h1>
       <div class="action-panel-heading-buttons">
         <button id="editor" type="button" aria-haspopup="dialog" disabled>Editor</button>
-        <button id="close" type="button">Close</button>
+        <button id="close" type="button" aria-label="Close action panel" title="Close action panel">
+          <span class="action-panel-close-text" aria-hidden="true">Close</span>
+          <span class="action-panel-close-icon" aria-hidden="true">×</span>
+        </button>
       </div>
     </header>
     <p id="status" role="status">Loading actions…</p>
