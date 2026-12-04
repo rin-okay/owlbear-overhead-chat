@@ -1,9 +1,12 @@
-import { characterEntry, characterLibraryKey, CHARACTER_ENTRY, characterForItem, readCharacterLibrary, requestGMCharacterPlacement, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.3.6";
+import { characterEntry, characterLibraryKey, CHARACTER_ENTRY, characterForItem, readCharacterLibrary, requestGMCharacterPlacement, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.3.7";
 import { skillConnections } from "./skills.js?v=4.3.6";
 
 export function setupCharacterAssignment(obr, byId, currentItem, sceneVersion, access = {}) {
   const isHost = access.isHost ?? (() => true);
   const registered = byId("register-character");
+  const playerCharacter = byId("token-player-character");
+  const recurringNpc = byId("token-recurring-npc");
+  const registrationStatus = byId("token-registration-status");
   const owner = byId("character-owner");
   const summary = byId("character-status");
   const savedCharacter = byId("character-library");
@@ -17,6 +20,8 @@ export function setupCharacterAssignment(obr, byId, currentItem, sceneVersion, a
   let players = [];
   let busy = false;
   let allowed = false;
+  let pendingRegistration;
+  let displayedToken;
   const renderedOptions = new Map();
 
   function fillChoices(select, entries, selected) {
@@ -30,31 +35,42 @@ export function setupCharacterAssignment(obr, byId, currentItem, sceneVersion, a
 
   function render(item = currentItem(), enabled = allowed) {
     allowed = enabled;
+    if (displayedToken !== item?.id) {
+      displayedToken = item?.id;
+      summary.textContent = registrationStatus.textContent = "";
+    }
     const library = isHost() ? readCharacterLibrary(obr) : access.library();
     const entry = characterForItem(library, item);
+    const kind = pendingRegistration && pendingRegistration.id === item?.id
+      ? pendingRegistration.kind : entry ? entry.kind ?? "pc" : undefined;
     const known = new Map(players.map((p) => [p.id, p.name || (p.id === obr.player.id ? "You (GM)" : p.id)]));
-    const existing = entry?.owner ?? (known.has(item?.createdUserId) && item.createdUserId !== obr.player.id ? item.createdUserId : "");
+    const existing = (entry?.kind === "npc" ? undefined : entry?.owner) ??
+      (known.has(item?.createdUserId) && item.createdUserId !== obr.player.id ? item.createdUserId : "");
     const owners = (id) => [
       ["Unassigned", ""], ...[...known].map(([value, label]) => [label, value]),
       ...(id && !known.has(id) ? [[id + " (offline)", id]] : []),
     ];
     fillChoices(owner, owners(existing), existing);
-    registered.checked = Boolean(entry);
-    registered.disabled = !item || !enabled || busy || Boolean(entry) && !isHost();
-    owner.disabled = !entry || !enabled || busy;
+    registered.checked = playerCharacter.checked = kind === "pc";
+    recurringNpc.checked = kind === "npc";
+    for (const box of [registered, playerCharacter, recurringNpc]) {
+      box.disabled = !item || !enabled || busy || box.checked && !isHost();
+    }
+    owner.disabled = kind !== "pc" || !enabled || busy;
     setEntry.disabled = !enabled || busy;
     clearEntry.disabled = !enabled || busy || !isHost();
 
     const records = library.characters.slice().sort((a, b) => a.art.token.name.localeCompare(b.art.token.name));
     const selected = records.find(({ id }) => savedCharacter.value === id);
     fillChoices(savedCharacter, [
-      [records.length ? "Choose a saved character" : "No registered player characters", ""],
-      ...records.map(({ id, art }) => [art.token.name, id]),
+      [records.length ? "Choose a saved character" : "No saved characters", ""],
+      ...records.map(({ id, art, kind }) => [art.token.name + (kind === "npc" ? " (NPC)" : ""), id]),
     ], selected?.id ?? "");
     savedCharacter.disabled = !records.length || !enabled || busy;
-    savedOwnerField.hidden = !selected;
-    savedOwner.disabled = placeToken.disabled = !selected || !enabled || busy;
-    if (selected) fillChoices(savedOwner, owners(selected.owner), selected.owner);
+    savedOwnerField.hidden = !selected || selected.kind === "npc";
+    placeToken.disabled = !selected || !enabled || busy;
+    savedOwner.disabled = placeToken.disabled || savedOwnerField.hidden;
+    if (!savedOwnerField.hidden) fillChoices(savedOwner, owners(selected.owner), selected.owner);
   }
 
   async function refresh() {
@@ -75,25 +91,30 @@ export function setupCharacterAssignment(obr, byId, currentItem, sceneVersion, a
     } catch (error) {
       feedback.textContent = error.message;
     } finally {
+      pendingRegistration = undefined;
       busy = false;
       render();
     }
   }
 
-  function update() {
+  function update(kind, enroll, feedback = summary) {
     const item = currentItem();
-    if (!item) return;
+    if (!item || !allowed || busy) { render(); return; }
     const version = sceneVersion();
     const current = () => allowed && sceneVersion() === version && currentItem()?.id === item.id;
-    const enroll = registered.checked;
-    const player = owner.value;
+    const player = kind === "pc" ? owner.value : "";
+    pendingRegistration = { id: item.id, kind: enroll ? kind : undefined };
+    registered.checked = playerCharacter.checked = enroll && kind === "pc";
+    recurringNpc.checked = enroll && kind === "npc";
+    registered.disabled = playerCharacter.disabled = recurringNpc.disabled = owner.disabled = true;
     return save(async () => {
-      if (isHost()) return setPlayerCharacter(obr, item.id, { registered: enroll, owner: player, current });
+      if (isHost()) return setPlayerCharacter(obr, item.id, { registered: enroll, owner: player, kind, current });
       if (!enroll) throw Error("Only the host can unregister a character.");
-      await access.delegate("register-character", { tokenId: item.id, owner: player });
+      await access.delegate("register-character", { tokenId: item.id, owner: player, kind });
       await access.refreshed();
     },
-      enroll ? "Saved to the player character library." : "Removed from the player character library.");
+      enroll ? (kind === "npc" ? "Saved as a recurring NPC." : "Saved as a player character.") : "Removed from the character library.",
+      feedback);
   }
 
   function showEntry(metadata) {
@@ -127,8 +148,10 @@ export function setupCharacterAssignment(obr, byId, currentItem, sceneVersion, a
     if (version === sceneVersion()) showEntry({ [CHARACTER_ENTRY]: entry });
   }
 
-  registered.addEventListener("change", () => void update());
-  owner.addEventListener("change", () => void update());
+  registered.addEventListener("change", () => void update("pc", registered.checked));
+  playerCharacter.addEventListener("change", () => void update("pc", playerCharacter.checked, registrationStatus));
+  recurringNpc.addEventListener("change", () => void update("npc", recurringNpc.checked, registrationStatus));
+  owner.addEventListener("change", () => void update("pc", true));
   savedCharacter.addEventListener("change", () => {
     libraryStatus.textContent = "";
     render();

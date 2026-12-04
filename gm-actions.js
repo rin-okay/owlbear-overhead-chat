@@ -5,7 +5,7 @@ import { ABOVE_FOG, COMBINE_COMBAT_CHAT, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_R
 import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.3.6";
 import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.3.6";
 import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.2.22";
-import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.3.6";
+import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.3.7";
 import { DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, readSkills, skillConnections, SKILL_CHANGED, TEAMS, validSpellParameter,
   writeSkills } from "./skills.js?v=4.3.6";
 import { writeTokenStats } from "./stats.js?v=4.3.6";
@@ -41,7 +41,8 @@ export function setupGMActions(obr, buildImage) {
       }
       checked(current(), "The scene changed. Open GM Assign again.");
       return { scene, config: catalogSnapshot(room),
-        characters: readCharacterLibrary(obr).characters.map(({ id, owner, art }) => ({ id, owner, art: { token: { name: art.token.name } } })) };
+        characters: readCharacterLibrary(obr).characters.map(({ id, owner, kind, art }) =>
+          ({ id, owner, ...(kind ? { kind } : {}), art: { token: { name: art.token.name } } })) };
     }
     checked(record(data), "Invalid GM action.");
     const tokenAction = ["generic-actions", "grant", "token-definition", "team", "stats", "equipment", "quickbar", "register-character", "set-entry"].includes(action);
@@ -61,7 +62,8 @@ export function setupGMActions(obr, buildImage) {
     "GM access or the active host changed. Try again.");
     if (action === "register-character") {
       checked(data.owner === "" || id(data.owner), "Choose a player owner.");
-      return setPlayerCharacter(obr, item.id, { registered: true, owner: data.owner, current });
+      checked(data.kind === undefined || ["pc", "npc"].includes(data.kind), "Choose a valid character type.");
+      return setPlayerCharacter(obr, item.id, { registered: true, owner: data.owner, kind: data.kind, current });
     }
     if (action === "character-owner") {
       checked(id(data.id) && (data.owner === "" || id(data.owner)), "Choose a saved character and owner.");

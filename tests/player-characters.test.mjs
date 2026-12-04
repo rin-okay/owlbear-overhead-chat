@@ -9,6 +9,8 @@ import {
 import { ARRIVAL, linkKey } from "../discord-arrivals/model.mjs";
 import { TOKEN_PROFILE } from "../token-profile.js";
 import { TOKEN_STATS } from "../stats.js";
+import { HIDE_MONSTER_ROLLS, PLAYER_CHARACTER_MARKER } from "../rules.js";
+import { hideMonsterRoll } from "../monster-rolls.js";
 
 function item(id, attributes) {
   return {
@@ -265,6 +267,52 @@ test("an unassigned character can be placed as GM-owned without changing its sav
   assert.equal(destination.items[0].createdUserId, gm.id);
   assert.deepEqual(destination.items[0].position, { x: 5, y: -5 });
   assert.equal(gm.run(() => readCharacterLibrary(gm.obr)).characters[0].owner, "");
+});
+
+test("recurring NPCs use the character library while keeping hidden rolls and GM placement", async (t) => {
+  const h = harness(t);
+  const gm = h.client("gm", "GM");
+  const player = h.client("player", "PLAYER");
+  const original = item(crypto.randomUUID(), { createdUserId: gm.id });
+  h.open({ items: [original], metadata: {} });
+  const register = (kind, id = original.id) => gm.run(() => setPlayerCharacter(gm.obr, id, {
+    registered: true, owner: player.id, kind, current: () => true,
+  }));
+  const library = () => gm.run(() => readCharacterLibrary(gm.obr));
+  const hideRolls = { [HIDE_MONSTER_ROLLS]: true };
+
+  await register("pc");
+  const key = library().characters[0].id;
+  assert.equal(hideMonsterRoll(hideRolls, original), false);
+
+  await register("npc");
+  const saved = library();
+  assert.equal(saved.characters.length, 1);
+  assert.equal(saved.characters[0].id, key);
+  assert.equal(saved.characters[0].kind, "npc");
+  assert.equal(saved.characters[0].owner, "");
+  assert.equal(hideMonsterRoll(hideRolls, original), true);
+  assert.equal(hideMonsterRoll({}, original), false);
+  const restored = planCharacterLibrary(saved, { characters: [], excludedArrivals: [] }, false).library;
+  assert.equal(restored.characters[0].kind, "npc");
+
+  const next = { items: [], metadata: {} };
+  h.open(next);
+  gm.start();
+  player.start();
+  await player.send("place");
+  await h.settle();
+  assert.equal(next.items.length, 0);
+  await gm.run(() => requestGMCharacterPlacement(gm.obr, key));
+  const [placed] = next.items;
+  assert.equal(placed.createdUserId, gm.id);
+  assert.equal(placed.metadata[PLAYER_CHARACTER_MARKER].kind, "npc");
+  assert.equal(hideMonsterRoll(hideRolls, placed), true);
+
+  await register("pc", placed.id);
+  assert.equal(library().characters[0].id, key);
+  assert.equal(library().characters[0].owner, player.id);
+  assert.equal(hideMonsterRoll(hideRolls, placed), false);
 });
 
 test("the obsolete entry warning from an older host is identified as an update issue", async (t) => {

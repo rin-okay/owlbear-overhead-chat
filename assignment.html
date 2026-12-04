@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=4.2.22">
+  <link rel="stylesheet" href="./assignment.css?v=4.3.7">
   <link rel="stylesheet" href="./generic-buttons.css?v=4.3.1">
   <link rel="stylesheet" href="./generic-editor.css?v=4.2.1">
-  <script type="module" src="./assignment.js?v=4.3.6"></script>
+  <script type="module" src="./assignment.js?v=4.3.7"></script>
 </head>
 <body>
 <main>
@@ -25,7 +25,24 @@
       <button type="button" aria-pressed="false" aria-controls="backup">Data</button>
     </nav>
     <section id="token-panel" aria-label="Token">
-      <label class="token-picker">Selected token <select id="token"></select></label>
+      <div class="token-selection">
+        <label class="token-picker">Selected token <select id="token"></select></label>
+        <fieldset class="token-registration" aria-label="Character registration">
+          <div class="registration-options">
+            <div>
+              <label class="check"><input type="checkbox" id="token-player-character" disabled> Player character</label>
+              <button type="button" class="assignment-help" aria-label="About Player character" aria-controls="token-player-help" aria-expanded="false">?</button>
+            </div>
+            <div>
+              <label class="check"><input type="checkbox" id="token-recurring-npc" disabled> Recurring NPC</label>
+              <button type="button" class="assignment-help" aria-label="About Recurring NPC" aria-controls="token-npc-help" aria-expanded="false">?</button>
+            </div>
+          </div>
+          <p id="token-player-help" class="assignment-help-text" hidden>Saves this token to the room’s character library. An assigned player can place it in other scenes. Hide monster rolls leaves this token’s rolls visible.</p>
+          <p id="token-npc-help" class="assignment-help-text" hidden>Saves this token to the same library for a GM to place in other scenes. Its rolls stay hidden when Hide monster rolls is enabled.</p>
+          <p id="token-registration-status" role="status"></p>
+        </fieldset>
+      </div>
       <div class="editor-tabs" id="token-views" role="group" aria-label="Token editor">
         <button type="button" aria-controls="skills" aria-pressed="true">Skills</button>
         <button type="button" aria-controls="token-generic-actions" aria-pressed="false">Generic Actions</button>
@@ -322,14 +339,14 @@
           <h2 id="player-characters-heading">Player characters</h2>
           <button type="button" class="assignment-help" aria-label="About player characters" aria-controls="player-characters-help" aria-expanded="false">?</button>
         </div>
-        <p id="player-characters-help" class="assignment-help-text" hidden>A character’s stats, skill grants, teams, equipment, facing defaults, and quickbar are stored on its token. Registering it also saves its art and setup to the GM’s room library so the owner can place it in another scene.</p>
+        <p id="player-characters-help" class="assignment-help-text" hidden>Registering a player character or recurring NPC saves its art and setup to the same room library. A player owner can place their registered player character. A GM can place either type.</p>
         <div class="character-entry">
           <p id="character-entry-status">Checking the character entry point…</p>
           <button type="button" id="set-character-entry">Set map entry</button>
           <button type="button" id="clear-character-entry">Disable placement</button>
         </div>
         <div class="editor character-library">
-          <label>Player character library <select id="character-library"></select></label>
+          <label>Character library <select id="character-library"></select></label>
           <label id="library-owner-field" hidden>Player owner <select id="library-character-owner" disabled></select></label>
         </div>
         <div class="form-actions"><button type="button" id="place-saved-character" disabled>Place token</button></div>

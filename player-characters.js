@@ -77,6 +77,7 @@ export function planCharacterLibrary(incoming, current, sameRoom) {
   const names = { add: [], replace: [], skipped: [] };
   for (const entry of incoming.characters) {
     if (!uuid(entry?.id) || seen.has(entry.id) || (entry.owner !== "" && !signedIn(entry.owner)) ||
+        (entry.kind !== undefined && entry.kind !== "npc") ||
         !uuid(entry.revision) || !Number.isFinite(entry.updatedAt) ||
         typeof entry.art?.token?.name !== "string" || !entry.art.token.setup) throw Error("A saved character is invalid.");
     seen.add(entry.id);
@@ -86,12 +87,14 @@ export function planCharacterLibrary(incoming, current, sameRoom) {
       names.skipped.push(old.art.token.name);
       continue;
     }
-    const owner = sameRoom ? entry.owner : old?.owner ?? "";
+    const npc = entry.kind === "npc";
+    const owner = npc ? "" : sameRoom ? entry.owner : old?.owner ?? "";
     const ownerTaken = owner && [...characters.values()].some((other) => other.id !== entry.id && other.owner === owner);
     const next = {
       id: entry.id, owner: ownerTaken ? "" : owner, revision: entry.revision, updatedAt: entry.updatedAt,
-      discord: sameRoom && entry.discord === true,
-      ...(sameRoom && signedIn(entry.arrivalProfile) ? { arrivalProfile: entry.arrivalProfile } : {}),
+      ...(npc ? { kind: "npc" } : {}),
+      discord: !npc && sameRoom && entry.discord === true,
+      ...(!npc && sameRoom && signedIn(entry.arrivalProfile) ? { arrivalProfile: entry.arrivalProfile } : {}),
       art: { ...imageSetup(entry.art), token: entry.art.token },
     };
     characters.set(entry.id, next);
@@ -133,9 +136,11 @@ function currentToken(items, character) {
   return matchesInScene[0];
 }
 
-function tag(entry) { return { id: entry.id, revision: entry.revision }; }
+function tag(entry) {
+  return { id: entry.id, revision: entry.revision, ...(entry.kind === "npc" ? { kind: "npc" } : {}) };
+}
 
-export async function setPlayerCharacter(obr, itemId, { registered, owner, current }) {
+export async function setPlayerCharacter(obr, itemId, { registered, owner, kind = "pc", current }) {
   const { self, gm } = await skillConnections(obr);
   if (self.role !== "GM" || self.connectionId !== gm?.connectionId || !current()) {
     throw Error("Only the active GM can change the character library.");
@@ -164,24 +169,39 @@ export async function setPlayerCharacter(obr, itemId, { registered, owner, curre
     }
     return;
   }
+  if (!["pc", "npc"].includes(kind)) throw Error("Choose a valid character type.");
+  const npc = kind === "npc";
+  if (npc) owner = "";
   if (owner && !signedIn(owner)) throw Error("Choose a valid player owner.");
   const id = previous?.id ?? (uuid(item.metadata?.[CHARACTER_ID]?.id) ? item.metadata[CHARACTER_ID].id : arrivalId ?? crypto.randomUUID());
   if (previous) currentToken(items, previous);
   if (!ownerAvailable(library, id, owner)) throw Error("This player already has a registered character.");
   const next = {
-    id, owner, discord: !!previous?.discord && owner === previous.owner,
-    ...(previous?.arrivalProfile ? { arrivalProfile: previous.arrivalProfile } : {}),
-    revision: previous?.revision ?? crypto.randomUUID(), updatedAt: Date.now(),
+    id, owner, ...(npc ? { kind: "npc" } : {}), discord: !npc && !!previous?.discord && owner === previous.owner,
+    ...(!npc && previous?.arrivalProfile ? { arrivalProfile: previous.arrivalProfile } : {}),
+    revision: previous && (previous.kind === "npc") === npc ? previous.revision : crypto.randomUUID(), updatedAt: Date.now(),
     art: previous?.art ?? capture(obr, item),
   };
+  const before = item.metadata?.[CHARACTER_ID];
+  const beforeOwner = item.createdUserId;
+  const mark = tag(next);
   await obr.scene.items.updateItems([item.id], ([latest]) => {
-    if (!current() || !isCharacter(latest) || !equal(latest.metadata?.[CHARACTER_ID], item.metadata?.[CHARACTER_ID])) {
+    if (!current() || !isCharacter(latest) || !equal(latest.metadata?.[CHARACTER_ID], before)) {
       throw Error("The selected token changed. Try again.");
     }
-    latest.metadata[CHARACTER_ID] = tag(next);
+    latest.metadata[CHARACTER_ID] = mark;
     if (owner) latest.createdUserId = owner;
   });
-  replaceCharacter(obr, previous, next);
+  try { replaceCharacter(obr, previous, next); }
+  catch (error) {
+    await obr.scene.items.updateItems([item.id], ([latest]) => {
+      if (!isCharacter(latest) || !equal(latest.metadata[CHARACTER_ID], mark)) return;
+      if (before) latest.metadata[CHARACTER_ID] = before;
+      else delete latest.metadata[CHARACTER_ID];
+      if (owner && latest.createdUserId === owner) latest.createdUserId = beforeOwner;
+    }).catch(console.error);
+    throw error;
+  }
   if (owner) {
     const [saved] = await obr.scene.items.getItems([item.id]);
     if (current() && saved?.createdUserId !== owner) throw Error("Character saved. Use Owlbear’s Owner menu to grant control, then retry.");
@@ -196,6 +216,7 @@ export async function setSavedCharacterOwner(obr, id, owner, current) {
   if (owner && !signedIn(owner)) throw Error("Choose a valid player owner.");
   const entry = readCharacterLibrary(obr).characters.find((character) => character.id === id);
   if (!entry) throw Error("This saved character is unavailable.");
+  if (entry.kind === "npc") throw Error("Only player characters can be linked to a player account.");
   const item = currentToken(await obr.scene.items.getItems(), entry);
   if (!current()) throw Error("The scene changed. Try again.");
   if (item) return setPlayerCharacter(obr, item.id, { registered: true, owner, current });
@@ -406,6 +427,13 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar, activity 
       if (!current()) return;
       const item = byCharacter.get(entry.id);
       if (!item) continue;
+      const mark = item.metadata[CHARACTER_ID];
+      if (mark.kind !== entry.kind) {
+        await obr.scene.items.updateItems([item.id], ([latest]) => {
+          if (!current() || !matches(latest, entry.id) || !equal(latest.metadata[CHARACTER_ID], mark)) return;
+          latest.metadata[CHARACTER_ID] = tag({ ...entry, revision: mark.revision });
+        });
+      }
       if (item.metadata[CHARACTER_ID].revision !== entry.revision) continue;
       const art = capture(obr, item, config);
       if (equal(art, entry.art)) continue;
@@ -445,7 +473,7 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar, activity 
       if (!current()) return;
       await adoptArrivals(obr, items, room, current);
       if (!current()) return;
-      const entry = readCharacterLibrary(obr).characters.find(({ owner }) => owner === actor.id);
+      const entry = readCharacterLibrary(obr).characters.find(({ owner, kind }) => kind !== "npc" && owner === actor.id);
       if (!entry) return answer({});
       name = entry.art.token.name;
       characterId = entry.id;

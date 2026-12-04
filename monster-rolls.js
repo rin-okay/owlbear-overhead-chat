@@ -9,7 +9,8 @@ export const validRollTotal = value => Number.isSafeInteger(value) && Math.abs(v
 export const hiddenRollText = totals => "Rolled " + totals.join(" · ");
 
 export function hideMonsterRoll(metadata, token) {
-  return metadata?.[HIDE_MONSTER_ROLLS] === true && !token?.metadata?.[PLAYER_CHARACTER_MARKER]?.id;
+  const character = token?.metadata?.[PLAYER_CHARACTER_MARKER];
+  return metadata?.[HIDE_MONSTER_ROLLS] === true && (!character?.id || character.kind === "npc");
 }
 
 function describeDice(terms) {

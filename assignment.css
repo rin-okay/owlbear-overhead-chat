@@ -31,8 +31,17 @@ nav button { min-width: 86px; }
 fieldset { margin: 0; min-width: 0; border: 0; padding: 0; }
 label { display: grid; gap: 5px; }
 .check { display: flex; align-items: center; gap: 8px; }
-.token-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.token-selection { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 14px; }
+.token-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .token-picker select { min-width: min(220px, 65vw); max-width: min(500px, 75vw); }
+.token-registration {
+  margin-inline-start: auto; padding: 7px 10px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--card); font-size: 13px;
+}
+.registration-options, .registration-options > div { display: flex; align-items: center; gap: 7px; }
+.registration-options { flex-wrap: wrap; justify-content: flex-end; gap: 7px 13px; }
+.token-registration p { max-width: 31em; margin-top: 7px; color: var(--muted); }
+.token-registration p:empty { display: none; }
 .skills { display: grid; grid-template-columns: minmax(0, 1fr) minmax(255px, 31%); align-items: start; gap: 16px; }
 aside, .library, #definition, #spell-editor { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 15px; }
 .search-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
@@ -59,7 +68,7 @@ main:has(#workspace:not([hidden]) #token-panel:not([hidden]) #skills:not([hidden
 #token-panel:has(#skills:not([hidden])) {
   flex: 1; display: flex; flex-direction: column; min-block-size: 0;
 }
-#workspace > nav, #token-panel > .token-picker, #token-views { flex-shrink: 0; }
+#workspace > nav, #token-panel > .token-selection, #token-views { flex-shrink: 0; }
 .skills { flex: 1; grid-template-rows: minmax(0, 1fr); min-block-size: 0; align-items: stretch; }
 .skills .library { display: flex; flex-direction: column; min-block-size: 0; }
 .skills .search-tools, .skills #empty { flex-shrink: 0; }
