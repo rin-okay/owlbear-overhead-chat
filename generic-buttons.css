@@ -67,7 +67,7 @@ body:has(> .generic-buttons) { background: transparent; }
 .action-panel-wide #actions { grid-template-columns: repeat(6, minmax(0, 1fr)); direction: ltr; }
 .generic-buttons .generic-tile {
   color: var(--hud-text);
-  background: var(--hud-slot);
+  background: var(--hud-control);
   border: 1px solid var(--hud-slot-border);
   border-radius: var(--action-panel-tile-radius);
   box-shadow: inset 0 0 0 1px var(--hud-slot-inset);
