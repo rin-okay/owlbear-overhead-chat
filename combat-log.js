@@ -1,4 +1,4 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.1.7";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.1.8";
 import { GENERIC_ID } from "./generic-actions.js?v=4.1.5";
 import { parseDice } from "./dice.js";
 import { CUSTOM_ID, damageFromDice, damageModifier, diceGroups, validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
@@ -68,7 +68,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.1.7&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.1.8&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

@@ -1,5 +1,14 @@
 import { hideMonsterRoll, hiddenRollPacket, MONSTER_ROLL } from "./monster-rolls.js?v=4.0.0";
 
+export function createRollQueue() {
+  let tail = Promise.resolve();
+  return submit => {
+    const completion = tail.then(submit);
+    tail = completion.catch(() => {});
+    return completion;
+  };
+}
+
 export async function beginRoll(obr, topic, message, token, role, forceHidden) {
   const privateRoll = forceHidden || hideMonsterRoll(await obr.room.getMetadata(), token);
   if (privateRoll) message = { ...message, privateRoll: true, publicOnly: role !== "GM" };

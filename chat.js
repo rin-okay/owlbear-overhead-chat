@@ -1,18 +1,18 @@
 import { openGenericActionEditor, openGenericActionPanel } from "./generic-window.js?v=4.1.5";
 import { applyAvatarStep } from "./avatar-mirroring.js?v=4.0.0";
-import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.0.0";
+import { beginRoll, createRollQueue, publishRollResult } from "./roll-presentation.js?v=4.1.8";
 import { quickbarAttack } from "./quickbar-actions.js?v=4.1.5";
 import { genericActions } from "./generic-actions.js?v=4.1.5";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.7";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.8";
 import { tokenProfile } from "./token-profile.js?v=4.1.2";
 import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.0.12";
 import { savingThrowNotation } from "./saving-throws.js?v=4.1.2";
 import { resolveRoll } from "./roll-resolution.js?v=4.0.4";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.1.3";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.1.8";
 import { callHost } from "./hosting-rpc.js?v=4.0.0";
 import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.1.5";
-import { preferenceKeys } from "./player-profiles.js?v=4.1.7";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.1.7";
+import { preferenceKeys } from "./player-profiles.js?v=4.1.8";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.1.8";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -27,21 +27,21 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupGMTab } from "./discord-panel.js?v=4.1.2";
-import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.1.7";
+import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.1.8";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.0.0";
 import { ABILITIES, readTokenStats } from "./stats.js?v=4.0.0";
-import { setupSkillPanel } from "./skill-panel.js?v=4.1.7";
+import { setupSkillPanel } from "./skill-panel.js?v=4.1.8";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.1.7";
+import { setupTargeting } from "./targeting.js?v=4.1.8";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.1.2";
 
 import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=3.6.26";
 import { rollSpans, validateRollSpans } from "./dice.js";
 import { rollDetailsButton } from "./roll-details.js?v=4.0.4";
-import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.1.7";
+import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.1.8";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.1.5";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.1.7";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.1.8";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -92,7 +92,8 @@ let observedToken = null;
 let avatarState = "";
 let playerRole;
 let sending = false;
-let rollInProgress = false;
+const enqueueRoll = createRollQueue();
+let rollSceneVersion = 0;
 let refreshVersion = 0;
 let tokenControl;
 let controlsInactive = false;
@@ -209,7 +210,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.1.7");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.1.8");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -899,17 +900,18 @@ async function executeGeneric(mode, id, target) {
     }
     return;
   }
-  if (definition.output === "check" && rollInProgress) throw Error("Your previous roll is still resolving.");
   const roomId = combatRoomSelected() ? GENERAL_CHAT_ROOM : chatRoom.value;
   const text = (definition.name + " → " + (target.name || "target") + (definition.text ? " · " + definition.text : "")).slice(0, 180);
   const message = {
     ...parseSpeech({ tokenId: token.id, text, roomId }),
     appearance: normalizeAppearance(savedAppearance(), role), messageId: crypto.randomUUID(),
   };
-  await OBR.broadcast.sendMessage(SPEECH, message, { destination: "ALL" });
+  const announce = () => OBR.broadcast.sendMessage(SPEECH, message, { destination: "ALL" });
   if (definition.output === "check") {
     const rollText = "/r " + definition.formula;
-    await sendChatRoll({ ...message, text: rollText, messageId: crypto.randomUUID() }, rollSpans(rollText), token, role);
+    await sendChatRoll({ ...message, text: rollText, messageId: crypto.randomUUID() }, rollSpans(rollText), { beforeRoll: announce });
+  } else {
+    await announce();
   }
 }
 
@@ -1191,7 +1193,6 @@ form.addEventListener("submit", async (event) => {
     const spans = rollSpans(speech.text);
     try {
       validateRollSpans(spans);
-      if (spans.length && rollInProgress) throw new Error("Your previous roll is still resolving.");
     } catch (error) {
       status.textContent = error.message;
       return;
@@ -1199,7 +1200,14 @@ form.addEventListener("submit", async (event) => {
 
     const message = { ...speech, appearance: normalizeAppearance(savedAppearance(), role ?? null), messageId: crypto.randomUUID() };
     if (spans.length) {
-      await sendChatRoll(message, spans, token, role);
+      const version = rollSceneVersion;
+      void sendChatRoll(message, spans).catch(error => {
+        console.error("Overhead Chat roll failed", error);
+        if (version === rollSceneVersion && avatar?.id === intendedToken && chatRoom.value === speech.roomId && !input.value) {
+          input.value = draft;
+        }
+        status.textContent = error.message || "Couldn’t send your roll.";
+      });
     } else {
       await OBR.broadcast.sendMessage(SPEECH, message, { destination: "ALL" });
     }
@@ -1214,16 +1222,30 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
-async function sendChatRoll(message, spans, token, role, forceHidden) {
-  if (rollInProgress) throw Error("Your previous roll is still resolving.");
-  rollInProgress = true;
-  try {
+function sendChatRoll(message, spans, { forceHidden, beforeRoll } = {}) {
+  const version = rollSceneVersion;
+  return enqueueRoll(async () => {
+    if (version !== rollSceneVersion || !await OBR.scene.isReady()) {
+      throw Error("The scene changed before this roll could start.");
+    }
+    const [[token], role, permissions] = await Promise.all([
+      OBR.scene.items.getItems([message.tokenId]), OBR.player.getRole(), OBR.room.getPermissions(),
+    ]);
+    if (version !== rollSceneVersion) throw Error("The scene changed before this roll could start.");
+    if (!canSpeak({ id: OBR.player.id, role }, token, permissions)) {
+      throw Error("You can only roll for a token you control.");
+    }
+    await beforeRoll?.();
+    if (version !== rollSceneVersion) throw Error("The scene changed before this roll could start.");
     const roll = await beginRoll(OBR, SPEECH, { ...message, rollId: crypto.randomUUID() }, token, role, forceHidden);
-    return { completion: finishRoll(roll, spans) };
-  } catch (error) {
-    rollInProgress = false;
-    throw error;
-  }
+    const result = await resolveRoll(OBR, roll, spans);
+    try {
+      await publishRollResult(OBR, SPEECH, roll, result, openSessionChannel);
+    } catch (error) {
+      throw Error("Couldn’t share the completed roll.", { cause: error });
+    }
+    if (result.rollPhase !== "resolved") throw Error(result.rollError || "Couldn’t share this roll.");
+  });
 }
 
 async function rollCombatSave(entryId, tokenId, ability, mode) {
@@ -1265,26 +1287,10 @@ async function rollFromCombatLog(entryId, tokenId, kind, prepare, forceHidden) {
   const roomId = combatRoomSelected() ? GENERAL_CHAT_ROOM : chatRoom.value;
   const speech = parseSpeech({ tokenId, text: "/r " + notation, roomId });
   if (!speech) throw Error("Couldn’t prepare this roll.");
-  const { completion } = await sendChatRoll({
+  return sendChatRoll({
     ...speech, appearance: normalizeAppearance(savedAppearance(), role), messageId: crypto.randomUUID(),
     ...(kind ? { combatRoll: { id: entryId.split(".")[0], kind, ...(mode ? { mode } : {}) } } : {}), ...fields,
-  }, rollSpans(speech.text), token, role, forceHidden);
-  const result = await completion;
-  if (result.rollPhase !== "resolved") throw Error(result.rollError || "Couldn’t share this roll.");
-}
-
-async function finishRoll(message, spans) {
-  const resolution = await resolveRoll(OBR, message, spans);
-  try {
-    await publishRollResult(OBR, SPEECH, message, resolution, openSessionChannel);
-    return resolution;
-  } catch (error) {
-    console.error("Overhead Chat roll update failed", error);
-    status.textContent = "Couldn’t share the completed roll.";
-    return { rollPhase: "failed", rollError: status.textContent };
-  } finally {
-    rollInProgress = false;
-  }
+  }, rollSpans(speech.text), { forceHidden });
 }
 
 function setupRoomToggle(id, key, onSync) {
@@ -1643,7 +1649,7 @@ function setupSettings() {
   let latestActions;
   refreshAvatarPanel = () => {};
   function loadAvatarView() {
-    avatarView ??= import("./avatar-panel.js?v=4.1.7").then(({ setupAvatarPanel }) => {
+    avatarView ??= import("./avatar-panel.js?v=4.1.8").then(({ setupAvatarPanel }) => {
       const { refresh: updateAvatarPanel, showActions, setQuickbarToken } = setupAvatarPanel(avatarPanel, openPanelDialog);
       updateQuickbarToken = setQuickbarToken;
       refreshAvatarPanel = items => updateAvatarPanel(items, playerRole);
@@ -1950,6 +1956,7 @@ OBR.onReady(() => {
   });
   OBR.scene.onReadyChange((ready) => {
     if (!ready) {
+      rollSceneVersion++;
       combatAvatarId = undefined;
       tokenFocusHandoff = undefined;
       suspendTokenControl();

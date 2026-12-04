@@ -3,7 +3,7 @@ import { GENERIC_ID } from "./generic-actions.js?v=4.1.5";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.1.5";
 import OBR from "./obr.js";
-import { closeCombatLog, collapsedCombatIds, combatDamageParts, damageNotation, openCombatChannel } from "./combat-log.js?v=4.1.7";
+import { closeCombatLog, collapsedCombatIds, combatDamageParts, damageNotation, openCombatChannel } from "./combat-log.js?v=4.1.8";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.0.0";
 import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.1.2";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.0.0";

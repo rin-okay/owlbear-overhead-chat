@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { assignBinding, resolveBindings, actionForEvent } from "../key-bindings.js";
 import { handleRoomKey } from "../keyboard-shortcuts.js";
+import { createRollQueue } from "../roll-presentation.js";
 import { setupCombatLog, validSavingThrowResult } from "../combat-log.js";
 import { openSavingThrow, registerSavingThrowTool } from "../saving-throw-window.js";
 import { savingThrowCharacter, savingThrowNotation } from "../saving-throws.js";
@@ -88,13 +89,17 @@ test("saving throw popup has room for its menu and fits smaller viewports", asyn
   assert.deepEqual([small.width, small.height], [176, 76]);
 });
 
-test("the sender keeps a native roll pending until its local result is revealed", async () => {
+test("the sender starts the next roll only after the previous local result is revealed", async () => {
   const { publishRollResult } = await import("../roll-presentation.js");
   let sent;
   let closed = false;
   const channel = { close: () => { closed = true; } };
   const obr = { broadcast: { sendMessage: async (_topic, message) => { sent = message; } } };
-  const result = publishRollResult(obr, "speech", { rollId: "right" }, { rollPhase: "resolved", tray: {} }, async () => channel);
+  const enqueue = createRollQueue();
+  const result = enqueue(() => publishRollResult(obr, "speech", { rollId: "right" },
+    { rollPhase: "resolved", tray: {} }, async () => channel));
+  let started = false;
+  const nextRoll = enqueue(() => { started = true; });
   let revealed = false;
   void result.then(() => { revealed = true; });
   await new Promise(resolve => setImmediate(resolve));
@@ -104,9 +109,35 @@ test("the sender keeps a native roll pending until its local result is revealed"
   announce({ own: true, id: "connection:wrong", rollPhase: "resolved" });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(revealed, false);
+  assert.equal(started, false);
   announce({ own: true, id: "connection:right", rollPhase: "resolved" });
   assert.equal(await result, true);
+  await nextRoll;
   assert.equal(closed, true);
+  assert.equal(started, true);
+});
+
+test("rolls keep their submission order when a queued roll fails", async () => {
+  const enqueue = createRollQueue();
+  const started = [];
+  let release;
+  const animation = new Promise(resolve => { release = resolve; });
+  const first = enqueue(async () => {
+    started.push("first");
+    await animation;
+  });
+  const second = enqueue(() => {
+    started.push("second");
+    throw Error("Unable to publish roll");
+  });
+  const third = enqueue(() => started.push("third"));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(started, ["first"]);
+  release();
+  await first;
+  await assert.rejects(second, /Unable to publish roll/);
+  await third;
+  assert.deepEqual(started, ["first", "second", "third"]);
 });
 
 test("a remote combat update waits for that client’s dice tray", async context => {
