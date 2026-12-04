@@ -50,6 +50,11 @@ body.combat-view, #combat-window { display: flex; flex-direction: column; height
 }
 .combat-log-entry .damage { margin-top: 3px; font-variant-numeric: tabular-nums; white-space: pre-line; }
 .combat-log-entry .damage-roll { margin-top: 3px; min-height: 21px; padding: 0 6px; }
+.combat-log-entry .damage-roll--critical {
+  min-height: 32px; padding: 3px 9px; font-weight: 650;
+  color: var(--crit-color); border-color: var(--crit-border); background: var(--crit-fill);
+}
+.combat-log-entry .damage-roll--critical:enabled:hover { filter: brightness(0.94); background: var(--crit-fill); }
 .combat-log-entry .target-line { margin-top: 5px; }
 .combat-log-entry .target-line .outcome { display: flex; align-items: center; min-width: 0; margin: 0; }
 .combat-log-entry .target-line .target-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

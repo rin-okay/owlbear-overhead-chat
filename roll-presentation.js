@@ -1,4 +1,16 @@
-import { hideMonsterRoll, hiddenRollPacket, MONSTER_ROLL } from "./monster-rolls.js?v=4.0.0";
+import { hideMonsterRoll, hiddenRollPacket, MONSTER_ROLL } from "./monster-rolls.js?v=4.1.10";
+
+export function combatRollAction(combatRoll) {
+  const { kind, action } = combatRoll ?? {};
+  if ((kind === "attack" || kind === "damage") && typeof action === "string") {
+    return action.trim().replace(/\s+/gu, " ").slice(0, 80);
+  }
+  return "";
+}
+
+export function rollNotationLabel(notation, action) {
+  return action ? action + " (" + notation + ")" : notation;
+}
 
 export function createRollQueue() {
   let tail = Promise.resolve();

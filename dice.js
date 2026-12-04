@@ -19,7 +19,7 @@ export function validateRollSpans(spans) {
   }
 }
 
-export function chatParts(text, results) {
+export function chatParts(text, results, critical = false) {
   if (!Array.isArray(results) || results.length !== 1) return [text];
   const spans = rollSpans(text);
   if (results.length !== spans.length || !results.every((roll) =>
@@ -28,18 +28,18 @@ export function chatParts(text, results) {
   const parts = [];
   let cursor = 0;
   for (const [index, { start, end, notation }] of spans.entries()) {
-    if (!notation || notation.length > MAX_NOTATION) return [text];
+    if (!notation || notation.length > (critical ? 128 : MAX_NOTATION)) return [text];
     if (start > cursor) parts.push(text.slice(cursor, start));
     const { total, detail, breakdown } = results[index];
-    parts.push({ total, detail, notation, breakdown: validBreakdown(breakdown, total) ? breakdown : undefined });
+    parts.push({ total, detail, notation, breakdown: validBreakdown(breakdown, total, critical) ? breakdown : undefined });
     cursor = end;
   }
   if (cursor < text.length) parts.push(text.slice(cursor));
   return parts;
 }
 
-function validBreakdown(breakdown, total) {
-  return Array.isArray(breakdown) && breakdown.length > 0 && breakdown.length <= 140 &&
+function validBreakdown(breakdown, total, critical) {
+  return Array.isArray(breakdown) && breakdown.length > 0 && breakdown.length <= (critical ? 201 : 140) &&
     breakdown.every((value) => Number.isSafeInteger(value) ? Math.abs(value) <= 99999999 :
       typeof value === "string" && /^(?:~-?[1-9]\d{0,3}|~?p-?(?:[1-9]\d?|100))$/.test(value)) &&
     breakdown.reduce((sum, value) => {
@@ -55,7 +55,7 @@ export function randomFace(sides) {
   return draw[0] % sides + 1;
 }
 
-export function parseDice(notation) {
+export function parseDice(notation, critical = false) {
   const expression = notation.toLowerCase().replace(/\s/g, "");
   const term = /([+-]?)(?:(\d*)d(\d+|%)(?:(kh|kl|dh|dl)(\d+))?|(\d+))/y;
   let cursor = 0;
@@ -80,8 +80,8 @@ export function parseDice(notation) {
     const sidesValue = sides === "%" ? 100 : Number(sides);
     const filterCount = Number(amount || 0);
     diceCount += countValue;
-    if (countValue < 1 || diceCount > 100 || sidesValue < 2 || sidesValue > 1000 || filterCount > countValue) {
-      throw new Error("Use up to 100 dice with 2 to 1,000 sides and a valid keep or drop count.");
+    if (countValue < 1 || diceCount > (critical ? 200 : 100) || sidesValue < 2 || sidesValue > 1000 || filterCount > countValue) {
+      throw new Error("Use up to " + (critical ? 200 : 100) + " dice with 2 to 1,000 sides and a valid keep or drop count.");
     }
     terms.push({ text: match[0], factor, count: countValue, sides: sidesValue, filter, filterCount });
   }

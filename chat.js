@@ -1,18 +1,18 @@
 import { openGenericActionEditor, openGenericActionPanel } from "./generic-window.js?v=4.1.5";
 import { applyAvatarStep } from "./avatar-mirroring.js?v=4.0.0";
-import { beginRoll, createRollQueue, publishRollResult } from "./roll-presentation.js?v=4.1.8";
+import { beginRoll, createRollQueue, publishRollResult, rollNotationLabel } from "./roll-presentation.js?v=4.1.10";
 import { quickbarAttack } from "./quickbar-actions.js?v=4.1.5";
 import { genericActions } from "./generic-actions.js?v=4.1.5";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.8";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.10";
 import { tokenProfile } from "./token-profile.js?v=4.1.2";
 import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.0.12";
 import { savingThrowNotation } from "./saving-throws.js?v=4.1.2";
-import { resolveRoll } from "./roll-resolution.js?v=4.0.4";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.1.8";
+import { resolveRoll } from "./roll-resolution.js?v=4.1.10";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.1.10";
 import { callHost } from "./hosting-rpc.js?v=4.0.0";
 import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.1.5";
-import { preferenceKeys } from "./player-profiles.js?v=4.1.8";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.1.8";
+import { preferenceKeys } from "./player-profiles.js?v=4.1.10";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.1.10";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -27,21 +27,21 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupGMTab } from "./discord-panel.js?v=4.1.2";
-import { attackCheck, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.1.9";
+import { attackCheck, damageFormulaForRoll, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.1.10";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.0.0";
 import { ABILITIES, readTokenStats } from "./stats.js?v=4.0.0";
-import { setupSkillPanel } from "./skill-panel.js?v=4.1.8";
+import { setupSkillPanel } from "./skill-panel.js?v=4.1.10";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.1.8";
+import { setupTargeting } from "./targeting.js?v=4.1.10";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.1.2";
 
 import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=3.6.26";
 import { rollSpans, validateRollSpans } from "./dice.js";
 import { rollDetailsButton } from "./roll-details.js?v=4.0.4";
-import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.1.8";
+import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.1.10";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.1.5";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.1.8";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.1.10";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -131,7 +131,8 @@ function appendLine(entry, target) {
   const save = entry.saveAbility ? entry.saveAbility.toUpperCase() + " save" : "";
   if (entry.rolling || entry.rollError) {
     line.className = "roll-status";
-    line.textContent = entry.rolling ? `${entry.name} is rolling${save ? " a " + save : ""}…` : `${entry.name} couldn’t roll: ${entry.rollError}`;
+    const subject = save ? " a " + save : entry.combatAction ? " " + entry.combatAction : "";
+    line.textContent = entry.rolling ? `${entry.name} is rolling${subject}…` : `${entry.name} couldn’t roll: ${entry.rollError}`;
     target?.append(line);
     return line;
   }
@@ -170,7 +171,7 @@ function appendLine(entry, target) {
     line.className = "roll-message";
     heading.className = "roll-heading";
     const notation = entry.parts[0].notation;
-    heading.append(save ? ` rolled a ${save} (${notation}): ` : ` rolled ${notation}: `, message);
+    heading.append(save ? ` rolled a ${save} (${notation}): ` : ` rolled ${rollNotationLabel(notation, entry.combatAction)}: `, message);
     line.append(heading);
   } else {
     line.append(heading, message);
@@ -210,7 +211,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.1.9");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.1.10");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -1256,15 +1257,17 @@ async function rollCombatSave(entryId, tokenId, ability, mode) {
   }));
 }
 
-async function rollCombatDamage(entry) {
+async function rollCombatDamage(entry, mode) {
+  const formula = damageFormulaForRoll(entry, mode);
+  if (!formula) throw Error("This damage roll is no longer available.");
   return rollFromCombatLog(entry.id, entry.casterId, "damage", () => ({
-    notation: damageNotation(entry.damageFormula),
+    notation: damageNotation(formula), mode, action: entry.action,
   }), entry.hiddenRoll);
 }
 
 async function rollCombatAttack(entry, mode) {
   return rollFromCombatLog(entry.id, entry.casterId, "attack", (token) => ({
-    notation: attackCheck(entry.hitBonus, token, mode).notation, mode,
+    notation: attackCheck(entry.hitBonus, token, mode).notation, mode, action: entry.action,
   }), entry.hiddenRoll);
 }
 
@@ -1283,13 +1286,13 @@ async function rollFromCombatLog(entryId, tokenId, kind, prepare, forceHidden) {
   if (!canSpeak({ id: OBR.player.id, role }, token, permissions)) {
     throw Error("You can only roll for a token you control.");
   }
-  const { notation, fields, mode } = prepare(token);
+  const { notation, fields, mode, action } = prepare(token);
   const roomId = combatRoomSelected() ? GENERAL_CHAT_ROOM : chatRoom.value;
   const speech = parseSpeech({ tokenId, text: "/r " + notation, roomId });
   if (!speech) throw Error("Couldn’t prepare this roll.");
   return sendChatRoll({
     ...speech, appearance: normalizeAppearance(savedAppearance(), role), messageId: crypto.randomUUID(),
-    ...(kind ? { combatRoll: { id: entryId.split(".")[0], kind, ...(mode ? { mode } : {}) } } : {}), ...fields,
+    ...(kind ? { combatRoll: { id: entryId.split(".")[0], kind, ...(mode ? { mode } : {}), ...(action ? { action } : {}) } } : {}), ...fields,
   }, rollSpans(speech.text), { forceHidden });
 }
 
@@ -1649,7 +1652,7 @@ function setupSettings() {
   let latestActions;
   refreshAvatarPanel = () => {};
   function loadAvatarView() {
-    avatarView ??= import("./avatar-panel.js?v=4.1.8").then(({ setupAvatarPanel }) => {
+    avatarView ??= import("./avatar-panel.js?v=4.1.10").then(({ setupAvatarPanel }) => {
       const { refresh: updateAvatarPanel, showActions, setQuickbarToken } = setupAvatarPanel(avatarPanel, openPanelDialog);
       updateQuickbarToken = setQuickbarToken;
       refreshAvatarPanel = items => updateAvatarPanel(items, playerRole);

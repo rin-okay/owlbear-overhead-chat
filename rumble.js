@@ -1,5 +1,5 @@
 import OBR from "./obr.js";
-import { parseDice } from "./dice.js";
+import { parseDice, scoreDice } from "./dice.js?v=4.1.10";
 
 const ACTIVE = "com.battle-system.rumble/rumble_active";
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -45,26 +45,25 @@ async function showOwnDice(roll) {
   await wait(ANIMATION_ESTIMATE_MS);
 }
 
-function damageBreakdown(notation, roll, total) {
+function rollBreakdown(notation, roll, total) {
   const terms = parseDice(notation);
   const bySides = new Map();
-  for (const term of terms) {
-    if (!term.count || bySides.has(term.sides)) continue;
-    bySides.set(term.sides, (roll.sets ?? []).filter((set) => set.type === "d" + term.sides)
-      .flatMap((set) => (set.rolls ?? []).map((die) => die.value)));
+  for (const { count, sides } of terms) {
+    if (!count || bySides.has(sides)) continue;
+    bySides.set(sides, (roll.sets ?? []).filter(set => set.type === "d" + sides)
+      .flatMap(set => (set.rolls ?? []).map(die => die.value)).reverse());
   }
-  const breakdown = terms.flatMap(({ count, sides, constant }) => {
-    if (constant !== undefined) return [constant];
-    const dice = bySides.get(sides).splice(0, count);
-    if (dice.length !== count || !dice.every((die) => Number.isInteger(die) && die >= 1 && die <= sides)) {
-      throw Error("Rumble! did not return the individual damage dice.");
+  const result = scoreDice(terms, sides => {
+    const value = bySides.get(sides)?.pop();
+    if (!Number.isInteger(value) || value < 1 || value > sides) {
+      throw Error("Rumble! did not return the individual dice.");
     }
-    return dice;
+    return value;
   });
-  if ([...bySides.values()].some((dice) => dice.length) || breakdown.reduce((sum, value) => sum + value, 0) !== total) {
-    throw Error("Rumble! did not return the individual damage dice.");
+  if ([...bySides.values()].some(dice => dice.length) || result.total !== total) {
+    throw Error("Rumble! did not return the individual dice.");
   }
-  return breakdown;
+  return result.breakdown;
 }
 
 export async function rollWithRumble(notation, requireBreakdown = false) {
@@ -96,7 +95,7 @@ export async function rollWithRumble(notation, requireBreakdown = false) {
       else {
         try {
           let breakdown;
-          try { breakdown = damageBreakdown(notation, data.rollResult, total); }
+          try { breakdown = rollBreakdown(notation, data.rollResult, total); }
           catch (error) {
             if (requireBreakdown) throw error;
           }

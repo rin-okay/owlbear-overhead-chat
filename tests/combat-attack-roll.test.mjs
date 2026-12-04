@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { attackCheck, setupCombatLog } from "../combat-log.js";
+import { attackCheck, damageFormulaForRoll, damageNotation, setupCombatLog } from "../combat-log.js";
+import { combatRollAction, rollNotationLabel } from "../roll-presentation.js";
+import { chatParts, parseDice, scoreDice } from "../dice.js";
 import { conditionCatalog, TOKEN_CONDITIONS } from "../conditions.js";
 
 const disadvantage = {
@@ -49,7 +51,7 @@ test("the combat log shares the completed attack roll and the buffs used when it
   const { notation, effects } = attackCheck(5, token, "disadvantage");
   assert.equal(notation, "2d20kl1+1d4+5");
   assert.deepEqual(effects, ["Roll override: disadvantage", "Bless: +1d4"]);
-  const packet = { id, kind: "attack", attackMode: "disadvantage", tokenId: token.id, token, notation, chatId: "gm:roll", sender: "gm" };
+  const packet = { id, kind: "attack", mode: "disadvantage", tokenId: token.id, token, notation, chatId: "gm:roll", sender: "gm" };
   const wrong = { ...packet, tokenId: "other", chatId: "gm:other" };
   await log.acceptRoll({ ...wrong, phase: "pending" });
   await log.acceptRoll({ ...packet, phase: "pending" });
@@ -64,4 +66,84 @@ test("the combat log shares the completed attack roll and the buffs used when it
   const before = broadcasts.length;
   await log.acceptRoll({ ...packet, roll, phase: "resolved" });
   assert.equal(broadcasts.length, before);
+});
+
+test("natural 20 uses the kept attack die and applies critical or normal damage on request", async context => {
+  const original = globalThis.BroadcastChannel;
+  const updates = [];
+  const broadcasts = [];
+  globalThis.BroadcastChannel = class {
+    postMessage(update) { updates.push(update); }
+  };
+  context.after(() => { globalThis.BroadcastChannel = original; });
+  const obr = {
+    room: { id: "room", getMetadata: async () => ({}) },
+    player: { id: "gm", getRole: async () => "GM", getConnectionId: async () => "gm" },
+    party: { getPlayers: async () => [] },
+    scene: { onReadyChange() {} },
+    broadcast: { onMessage() {}, sendMessage: async (_topic, data) => broadcasts.push(data) },
+  };
+  const log = setupCombatLog(obr);
+  const token = { name: "Scout", id: "scout", metadata: {} };
+  const damageFormula = { count: 2, sides: 6, type: "slashing", modifier: 2,
+    bonus: [{ count: 1, sides: 4, type: "psychic", modifier: 0 }] };
+  const palette = { fill: "#aabbcc", border: "#112233", color: "#000000" };
+  const entryFor = id => updates.at(-1).entries.find(entry => entry.id === id);
+  const rolled = (notation, faces) => ({ notation, ...scoreDice(parseDice(notation), () => faces.shift()) });
+
+  async function attack(mode, faces, privateRoll = false) {
+    const id = crypto.randomUUID();
+    await log.record({ requestId: id, caster: token, skill: "spear", hitBonus: 5, damageFormula });
+    const notation = attackCheck(5, token, mode).notation;
+    const packet = { id, kind: "attack", tokenId: token.id, token, mode, notation, sender: "gm",
+      appearance: palette, chatId: "gm:" + id, privateRoll };
+    await log.acceptRoll({ ...packet, phase: "pending" });
+    await log.acceptRoll({ ...packet, appearance: {}, phase: "resolved", roll: rolled(notation, faces) });
+    return id;
+  }
+
+  const dropped = await attack("disadvantage", [20, 15]);
+  assert.equal(entryFor(dropped).attackRoll.total, 20);
+  assert.equal(entryFor(dropped).attackRoll.critical, undefined);
+
+  const critical = await attack("advantage", [10, 20]);
+  assert.equal(entryFor(critical).attackRoll.critical, true);
+  assert.deepEqual(entryFor(critical).attackRoll.palette, palette);
+  assert.deepEqual(broadcasts.at(-1).attackRoll.palette, palette);
+  const normalOverride = await attack("normal", [20]);
+
+  for (const [id, mode, notation, faces] of [
+    [critical, "critical", "4d6+2d4+2", [2, 2, 2, 2, 1, 1]],
+    [normalOverride, "normal", "2d6+1d4+2", [2, 2, 1]],
+  ]) {
+    const formula = damageFormulaForRoll(entryFor(id), mode);
+    assert.equal(damageNotation(formula), notation);
+    const packet = { id, kind: "damage", tokenId: token.id, token, mode, notation, sender: "gm", chatId: "gm:damage-" + id };
+    await log.acceptRoll({ ...packet, phase: "pending" });
+    await log.acceptRoll({ ...packet, phase: "resolved", roll: rolled(notation, faces) });
+  }
+  assert.deepEqual(entryFor(critical).damage.components.map(({ amount, type }) => [amount, type]), [[10, "slashing"], [2, "psychic"]]);
+  assert.deepEqual(entryFor(normalOverride).damage.components.map(({ amount, type }) => [amount, type]), [[6, "slashing"], [1, "psychic"]]);
+
+  const hidden = await attack("normal", [20], true);
+  assert.equal(entryFor(hidden).attackRoll.critical, true);
+  assert.deepEqual(broadcasts.at(-1).attackRoll, { total: 25 });
+  assert.equal(damageFormulaForRoll(entryFor(dropped), "critical"), undefined);
+});
+
+test("a doubled combat roll can exceed the usual chat dice limit and retain its breakdown", () => {
+  const notation = "160d6+2";
+  assert.throws(() => parseDice(notation), /up to 100 dice/);
+  const result = scoreDice(parseDice(notation, true), () => 1);
+  assert.equal(result.total, 162);
+  assert.deepEqual(chatParts("/r " + notation, [result], true)[0].breakdown, result.breakdown);
+  assert.equal(chatParts("/r " + notation, [result])[0].breakdown, undefined);
+});
+
+test("to-hit and damage chat labels include the action and preserve the notation", () => {
+  const action = "  maul  ";
+  assert.equal(rollNotationLabel("1d20+0", combatRollAction({ kind: "attack", action })), "maul (1d20+0)");
+  assert.equal(rollNotationLabel("2d6+1", combatRollAction({ kind: "damage", action })), "maul (2d6+1)");
+  assert.equal(rollNotationLabel("1d20+2", combatRollAction({ kind: "save", action })), "1d20+2");
+  assert.equal(rollNotationLabel("1d20", combatRollAction()), "1d20");
 });

@@ -1,10 +1,11 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.1.8";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.1.10";
 import { GENERIC_ID } from "./generic-actions.js?v=4.1.5";
+import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { parseDice } from "./dice.js";
-import { CUSTOM_ID, damageFromDice, damageModifier, diceGroups, validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
+import { CUSTOM_ID, damageComponents, damageFromDice, damageModifier, diceGroups, validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
 import { activeConditions, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.1.2";
 import { SKILLS, skillConnections } from "./skills.js?v=4.0.0";
-import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.0.0";
+import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.1.10";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
 const COMBAT_EVENT = "chat.overhead.combat-event.v1";
@@ -68,7 +69,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.1.9&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.1.10&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -144,6 +145,29 @@ export function damageNotation(formula, spaced = false) {
     (factor < 0 ? (index ? minus : "-") : index ? plus : "") + count + "d" + sides).join("");
   if (!dice) return String(modifier);
   return dice + (modifier ? (modifier < 0 ? minus : plus) + Math.abs(modifier) : "");
+}
+
+export function damageFormulaForRoll(entry, mode) {
+  const formula = entry?.damageFormula;
+  if (mode === "normal") return formula;
+  if (mode !== "critical" || !formula || !entry.attackRoll?.critical) return;
+  const [base, ...bonus] = damageComponents(formula).map(component => ({
+    type: component.type, modifier: component.modifier ?? 0,
+    groups: diceGroups(component).map(group => ({ ...group, count: group.count * 2 })),
+  }));
+  return bonus.length ? { ...base, bonus } : base;
+}
+
+function natural20(roll) {
+  if (!Array.isArray(roll.breakdown)) return false;
+  const [{ sides, count, filter }] = parseDice(roll.notation);
+  if (sides !== 20) return false;
+  const faces = roll.breakdown.slice(0, count).map(value => typeof value === "string" && value.startsWith("~")
+    ? Number(value.slice(1)) : value);
+  if (faces.length !== count || !faces.every(face => Number.isInteger(face) && face >= 1 && face <= 20)) return false;
+  const kept = roll.breakdown.slice(0, count).filter(Number.isInteger);
+  const expected = filter === "kl" ? Math.min(...faces) : Math.max(...faces);
+  return kept.length === 1 && kept[0] === 20 && expected === 20;
 }
 
 export function damageFromRoll(formula, roll) {
@@ -403,7 +427,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
   }
 
   async function acceptRoll({ id, kind, token, tokenId, notation, roll, phase, chatId, saveAbility, expectedNotation,
-    sender, privateRoll, attackMode = "normal" }) {
+    sender, privateRoll, appearance, mode }) {
     if (!combatId(id) || !["attack", "damage", "save"].includes(kind)) return;
     const version = sceneVersion;
     const authority = await gameplayConnections(obr);
@@ -416,20 +440,24 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
     const result = { id, type: "roll", chatId, ...envelope };
     if (kind === "damage") {
       const entry = entries[0];
-      if (!entry?.damageFormula || entry.damage || tokenId !== entry.casterId ||
-          notation !== damageNotation(entry.damageFormula)) return;
+      if (!entry?.damageFormula || entry.damage || tokenId !== entry.casterId) return;
       const claim = damageClaims.get(id);
       const now = Date.now();
       if (phase === "pending") {
-        if (!claim || claim.expires <= now) damageClaims.set(id, { chatId, expires: now + ROLL_TIMEOUT });
+        if (claim?.expires > now) return;
+        const formula = damageFormulaForRoll(entry, mode ?? "normal");
+        if (formula && notation === damageNotation(formula)) {
+          damageClaims.set(id, { chatId, formula, expires: now + ROLL_TIMEOUT });
+        }
         return;
       }
       if (claim?.chatId !== chatId || claim.expires <= now) return;
       damageClaims.delete(id);
       if (phase !== "resolved") return;
-      result.damage = damageFromRoll(entry.damageFormula, roll);
+      result.damage = damageFromRoll(claim.formula, roll);
       if (!result.damage) return;
     } else if (kind === "attack") {
+      const attackMode = mode ?? "normal";
       const entry = entries[0];
       if (!Number.isSafeInteger(entry?.hitBonus) || Math.abs(entry.hitBonus) > 10000 ||
           entry.attackRoll || tokenId !== entry.casterId) return;
@@ -438,14 +466,18 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
       if (phase === "pending") {
         if (claim?.expires > now || !CONDITION_MODES.includes(attackMode)) return;
         const check = attackCheck(entry.hitBonus, token, attackMode);
-        if (notation === check.notation) attackClaims.set(id, { ...check, chatId, expires: now + ROLL_TIMEOUT });
+        if (notation === check.notation) {
+          const { border, fill, color } = normalizeAppearance(appearance);
+          attackClaims.set(id, { ...check, chatId, palette: { border, fill, color }, expires: now + ROLL_TIMEOUT });
+        }
         return;
       }
       if (claim?.chatId !== chatId || claim.expires <= now) return;
       attackClaims.delete(id);
       if (phase !== "resolved" || !validSavingThrowResult(claim.notation, roll)) return;
       result.attackRoll = { total: roll.total, notation: claim.notation, detail: roll.detail, effects: claim.effects,
-        ...(roll.breakdown ? { breakdown: roll.breakdown } : {}) };
+        ...(roll.breakdown ? { breakdown: roll.breakdown } : {}),
+        ...(natural20(roll) ? { critical: true, palette: claim.palette } : {}) };
     } else {
       if (phase !== "resolved" || notation !== expectedNotation ||
           !entries.some((entry) => entry.saveAbility === saveAbility && entry.hits.some((hit) => hit.id === tokenId)) ||

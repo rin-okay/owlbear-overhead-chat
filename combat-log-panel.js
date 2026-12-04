@@ -1,9 +1,10 @@
+import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { ABILITIES } from "./stats.js?v=4.0.0";
 import { GENERIC_ID } from "./generic-actions.js?v=4.1.5";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.1.5";
 import OBR from "./obr.js";
-import { closeCombatLog, collapsedCombatIds, combatDamageParts, damageNotation, openCombatChannel } from "./combat-log.js?v=4.1.9";
+import { closeCombatLog, collapsedCombatIds, combatDamageParts, damageFormulaForRoll, damageNotation, openCombatChannel } from "./combat-log.js?v=4.1.10";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.0.0";
 import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.1.2";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
@@ -315,22 +316,37 @@ function damageLine(entry) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "damage-roll";
-  const { bonus = [], ...base } = entry.damageFormula;
+  const critical = entry.attackRoll?.critical === true;
+  const mode = critical ? "critical" : "normal";
+  const { bonus = [], ...base } = damageFormulaForRoll(entry, mode);
   button.textContent = "(" + [base, ...bonus].map(formula => damageNotation(formula, true) + " " + formula.type).join(" · ") + ")";
-  button.setAttribute("aria-label", "roll " + button.textContent);
-  button.addEventListener("click", async () => {
+  button.setAttribute("aria-label", "Roll " + (critical ? "critical damage " : "damage ") + button.textContent);
+  if (critical) {
+    const { fill, border, color } = normalizeAppearance(entry.attackRoll.palette);
+    button.classList.add("damage-roll--critical");
+    button.style.setProperty("--crit-fill", fill);
+    button.style.setProperty("--crit-border", border);
+    button.style.setProperty("--crit-color", color);
+    button.title = "Natural 20. Click to roll critical damage. Right-click to roll normal damage.";
+    button.addEventListener("contextmenu", event => {
+      event.preventDefault();
+      void roll("normal");
+    });
+  }
+  button.addEventListener("click", () => void roll(mode));
+  async function roll(damageMode) {
     if (!rollDamage || button.disabled) return;
     restoreMovementFocus(button);
     button.disabled = true;
     try {
-      await rollDamage(entry);
+      await rollDamage(entry, damageMode);
       // The GM publishes the result separately from the chat roll.
       setTimeout(() => { if (button.isConnected) button.disabled = false; }, 2500);
     } catch (error) {
       button.disabled = false;
       showRollError(error, "Couldn’t roll damage.");
     }
-  });
+  }
   return button;
 }
 

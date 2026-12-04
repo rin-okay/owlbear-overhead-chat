@@ -1,5 +1,5 @@
 import { HIDE_MONSTER_ROLLS, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.0.0";
-import { parseDice, rollSpans } from "./dice.js";
+import { parseDice, rollSpans } from "./dice.js?v=4.1.10";
 import { isPhysicalDie, MAX_DICE_SHOWN } from "./dice-replay.js?v=4.0.0";
 
 export const MONSTER_ROLL = "chat.overhead.monster-roll.v1";
@@ -49,7 +49,8 @@ export function hiddenRollPacket(message, result) {
   const totals = result.rolls.map(({ total }) => total);
   if (!totals.length || totals.length > 20 || !totals.every(validRollTotal)) return;
   const { tokenId, roomId, rollId, appearance, standaloneSave, saveAbility, combatRoll } = message;
-  const diceSizes = describeDice(rollSpans(message.text).flatMap(({ notation }) => parseDice(notation)));
+  const critical = combatRoll?.kind === "damage" && combatRoll.mode === "critical";
+  const diceSizes = describeDice(rollSpans(message.text).flatMap(({ notation }) => parseDice(notation, critical)));
   return {
     tokenId, roomId, rollId, appearance, totals, diceSizes, standaloneSave, saveAbility,
     ...(combatRoll?.kind === "save" ? { saveCastId: combatRoll.id } : {}),

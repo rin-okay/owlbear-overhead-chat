@@ -1,4 +1,4 @@
-import { parseDice, randomFace, scoreDice } from "./dice.js";
+import { parseDice, randomFace, scoreDice } from "./dice.js?v=4.1.10";
 import { isPhysicalDie, MAX_DICE_SHOWN } from "./dice-replay.js?v=4.0.0";
 
 const workerUrl = new URL("./dice-worker.js?v=4.0.0", import.meta.url);
@@ -59,8 +59,8 @@ export async function simulateTray(sizes) {
   }
 }
 
-export async function rollWithNativeDice(spans) {
-  const expressions = spans.map(({ notation }) => parseDice(notation));
+export async function rollWithNativeDice(spans, critical = false) {
+  const expressions = spans.map(({ notation }) => parseDice(notation, critical));
   const dice = [];
   const shown = [];
   let count = 0;
