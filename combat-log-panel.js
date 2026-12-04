@@ -4,12 +4,12 @@ import { GENERIC_ID } from "./generic-actions.js?v=4.1.5";
 import { ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.0.0";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.1.5";
 import OBR from "./obr.js";
-import { closeCombatLog, collapsedCombatIds, combatDamageParts, damageFormulaForRoll, damageNotation, isCriticalAttack, openCombatChannel } from "./combat-log.js?v=4.1.13";
+import { attackD20Face, closeCombatLog, collapsedCombatIds, combatDamageParts, damageFormulaForRoll, damageNotation, isCriticalAttack, openCombatChannel } from "./combat-log.js?v=4.1.14";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.0.0";
 import { combatConditionActive, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.1.2";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.0.0";
-import { rollDetailsButton } from "./roll-details.js?v=4.0.4";
-import { appendDieFace } from "./roll-display.js?v=4.0.4";
+import { rollDetailsButton } from "./roll-details.js?v=4.1.14";
+import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.0.4";
 
 let focusRoot;
 let transcript;
@@ -355,11 +355,11 @@ function damageLine(entry) {
   return button;
 }
 
-function rollResult(label, roll) {
+function rollResult(label, roll, faceClass) {
   const { total, notation, detail, effects = [] } = roll;
   const tooltip = [notation, detail, ...effects].filter(Boolean).join("\n");
   if (tooltip) {
-    return rollDetailsButton(String(total), tooltip, "log-roll-result", label + ": " + total, roll);
+    return rollDetailsButton(String(total), tooltip, "log-roll-result", label + ": " + total, roll, faceClass);
   }
   const value = document.createElement("span");
   value.textContent = total;
@@ -430,10 +430,17 @@ function createEntry(entry, inline) {
   }
   if (entry.attackRoll) {
     const line = paragraph("Roll to hit: ", "attack-result");
-    const value = rollResult("Roll to hit", entry.attackRoll);
+    const face = attackD20Face(entry.attackRoll);
+    const value = rollResult("Roll to hit", entry.attackRoll, dieFaceClass(face, 20));
     if (entry.attackRoll.palette) styleCombatRollBubble(value, entry.attackRoll.palette);
     line.title = value.title;
     line.append(value);
+    if (face === 20) {
+      const critical = document.createElement("span");
+      critical.className = "attack-critical";
+      critical.textContent = "Critical hit";
+      line.append(" ", critical);
+    }
     details.append(line);
   } else if (Number.isSafeInteger(entry.hitBonus) && Math.abs(entry.hitBonus) <= 10000) {
     const attackRoll = document.createElement("button");

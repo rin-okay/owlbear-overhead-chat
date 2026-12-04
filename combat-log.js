@@ -1,4 +1,4 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.1.11";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.1.14";
 import { GENERIC_ID } from "./generic-actions.js?v=4.1.5";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { parseDice } from "./dice.js";
@@ -69,7 +69,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.1.13&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.1.14&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -158,25 +158,27 @@ export function damageFormulaForRoll(entry, mode) {
   return bonus.length ? { ...base, bonus } : base;
 }
 
-export function isCriticalAttack(roll) {
-  if (roll?.critical === true) return true;
-  if (typeof roll?.notation !== "string") return false;
+export function attackD20Face(roll) {
+  if (typeof roll?.notation !== "string" || !Array.isArray(roll.breakdown)) return;
   let terms;
-  try { terms = parseDice(roll.notation); } catch { return false; }
-  const [{ sides, count, factor, filter }, ...modifiers] = terms;
-  if (sides !== 20 || factor !== 1) return false;
-  if (!Array.isArray(roll.breakdown)) {
-    // A flat modifier can be removed exactly even when a dice engine supplies only the total.
-    return modifiers.every(term => term.constant !== undefined) &&
-      roll.total - modifiers.reduce((sum, term) => sum + term.constant, 0) === 20;
-  }
+  try { terms = parseDice(roll.notation); } catch { return; }
+  const [{ sides, count, factor, filter, filterCount }] = terms;
+  const single = count === 1 && !filter;
+  const paired = count === 2 && filterCount === 1 && (filter === "kh" || filter === "kl");
+  if (sides !== 20 || factor !== 1 || !single && !paired) return;
+  if (roll.breakdown.length !== terms.reduce((length, term) => length + (term.count ?? 1), 0)) return;
+
   const attackDice = roll.breakdown.slice(0, count);
-  const faces = attackDice.map(value => typeof value === "string" && value.startsWith("~")
+  const faces = attackDice.map(value => typeof value === "string" && /^~[1-9]\d?$/.test(value)
     ? Number(value.slice(1)) : value);
-  if (faces.length !== count || !faces.every(face => Number.isInteger(face) && face >= 1 && face <= 20)) return false;
+  if (!faces.every(face => Number.isInteger(face) && face >= 1 && face <= 20)) return;
   const kept = attackDice.filter(Number.isInteger);
   const expected = filter === "kl" ? Math.min(...faces) : Math.max(...faces);
-  return kept.length === 1 && kept[0] === 20 && expected === 20;
+  if (kept.length === 1 && kept[0] === expected) return kept[0];
+}
+
+export function isCriticalAttack(roll) {
+  return attackD20Face(roll) === 20;
 }
 
 export function damageFromRoll(formula, roll) {

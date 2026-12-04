@@ -106,6 +106,7 @@ body.combat-view > main[hidden] { display: none; }
 .combat-log-entry .damage.combat-roll-bubble { width: fit-content; max-width: 100%; }
 
 .combat-log-entry .attack-result { margin-top: 3px; font-variant-numeric: tabular-nums; }
+.combat-log-entry .attack-critical { margin-inline-start: 4px; color: #f4d38d; font-weight: 650; }
 
 #entries .combat-log-entry {
   padding: 6px 8px;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
-import { attackCheck, damageFormulaForRoll, damageNotation, isCriticalAttack, setupCombatLog } from "../combat-log.js";
+import { attackCheck, attackD20Face, damageFormulaForRoll, damageNotation, isCriticalAttack, setupCombatLog } from "../combat-log.js";
 import { combatRollAction, rollNotationLabel } from "../roll-presentation.js";
 import { chatParts, parseDice, scoreDice } from "../dice.js";
 import { conditionCatalog, TOKEN_CONDITIONS } from "../conditions.js";
@@ -136,7 +136,7 @@ test("natural 20 uses the kept attack die and applies critical or normal damage 
 
   const totalOnly = await attack("advantage", [9, 20], { totalOnly: true });
   assert.deepEqual(entryFor(totalOnly).attackRoll.palette, palette);
-  assert.equal(damageNotation(damageFormulaForRoll(entryFor(totalOnly), "critical")), "4d6+2d4+2");
+  assert.equal(damageFormulaForRoll(entryFor(totalOnly), "critical"), undefined);
   const totalOf20 = await attack("disadvantage", [15, 20], { totalOnly: true });
   assert.equal(entryFor(totalOf20).attackRoll.critical, undefined);
 
@@ -163,15 +163,21 @@ test("to-hit and damage chat labels include the action and preserve the notation
   assert.equal(rollNotationLabel("1d20", combatRollAction()), "1d20");
 });
 
-test("a totals-only roll is critical only when the kept d20 can be determined exactly", () => {
-  assert.equal(isCriticalAttack({ notation: "1d20+5", total: 25 }), true);
-  assert.equal(isCriticalAttack({ notation: "2d20kh1-2", total: 18 }), true);
-  assert.equal(isCriticalAttack({ notation: "1d20+5", total: 20 }), false);
-  assert.equal(isCriticalAttack({ notation: "1d20+1d4+5", total: 26 }), false);
+test("only the recorded kept d20 determines the crit, even when bonus dice roll their maximum", () => {
+  const critical = { notation: "2d20kh1+1d4+7", total: 28, breakdown: [20, "~8", 1, 7] };
+  assert.equal(attackD20Face(critical), 20);
+  assert.equal(isCriticalAttack(critical), true);
+  const highBonus = { notation: "1d20+1d4+7", total: 30, breakdown: [19, 4, 7] };
+  assert.equal(attackD20Face(highBonus), 19);
+  assert.equal(isCriticalAttack(highBonus), false);
+  assert.equal(isCriticalAttack({ notation: "2d20kl1+7", total: 22, breakdown: ["~20", 15, 7] }), false);
+  assert.equal(isCriticalAttack({ notation: "1d20+7", total: 27, critical: true }), false);
+  assert.equal(isCriticalAttack({ notation: "1d20+20", total: 20, breakdown: [20] }), false);
+  assert.equal(isCriticalAttack({ notation: "1d20+7", total: 20, breakdown: [13, 7] }), false);
   assert.equal(isCriticalAttack({ total: 20 }), false);
 });
 
-test("attacks with bonus dice use the native breakdown even when Rumble is enabled", async context => {
+test("to-hit rolls use the native tray for a recorded d20 while ordinary rolls can use Rumble", async context => {
   const hook = registerHooks({
     resolve(specifier, { parentURL, ...options }, next) {
       if (parentURL?.endsWith("/roll-resolution.js")) {
@@ -192,6 +198,7 @@ test("attacks with bonus dice use the native breakdown even when Rumble is enabl
   const obr = { room: { getMetadata: async () => ({ [RUMBLE_DICE]: true }) } };
   const attack = { combatRoll: { kind: "attack" } };
   assert.equal((await resolveRoll(obr, attack, [{ notation: "2d20kh1+1d4+5" }])).engine, "native");
-  const flatOnly = await resolveRoll(obr, attack, [{ notation: "2d20kh1+5" }]);
-  assert.equal(flatOnly.rolls[0].engine, "rumble");
+  assert.equal((await resolveRoll(obr, attack, [{ notation: "2d20kh1+5" }])).engine, "native");
+  const ordinary = await resolveRoll(obr, {}, [{ notation: "1d20+5" }]);
+  assert.equal(ordinary.rolls[0].engine, "rumble");
 });

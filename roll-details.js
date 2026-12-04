@@ -2,10 +2,10 @@ import { appendRollDetails, rollResultClass } from "./roll-display.js?v=4.0.4";
 
 let nextDetailsId = 0;
 
-export function rollDetailsButton(text, details, className, label = text, roll) {
+export function rollDetailsButton(text, details, className, label = text, roll, faceClass = roll && rollResultClass(roll)) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = [className, "roll-detail-trigger", roll && rollResultClass(roll)].filter(Boolean).join(" ");
+  button.className = [className, "roll-detail-trigger", faceClass].filter(Boolean).join(" ");
   button.textContent = text;
   button.title = details;
   button.setAttribute("aria-label", label + ". " + details);

@@ -3,16 +3,16 @@ import { applyAvatarStep } from "./avatar-mirroring.js?v=4.0.0";
 import { beginRoll, createRollQueue, publishRollResult, rollNotationLabel } from "./roll-presentation.js?v=4.1.10";
 import { quickbarAttack } from "./quickbar-actions.js?v=4.1.5";
 import { genericActions } from "./generic-actions.js?v=4.1.5";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.11";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.1.14";
 import { tokenProfile } from "./token-profile.js?v=4.1.2";
 import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.0.12";
 import { savingThrowNotation } from "./saving-throws.js?v=4.1.2";
-import { resolveRoll } from "./roll-resolution.js?v=4.1.11";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.1.11";
+import { resolveRoll } from "./roll-resolution.js?v=4.1.14";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.1.14";
 import { callHost } from "./hosting-rpc.js?v=4.0.0";
 import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.1.5";
-import { preferenceKeys } from "./player-profiles.js?v=4.1.11";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.1.11";
+import { preferenceKeys } from "./player-profiles.js?v=4.1.14";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.1.14";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -27,21 +27,22 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupGMTab } from "./discord-panel.js?v=4.1.2";
-import { attackCheck, damageFormulaForRoll, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.1.13";
+import { attackCheck, attackD20Face, damageFormulaForRoll, damageNotation, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.1.14";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.0.0";
 import { ABILITIES, readTokenStats } from "./stats.js?v=4.0.0";
-import { setupSkillPanel } from "./skill-panel.js?v=4.1.11";
+import { setupSkillPanel } from "./skill-panel.js?v=4.1.14";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.1.11";
+import { setupTargeting } from "./targeting.js?v=4.1.14";
 import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=2.11.0";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.1.2";
 
 import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=3.6.26";
 import { rollSpans, validateRollSpans } from "./dice.js";
-import { rollDetailsButton } from "./roll-details.js?v=4.0.4";
-import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.1.11";
+import { dieFaceClass } from "./roll-display.js?v=4.0.4";
+import { rollDetailsButton } from "./roll-details.js?v=4.1.14";
+import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.1.14";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.1.5";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.1.11";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.1.14";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -165,7 +166,8 @@ function appendLine(entry, target) {
 
     const text = entry.standaloneRoll ? String(part.total) : `${part.notation}: ${part.total}`;
     const details = [part.notation, part.detail, "Total: " + part.total].filter(Boolean).join("\n");
-    message.append(rollDetailsButton(text, details, "chat-roll", text, part));
+    const faceClass = entry.combatRoll?.kind === "attack" ? dieFaceClass(attackD20Face(part), 20) : undefined;
+    message.append(rollDetailsButton(text, details, "chat-roll", text, part, faceClass));
   }
   if (entry.standaloneRoll) {
     line.className = "roll-message";
@@ -211,7 +213,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.1.13");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.1.14");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -1652,7 +1654,7 @@ function setupSettings() {
   let latestActions;
   refreshAvatarPanel = () => {};
   function loadAvatarView() {
-    avatarView ??= import("./avatar-panel.js?v=4.1.11").then(({ setupAvatarPanel }) => {
+    avatarView ??= import("./avatar-panel.js?v=4.1.14").then(({ setupAvatarPanel }) => {
       const { refresh: updateAvatarPanel, showActions, setQuickbarToken } = setupAvatarPanel(avatarPanel, openPanelDialog);
       updateQuickbarToken = setQuickbarToken;
       refreshAvatarPanel = items => updateAvatarPanel(items, playerRole);
