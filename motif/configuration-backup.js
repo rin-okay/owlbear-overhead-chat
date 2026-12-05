@@ -14,7 +14,7 @@ function Tt(u, p) {
 }
 function Kt(u) {
   const p = u;
-  if (!It(u) || !dt(u) || !p || !xt(p.min) || !xt(p.max) || p.min > p.max) return !1;
+  if (!It(u) || !dt(u) || !p || !xt(p.min) || !xt(p.max) || p.min > p.max || p.stereo !== void 0 && typeof p.stereo != "boolean") return !1;
   const d = p.minDistance === void 0 ? 0 : p.minDistance;
   return Number.isFinite(d) && d >= 0 && d < u.radius;
 }
@@ -1019,7 +1019,8 @@ function Jt(u, p) {
         min: s.min,
         max: s.max,
         walls: s.walls,
-        ...s.minDistance !== void 0 && { minDistance: s.minDistance }
+        ...s.minDistance !== void 0 && { minDistance: s.minDistance },
+        ...s.stereo !== void 0 && { stereo: s.stereo }
       } },
       ...l !== void 0 && { loopEvery: l },
       ...g !== void 0 && { rippleAtSource: g },
