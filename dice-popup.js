@@ -1,6 +1,6 @@
 import OBR from "./obr.js";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
-import { BLANK_ROLL_DURATION } from "./monster-rolls.js?v=4.4.11";
+import { BLANK_ROLL_DURATION } from "./monster-rolls.js?v=4.4.12";
 
 const POPOVER_ID = "chat.overhead.dice-tray";
 const queue = [];
@@ -47,7 +47,7 @@ function openNext() {
   popup.done = Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()])
     .then(([width, height]) => {
       if (popup.closing) return;
-      const url = new URL("./dice-tray.html?v=4.4.11", import.meta.url);
+      const url = new URL("./dice-tray.html?v=4.4.12", import.meta.url);
       url.hash = nonce;
       return OBR.popover.open({
         id: popup.id,

@@ -2,11 +2,11 @@ import { tokenMovement, tokenProfile, updateTokenProfile } from "./token-profile
 import OBR from "./obr.js";
 import { setupAvatarCreator } from "./avatar-creator.js?v=4.3.21";
 import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
-import { QUICKBAR_TYPES, quickbarActionKey, quickbarActionName, quickbarActionType } from "./quickbar-actions.js?v=4.4.9";
+import { QUICKBAR_TYPES, quickbarActionKey, quickbarActionName, quickbarActionType } from "./quickbar-actions.js?v=4.4.12";
 import { isPublicToken } from "./rules.js?v=4.3.6";
-import { bindingStorageKey, eventChord } from "./key-bindings.js?v=4.4.10";
-import { hudHotbarSlots } from "./hud-hotbar-slots.js?v=4.4.10";
-import { hotbarSlotKeysStorageKey, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, resizeHotbarSlotLayout, setHotbarSlotKey } from "./hotbar-slot-layout.js?v=4.4.10";
+import { bindingStorageKey, eventChord } from "./key-bindings.js?v=4.4.12";
+import { hudHotbarSlots } from "./hud-hotbar-slots.js?v=4.4.12";
+import { hotbarSlotKeysStorageKey, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, resizeHotbarSlotLayout, setHotbarSlotKey } from "./hotbar-slot-layout.js?v=4.4.12";
 import {
   savedAvatarSlots, saveAvatarSlot,
   savedQuickbarSlots, saveQuickbarSlot,

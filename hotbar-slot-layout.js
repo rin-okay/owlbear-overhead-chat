@@ -1,4 +1,4 @@
-import { KEYBOARD_KEYS, INTERNATIONAL_KEYS } from "./key-bindings.js?v=4.4.10";
+import { KEYBOARD_KEYS, INTERNATIONAL_KEYS } from "./key-bindings.js?v=4.4.12";
 
 export const MIN_HOTBAR_SLOTS = 8;
 export const MAX_HOTBAR_SLOTS = 15;

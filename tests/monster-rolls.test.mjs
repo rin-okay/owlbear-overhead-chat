@@ -33,6 +33,12 @@ test("monster speech and saving throws send only totals and routing fields to ot
   }, roll);
   assert.equal(concentration.concentration, true);
   assert.equal(concentration.concentrationIndex, 0);
+  const group = hiddenRollPacket({
+    ...speech, saveAbility: "con", combatRoll: { kind: "concentration", id: speech.combatRoll.id, concentrationCount: 3 },
+  }, { ...roll, rolls: [{ total: 9 }, { total: 19 }, { total: 12 }] });
+  assert.equal(group.concentrationCount, 3);
+  assert.deepEqual(group.totals, [9, 19, 12]);
+  assert.deepEqual(group.diceSizes, [[20, 3]]);
   sends.length = 0;
   const player = await beginRoll(obr, "speech", speech, { metadata: {} }, "PLAYER");
   await publishRollResult(obr, "speech", player, roll, skipTray);

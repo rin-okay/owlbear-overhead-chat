@@ -1,5 +1,5 @@
 import { HIDE_MONSTER_ROLLS, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.3.6";
-import { parseDice, rollSpans } from "./dice.js?v=4.3.6";
+import { concentrationBatchSize, parseDice, rollSpans } from "./dice.js?v=4.4.12";
 import { isPhysicalDie, MAX_DICE_SHOWN } from "./dice-replay.js?v=4.0.0";
 import { isCheck } from "./stats.js?v=4.3.6";
 
@@ -52,7 +52,8 @@ export function hiddenRollPacket(message, result) {
   if (!totals.length || totals.length > 20 || !totals.every(validRollTotal)) return;
   const { tokenId, roomId, rollId, appearance, standaloneSave, saveAbility, abilityCheck, combatRoll } = message;
   const critical = combatRoll?.kind === "damage" && combatRoll.mode === "critical";
-  const diceSizes = describeDice(rollSpans(message.text).flatMap(({ notation }) => parseDice(notation, critical)));
+  const concentrationCount = concentrationBatchSize(combatRoll);
+  const diceSizes = describeDice(rollSpans(message.text, concentrationCount).flatMap(({ notation }) => parseDice(notation, critical)));
   return {
     tokenId, roomId, rollId, appearance, totals, diceSizes, standaloneSave, saveAbility,
     ...(isCheck(abilityCheck) ? { abilityCheck } : {}),
@@ -60,6 +61,7 @@ export function hiddenRollPacket(message, result) {
     ...(combatRoll?.kind === "concentration" ? {
       concentration: true,
       ...(Number.isInteger(combatRoll.concentrationIndex) ? { concentrationIndex: combatRoll.concentrationIndex } : {}),
+      ...(concentrationCount > 1 ? { concentrationCount } : {}),
     } : {}),
   };
 }

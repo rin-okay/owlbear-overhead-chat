@@ -1,4 +1,4 @@
-import { parseDice, randomFace, scoreDice } from "./dice.js?v=4.3.6";
+import { parseDice, randomFace, scoreDice } from "./dice.js?v=4.4.12";
 import { isPhysicalDie, MAX_DICE_SHOWN } from "./dice-replay.js?v=4.0.0";
 
 const workerUrl = new URL("./dice-worker.js?v=4.0.0", import.meta.url);

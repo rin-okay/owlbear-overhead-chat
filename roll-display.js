@@ -1,5 +1,5 @@
 import { percentileTerms } from "./percentile.js";
-import { parseDice } from "./dice.js?v=4.3.6";
+import { parseDice } from "./dice.js?v=4.4.12";
 
 export function dieFaceClass(value, sides) {
   if (!Number.isInteger(value) || !Number.isInteger(sides) || sides < 2) return "";

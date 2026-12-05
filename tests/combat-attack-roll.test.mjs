@@ -3,7 +3,7 @@ import test from "node:test";
 import { registerHooks } from "node:module";
 import { armorOutcome, attackCheck, attackD20Face, attackPreviewText, prepareCombatAttack, attackTargetContext, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, requestAttackControl, resolveAutomaticCombat, setupCombatLog } from "../combat-log.js";
 import { combatRollAction, rollNotationLabel } from "../roll-presentation.js";
-import { chatParts, parseDice, scoreDice } from "../dice.js";
+import { chatParts, concentrationBatchSize, parseDice, rollSpans, scoreDice } from "../dice.js";
 import { activeConditions, conditionCatalog, endConcentration, TOKEN_CONDITIONS } from "../conditions.js";
 import { REQUIRE_HIT_CONFIRM } from "../rules.js";
 import { readTokenStats, TOKEN_STATS } from "../stats.js";
@@ -320,6 +320,17 @@ test("the host confirms hits, authorizes resets, and reports concentration saves
   assert.deepEqual(broadcasts.at(-1).save, { tokenId: defender.id, total: 17, concentration: true, concentrationIndex: 1 });
   await log.acceptRoll({ ...packet, concentrationIndex: 2, roll: result(notation, 4, 7) });
   assert.deepEqual(find(missile).concentrationSaves[defender.id], [12, 17, 7]);
+  const rolls = [result(notation, 10, 12), result(notation, 16, 1), result(notation, 3, 5)];
+  await log.acceptRoll({ ...packet, concentrationCount: 3, rolls: rolls.slice(0, 2) });
+  assert.deepEqual(find(missile).concentrationSaves[defender.id], [12, 17, 7]);
+  await log.acceptRoll({ ...packet, concentrationCount: 3, rolls });
+  assert.deepEqual(find(missile).concentrationSaves[defender.id], [12, 16, 5]);
+  assert.deepEqual(broadcasts.at(-1).save, { tokenId: defender.id, concentration: true, totals: [12, 16, 5] });
+  const publicBatch = { id: missile, tokenId: defender.id, ability: "con", concentration: true, concentrationCount: 3 };
+  log.acceptPublicSave({ ...publicBatch, totals: [12, 2] });
+  assert.deepEqual(find(missile).concentrationSaves[defender.id], [12, 16, 5]);
+  log.acceptPublicSave({ ...publicBatch, totals: [20, 10, 15] });
+  assert.deepEqual(find(missile).concentrationSaves[defender.id], [20, 10, 15]);
 
   const automatic = await cast("automatic");
   await attack(automatic, 11);
@@ -375,6 +386,17 @@ test("ordinary and combat rolls use the native tray, with doubled dice for criti
     const spans = [{ notation }];
     assert.deepEqual(await resolveRoll({ combatRoll }, spans), { spans, critical, rollPhase: "resolved" });
   }
+  const combatRoll = { kind: "concentration", concentrationCount: 3 };
+  const count = concentrationBatchSize(combatRoll);
+  const speech = "/r 2d20kh1+1d4+2";
+  const spans = rollSpans(speech, count);
+  const tray = await resolveRoll({ combatRoll }, spans);
+  assert.equal(tray.spans.length, 3);
+  assert.ok(tray.spans.every(({ notation }) => notation === "2d20kh1+1d4+2"));
+  const faces = [4, 17, 2, 9, 2, 3, 1, 11, 4];
+  const rolls = spans.map(({ notation }) => scoreDice(parseDice(notation), () => faces.shift()));
+  assert.deepEqual(chatParts(speech, rolls, false, count).filter(part => typeof part === "object").map(part => part.total),
+    [21, 14, 17]);
 });
 
 test("incoming condition modifiers and Reckless use the target, distance and attack ability", async () => {

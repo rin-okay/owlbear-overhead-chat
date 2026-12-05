@@ -5,9 +5,14 @@ const MAX_NOTATION = 80;
 const ROLL_COMMAND = /^\/r(?:\s+|$)(.*)$/is;
 export const isRollCommand = (text) => ROLL_COMMAND.test(text);
 
-export function rollSpans(text) {
+export function concentrationBatchSize(combatRoll) {
+  const count = combatRoll?.concentrationCount;
+  return combatRoll?.kind === "concentration" && Number.isInteger(count) && count >= 2 && count <= 11 ? count : 1;
+}
+
+export function rollSpans(text, count = 1) {
   const command = ROLL_COMMAND.exec(text);
-  if (command) return [{ start: 0, end: text.length, notation: command[1].trim() }];
+  if (command) return Array.from({ length: count }, () => ({ start: 0, end: text.length, notation: command[1].trim() }));
   return [];
 }
 
@@ -19,9 +24,9 @@ export function validateRollSpans(spans) {
   }
 }
 
-export function chatParts(text, results, critical = false) {
-  if (!Array.isArray(results) || results.length !== 1) return [text];
-  const spans = rollSpans(text);
+export function chatParts(text, results, critical = false, count = 1) {
+  if (!Array.isArray(results) || results.length !== count) return [text];
+  const spans = rollSpans(text, count);
   if (results.length !== spans.length || !results.every((roll) =>
     Number.isFinite(roll?.total) && typeof roll.detail === "string" && roll.detail.length <= 1200)) return [text];
 
@@ -29,7 +34,8 @@ export function chatParts(text, results, critical = false) {
   let cursor = 0;
   for (const [index, { start, end, notation }] of spans.entries()) {
     if (!notation || notation.length > (critical ? 128 : MAX_NOTATION)) return [text];
-    if (start > cursor) parts.push(text.slice(cursor, start));
+    if (index) parts.push(" · ");
+    else if (start > cursor) parts.push(text.slice(cursor, start));
     const { total, detail, breakdown } = results[index];
     parts.push({ total, detail, notation, breakdown: validBreakdown(breakdown, total, critical) ? breakdown : undefined });
     cursor = end;
