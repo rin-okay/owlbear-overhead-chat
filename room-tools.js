@@ -1,7 +1,7 @@
-import { setupAssignmentTool } from "./assignment-window.js?v=4.4.12";
-import { toggleGenericActionPanel } from "./generic-window.js?v=4.4.12";
-import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.4.12";
-import { registerSavingThrowTool } from "./saving-throw-window.js?v=4.4.12";
+import { setupAssignmentTool } from "./assignment-window.js?v=4.4.13";
+import { toggleGenericActionPanel } from "./generic-window.js?v=4.4.13";
+import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.4.13";
+import { registerSavingThrowTool } from "./saving-throw-window.js?v=4.4.13";
 
 export async function registerRoomTools(obr, openChat, toggleCameraFollow, report) {
   const add = (id, shortcut, label, icon, run) => obr.tool.create({
