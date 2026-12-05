@@ -1,5 +1,5 @@
-import { ABILITIES, COMBAT_STATS, SKILL_ABILITIES, abilityModifier, readTokenStats, signedBonus, validAbilityScore, writeTokenStats } from "./stats.js?v=4.3.6";
-import { conditionAdjustment, formatConditionDice } from "./conditions.js?v=4.3.21";
+import { TOKEN_STATS, ABILITIES, COMBAT_STATS, SKILL_ABILITIES, abilityModifier, readTokenStats, signedBonus, validAbilityScore, writeTokenStats } from "./stats.js?v=4.5.0";
+import { TOKEN_CONDITIONS, conditionAdjustment, formatConditionDice } from "./conditions.js?v=4.5.0";
 
 function statCard(heading, fields) {
   const card = document.createElement("section");
@@ -24,6 +24,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
   const abilityCard = statCard("Ability scores and saves", fields);
   const combatCard = statCard("Combat stats", details);
   let displayed;
+  let lastView;
   let selectedSave;
   let rolling = false;
   const rollMenu = rollSave ? document.createElement("div") : null;
@@ -192,6 +193,9 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
   function show(token, allowed = true) {
     if (token?.id !== displayed?.id && rollMenu?.matches(":popover-open")) rollMenu.hidePopover();
     displayed = token;
+    const view = JSON.stringify([token?.id, allowed, token?.metadata?.[TOKEN_STATS], token?.metadata?.[TOKEN_CONDITIONS]?.active]);
+    if (lastView === view) return;
+    lastView = view;
     const stats = readTokenStats(token);
     const id = token?.id;
     const signature = id ? JSON.stringify(stats) : undefined;

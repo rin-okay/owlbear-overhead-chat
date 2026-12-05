@@ -7,15 +7,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   actionForEvent, assignBinding, bindingLabel, bindingStorageKey, browserLayout, keyboardProfile,
-  eventChord, keyLabel, legacyOverrides, resolveBindings, setKeyboardLayout, syncConditionActions, syncKeyboardLayout, syncWeaponActions, weaponActionId, writeKeyboard,
+  eventChord, keyLabel, resolveBindings, setKeyboardLayout, syncConditionActions, syncKeyboardLayout, syncWeaponActions, weaponActionId, writeKeyboard,
 } from "../key-bindings.js";
 import { handleRoomKey, KEYBOARD_MODAL, registerKeyboardTool } from "../keyboard-shortcuts.js";
 import { registerRoomTools } from "../room-tools.js";
 import { hudHotbarSlots } from "../hud-hotbar-slots.js";
 import { resizeHotbarSlotLayout, setHotbarSlotKey } from "../hotbar-slot-layout.js";
 
-import { hotbarHorizontalPosition, hotbarMode, hotbarOrientation, hotbarVerticalPosition,
-  setHotbarHorizontalPosition, setHotbarOrientation, setHotbarVerticalPosition, setupHotbar } from "../hotbar.js";
+import { hotbarMode, hotbarOrientation, setHotbarOrientation, setupHotbar } from "../hotbar.js";
 
 const event = (code, key, props = {}) => ({ code, key, ...props });
 const command = (code, key, props, overrides) => actionForEvent(resolveBindings(overrides), event(code, key, props))?.id;
@@ -70,8 +69,8 @@ test("camera shortcuts are independently assignable and Alt follows movement", (
   assert.equal(command("Tab", "Tab", {}, overrides), "look-mode");
 });
 
-test("overwrite, explicit unassign and migration leave a single owner for each chord", () => {
-  let overrides = legacyOverrides({ missile: "k", bless: "" });
+test("overwrite and explicit unassign leave a single owner for each chord", () => {
+  let overrides = { "skill-missile": { code: "KeyK", modifiers: 0 }, "skill-bless": null };
   assert.equal(command("KeyK", "k", {}, overrides), "skill-missile");
   assert.equal(resolveBindings(overrides)["skill-fireball"], null);
   assert.equal(resolveBindings(overrides)["skill-bless"], null);
@@ -356,24 +355,19 @@ test("Top uses its own offsets and stays anchored when the open hotbar resizes",
   Object.assign(obr, {
     broadcast: { onMessage() {} },
     viewport: { getWidth: async () => 1000, getHeight: async () => 700 },
-    popover: { async open(options) { opened.push(options); }, async close() {} },
+    popover: { async open(options) { opened.push(options); }, async close() {}, async setWidth() {} },
   });
-  setHotbarHorizontalPosition(obr, "bottom", 25);
   setHotbarOrientation(obr, "top");
-  setHotbarHorizontalPosition(obr, "top", 75);
-  setHotbarVerticalPosition(obr, "top", 10);
   assert.equal(hotbarOrientation(obr), "top");
-  assert.equal(hotbarHorizontalPosition(obr, "bottom"), 25);
-  assert.equal(hotbarVerticalPosition(obr, "bottom"), 0);
   const dispatch = setupHotbar(obr);
   await dispatch("open-quickbar");
   assert.equal(new URL(opened[0].url).searchParams.get("position"), "top");
   assert.deepEqual(opened[0].transformOrigin, { horizontal: "CENTER", vertical: "TOP" });
-  assert.deepEqual(opened[0].anchorPosition, { left: 560, top: 82 });
+  assert.deepEqual(opened[0].anchorPosition, { left: 500, top: 12 });
   await dispatch("resize", { position: "bottom", compact: false, slots: 12 });
   assert.equal(opened.length, 1);
   await dispatch("resize", { position: "top", compact: false, slots: 12 });
-  assert.deepEqual(opened[1].anchorPosition, { left: 522, top: 82 });
+  assert.equal(opened.length, 1);
 });
 
 test("Free placement previews the current bar, commits one move without snapping and remembers each orientation", async t => {
@@ -442,9 +436,7 @@ test("Free placement previews the current bar, commits one move without snapping
   setHotbarOrientation(obr, "bottom");
   await dispatch("layout");
   assert.equal(opened.at(-1).anchorPosition.top, 264.375);
-  setHotbarVerticalPosition(obr, "bottom", 10);
-  await dispatch("layout");
-  assert.equal(opened.at(-1).anchorPosition.top, 618);
+
 });
 
 test("the HUD displays the action already on a selected key without rebinding it", (t) => {

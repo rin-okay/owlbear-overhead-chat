@@ -1,8 +1,8 @@
 import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.2.22";
-import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.3.6";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.3.6";
-import { ABILITIES } from "./stats.js?v=4.3.6";
-import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.3.21";
+import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.5.0";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.5.0";
+import { ABILITIES } from "./stats.js?v=4.5.0";
+import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.5.0";
 
 export const CONDITION_KEY = "chat.overhead.condition-definition.v1/";
 const SPELL_CONDITION = "chat.overhead.spell-condition.v1/";
@@ -106,19 +106,13 @@ export function normalizeCondition(value) {
     attack: adjustment(value.attack), damage: { ...adjustment(damage), scope, consume, ...(type ? { type } : {}) }, saves };
 }
 
-function normalizeKnownCondition(id, value) {
-  const definition = normalizeCondition(value);
-  if (id === "prone" && definition.incomingAttack === undefined) definition.incomingAttack = "prone";
-  return definition;
-}
-
 export function conditionCatalog(metadata, tokens = []) {
   const catalog = Object.fromEntries(Object.entries(builtinConditions).map(([id, value]) => [id, normalizeCondition(value)]));
   for (const [key, value] of Object.entries(metadata ?? {})) {
     if (!key.startsWith(CONDITION_KEY)) continue;
     const id = key.slice(CONDITION_KEY.length);
     if (!textId.test(id) || (!Object.hasOwn(builtinConditions, id) && !id.startsWith("condition-"))) continue;
-    try { catalog[id] = normalizeKnownCondition(id, value); } catch { /* Ignore an unreadable definition. */ }
+    try { catalog[id] = normalizeCondition(value); } catch { /* Ignore an unreadable definition. */ }
   }
   return withTokenConditions(catalog, tokens);
 }
@@ -128,7 +122,11 @@ export function withTokenConditions(catalog, tokens) {
   for (const token of tokens) {
     for (const [id, definition] of Object.entries(tokenProfile(token).conditionDefinitions ?? {})) {
       if (!id.startsWith("condition-") || !textId.test(id)) continue;
-      try { combined = { ...combined, [id]: normalizeCondition(definition) }; } catch {}
+      try {
+        const value = normalizeCondition(definition);
+        if (combined === catalog) combined = { ...catalog };
+        combined[id] = value;
+      } catch {}
     }
   }
   return combined;
@@ -258,8 +256,7 @@ export function activeConditions(token) {
     if (typeof entry?.instance !== "string" || typeof entry.id !== "string" || typeof entry.source !== "string" ||
         !bounded(entry.remaining, 1, 999)) return [];
     try {
-      const definition = normalizeKnownCondition(entry.id, entry.definition);
-      if (entry.id === "sneak-attack" && definition.damage.scope === "finesse-ranged") definition.damage.scope = "weapon";
+      const definition = normalizeCondition(entry.definition);
       return [{ ...entry, definition }];
     } catch { return []; }
   });

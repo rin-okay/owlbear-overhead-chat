@@ -1,4 +1,4 @@
-import { isPublicToken } from "./rules.js?v=4.3.6";
+import { isPublicToken } from "./rules.js?v=4.5.0";
 
 const FORGE = "com.battle-system.forge/";
 export const COMBAT_APPLICATIONS = "chat.overhead.combat-applied.v1";
@@ -24,7 +24,7 @@ export function hasForgeHp(token, key) {
 function damageReceipt(token, entryId, type) {
   const application = token?.metadata?.[COMBAT_APPLICATIONS]?.[entryId];
   const stored = type ? application?.byType?.[type] : application;
-  const amount = typeof stored === "number" ? stored : stored?.amount;
+  const amount = stored?.amount;
   if (!Number.isSafeInteger(amount)) return;
   const key = stored?.hpKey;
   const hpKey = typeof key === "string" && key.startsWith(FORGE) && /^[\w-]{1,32}$/.test(key.slice(FORGE.length))

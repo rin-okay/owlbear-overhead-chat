@@ -1,8 +1,8 @@
-import { cleanHotbarPlacement, HOTBAR_PLACEMENT_FIELDS, sendHotbarCommand } from "./hotbar.js?v=4.4.23";
-import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=3.2.15";
-import { readSkills, skillConnections } from "./skills.js?v=4.4.9";
-import { KEYBOARD_LAYOUTS, legacyOverrides } from "./key-bindings.js?v=4.4.12";
-import { cleanHotbarSlotKeys, hotbarSlotKeysStorageKey } from "./hotbar-slot-layout.js?v=4.4.12";
+import { cleanHotbarPlacement, HOTBAR_PLACEMENT_FIELDS, sendHotbarCommand } from "./hotbar.js?v=4.5.0";
+import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=4.5.0";
+import { skillConnections } from "./skills.js?v=4.5.0";
+import { KEYBOARD_LAYOUTS } from "./key-bindings.js?v=4.5.0";
+import { cleanHotbarSlotKeys, hotbarSlotKeysStorageKey } from "./hotbar-slot-layout.js?v=4.5.0";
 import { normalizeChatWindowSize } from "./chat-window-size.js?v=4.3.3";
 
 export const PROFILE_CHANNEL = "chat.overhead.player-profile.v1";
@@ -13,7 +13,6 @@ const record = (value) => value && typeof value === "object" && !Array.isArray(v
 const profileId = (value) => typeof value === "string" && /^[a-z0-9-]{1,80}$/i.test(value);
 const userId = (value) => typeof value === "string" && value.length > 0 && value.length <= 128;
 const cleanName = (name) => normalizeAppearance({ name }).name;
-const positionFields = ["left-height", "bottom-height", "top-height", "left-horizontal", "bottom-horizontal", "top-horizontal"];
 const flags = { camera: ["true", "false"], quickcast: ["on", "off"], mirror: ["on", "off"], mirrorY: ["on", "off"], labels: ["on", "off"],
   position: ["left", "bottom", "top"], movement: ["directional", "forward"], hideCombat: ["on", "off"], collapseCombat: ["on", "off", "old"] };
 
@@ -34,7 +33,7 @@ export function preferenceKeys(obr) {
     position: hotbar("position"),
     labels: hotbar("labels"),
     hotbarSlotKeys: hotbarSlotKeysStorageKey(obr),
-    ...Object.fromEntries([...positionFields, ...HOTBAR_PLACEMENT_FIELDS].map((field) => [field, hotbar(field)])),
+    ...Object.fromEntries(HOTBAR_PLACEMENT_FIELDS.map((field) => [field, hotbar(field)])),
   };
 }
 
@@ -60,8 +59,7 @@ function cleanPreference(field, value) {
     if (Object.keys(slots).length) return slots;
   }
   if (HOTBAR_PLACEMENT_FIELDS.includes(field)) return cleanHotbarPlacement(value);
-  if (positionFields.includes(field) && typeof value === "string" && /^\d{1,3}$/.test(value) &&
-      Number(value) <= (field === "bottom-height" || field === "top-height" ? 30 : 100)) return value;
+
 }
 
 function cleanPreferences(values) {
@@ -86,9 +84,6 @@ export function readPlayerPreferences(obr, storage = localStorage) {
   try {
     for (const [field, key] of Object.entries(preferenceKeys(obr))) {
       settings[field] = decode(field, field === "appearance" ? readAppearanceStorage(obr, storage) : storage.getItem(key));
-    }
-    if (!settings.keyboard && storage === localStorage) {
-      settings.keyboard = { overrides: legacyOverrides(readSkills(obr, "player").bindings) };
     }
   } catch { /* An unavailable device cache starts with defaults. */ }
   return cleanPreferences(settings);
@@ -133,21 +128,25 @@ function cleanProfile(value) {
 }
 
 export function parseProfileBackup(value) {
-  if (value?.type !== "overhead-chat-player-profiles" || ![1, 2].includes(value.version) ||
-      value.version === 2 && !userId(value.roomId) || !Array.isArray(value.profiles) ||
+  if (value?.type !== "overhead-chat-player-profiles" || value.version !== 2 ||
+      !userId(value.roomId) || !Array.isArray(value.profiles) ||
       value.profiles.length > 250) throw Error("Choose an Overhead Chat player profiles backup.");
   const profiles = value.profiles.map(cleanProfile);
   if (profiles.some((profile) => !profile) || new Set(profiles.map((profile) => profile.id)).size !== profiles.length) {
     throw Error("The profile backup contains invalid or duplicate records.");
   }
-  return { roomId: value.version === 2 ? value.roomId : null, profiles };
+  return { roomId: value.roomId, profiles };
 }
 
 function readRoster(obr) {
+  let raw;
+  try { raw = JSON.parse(localStorage.getItem(playerRosterKey(obr))); } catch {}
+  if (raw?.type === "overhead-chat-player-profiles" && raw.version !== 2) {
+    throw Error("This browser’s saved roster uses an unsupported format. Version 2 is required.");
+  }
   try {
-    const raw = JSON.parse(localStorage.getItem(playerRosterKey(obr)));
     const backup = parseProfileBackup(raw);
-    if (backup.roomId === null || backup.roomId === obr.room.id) {
+    if (backup.roomId === obr.room.id) {
       return {
         profiles: backup.profiles,
         ignoredUsers: new Set(Array.isArray(raw.ignoredUsers) ? raw.ignoredUsers.filter(userId) : []),
@@ -232,7 +231,7 @@ export function answerPlayerOffer(obr, offer, accepted) {
   return send(obr, { kind: "answer", offer, accepted }, "LOCAL");
 }
 
-export function setupPlayerProfiles(obr) {
+export function setupPlayerProfiles(obr, activity) {
   const keys = Object.values(preferenceKeys(obr));
   const pending = new Map();
   const seenAuto = new Set();
@@ -257,8 +256,7 @@ export function setupPlayerProfiles(obr) {
     } catch { /* Keep unsent changes in memory until they can be sent. */ }
   }
 
-  async function announce(force = false) {
-    const { self, gm } = await skillConnections(obr);
+  async function announce({ self, gm }, force = false) {
     if (!force && gm?.connectionId === hostConnection) return;
     hostConnection = gm?.connectionId;
     if (!gm) return;
@@ -270,6 +268,7 @@ export function setupPlayerProfiles(obr) {
   }
 
   async function flush() {
+    if (!Object.keys(localChanges).length || activeOffer || waitingRestore) return;
     const { self, gm } = await skillConnections(obr);
     if (!gm || activeOffer || waitingRestore) return;
     const changes = { ...localChanges };
@@ -381,7 +380,7 @@ export function setupPlayerProfiles(obr) {
       return;
     }
     if (connectionId !== gm.connectionId) return;
-    if (data.kind === "ready") return announce(true);
+    if (data.kind === "ready") return announce({ self, gm }, true);
     if (data.to !== self.connectionId || !profileId(data.id)) return;
     if (data.kind === "restore" && data.id === waitingRestore) {
       waitingRestore = undefined;
@@ -400,7 +399,7 @@ export function setupPlayerProfiles(obr) {
     } else if (data.kind === "offer" && cleanName(data.name) && (data.automatic !== true || !Object.keys(readPlayerPreferences(obr)).length)) {
       if (activeOffer?.id === data.id) return;
       activeOffer = { id: data.id, host: connectionId };
-      const url = new URL("./profile-restore.html?v=4.4.23", import.meta.url);
+      const url = new URL("./profile-restore.html?v=4.5.0", import.meta.url);
       url.searchParams.set("id", data.id);
       url.searchParams.set("name", cleanName(data.name));
       if (data.automatic === true) url.searchParams.set("missing", "1");
@@ -424,8 +423,7 @@ export function setupPlayerProfiles(obr) {
   obr.broadcast.onMessage(PROFILE_CHANNEL, (message) => {
     messages = messages.then(() => receive(message)).catch(console.warn);
   });
-  obr.party.onChange(() => safely(announce()));
-  obr.room.onMetadataChange?.(() => safely(announce()));
+  activity.subscribe(status => safely(announce(status)));
   window.addEventListener("storage", (event) => {
     if (event.key !== null && !keys.includes(event.key)) return;
     const next = readPlayerPreferences(obr);
@@ -437,5 +435,4 @@ export function setupPlayerProfiles(obr) {
     clearTimeout(timer);
     timer = setTimeout(() => safely(flush()), 600);
   });
-  safely(announce(true));
 }

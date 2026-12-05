@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import test from "node:test";
 import { setImmediate, setTimeout } from "node:timers/promises";
 import {
-  CHARACTER_CHANNEL, CHARACTER_ENTRY, CHARACTER_ID, characterEntry, characterPlacementError, planCharacterLibrary, readCharacterLibrary, requestGMCharacterPlacement,
+  CHARACTER_CHANNEL, CHARACTER_ENTRY, CHARACTER_ID, characterEntry, planCharacterLibrary, readCharacterLibrary, requestGMCharacterPlacement,
   setPlayerCharacter, setSavedCharacterOwner, setupCharacterPlacement,
 } from "../player-characters.js";
 import { ARRIVAL, linkKey } from "../discord-arrivals/model.mjs";
@@ -315,46 +315,3 @@ test("recurring NPCs use the character library while keeping hidden rolls and GM
   assert.equal(hideMonsterRoll(hideRolls, placed), false);
 });
 
-test("the obsolete entry warning from an older host is identified as an update issue", async (t) => {
-  const oldWarning = "The GM hasn’t set a character entry point in this scene.";
-  const h = harness(t);
-  const gm = h.client("gm", "GM");
-  const owner = h.client("owner", "PLAYER");
-  h.open({ items: [], metadata: {} });
-  gm.obr.broadcast.onMessage(CHARACTER_CHANNEL, ({ data }) => {
-    if (data.kind === "request") void gm.obr.broadcast.sendMessage(CHARACTER_CHANNEL, {
-      kind: "result", to: owner.connectionId, request: data.request, error: oldWarning,
-    }, { destination: "ALL" });
-  });
-  owner.start();
-  await h.settle();
-  assert.match(owner.views.at(-1).error, /Reload the active GM/);
-  assert.equal(characterPlacementError("Character placement is disabled."), "Character placement is disabled.");
-});
-
-test("a stale reply cannot consume a valid origin-placement prompt from the same GM connection", async (t) => {
-  const h = harness(t);
-  const gm = h.client("gm", "GM");
-  const owner = h.client("owner", "PLAYER");
-  const original = item(crypto.randomUUID(), { createdUserId: gm.id });
-  h.open({ items: [original], metadata: {} });
-  await gm.run(() => setPlayerCharacter(gm.obr, original.id, { registered: true, owner: owner.id, current: () => true }));
-  gm.obr.broadcast.onMessage(CHARACTER_CHANNEL, ({ connectionId, data }) => {
-    if (data.kind === "request" && connectionId === owner.connectionId) {
-      void gm.obr.broadcast.sendMessage(CHARACTER_CHANNEL, {
-        kind: "result", to: owner.connectionId, request: data.request,
-        error: "The GM hasn’t set a character entry point in this scene.",
-      }, { destination: "ALL" });
-    }
-  });
-  gm.start();
-  owner.start();
-  const next = { items: [], metadata: {} };
-  h.open(next);
-  await h.settle();
-  assert.equal(owner.views.at(-1).place, true);
-  assert.equal(owner.views.at(-1).error, undefined);
-  await owner.send("place");
-  await h.settle();
-  assert.deepEqual(next.items[0].position, { x: 0, y: 0 });
-});

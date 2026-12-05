@@ -2,15 +2,14 @@ import { evaluateToHit, parseCombatFormula, evaluateDamageRows } from "../combat
 import { applyConditionDamage } from "../conditions.js";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { customSkill, parseDamageDice, rollAttackDamage } from "../combat-catalog.js?v=3.1.0";
+import { customSkill, rollAttackDamage } from "../combat-catalog.js?v=3.1.0";
 import { combatDamage, damageFromRoll, damageNotation, formatCombatDamage } from "../combat-log.js?v=3.2.15";
 import { attackDamageFormula, weaponDefinition } from "../melee-damage.js?v=3.2.15";
 import { availableSkills, availableWeapons, configuredSkill } from "../skills.js?v=3.2.15";
 import { TOKEN_STATS } from "../stats.js?v=3.1.0";
 
 const actor = { metadata: { [TOKEN_STATS]: { scores: { str: 16, dex: 18 } } } };
-const trip = { kind: "skill", name: "Trip Attack", uses: "weapon", dice: parseDamageDice("d8"),
-  damageType: "slashing", saveAbility: "dex" };
+const trip = { kind: "skill", name: "Trip Attack", uses: "weapon", toHit: "", damageRows: [{ expression: "1d8", type: "" }], saveAbility: "dex" };
 
 test("Trip Attack combines like dice with the equipped weapon’s bonus and ability modifier", () => {
   const sword = { ...weaponDefinition({}, "weapon", "sword"), damageRows: [{ expression: "1d8+STR+1", type: "slashing" }] };
@@ -66,9 +65,9 @@ test("weapon formulas resolve exactly once and leave typed damage separate in a 
   assert.equal(damageNotation(evaluateDamageRows([{ expression: "1d8+PROF", type: "fire" }], actor, { extraDice: 2 })), "3d8+2");
 });
 
-test("legacy flat hit and automatic ability damage translate without changing their result", () => {
+test("retired weapon fields do not add implicit damage", () => {
   const legacy = { kind: "weapon", dice: { count: 1, sides: 8 }, damageType: "piercing", modifier: "dex", damageBonus: 2, hitBonus: 7 };
-  assert.equal(damageNotation(attackDamageFormula(legacy, {}, actor)), "1d8+6");
+  assert.equal(attackDamageFormula(legacy, {}, actor), undefined);
 });
 
 test("mixed damage uses one line per type and a single die skips the intermediate math", () => {

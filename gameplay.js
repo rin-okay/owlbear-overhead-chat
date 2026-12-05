@@ -1,8 +1,6 @@
-import { catalogSnapshot } from "./assignment-backup.js?v=4.4.12";
-import { validatedCombat, readHostedSounds, MOTIF_LIBRARY_KEY, MOTIF_SOUND_PREFIX } from "./hosting-data.js?v=4.4.23";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.3.6";
-import { SKILL_CHANGED, readSkills, skillConnections, skillsStorageKey } from "./skills.js?v=4.4.9";
-import { decodeGameplay, electPlayer, encodeGameplay, GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=3.6.8";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.5.0";
+import { SKILL_CHANGED, readSkills, skillConnections, skillsStorageKey } from "./skills.js?v=4.5.0";
+import { decodeGameplay, electPlayer, encodeGameplay, GAMEPLAY, GAMEPLAY_MEMBER, MOTIF_LIBRARY_KEY, MOTIF_SOUND_PREFIX } from "./gameplay-format.js?v=4.5.0";
 
 const cache = new Map();
 const packageData = state => {
@@ -10,10 +8,9 @@ const packageData = state => {
   const key = state.data;
   if (!cache.has(key)) {
     if (cache.size >= 4) cache.delete(cache.keys().next().value);
-    cache.set(key, decodeGameplay(key).then(data => ({
-      config: validatedCombat(data.combat),
-      sounds: data.motifSounds ?? {},
-    })).catch(() => undefined));
+    const rules = Promise.all([decodeGameplay(key), import("./hosting-data.js?v=4.5.0")])
+      .then(([data, { validatedCombat }]) => ({ config: validatedCombat(data.combat), sounds: data.motifSounds ?? {} }));
+    cache.set(key, rules.catch(() => undefined));
   }
   return cache.get(key);
 };
@@ -73,9 +70,13 @@ export async function publishGameplay(obr, settings, { refreshOnly = false } = {
     throw Error("Only the active GM can publish gameplay hosting settings.");
   }
   const { enabled, relay } = settings;
-  const data = enabled ? await encodeGameplay({
-    combat: catalogSnapshot(readSkills(obr, "gm")), motifSounds: readHostedSounds(),
-  }) : undefined;
+  let data;
+  if (enabled) {
+    const [{ catalogSnapshot }, { readHostedSounds }] = await Promise.all([
+      import("./assignment-backup.js?v=4.5.0"), import("./hosting-data.js?v=4.5.0"),
+    ]);
+    data = await encodeGameplay({ combat: catalogSnapshot(readSkills(obr, "gm")), motifSounds: readHostedSounds() });
+  }
   const latest = await authority(obr);
   if (latest.gm?.connectionId !== original.self.connectionId || latest.hosting?.term !== original.hosting?.term) {
     throw Error("The GM host changed. Save again from the active host.");
@@ -97,6 +98,7 @@ export function setupGameplayHosting(obr, activity) {
   let registered;
   let stopped = false;
   let retry;
+  let retryDelay = 10_000;
   async function update() {
     const status = activity.read();
     const settings = status?.metadata?.[GAMEPLAY];
@@ -113,6 +115,7 @@ export function setupGameplayHosting(obr, activity) {
         await publishGameplay(obr, settings, { refreshOnly: true });
       }
       failed = "";
+      retryDelay = 10_000;
       clearTimeout(retry);
     } catch (error) {
       if (error.message !== failed) {
@@ -121,14 +124,22 @@ export function setupGameplayHosting(obr, activity) {
       }
       if (!stopped) {
         clearTimeout(retry);
-        retry = setTimeout(schedule, 10_000);
+        retry = setTimeout(schedule, retryDelay);
+        retryDelay = Math.min(300_000, retryDelay * 2);
       }
     } finally {
       pending = false;
       if (queued) { queued = false; void update(); }
     }
   }
-  const schedule = () => void update();
+  let scheduled;
+  const schedule = () => {
+    if (stopped || scheduled !== undefined) return;
+    scheduled = setTimeout(() => {
+      scheduled = undefined;
+      void update();
+    }, 0);
+  };
   let signature;
   const catalogKey = skillsStorageKey(obr, "gm");
   function storage(event) {
@@ -140,18 +151,18 @@ export function setupGameplayHosting(obr, activity) {
       const value = metadata[GAMEPLAY];
       const next = JSON.stringify([value?.enabled, self.role, self.connectionId, gm?.connectionId, hosting?.term]);
       if (next !== signature) {
-        if (!value?.enabled) registered = undefined;
+        if (!value?.enabled) { registered = undefined; clearTimeout(retry); }
         signature = next;
-        schedule();
+        if (value?.enabled) schedule();
       }
     }),
-    obr.party.onChange(schedule),
     obr.broadcast.onMessage(SKILL_CHANGED, schedule),
     obr.broadcast.onMessage("io.github.rin-okay.motif-v2/library-changed", schedule),
   ];
   window.addEventListener("storage", storage);
   window.addEventListener("pagehide", () => {
     stopped = true;
+    clearTimeout(scheduled);
     clearTimeout(retry);
     window.removeEventListener("storage", storage);
     unsubscribers.forEach(stop => stop?.());

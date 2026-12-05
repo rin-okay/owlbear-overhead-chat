@@ -1,4 +1,4 @@
-import { ABILITIES, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.3.6";
+import { ABILITIES, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.5.0";
 
 const checks = new Map([
   ...Object.entries(ABILITIES).map(([key, name]) => [name, key]),

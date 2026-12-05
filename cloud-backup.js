@@ -1,9 +1,9 @@
-import { catalogSnapshot } from "./assignment-backup.js?v=4.4.12";
-import { hostedSoundStorageKeys, readHostedSounds } from "./hosting-data.js?v=4.4.23";
+import { catalogSnapshot } from "./assignment-backup.js?v=4.5.0";
+import { hostedSoundStorageKeys, readHostedSounds } from "./hosting-data.js?v=4.5.0";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
-import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.4.12";
-import { playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.4.23";
-import { readSkills, skillConnections, skillsStorageKey } from "./skills.js?v=4.4.9";
+import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.5.0";
+import { playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.5.0";
+import { readSkills, skillConnections, skillsStorageKey } from "./skills.js?v=4.5.0";
 import { BACKUP_PARTS, backupDecision, CLOUD_INTERVAL, fingerprint, sectionCounts } from "./cloud-backup-format.js?v=3.6.7";
 
 export const CLOUD_CONFIG = "chat.overhead.cloud-backup.v1";
@@ -205,8 +205,10 @@ export function setupCloudBackup(obr, activity = observeRoomActivity(obr)) {
             changed.push(part);
           }
           if (!active()) return;
-          baseline[part] = commit.revision;
-          writeCloudLocal(obr, "baseline", { url: config.url, revisions: baseline });
+          if (baseline[part] !== commit.revision) {
+            baseline[part] = commit.revision;
+            writeCloudLocal(obr, "baseline", { url: config.url, revisions: baseline });
+          }
           if (hints[part] !== commit.revision && (await requireCloudHost(obr)).term === activeTerm && active()) {
             await obr.room.setMetadata({ [checkpointKey(part)]: {
               url: config.url, revision: commit.revision, savedAt: commit.savedAt,

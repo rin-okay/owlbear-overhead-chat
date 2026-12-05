@@ -1,5 +1,5 @@
 import { parseEmote } from "./emotes.js?v=4.0.0";
-import { canSpeak } from "./rules.js?v=4.3.6";
+import { canSpeak } from "./rules.js?v=4.5.0";
 
 export const TOKEN_PROFILE = "chat.overhead.token-profile.v1";
 const grantKeys = {
@@ -38,9 +38,10 @@ export function withTokenGrants(config, items) {
   for (const item of items) {
     const definitions = tokenProfile(item).combatDefinitions;
     if (record(definitions) && Object.keys(definitions).length) {
-      combined.catalog = { ...combined.catalog, ...Object.fromEntries(Object.entries(definitions).filter(
-        ([id, definition]) => /^custom-[a-f0-9-]{36}$/i.test(id) && record(definition),
-      )) };
+      if (combined.catalog === config.catalog) combined.catalog = { ...config.catalog };
+      for (const [id, definition] of Object.entries(definitions)) {
+        if (/^custom-[a-f0-9-]{36}$/i.test(id) && record(definition)) combined.catalog[id] = definition;
+      }
     }
     const grants = tokenProfile(item).grants;
     if (!record(grants)) continue;

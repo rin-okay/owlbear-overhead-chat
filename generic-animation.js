@@ -1,8 +1,8 @@
-import { weaponDefinition } from "./melee-damage.js?v=4.4.9";
-import { skillAnimationSource } from "./skill-animation.js?v=4.4.9";
-import { availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, spellParameter } from "./skills.js?v=4.4.9";
-import { readTokenStats } from "./stats.js?v=4.3.6";
-import { tokenEquipment } from "./token-profile.js?v=4.3.21";
+import { weaponDefinition } from "./melee-damage.js?v=4.5.0";
+import { skillAnimationSource } from "./skill-animation.js?v=4.5.0";
+import { availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, spellParameter } from "./skills.js?v=4.5.0";
+import { readTokenStats } from "./stats.js?v=4.5.0";
+import { tokenEquipment } from "./token-profile.js?v=4.5.0";
 
 export function genericAnimationSources(config, token) {
   if (config.enabled !== true) return [];
@@ -30,7 +30,7 @@ export function genericAnimationSources(config, token) {
     if (id === "spear" || id === "ranged") continue;
     const skill = configuredSkill(config, id);
     if (!skill || skill.spellLevel > spellLevel || skill.location === "teleport" ||
-        !(skill.range || skill.meleeReach || skill.cone || skill.damage || skill.damageRows?.length || skill.dice)) continue;
+        !(skill.range || skill.meleeReach || skill.cone || skill.damage || skill.damageRows?.length)) continue;
     const animation = skill.animationClone ?? (["weapon", "ranged-weapon"].includes(skill.uses)
       ? equipped(skill.uses) : { kind: "spell", id: skill.spellBase ?? id });
     add("skill", id, skill.name, animation, skill.radius ?? skill.spellArea ?? spellParameter(config, token.id, id));

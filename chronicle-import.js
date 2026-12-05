@@ -1,11 +1,11 @@
 import { chronicleTokenTag } from "./chronicle-source.js?v=4.2.22";
-import { conditionCatalog, planConditionImport } from "./conditions.js?v=4.3.21";
-import { detectChronicleEffect } from "./chronicle-effects.js?v=4.3.21";
-import { CUSTOM_ID, DAMAGE_TYPES, customSkill, isWeapon, validCombatFormulas, parseCombatFormula, parseDamageDice } from "./combat-catalog.js?v=4.3.6";
-import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.4.9";
-import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.4.9";
-import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=4.4.9";
-import { ABILITIES, SKILL_ABILITIES, abilityModifier, readTokenStats, validAbilityScore, validAbilitySave } from "./stats.js?v=4.3.6";
+import { conditionCatalog, planConditionImport } from "./conditions.js?v=4.5.0";
+import { detectChronicleEffect } from "./chronicle-effects.js?v=4.5.0";
+import { CUSTOM_ID, DAMAGE_TYPES, customSkill, isWeapon, validCombatFormulas, parseCombatFormula, parseDamageDice } from "./combat-catalog.js?v=4.5.0";
+import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.5.0";
+import { weaponDefinition } from "./melee-damage.js?v=4.5.0";
+import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=4.5.0";
+import { ABILITIES, SKILL_ABILITIES, abilityModifier, readTokenStats, validAbilityScore, validAbilitySave } from "./stats.js?v=4.5.0";
 
 const abilities = Object.keys(ABILITIES);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -175,7 +175,7 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
           if (!chronicleDamageForSpell(target.id)) throw Error("This spell uses its built-in rules.");
           const bySpell = { ...config.spellParametersByToken?.[token.id] };
           const current = bySpell[target.id];
-          const settings = typeof current === "number" ? { parameter: current } : { ...current };
+          const settings = { ...current };
           if (row.formulas) {
             if (!validCombatFormulas(row.formulas)) throw Error("Enter valid damage and to-hit formulas.");
             const previous = settings.combat ?? { toHit: "", damageRows: [] };
@@ -219,8 +219,7 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
       const matched = Object.entries(visuals).find(([, name]) => normalized(name) === normalized(action.name));
       const fallback = kind === "weapon" ? "generic_slash" : /revolver|pistol|gun/i.test(action.name) ? "bullet.orange" : "dagger.throw";
       const base = target && weaponDefinition(config, kind, target.id);
-      const { dice: _dice, damageType: _type, modifier: _modifier, damageBonus: _damage, hitBonus: _hit, ...existing } = base ?? {};
-      const definition = { ...existing, ...(base && definitionFormulas(base)),
+      const definition = { ...base,
         kind, name: action.name, animation: base?.animation ?? matched?.[0] ?? fallback };
       if (row.formulas) {
         if (!validCombatFormulas(row.formulas, { required: !base })) throw Error("Enter valid damage and to-hit formulas.");

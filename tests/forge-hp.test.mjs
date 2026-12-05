@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { appliedCombatDamage, applyForgeDamage, forgeHpKey, undoForgeDamage } from "../forge-hp.js";
 
-const receiptsKey = "chat.overhead.combat-applied.v1";
 const current = () => true;
 
 function fixture() {
@@ -47,9 +46,7 @@ test("mixed damage applies once per type and undo reverses only that type", asyn
 
 test("existing combined damage can be undone before using per-type rows", async () => {
   const scene = fixture();
-  scene.token.metadata[receiptsKey] = { legacy: 5 };
-  const hpKey = forgeHpKey({});
-  scene.token.metadata[hpKey].current = "25";
+  await applyForgeDamage(scene.obr, "target", "legacy", 5, current);
   assert.equal(appliedCombatDamage(scene.token, "legacy"), 5);
   const apply = (amount, type) => applyForgeDamage(scene.obr, "target", "legacy", amount, current, type);
   await assert.rejects(apply(4, "psychic"), /undo the existing/i);

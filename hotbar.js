@@ -1,6 +1,6 @@
 import { restoreHudMoveFocus } from "./chat-shortcut.js?v=4.4.20";
 import { openHotbarOutline } from "./hotbar-outline.js?v=4.0.9";
-import { DEFAULT_BAR_SLOTS, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.4.12";
+import { DEFAULT_BAR_SLOTS, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.5.0";
 
 const HOTBAR_ID = "chat.overhead.hotbar.v1";
 const HOTBAR_COMMAND = HOTBAR_ID + "/command";
@@ -8,7 +8,6 @@ export const HOTBAR_PLACEMENT = HOTBAR_ID + "/placement";
 export const HOTBAR_PLACEMENT_ERROR = HOTBAR_PLACEMENT + "/error";
 export const HOTBAR_PLACEMENT_OUTLINE = HOTBAR_PLACEMENT + "/outline";
 export const HOTBAR_PLACEMENT_FIELDS = ["bottom-placement", "top-placement", "left-placement"];
-const VIEWPORT_MARGIN = 8;
 const VERTICAL_BAR_CONTROLS = 2 * 26;
 const VERTICAL_BAR_INSET = 2 + 2 * 4;
 const SLOT_GAP = 3;
@@ -33,45 +32,6 @@ function readPlacement(obr, position) {
   try { return cleanHotbarPlacement(JSON.parse(localStorage.getItem(placementKey(obr, position)))); } catch {}
 }
 
-export const hotbarVerticalRange = position => positionName(position) === "left" ? 100 : 30;
-const clampValue = (position, value) => Math.min(hotbarVerticalRange(position), Math.max(0, Math.round(value)));
-const verticalKey = (obr, position) => key(obr, positionName(position) + "-height");
-
-export function hotbarVerticalPosition(obr, position) {
-  try {
-    const saved = localStorage.getItem(verticalKey(obr, position));
-    if (saved !== null && Number.isFinite(Number(saved))) return clampValue(position, Number(saved));
-  } catch {}
-  return positionName(position) === "left" ? 50 : 0;
-}
-
-export function setHotbarVerticalPosition(obr, position, value) {
-  if (!Number.isFinite(value)) return;
-  try {
-    localStorage.setItem(verticalKey(obr, position), String(clampValue(position, value)));
-    localStorage.removeItem(placementKey(obr, position));
-  } catch {}
-}
-
-const horizontalKey = (obr, position) => key(obr, positionName(position) + "-horizontal");
-const clampHorizontal = (value) => Math.min(100, Math.max(0, Math.round(value)));
-
-export function hotbarHorizontalPosition(obr, position) {
-  try {
-    const saved = localStorage.getItem(horizontalKey(obr, position));
-    if (saved !== null && Number.isFinite(Number(saved))) return clampHorizontal(Number(saved));
-  } catch {}
-  return positionName(position) === "left" ? 0 : 50;
-}
-
-export function setHotbarHorizontalPosition(obr, position, value) {
-  if (!Number.isFinite(value)) return;
-  try {
-    localStorage.setItem(horizontalKey(obr, position), String(clampHorizontal(value)));
-    localStorage.removeItem(placementKey(obr, position));
-  } catch {}
-}
-
 function dimensions(left, compact, slots, viewport, quickbar) {
   return {
     width: left ? Math.min(compact ? 62 : 146, viewport.width) : hotbarLength(false, viewport.width, slots, compact),
@@ -79,22 +39,10 @@ function dimensions(left, compact, slots, viewport, quickbar) {
   };
 }
 
-function anchorPosition(obr, position, viewport, size) {
-  const value = hotbarVerticalPosition(obr, position);
-  const horizontal = (viewport.width - size.width) * hotbarHorizontalPosition(obr, position) / 100;
-  if (position !== "left") {
-    const margin = Math.min(12, Math.max(0, viewport.height - size.height));
-    const offset = margin + viewport.height * value / 100;
-    const top = position === "top" ? Math.min(viewport.height - size.height, offset)
-      : Math.max(size.height, viewport.height - offset);
-    return { left: horizontal + size.width / 2, top };
-  }
-  const available = Math.max(0, viewport.height - size.height);
-  const margin = Math.min(VIEWPORT_MARGIN, available / 2);
-  return {
-    left: horizontal,
-    top: Math.round(size.height / 2 + margin + (available - margin * 2) * (100 - value) / 100),
-  };
+function anchorPosition(position, viewport, size) {
+  if (position === "left") return { left: 0, top: Math.round(viewport.height / 2) };
+  const margin = Math.min(12, Math.max(0, viewport.height - size.height));
+  return { left: viewport.width / 2, top: position === "top" ? margin : viewport.height - margin };
 }
 
 export function hotbarOrientation(obr) {
@@ -151,7 +99,7 @@ export function setupHotbar(obr, buildOutline) {
     const { viewport, position, compact, size } = await geometry(slots);
     const left = position === "left";
     const free = readPlacement(obr, position);
-    const url = new URL("./hotbar.html?v=4.4.23", import.meta.url);
+    const url = new URL("./hotbar.html?v=4.5.0", import.meta.url);
     if (position !== "bottom") url.searchParams.set("position", position);
     if (compact) url.searchParams.set("labels", "off");
     if (slots !== DEFAULT_BAR_SLOTS) url.searchParams.set("slots", String(slots));
@@ -160,7 +108,7 @@ export function setupHotbar(obr, buildOutline) {
       id, url: url.href, ...size,
       anchorReference: "POSITION",
       anchorPosition: free ? { left: free.x * (viewport.width - size.width), top: free.y * (viewport.height - size.height) }
-        : anchorPosition(obr, position, viewport, size),
+        : anchorPosition(position, viewport, size),
       anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
       transformOrigin: free ? { horizontal: "LEFT", vertical: "TOP" } : left ? { horizontal: "LEFT", vertical: "CENTER" } :
         { horizontal: "CENTER", vertical: position === "top" ? "TOP" : "BOTTOM" },
@@ -181,7 +129,7 @@ export function setupHotbar(obr, buildOutline) {
     const displaySlots = openedId ? openedSlots : preferredSize();
     const { viewport, position, size } = await geometry(displaySlots);
     const free = readPlacement(obr, position);
-    const anchor = anchorPosition(obr, position, viewport, size);
+    const anchor = anchorPosition(position, viewport, size);
     const distanceX = viewport.width - size.width;
     const distanceY = viewport.height - size.height;
     const left = free ? free.x * distanceX : anchor.left - (position === "left" ? 0 : size.width / 2);
@@ -286,7 +234,7 @@ export function setupHotbar(obr, buildOutline) {
         if (movement.mode && (mode === "quickbar" ? movement.slots !== DEFAULT_BAR_SLOTS : fixed && fixed !== movement.slots)) return;
         if (mode === "skills" && !fixed) automaticHotbarSize = movement.slots;
         if (movement.slots === openedSlots) return;
-        if (position === "left" || readPlacement(obr, position) || hotbarHorizontalPosition(obr, position) !== 50) {
+        if (position === "left" || readPlacement(obr, position)) {
           await close();
           await open(movement.slots);
         } else {

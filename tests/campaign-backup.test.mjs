@@ -231,14 +231,8 @@ test("catalog-only restore from a combined file leaves tokens, roster, and Motif
   assert.equal(JSON.parse(localStorage.getItem(APP + "/spells/cue")).name, "Untouched cue");
 });
 
-test("the restore picker accepts standalone catalog files from the old F8 menu", async () => {
-  const current = await snapshot(initial.sdk, ["chat"]);
-  const old = await extract({ type: "overhead-chat-catalog", version: 1, data: current.backup.sections.chat.catalog });
-  assert.equal(old.createdAt, null);
-  const { chat } = makeRestorePlan(initial.sdk, old, current, motif, ["chat"]);
-  assert.equal(chat.error, undefined);
-  assert.equal(chat.updates.size, 0);
-  assert.equal(chat.roster, undefined);
+test("the campaign picker rejects retired standalone catalogs", async () => {
+  await assert.rejects(extract({ type: "overhead-chat-catalog", version: 1, data: {} }), /campaign backup/);
 });
 
 test("Motif mix-only restore changes neither the sound library nor scene metadata", async () => {

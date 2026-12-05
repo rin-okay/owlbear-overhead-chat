@@ -6,14 +6,14 @@ import { cleanGenericAction, genericActionLines, genericActionTooltip, genericAc
 import { writeGenericActions } from "../generic-action-profile.js";
 import { setupGenericActionGrid } from "../generic-action-tile.js";
 import { importToken, tokenSnapshot } from "../assignment-backup.js";
-import { conditionCatalog, conditionGrants, CONDITION_KEY, TOKEN_CONDITIONS } from "../conditions.js";
+import { conditionCatalog, conditionGrants, TOKEN_CONDITIONS } from "../conditions.js";
 import { actionForChord, assignBinding, keyboardProfile, writeKeyboard } from "../key-bindings.js";
 import { ACTION_PANEL_PLACEMENT, GENERIC_EDITOR, GENERIC_PANEL, observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, sendActionPanelCommand, setupActionPanelPlacement, toggleGenericActionPanel, toggleGenericActions, watchGenericActionWindow } from "../generic-window.js";
 import { handleRoomKey } from "../keyboard-shortcuts.js";
 import { gmQuickbarActions, quickbarActionKey } from "../quickbar-actions.js";
 import { genericTargetAt, genericTargets, nextTarget } from "../target-cycle.js";
-import { planImportMigration, splitTokenCombat, writeMigratedImports } from "../token-import-migration.js";
-import { TOKEN_PROFILE, tokenProfile, withTokenGrants } from "../token-profile.js";
+import { splitTokenCombat } from "../token-imports.js";
+import { TOKEN_PROFILE, tokenProfile } from "../token-profile.js";
 
 const action = "generic-00000000-0000-4000-8000-000000000001";
 const weapon = "custom-00000000-0000-4000-8000-000000000002";
@@ -121,37 +121,8 @@ test("generic definitions survive a token backup and continue to resolve from a 
   assert.equal(actionForChord(keyboardProfile(obr, item("different")).bindings, chord), undefined);
 });
 
-test("moving imported definitions preserves grants and leaves missing owners and room links alone", async () => {
-  const otherWeapon = "custom-00000000-0000-4000-8000-000000000003";
+test("new token-specific imports stay with their owner", () => {
   const rin = item("Rin");
-  const other = item("Other", 20, { metadata: { [TOKEN_PROFILE]: { grants: { weapons: [weapon] } } } });
-  const room = { catalog: { [weapon]: weaponDef("Rin"), [otherWeapon]: weaponDef("Absent") } };
-  const sharedEffect = "condition-shared";
-  const metadata = {
-    [CONDITION_KEY + effect]: effectDef("Rin"), [CONDITION_KEY + sharedEffect]: effectDef("Rin"),
-    "chat.overhead.spell-condition.v1/bless": { id: sharedEffect },
-  };
-  const tokens = [rin, other];
-  const plan = planImportMigration(room, metadata, tokens);
-  assert.equal(plan.count, 2);
-  assert.equal(plan.pending.length, 2);
-  assert.ok(plan.catalog[otherWeapon]);
-  assert.equal(plan.catalog[weapon], undefined);
-  assert.deepEqual(Object.keys(plan.roomEffects), [CONDITION_KEY + effect]);
-  const sdk = { player: { async getRole() { return "GM"; } }, scene: {
-    async isReady() { return true; },
-    items: {
-      async getItems(ids) { return tokens.filter(({ id }) => ids.includes(id)); },
-      async updateItems(ids, update) { update(tokens.filter(({ id }) => ids.includes(id))); },
-    },
-  } };
-  await writeMigratedImports(sdk, tokens, plan, () => true);
-  assert.deepEqual(tokenProfile(other).grants, { weapons: [weapon] });
-  assert.equal(withTokenGrants({ catalog: plan.catalog }, [other]).catalog[weapon].chronicleToken.id, "Other");
-  assert.equal(conditionCatalog({}, [rin])[effect].name, "Imported Rage");
-  const retry = planImportMigration({ catalog: plan.catalog }, { [CONDITION_KEY + sharedEffect]: metadata[CONDITION_KEY + sharedEffect],
-    "chat.overhead.spell-condition.v1/bless": { id: sharedEffect } }, tokens);
-  assert.equal(retry.count, 0);
   const split = splitTokenCombat({ catalog: {} }, {}, { [weapon]: weaponDef("Rin") }, rin);
   assert.deepEqual(split.catalog, {});
   assert.equal(split.combatDefinitions[weapon].name, "Imported Bite");

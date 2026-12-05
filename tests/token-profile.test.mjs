@@ -7,7 +7,7 @@ import {
   addedQuickbarGrants, fillQuickbar, TOKEN_PROFILE, tokenEquipment,
   effectiveTokenMovement, tokenGrants, tokenMovement, tokenProfile, updateTokenProfile, withTokenGrants,
 } from "../token-profile.js";
-import { catalogSnapshot, importCatalog, importToken, readBackup, tokenSnapshot } from "../assignment-backup.js";
+import { importToken, readTokenBackup, tokenSnapshot } from "../assignment-backup.js";
 import { availableSpells, availableWeapons, tokenTeams } from "../skills.js?v=3.2.15";
 import { reachableTargets } from "../target-cycle.js";
 import { TOKEN_STATS } from "../stats.js?v=3.1.0";
@@ -238,27 +238,17 @@ test("quickbar slots follow the selected token and ignore old browser slots", as
 
 const file = (type, data, version = 1) => new Blob([JSON.stringify({ type, version, data })]);
 
-test("version-one catalog and token backups restore their original fields", async () => {
-  const a = token("a");
-  a.metadata[TOKEN_PROFILE] = { grants: { spells: ["bless"], spellParameters: { bless: { parameter: 5, targetLimit: 2 } }, teams: ["green"] } };
-  const rules = { enabled: true, friendlyFire: "disabled" };
-  const catalog = {};
-  importCatalog(catalog, await readBackup(file("overhead-chat-catalog", catalogSnapshot(rules)), "overhead-chat-catalog"));
-  const { setup, ...snapshot } = tokenSnapshot(rules, a);
-  const restored = importToken(catalog, "b", await readBackup(file("overhead-chat-token", snapshot), "overhead-chat-token"));
-  assert.equal(restored.setup, undefined);
-  const b = token("b", { metadata: { [TOKEN_STATS]: restored.stats, [TOKEN_PROFILE]: { grants: tokenGrants(catalog, "b") } } });
-  assert.deepEqual(tokenSnapshot(catalog, b), { ...snapshot, setup, name: "b" });
-  assert.equal(catalog.enabled, true);
-  assert.equal(catalog.friendlyFire, "disabled");
+test("version-one token and standalone catalog files are rejected", async () => {
+  for (const type of ["overhead-chat-catalog", "overhead-chat-token"]) {
+    await assert.rejects(readTokenBackup(file(type, {})), /version 2/);
+  }
 });
 
 test("token backup v2 restores image references, facing and remapped custom setup", async () => {
   const weaponId = "custom-00000000-0000-4000-8000-000000000001";
   const skillId = "custom-00000000-0000-4000-8000-000000000002";
-  const weapon = { name: "Spear", kind: "weapon", dice: { count: 1, sides: 6 }, damageType: "piercing",
-    animation: "spear", modifier: "str", damageBonus: 1, hitBonus: 0 };
-  const skill = { name: "Trip", kind: "skill", uses: "weapon", dice: { count: 1, sides: 6 }, damageType: "bludgeoning" };
+  const weapon = { name: "Spear", kind: "weapon", toHit: "0", damageRows: [{ expression: "1d6+STR+1", type: "piercing" }], animation: "spear" };
+  const skill = { name: "Trip", kind: "skill", uses: "weapon", toHit: "", damageRows: [{ expression: "1d6", type: "bludgeoning" }] };
   const emote = { kind: "emote", name: "Lantern", emote: {
     image: { url: "https://assets.owlbear.rodeo/fixture/lantern.png", mime: "image/png", width: 512, height: 512 },
   } };
@@ -272,7 +262,7 @@ test("token backup v2 restores image references, facing and remapped custom setu
   assert.deepEqual(snapshot.setup.quickbar[0], emote);
   assert.ok(JSON.stringify(snapshot).length < 2500);
   const target = { catalog: { [weaponId]: { ...weapon, name: "Other spear" }, [skillId]: { ...skill, name: "Other skill" } } };
-  const data = await readBackup(file("overhead-chat-token", snapshot, 2), "overhead-chat-token");
+  const data = await readTokenBackup(file("overhead-chat-token", snapshot, 2));
   const { stats, setup } = importToken(target, "b", data);
   const grants = tokenGrants(target, "b");
   assert.ok(grants.weapons.length);
@@ -312,7 +302,7 @@ test("the quickbar offers granted skills, weapons and effects alongside equipped
     weaponsByToken: { selected: ["bite"] },
     rangedWeaponsByToken: { selected: ["dagger.throw"] },
     customSkillsByToken: { selected: [custom] },
-    catalog: { [custom]: { name: "Trip", kind: "skill", uses: "weapon", damageType: "bludgeoning" } },
+    catalog: { [custom]: { name: "Trip", kind: "skill", uses: "weapon", toHit: "", damageRows: [] } },
   };
   const actions = new Map(gmQuickbarActions(config, tokenItem, conditionCatalog()).map(action => [action.key, action]));
   assert.equal(actions.get("spell/missile").type, "spell");
@@ -324,4 +314,17 @@ test("the quickbar offers granted skills, weapons and effects alongside equipped
   assert.equal(quickbarActionKey(actions.get("effect/rage").slot), "effect/rage");
   assert.equal(actions.has("weapon/longsword"), false);
   assert.equal(actions.has("effect/bless"), false);
+});
+
+test("token exports store a granted token-owned definition once and restore the grant", () => {
+  const id = "custom-00000000-0000-4000-8000-000000000009";
+  const skill = { name: "Trip", kind: "skill", uses: "weapon", toHit: "", damageRows: [], saveAbility: "dex" };
+  const source = token("source", { metadata: { [TOKEN_PROFILE]: { grants: { skills: [id] }, combatDefinitions: { [id]: skill } } } });
+  const saved = tokenSnapshot({}, source);
+  assert.equal(saved.catalog[id], undefined);
+  assert.deepEqual(saved.setup.combatDefinitions[id], skill);
+  const config = {};
+  const restored = importToken(config, "destination", saved);
+  assert.deepEqual(config.customSkillsByToken.destination, [id]);
+  assert.equal(restored.setup.combatDefinitions[id].name, skill.name);
 });

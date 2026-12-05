@@ -1,5 +1,5 @@
 import { connectedHost, hostingRecord } from "./hosting-state.js?v=3.5.0";
-import { CUSTOM_ID, DAMAGE_TYPES, customSkill, validCombatFormulas, validDice } from "./combat-catalog.js?v=4.3.6";
+import { CUSTOM_ID, DAMAGE_TYPES, customSkill, validCombatFormulas, validDice } from "./combat-catalog.js?v=4.5.0";
 
 export const SKILL_REQUEST = "chat.overhead.skills/request.v1";
 export const SKILL_RESULT = "chat.overhead.skills/result.v1";
@@ -181,7 +181,8 @@ function boundedSkillCache(definitions) {
   for (const [id, definition] of Object.entries(definitions).reverse()) {
     if (!CUSTOM_ID.test(id)) continue;
     const entryBytes = encoder.encode(JSON.stringify([id, definition])).byteLength;
-    if (recent.length >= CLIENT_SKILL_LIMIT || size + entryBytes > CLIENT_SKILL_BYTES) break;
+    if (recent.length >= CLIENT_SKILL_LIMIT) break;
+    if (size + entryBytes > CLIENT_SKILL_BYTES) continue;
     size += entryBytes;
     recent.push([id, definition]);
   }
@@ -305,7 +306,7 @@ export function validSpellParameter(skillId, value, field = "parameter") {
 
 export function spellParameter(config, tokenId, skillId, field = "parameter") {
   const saved = config.spellParametersByToken?.[tokenId]?.[skillId];
-  const value = typeof saved === "number" && field === "parameter" ? saved : saved?.[field];
+  const value = saved?.[field];
   return validSpellParameter(skillId, value, field) ? value : SKILLS[skillId]?.[field]?.defaultValue;
 }
 

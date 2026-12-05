@@ -1,11 +1,10 @@
-import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.4.12";
-import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.4.12";
-import { parseProfileBackup, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.4.23";
-import { readSkills, skillCacheKey, skillsStorageKey } from "./skills.js?v=4.4.9";
+import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.5.0";
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.5.0";
+import { parseProfileBackup, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.5.0";
+import { readSkills, skillCacheKey, skillsStorageKey } from "./skills.js?v=4.5.0";
 
-const motifPrefix = "io.github.rin-okay.motif-v2";
-export const MOTIF_LIBRARY_KEY = motifPrefix + "/spell-list";
-export const MOTIF_SOUND_PREFIX = motifPrefix + "/spells/";
+import { MOTIF_LIBRARY_KEY, MOTIF_SOUND_PREFIX } from "./gameplay-format.js?v=4.5.0";
+
 const libraryKey = MOTIF_LIBRARY_KEY;
 const soundKey = (id) => MOTIF_SOUND_PREFIX + id;
 const read = (key) => JSON.parse(localStorage.getItem(key) ?? "null");

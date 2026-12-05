@@ -1,13 +1,13 @@
-import { normalizeAppearance } from "./appearance.js?v=3.2.15";
-import { ABILITIES } from "./stats.js?v=4.3.6";
-import { GENERIC_ID } from "./generic-actions.js?v=4.4.12";
-import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.3.6";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.4.12";
+import { normalizeAppearance } from "./appearance.js?v=4.5.0";
+import { ABILITIES } from "./stats.js?v=4.5.0";
+import { GENERIC_ID } from "./generic-actions.js?v=4.5.0";
+import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.5.0";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.5.0";
 import OBR from "./obr.js";
-import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.4.23";
-import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.3.6";
-import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.3.21";
-import { validAppliedEffect } from "./combat-catalog.js?v=4.3.6";
+import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.5.0";
+import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.5.0";
+import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.5.0";
+import { validAppliedEffect } from "./combat-catalog.js?v=4.5.0";
 import { rollDetailsButton } from "./roll-details.js?v=4.4.12";
 import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.4.12";
 

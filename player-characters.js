@@ -1,22 +1,15 @@
-import { importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.4.12";
-import { TOKEN_CONDITIONS } from "./conditions.js?v=4.3.21";
-import { canSpeak, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.3.6";
-import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.4.9";
-import { TOKEN_STATS } from "./stats.js?v=4.3.6";
-import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.3.21";
+import { importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.5.0";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.5.0";
+import { canSpeak, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.5.0";
+import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.5.0";
+import { TOKEN_STATS } from "./stats.js?v=4.5.0";
+import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.5.0";
 import { ARRIVAL, linkKey } from "./discord-arrivals/model.mjs";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
 
 export const CHARACTER_ID = PLAYER_CHARACTER_MARKER;
 export const CHARACTER_ENTRY = CHARACTER_ID + "/entry";
 export const CHARACTER_CHANNEL = CHARACTER_ID + "/placement";
-
-const LEGACY_ENTRY_WARNING = "The GM hasn’t set a character entry point in this scene.";
-const RELOAD_PLACEMENT = "The GM’s character placement is out of date. Reload the active GM’s Owlbear room and try again.";
-
-export function characterPlacementError(error) {
-  return error === LEGACY_ENTRY_WARNING ? RELOAD_PLACEMENT : error;
-}
 
 const signedIn = (id) => typeof id === "string" && id.length > 0 && id.length <= 128;
 const uuid = (id) => typeof id === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
@@ -394,9 +387,8 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar, activity 
     pending = { request, version, place, host: gm.connectionId };
     requestTimer = setTimeout(() => {
       if (pending?.request !== request) return;
-      const { staleHost } = pending;
       pending = undefined;
-      if (place && !staleHost) void publish({ place: true, error: "The GM didn’t respond. Try placing your character again." }).catch(console.error);
+      if (place) void publish({ place: true, error: "The GM didn’t respond. Try placing your character again." }).catch(console.error);
     }, 5000);
     try {
       await send({ kind: "request", to: gm.connectionId, request, place }, gm.connectionId === self.connectionId ? "LOCAL" : "ALL");
@@ -527,11 +519,6 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar, activity 
     if (connectionId === self.connectionId && (data.kind === "place" || data.kind === "probe")) return probe(data.kind === "place", data.kind === "place");
     if (data.kind !== "result" || connectionId !== gm?.connectionId || data.to !== self.connectionId ||
         pending?.request !== data.request || pending.version !== version) return;
-    if (data.error === LEGACY_ENTRY_WARNING) {
-      pending.staleHost = true;
-      await publish({ name: data.name, error: RELOAD_PLACEMENT });
-      return;
-    }
     const { place } = pending;
     clearTimeout(requestTimer);
     pending = undefined;

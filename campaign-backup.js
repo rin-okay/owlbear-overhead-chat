@@ -1,10 +1,10 @@
-import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.4.12";
-import { catalogSnapshot, importCatalog, importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.4.12";
-import { TOKEN_CONDITIONS } from "./conditions.js?v=4.3.21";
-import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.4.23";
-import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.4.9";
-import { TOKEN_STATS } from "./stats.js?v=4.3.6";
-import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile } from "./token-profile.js?v=4.3.21";
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.5.0";
+import { catalogSnapshot, importCatalog, importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.5.0";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.5.0";
+import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.5.0";
+import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.5.0";
+import { TOKEN_STATS } from "./stats.js?v=4.5.0";
+import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile } from "./token-profile.js?v=4.5.0";
 
 const TYPE = "owlbear-campaign-backup";
 export const MAX_BACKUP_BYTES = 16 * 1024 * 1024;
@@ -43,9 +43,6 @@ export async function readCampaignBackup(file) {
   fail(file.size <= MAX_BACKUP_BYTES, "Choose a backup smaller than 16 MB.");
   let backup;
   try { backup = JSON.parse(await file.text()); } catch { throw Error("Choose a valid JSON backup."); }
-  if (backup?.type === "overhead-chat-catalog" && backup.version === 1 && record(backup.data)) {
-    return { type: TYPE, version: 1, createdAt: null, roomId: null, sections: { chat: { catalog: backup.data } } };
-  }
   fail(backup?.type === TYPE && backup.version === 1 && text(backup.roomId, 128) &&
     typeof backup.createdAt === "string" && Number.isFinite(Date.parse(backup.createdAt)) &&
     record(backup.sections), "Choose a Stage 1 campaign backup.");

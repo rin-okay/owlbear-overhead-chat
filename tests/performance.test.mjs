@@ -66,7 +66,7 @@ test("new custom skills displace old definitions in the persistent cache", async
   const obr = { player: { id: "p" }, room: { id: "skill-cache" } };
   const idAt = n => "custom-00000000-0000-4000-8000-" + String(n).padStart(12, "0");
   const definitions = Object.fromEntries(Array.from({ length: 260 }, (_, index) =>
-    [idAt(index), { name: "Trip " + index, kind: "skill", uses: "weapon", damageType: "slashing", saveAbility: "dex" }]));
+    [idAt(index), { name: "Trip " + index, kind: "skill", uses: "weapon", toHit: "", damageRows: [], saveAbility: "dex" }]));
   rememberCustomSkills(obr, definitions);
   const cache = JSON.parse(localStorage.getItem(skillCacheKey(obr)));
   assert.equal(Object.keys(cache).length, 250);
@@ -176,4 +176,50 @@ test("a hung transcript lookup falls back to broadcasting and closes any late ch
   connect({ close: () => { closed = true; } });
   await setImmediate();
   assert.equal(closed, true);
+});
+
+test("an oversized recent definition does not evict smaller usable skills", context => {
+  const storage = mockStorage(context);
+  const obr = { player: { id: "player" }, room: { id: "oversized-skill" } };
+  const small = "custom-00000000-0000-4000-8000-000000000001";
+  const large = "custom-00000000-0000-4000-8000-000000000002";
+  const skill = { name: "Trip", kind: "skill", uses: "weapon", toHit: "", damageRows: [], saveAbility: "dex" };
+  rememberCustomSkills(obr, { [small]: skill, [large]: { ...skill, notes: "x".repeat(262144) } });
+  assert.deepEqual(Object.keys(JSON.parse(storage.get(skillCacheKey(obr)))), [small]);
+});
+
+test("party-only updates leave the enabled GM handoff idle and a catalog edit republishes once", async context => {
+  const storage = mockStorage(context);
+  const { GAMEPLAY } = await import("../gameplay-format.js");
+  const { skillsStorageKey, SKILL_CHANGED } = await import("../skills.js");
+  globalThis.window = new EventTarget();
+  context.after(() => delete globalThis.window);
+  const metadata = { [GAMEPLAY]: { version: 1, enabled: true } };
+  const self = { id: "gm", role: "GM", connectionId: "gm" };
+  const snapshot = { self, gm: self, metadata };
+  let listener, reads = 0;
+  const events = new Map(), writes = [];
+  const obr = {
+    player: { ...self, getConnectionId: async () => "gm", getRole: async () => "GM", getMetadata: async () => ({}) },
+    room: { id: "party-hand-off", getMetadata: async () => { reads++; return metadata; },
+      async setMetadata(patch) { Object.assign(metadata, patch); writes.push(patch); } },
+    party: { async getPlayers() { return []; } },
+    broadcast: { onMessage(topic, callback) { events.set(topic, callback); } },
+  };
+  setupGameplayHosting(obr, { read: () => snapshot, subscribe(fn) { listener = fn; fn(snapshot); } });
+  async function waitForWrites(count) {
+    const deadline = Date.now() + 2000;
+    while (writes.length < count && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 5));
+    assert.equal(writes.length, count);
+  }
+  await waitForWrites(1);
+  const initial = reads;
+  for (let i = 0; i < 100; i++) listener({ ...snapshot, players: [self, { connectionId: "player" + i }] });
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(reads, initial);
+  storage.set(skillsStorageKey(obr, "gm"), JSON.stringify({ enabled: true }));
+  for (let i = 0; i < 10; i++) events.get(SKILL_CHANGED)();
+  await waitForWrites(2);
+  assert.equal(reads, initial + 2);
+  window.dispatchEvent(new Event("pagehide"));
 });

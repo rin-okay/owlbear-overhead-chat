@@ -1,4 +1,4 @@
-import { isChatRoom } from "./rules.js?v=4.3.6";
+import { isChatRoom } from "./rules.js?v=4.5.0";
 
 const REQUEST = "chat.overhead.recovery-request.v1";
 const RESPONSE = "chat.overhead.recovery-response.v1";
@@ -43,9 +43,9 @@ export function chatClearRevision(metadata) {
   return typeof value === "string" && ID.test(value) ? value : null;
 }
 
-const SAVED_CHAT_LIMIT = 20;
+export const SAVED_CHAT_LIMIT = 20;
 const savedChatKey = obr => JSON.stringify(["chat.overhead.saved-chat.v1", obr.room.id, obr.player.id]);
-const canSaveChat = entry => Boolean(entry && !entry.localNotice && !entry.rolling && !entry.rollError &&
+export const canSaveChat = entry => Boolean(entry && !entry.localNotice && !entry.rolling && !entry.rollError &&
   (!entry.rollPhase || entry.rollPhase === "resolved") && Number.isFinite(entry.receivedAt) && isChatRoom(entry.roomId) &&
   typeof entry.id === "string" && typeof entry.text === "string" && Array.isArray(entry.parts));
 
@@ -84,7 +84,7 @@ export function setupChatRecovery(obr, getEntries, merge, clearRevision = () => 
     if (!gm) return;
     attempts++;
     const requestId = crypto.randomUUID();
-    pending = { requestId, gm: gm.connectionId, revision: clearRevision(), chunks: new Map() };
+    pending = { requestId, gm: gm.connectionId, revision: clearRevision(), chunks: new Map(), entries: 0 };
     retryTimer = setTimeout(() => {
       pending = undefined;
       void obr.party.getPlayers().then(request).catch(console.error);
@@ -116,6 +116,8 @@ export function setupChatRecovery(obr, getEntries, merge, clearRevision = () => 
         !Number.isInteger(data.index) || data.index < 0 || data.index >= data.count ||
         !Number.isFinite(data.sentAt) || !Array.isArray(data.entries) || data.entries.length > MAX_ENTRIES) return;
     if (pending.count !== undefined && (pending.count !== data.count || pending.sentAt !== data.sentAt)) return;
+    if (pending.chunks.has(data.index) || pending.entries + data.entries.length > MAX_ENTRIES) return;
+    pending.entries += data.entries.length;
     pending.count = data.count;
     pending.sentAt = data.sentAt;
     pending.chunks.set(data.index, data.entries);

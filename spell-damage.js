@@ -1,6 +1,6 @@
-import { DAMAGE_TYPES, rollAttackDamage } from "./combat-catalog.js?v=4.3.6";
-import { applyConditionDamage } from "./conditions.js?v=4.3.21";
-import { readTokenStats } from "./stats.js?v=4.3.6";
+import { DAMAGE_TYPES, rollAttackDamage } from "./combat-catalog.js?v=4.5.0";
+import { applyConditionDamage } from "./conditions.js?v=4.5.0";
+import { readTokenStats } from "./stats.js?v=4.5.0";
 
 export const MAGIC_MISSILE_INTERVAL = 200;
 export const MAGIC_MISSILE_MAX_LEVEL = 9;
@@ -39,12 +39,6 @@ export function spellDamageFormula(skill, token, spellLevel = skill.spellLevel) 
     ? Number(level >= 5) + Number(level >= 11) + Number(level >= 17)
     : spellLevel - skill.spellLevel;
   return { count: dice + extra, sides, type, modifier: 0 };
-}
-
-export function rollSpellDamage({ count, sides, type }, random = Math.random) {
-  const dice = Array.from({ length: count }, () => 1 + Math.floor(random() * sides));
-  const amount = dice.reduce((sum, value) => sum + value, 0);
-  return { amount, type, maxRoll: amount === count * sides, dice, sides };
 }
 
 export function validSpellDamage(damage) {

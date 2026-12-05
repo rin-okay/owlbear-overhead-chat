@@ -1,41 +1,40 @@
 import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.4.20";
-import { genericAnimationSources } from "./generic-animation.js?v=4.4.9";
-import { writeGenericActions } from "./generic-action-profile.js?v=4.4.12";
-import { setupFormulaEditor } from "./formula-editor.js?v=4.3.23";
+import { genericAnimationSources } from "./generic-animation.js?v=4.5.0";
+import { writeGenericActions } from "./generic-action-profile.js?v=4.5.0";
+import { setupFormulaEditor } from "./formula-editor.js?v=4.5.0";
 import { chronicleTokenLabel, chronicleTokenTag, matchesGrantFilters } from "./chronicle-source.js?v=4.2.22";
-import { planImportMigration, splitTokenCombat, writeMigratedImports } from "./token-import-migration.js?v=4.3.21";
-import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=4.3.21";
-import { setupGameplayPanel } from "./gameplay-panel.js?v=4.4.23";
-import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.4.9";
-import { setupChronicleImport } from "./chronicle-panel.js?v=4.4.12";
-import { gmScene } from "./gm-actions.js?v=4.4.23";
-import { setupHostingPanel } from "./hosting-panel.js?v=4.4.23";
-import { setupDiscordPanel } from "./discord-panel.js?v=4.4.8";
-import { callHost } from "./hosting-rpc.js?v=4.4.9";
+import { splitTokenCombat } from "./token-imports.js?v=4.5.0";
+import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=4.5.0";
+import { setupGameplayPanel } from "./gameplay-panel.js?v=4.5.0";
+import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.5.0";
+import { setupChronicleImport } from "./chronicle-panel.js?v=4.5.0";
+import { gmScene } from "./gm-actions.js?v=4.5.0";
+import { setupHostingPanel } from "./hosting-panel.js?v=4.5.0";
+import { setupDiscordPanel } from "./discord-panel.js?v=4.5.0";
+import { callHost } from "./hosting-rpc.js?v=4.5.0";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
-import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.4.12";
-import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=4.4.9";
-import { setupCharacterAssignment } from "./character-assignment.js?v=4.4.12";
-import { CHARACTER_ID, characterLibraryKey } from "./player-characters.js?v=4.4.12";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.4.23";
-import { setupPlayerRoster } from "./profile-roster.js?v=4.4.23";
+import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.5.0";
+import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=4.5.0";
+import { setupCharacterAssignment } from "./character-assignment.js?v=4.5.0";
+import { CHARACTER_ID, characterLibraryKey } from "./player-characters.js?v=4.5.0";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.5.0";
+import { setupPlayerRoster } from "./profile-roster.js?v=4.5.0";
 import OBR from "./obr.js";
-import { TOKEN_BACKUP, importToken, readBackup, restoredConditions, saveBackup, tokenSnapshot } from "./assignment-backup.js?v=4.4.12";
-import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.4.9";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.4.23";
-import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.3.6";
-import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.4.9";
-import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.4.9";
-import { spellTemplate } from "./spell-template.js?v=4.4.9";
-import { areaSound, motifSoundEffects } from "./motif-cues.js?v=4.0.0";
+import { importToken, readTokenBackup, restoredConditions, saveTokenBackup, tokenSnapshot } from "./assignment-backup.js?v=4.5.0";
+import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.5.0";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.5.0";
+import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.5.0";
+import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.5.0";
+import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.5.0";
+import { spellTemplate } from "./spell-template.js?v=4.5.0";
+import { areaSound, motifSoundEffects } from "./motif-cues.js?v=4.5.0";
 import {
   DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SPELLS, TEAMS, WEAPONS, canCloneSpell,
-  availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons,
-  readSkills, skillConnections, skillsStorageKey, spellParameter, tokenTeams, validSpellParameter, weaponNames, writeSkills,
-} from "./skills.js?v=4.4.9";
-import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=4.3.6";
-import { addedQuickbarGrants, fillQuickbar, isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenEquipment, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.3.21";
-import { setupStatsEditor } from "./stats-panel.js?v=4.3.21";
+  readSkills, skillConnections, skillsStorageKey, spellParameter, tokenTeams, validSpellParameter, writeSkills,
+} from "./skills.js?v=4.5.0";
+import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=4.5.0";
+import { addedQuickbarGrants, fillQuickbar, isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenEquipment, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.5.0";
+import { setupStatsEditor } from "./stats-panel.js?v=4.5.0";
 
 const labels = { spell: "Spell", weapon: "Weapon", "ranged-weapon": "Ranged weapon", skill: "Skill", ability: "Special ability" };
 const byId = (id) => document.getElementById(id);
@@ -225,8 +224,8 @@ function initialize(obr) {
     const pane = byId("token-generic-actions");
     pane.textContent = "Loading Generic Actions…";
     loadingGenericEditor = Promise.all([
-      import("./generic-actions-panel.js?v=4.4.23"),
-      fetch(new URL("./generic-actions.html?v=4.4.23", import.meta.url), { signal: AbortSignal.timeout(10_000) }).then(response => {
+      import("./generic-actions-panel.js?v=4.5.0"),
+      fetch(new URL("./generic-actions.html?v=4.5.0", import.meta.url), { signal: AbortSignal.timeout(10_000) }).then(response => {
         if (!response.ok) throw Error("Couldn’t load the Generic Actions editor.");
         return response.text();
       }),
@@ -350,11 +349,6 @@ function initialize(obr) {
   }
 
   function renderResults() {
-    const migrate = byId("migrate-import-definitions");
-    if (migrate) {
-      migrate.hidden = !isHost || !allowed;
-      migrate.disabled = saving || restoringBackup;
-    }
     const scroll = results.scrollTop;
     const filter = filters.find((input) => input.checked).value;
     const words = search.value.trim().toLowerCase().split(/\s+/);
@@ -391,8 +385,7 @@ function initialize(obr) {
       const fixed = entry.always || id === DEFAULT_WEAPON;
       const saved = config.spellParametersByToken?.[token.value]?.[id];
       const styled = Boolean(entry.fields?.length && assigned &&
-        (typeof saved === "number" ? saved !== SKILLS[id].parameter?.defaultValue :
-          entry.fields.some((field) => saved?.[field] !== undefined && saved[field] !== SKILLS[id][field].defaultValue)));
+        entry.fields.some((field) => saved?.[field] !== undefined && saved[field] !== SKILLS[id][field].defaultValue));
       const check = make("input");
       check.type = "checkbox";
       check.dataset.control = "grant";
@@ -957,42 +950,6 @@ function initialize(obr) {
     save,
   });
 
-  byId("migrate-import-definitions")?.addEventListener("click", async () => {
-    if (!isHost || !allowed || saving || restoringBackup) return;
-    const version = scene;
-    const current = () => isHost && allowed && scene === version;
-    saving = true;
-    render();
-    try {
-      const { self, gm } = await skillConnections(obr);
-      if (self.role !== "GM" || self.connectionId !== gm?.connectionId) throw Error("Only the active GM can migrate definitions.");
-      const [items, metadata] = await Promise.all([obr.scene.items.getItems(isCharacter), obr.room.getMetadata()]);
-      if (!current()) throw Error("The scene changed. Run the migration again.");
-      const room = readSkills(obr, "gm");
-      const plan = planImportMigration(room, metadata, items);
-      await writeMigratedImports(obr, items, plan, current);
-      if (!current() || JSON.stringify(readSkills(obr, "gm")) !== JSON.stringify(room)) {
-        throw Error("The catalog changed. Token copies were kept. Run the migration again.");
-      }
-      if (Object.keys(plan.roomEffects).length) {
-        const latest = await obr.room.getMetadata();
-        if (!current() || Object.keys(plan.roomEffects).some(key => JSON.stringify(latest[key]) !== JSON.stringify(metadata[key]))) {
-          throw Error("The room’s effects changed. Token copies were kept. Run the migration again.");
-        }
-        await obr.room.setMetadata(plan.roomEffects);
-      }
-      if (!current() || JSON.stringify(readSkills(obr, "gm")) !== JSON.stringify(room)) {
-        throw Error("The catalog changed. Token copies were kept. Run the migration again.");
-      }
-      if (plan.count) writeSkills(obr, "gm", { ...room, catalog: plan.catalog });
-      await refresh();
-      await obr.broadcast.sendMessage(SKILL_CHANGED, {}, { destination: "ALL" }).catch(console.error);
-      feedback.textContent = plan.count + " definitions moved to tokens." +
-        (plan.pending.length ? " " + plan.pending.length + " left for other scenes or shared spell links." : "");
-    } catch (error) { feedback.textContent = error.message || "Couldn’t migrate definitions."; }
-    finally { saving = false; render(); }
-  });
-
   const tokenFile = byId("token-file");
   byId("export-token").addEventListener("click", async () => {
     const item = tokens.get(token.value);
@@ -1001,7 +958,7 @@ function initialize(obr) {
       const { self, gm } = await skillConnections(obr);
       if (self.role !== "GM" || gm?.connectionId !== self.connectionId) throw Error("Only the current host can export a token.");
       const slug = (item.name || "token").replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 50);
-      saveBackup(TOKEN_BACKUP, tokenSnapshot(config, item), "overhead-chat-" + slug);
+      saveTokenBackup(tokenSnapshot(config, item), "overhead-chat-" + slug);
       feedback.textContent = "Backup exported.";
     } catch (error) { feedback.textContent = error.message || "Couldn’t export the backup."; }
   });
@@ -1015,7 +972,7 @@ function initialize(obr) {
     const version = scene;
     const selected = token.value;
     try {
-      const data = await readBackup(file, TOKEN_BACKUP);
+      const data = await readTokenBackup(file);
       if (saving || !allowed || version !== scene || selected !== token.value) {
         throw Error("The selection changed. Choose the backup again.");
       }

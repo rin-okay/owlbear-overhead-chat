@@ -108,6 +108,7 @@ test("the synced successor claims while primary is offline and the primary can r
   co.start();
   await h.until(() => h.read()?.ready);
   await primary.run(() => writeSkills(primary.obr, "gm", { enabled: true, friendlyFire: "aoe" }));
+  assert.deepEqual(await co.run(() => callHost(co.obr, "combat-settings")), { enabled: true, friendlyFire: "aoe" });
   const snapshot = await co.run(() => syncHostingData(co.obr));
   assert.equal(snapshot.from, "a");
   assert.equal((await co.run(() => savedHostSync(co.obr))).data.catalog.enabled, true);
@@ -213,7 +214,7 @@ test("reclaim with the primary copy preserves the acting host’s copy for recov
 
 const missingSkill = "custom-00000000-0000-4000-8000-000000000001";
 const existingSkill = "custom-00000000-0000-4000-8000-000000000002";
-const combatDefinition = (name) => ({ name, kind: "skill", uses: "weapon", damageType: "slashing", saveAbility: "dex" });
+const combatDefinition = (name) => ({ name, kind: "skill", uses: "weapon", toHit: "", damageRows: [], saveAbility: "dex" });
 
 test("a co-GM can claim with the automatic combat copy and the returning primary can edit the same catalog", async t => {
   const h = room(t), primary = h.client("a"), co = h.client("b");

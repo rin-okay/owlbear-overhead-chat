@@ -250,7 +250,3 @@ export function projectileImpact(source, destination, items, casterId, dpi, blas
   const hitTokenIds = blastHits(impact, coverOrigin, blastRadius, targets, walls);
   return { destination: end, hitTokenIds };
 }
-
-export function clipProjectile(source, destination, items, casterId, dpi) {
-  return projectileImpact(source, destination, items, casterId, dpi).destination;
-}

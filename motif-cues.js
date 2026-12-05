@@ -1,4 +1,4 @@
-import { GAMEPLAY_CUES } from "./gameplay-format.js?v=3.6.8";
+import { GAMEPLAY_CUES } from "./gameplay-format.js?v=4.5.0";
 // Motif and Overhead Chat share the published site origin, including access to the GM's library.
 const ROOT = "io.github.rin-okay.motif-v2";
 export const MOTIF_EFFECTS = ROOT + "/effects";

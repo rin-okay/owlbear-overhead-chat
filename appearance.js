@@ -17,16 +17,7 @@ const defaults = {
 export const appearanceStorageKey = (obr) => JSON.stringify(["chat.overhead.appearance.v2", obr.room.id, obr.player.id]);
 
 export function readAppearanceStorage(obr, storage = localStorage) {
-  const key = appearanceStorageKey(obr);
-  const current = storage.getItem(key);
-  if (current !== null) return current;
-  const migration = JSON.stringify(["chat.overhead.appearance.v2", obr.player.id, "migrated"]);
-  if (storage.getItem(migration) !== null) return null;
-  const previous = storage.getItem(JSON.stringify(["chat.overhead.appearance.v1", obr.player.id]));
-  if (previous === null) return null;
-  storage.setItem(key, previous);
-  storage.setItem(migration, obr.room.id);
-  return previous;
+  return storage.getItem(appearanceStorageKey(obr));
 }
 
 export function normalizeAppearance(value, role) {

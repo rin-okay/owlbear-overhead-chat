@@ -1,5 +1,5 @@
-import { DAMAGE_TYPES, evaluateDamageRows, mergeDamage } from "./combat-catalog.js?v=4.3.6";
-import { RANGED_WEAPONS, WEAPONS } from "./skills.js?v=4.4.9";
+import { DAMAGE_TYPES, evaluateDamageRows, mergeDamage } from "./combat-catalog.js?v=4.5.0";
+import { RANGED_WEAPONS, WEAPONS } from "./skills.js?v=4.5.0";
 
 const bludgeoning = "bludgeoning";
 const piercing = "piercing";
@@ -36,20 +36,8 @@ export const MELEE_WEAPON_DAMAGE = {
   warhammer: { count: 1, sides: 8, type: bludgeoning },
   wrench: improvisedBlunt,
 };
-function signed(value) {
-  return value === 0 || value === undefined ? "" : value < 0 ? String(value) : "+" + value;
-}
-
 export function definitionFormulas(definition) {
-  if (definition.damageRows !== undefined) return { damageRows: definition.damageRows, toHit: definition.toHit };
-  const weapon = definition.kind === "weapon" || definition.kind === "ranged-weapon";
-  const mod = weapon && definition.modifier !== "none" ? definition.modifier?.toUpperCase() : "";
-  const dice = definition.dice;
-  const damageRows = dice ? [{
-    expression: dice.count + "d" + dice.sides + (mod ? "+" + mod : "") + (weapon ? signed(definition.damageBonus) : ""),
-    type: !weapon && definition.uses && definition.uses !== "none" ? "" : definition.damageType,
-  }] : [];
-  return { damageRows, toHit: weapon ? String(definition.hitBonus ?? 0) : "" };
+  return { damageRows: definition.damageRows ?? [], toHit: definition.toHit ?? "" };
 }
 
 export function weaponDefinition(config, kind, id) {

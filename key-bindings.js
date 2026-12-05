@@ -1,8 +1,8 @@
-import { tokenProfile } from "./token-profile.js?v=4.3.21";
-import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.4.12";
-import { conditionCatalog } from "./conditions.js?v=4.3.21";
-import { CUSTOM_ID } from "./combat-catalog.js?v=4.3.6";
-import { DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, WEAPONS, aimsAtLocation, readSkills, syncClientSkills } from "./skills.js?v=4.4.9";
+import { tokenProfile } from "./token-profile.js?v=4.5.0";
+import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.5.0";
+import { conditionCatalog } from "./conditions.js?v=4.5.0";
+import { CUSTOM_ID } from "./combat-catalog.js?v=4.5.0";
+import { DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, WEAPONS, aimsAtLocation, syncClientSkills } from "./skills.js?v=4.5.0";
 
 const SHIFT = 1;
 const CTRL = 2;
@@ -252,9 +252,9 @@ function refreshCustomActions(obr, token) {
   customGeneration = generation;
   for (const action of commands.slice(builtInCommands.length)) delete KEY_ACTIONS[action.id];
   const customActions = Object.entries(SKILLS).flatMap(([id, skill]) => skill.custom ? [
-    { id: "skill-" + id, label: skill.name, defaultKey: null, group: Number.isInteger(skill.spellLevel) ? "Spells" : skill.damageRows?.length || skill.dice || skill.uses !== "none" ? "Attacks" : "Other", skill: id },
+    { id: "skill-" + id, label: skill.name, defaultKey: null, group: Number.isInteger(skill.spellLevel) ? "Spells" : skill.damageRows?.length || skill.uses !== "none" ? "Attacks" : "Other", skill: id },
     { id: "aim-" + id, label: "Aim " + skill.name, base: "skill-" + id, modifiers: CTRL,
-      group: Number.isInteger(skill.spellLevel) ? "Spells" : skill.damageRows?.length || skill.dice || skill.uses !== "none" ? "Attacks" : "Other", skill: id, aim: true },
+      group: Number.isInteger(skill.spellLevel) ? "Spells" : skill.damageRows?.length || skill.uses !== "none" ? "Attacks" : "Other", skill: id, aim: true },
   ] : []);
   for (const command of builtInCommands) {
     if (command.condition) command.label = conditions?.find(([id]) => id === command.condition)?.[1] ?? baseConditions[command.condition].name;
@@ -310,16 +310,6 @@ function baseOverrides(overrides) {
   return Object.fromEntries(Object.entries(overrides ?? {}).filter(([id, binding]) =>
     (Object.hasOwn(KEY_ACTIONS, id) && !KEY_ACTIONS[id].base ||
       id.startsWith("skill-") && CUSTOM_ID.test(id.slice(6)) || GENERIC_ID.test(id) || validWeaponAction(id) || /^effect-condition-[a-z0-9-]{1,70}$/.test(id)) && isBaseBinding(binding)));
-}
-
-export function legacyOverrides(legacy) {
-  const overrides = {};
-  for (const [id, key] of Object.entries(legacy ?? {})) {
-    if (!Object.hasOwn(SKILLS, id)) continue;
-    if (key === "") overrides["skill-" + id] = null;
-    else if (typeof key === "string" && /^[a-z]$/.test(key)) overrides["skill-" + id] = chord(keyCodes.get(key));
-  }
-  return overrides;
 }
 
 export function resolveBindings(overrides = {}, unassignedSpells = new Set()) {
@@ -411,7 +401,7 @@ export function readKeyboard(obr, token) {
   try { saved = JSON.parse(localStorage.getItem(bindingStorageKey(obr))); } catch {}
   const layoutMode = Object.hasOwn(KEYBOARD_LAYOUTS, saved?.layoutMode) ? saved.layoutMode : "auto";
   const detectedLayout = completeLayout(saved?.detectedLayout) ? saved.detectedLayout : null;
-  const overrides = saved?.overrides ? baseOverrides(saved.overrides) : legacyOverrides(readSkills(obr, "player").bindings);
+  const overrides = baseOverrides(saved?.overrides);
   const settings = {
     overrides: assignAutomaticSkillHotkeys(overrides, token), layoutMode, detectedLayout,
     layout: layoutMode === "auto" ? detectedLayout ?? presetLabels.us : presetLabels[layoutMode],

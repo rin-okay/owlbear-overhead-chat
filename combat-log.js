@@ -1,14 +1,14 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.4.23";
-import { GENERIC_ID } from "./generic-actions.js?v=4.4.12";
-import { normalizeAppearance } from "./appearance.js?v=3.2.15";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.5.0";
+import { GENERIC_ID } from "./generic-actions.js?v=4.5.0";
+import { normalizeAppearance } from "./appearance.js?v=4.5.0";
 import { parseDice, scoreDice } from "./dice.js?v=4.4.12";
-import { CUSTOM_ID, damageComponents, damageFromDice, damageModifier, diceGroups, rollAttackDamage, validAppliedEffect } from "./combat-catalog.js?v=4.3.6";
-import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.3.21";
-import { MAX_CAST_LEVEL, SKILLS, skillConnections } from "./skills.js?v=4.4.9";
-import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.4.12";
-import { hitConfirmMode } from "./rules.js?v=4.3.6";
-import { readTokenStats } from "./stats.js?v=4.3.6";
-import { savingThrowNotation } from "./saving-throws.js?v=4.3.21";
+import { CUSTOM_ID, damageComponents, damageFromDice, damageModifier, diceGroups, rollAttackDamage, validAppliedEffect } from "./combat-catalog.js?v=4.5.0";
+import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.5.0";
+import { MAX_CAST_LEVEL, SKILLS, skillConnections } from "./skills.js?v=4.5.0";
+import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.5.0";
+import { hitConfirmMode } from "./rules.js?v=4.5.0";
+import { readTokenStats } from "./stats.js?v=4.5.0";
+import { savingThrowNotation } from "./saving-throws.js?v=4.5.0";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
 const COMBAT_EVENT = "chat.overhead.combat-event.v1";

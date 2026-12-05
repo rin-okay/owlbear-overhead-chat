@@ -37,11 +37,11 @@ test("restore keeps device keyboard detection and applies the named profile's sa
   assert.equal(settings.collapseCombat, "off");
   assert.deepEqual(settings.chatWindowSize, { width: 520, height: 560 });
   assert.equal(settings.position, "top");
-  assert.equal(settings["top-height"], "10");
-  assert.equal(settings["top-horizontal"], "75");
+  assert.equal(settings["top-height"], undefined);
+  assert.equal(settings["top-horizontal"], undefined);
   assert.deepEqual(settings["top-placement"], { x: .5234, y: .375 });
   assert.equal(settings["left-placement"], undefined);
-  assert.equal(settings["bottom-height"], "20");
+  assert.equal(settings["bottom-height"], undefined);
   assert.deepEqual(settings.motif, { music: .4, effect: .6 });
   assert.equal(settings.sessionCookie, undefined);
 });
@@ -103,13 +103,14 @@ test("combat collapse modes round-trip through player preferences", () => {
   }
 });
 
-test("appearance moves into one room and restoring it never changes another room", () => {
+test("appearance stays in one room and restoring it never changes another room", () => {
   const player = { id: "player" };
   const a = { room: { id: "room-a" }, player };
   const b = { room: { id: "room-b" }, player };
   const storage = memory();
   storage.setItem(JSON.stringify(["chat.overhead.appearance.v1", player.id]), JSON.stringify({ name: "Lantern Fox" }));
-  assert.equal(readPlayerPreferences(a, storage).appearance.name, "Lantern Fox");
+  assert.equal(readPlayerPreferences(a, storage).appearance, undefined);
+  applyPlayerPreferences(a, { appearance: { name: "Lantern Fox" } }, storage);
   assert.equal(readPlayerPreferences(b, storage).appearance, undefined);
   applyPlayerPreferences(b, { appearance: { name: "Snow Owl" } }, storage);
   assert.equal(readPlayerPreferences(a, storage).appearance.name, "Lantern Fox");
@@ -179,7 +180,7 @@ test("the GM captures player profiles, restores with consent, and can assign a p
     };
     clients.push(view);
     return Object.assign(view, { obr, run,
-      start: () => run(() => setupPlayerProfiles(obr)),
+      start: () => run(() => setupPlayerProfiles(obr, { subscribe(fn) { fn({ self: member, gm: clients.find(c => c.active && c.member.role === "GM")?.member }); } })),
       emitStorage: (key) => run(() => storageHandlers.forEach((fn) => fn({ key }))),
       set(field, value) {
         const key = preferenceKeys(obr)[field];

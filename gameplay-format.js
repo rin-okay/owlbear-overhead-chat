@@ -1,3 +1,7 @@
+const motifPrefix = "io.github.rin-okay.motif-v2";
+export const MOTIF_LIBRARY_KEY = motifPrefix + "/spell-list";
+export const MOTIF_SOUND_PREFIX = motifPrefix + "/spells/";
+
 export const GAMEPLAY = "chat.overhead.player-gameplay.v1";
 export const GAMEPLAY_MEMBER = GAMEPLAY + "/client";
 export const GAMEPLAY_CUES = GAMEPLAY + "/cues";

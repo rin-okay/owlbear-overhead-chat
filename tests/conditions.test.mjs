@@ -1,4 +1,4 @@
-import { activeHotbarEffects, boundEffectSlots } from "../hotbar-effects.js";
+import { activeHotbarEffects } from "../hotbar-effects.js";
 import { combatDamage, damageFromRoll, damageNotation, formatCombatDamage } from "../combat-log.js";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -116,12 +116,11 @@ test("token owners activate grants and expire the effect at zero; other players 
   await grantCondition(obr, token.id, "sneak-attack", { duration: 2, damage: { dice: parseConditionDice("4d6") } });
   assert.equal(conditionGrants(token, conditionCatalog(metadata))[0].definition.damage.dice[0].count, 4);
   assert.equal(base.damage.dice[0].count, 2);
-  const label = id => id === "effect-sneak-attack" ? "X" : "";
-  const slots = () => boundEffectSlots(token, conditionCatalog(metadata), label, activeHotbarEffects(token));
-  assert.equal(slots()[0].activeEffect, undefined);
+  const activeSlot = () => activeHotbarEffects(token).get("sneak-attack");
+  assert.equal(activeSlot(), undefined);
   player();
   await activateCondition(obr, token.id, "sneak-attack");
-  assert.equal(slots()[0].activeEffect, "buff");
+  assert.equal(activeSlot(), "buff");
   const [effect] = activeConditions(token);
   assert.equal(effect.remaining, 2);
   player("guest");
@@ -129,10 +128,10 @@ test("token owners activate grants and expire the effect at zero; other players 
   player();
   await decrementCondition(obr, token.id, effect.instance);
   assert.equal(activeConditions(token)[0].remaining, 1);
-  assert.equal(slots()[0].activeEffect, "buff");
+  assert.equal(activeSlot(), "buff");
   await decrementCondition(obr, token.id, effect.instance);
   assert.deepEqual(activeConditions(token), []);
-  assert.equal(slots()[0].activeEffect, undefined);
+  assert.equal(activeSlot(), undefined);
   assert.equal(activeHotbarEffects().size, 0);
 });
 
@@ -192,14 +191,14 @@ test("Sneak Attack applies to all weapon hits and can be consumed or toggled off
   await assert.rejects(() => toggleGrantedCondition(obr, token.id, "rage"), /hasn’t granted/);
 });
 
-test("a preexisting Sneak Attack with the old finesse scope applies to the first melee hit", async () => {
+test("an explicitly configured finesse requirement survives reading the effect", async () => {
   const { obr, token } = fixture();
   await grantCondition(obr, token.id, "sneak-attack", {});
   await activateCondition(obr, token.id, "sneak-attack");
   token.metadata[TOKEN_CONDITIONS].active[0].definition.damage.scope = "finesse-ranged";
   const first = await resolveHitDamageConditions(obr, token.id, { weapon: "weapon" }, () => true);
-  assert.equal(first.dice[0].count, 2);
-  assert.deepEqual(activeConditions(token), []);
+  assert.equal(first.dice.length, 0);
+  assert.equal(activeConditions(token).length, 1);
 });
 
 test("Chronicle save bonuses persist through token export and old tokens use ability modifiers", () => {
@@ -368,7 +367,7 @@ test("active buffs and debuffs stack as outlined foreground orbs on the left cel
     [[conditionOrbColor("rage"), 69.5], [conditionOrbColor("condition-shaken"), 90.5]]);
 });
 
-test("preset conditions cover sight checks, attack restrictions, and legacy Prone", async () => {
+test("preset conditions cover sight checks, attack restrictions, and editable Prone rules", async () => {
   const { obr, token } = fixture();
   const catalog = conditionCatalog();
   for (const key of ["blinded", "restrained", "paralyzed", "unconscious", "incapacitated", "reckless"]) {
@@ -387,5 +386,5 @@ test("preset conditions cover sight checks, attack restrictions, and legacy Pron
   }
   const { incomingAttack, ...legacy } = catalog.prone;
   token.metadata[TOKEN_CONDITIONS].active.push({ id: "prone", instance: "old-prone", source: token.id, remaining: 1, definition: legacy });
-  assert.equal(activeConditions(token).find(effect => effect.id === "prone").definition.incomingAttack, "prone");
+  assert.equal(activeConditions(token).find(effect => effect.id === "prone").definition.incomingAttack, undefined);
 });
