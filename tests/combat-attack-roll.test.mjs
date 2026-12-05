@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
 import { armorOutcome, attackCheck, attackD20Face, attackPreviewText, prepareCombatAttack, attackTargetContext, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, requestAttackControl, resolveAutomaticCombat, setupCombatLog } from "../combat-log.js";
-import { combatRollAction, rollNotationLabel } from "../roll-presentation.js";
+import { combatRollAction, d20BubbleText, rollNotationLabel } from "../roll-presentation.js";
 import { chatParts, concentrationBatchSize, parseDice, rollSpans, scoreDice } from "../dice.js";
 import { activeConditions, conditionCatalog, endConcentration, TOKEN_CONDITIONS } from "../conditions.js";
 import { REQUIRE_HIT_CONFIRM } from "../rules.js";
@@ -342,6 +342,13 @@ test("the host confirms hits, authorizes resets, and reports concentration saves
   assert.equal(combatOutcomesReady(find(automatic)), true);
   await endConcentration(obr, defender.id);
   assert.deepEqual(activeConditions(defender).map(({ id }) => id), ["bless"]);
+});
+
+test("attack bubbles show the action, its bonus, and the roll total", () => {
+  const combatRoll = { kind: "attack", action: "  maul  " };
+  assert.equal(d20BubbleText({ notation: "1d20+7", total: 19 }, { combatRoll }), "maul (+7): 19");
+  assert.equal(d20BubbleText({ notation: "2d20kh1+1d4+7", total: 22 }, { combatRoll }), "maul (+1d4+7): 22");
+  assert.equal(d20BubbleText({ notation: "1d20+7", total: 19 }, { combatRoll: { ...combatRoll, kind: "damage" } }), undefined);
 });
 
 test("to-hit and damage chat labels include the action and preserve the notation", () => {
