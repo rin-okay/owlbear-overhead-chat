@@ -1,4 +1,4 @@
-import { COMBAT_HISTORY_CLEAR, COMBAT_HISTORY_SCENE } from "./combat-log.js?v=4.5.1";
+import { COMBAT_HISTORY_CLEAR, COMBAT_HISTORY_SCENE } from "./combat-log.js?v=4.5.2";
 import { CHAT_CLEAR } from "./chat-recovery.js?v=4.5.0";
 import { writeGenericActions } from "./generic-action-profile.js?v=4.5.0";
 import { conditionCatalog } from "./conditions.js?v=4.5.0";

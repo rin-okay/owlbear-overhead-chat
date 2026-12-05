@@ -23,7 +23,7 @@ test("Danish, AZERTY and US layouts resolve the same physical defaults", () => {
   assert.equal(command("Equal", "="), "hotbar-toggle");
   assert.equal(command("Equal", "Dead"), "hotbar-toggle");
   assert.equal(command("Minus", "+"), "hotbar-mode");
-  assert.equal(command("Slash", "-"), "keyboard");
+  assert.equal(command("Slash", "-"), undefined);
   assert.equal(command("KeyW", "z"), "move-up");
   assert.equal(command("Digit2", "é"), "slot-2");
   assert.equal(command("", "="), "hotbar-toggle");
@@ -207,6 +207,25 @@ test("room dispatch protects typing, retains F10 and reads a change without relo
   assert.equal(handleRoomKey(obr, key("Equal", "Dead"), handlers), false);
   assert.equal(handleRoomKey(obr, key("KeyT", "t"), handlers), true);
   assert.deepEqual(calls, ["keyboard", "toggle", "toggle"]);
+});
+
+test("slash opens a command from movement and is excluded from reassignable bindings", t => {
+  const { obr } = client(t);
+  const calls = [];
+  const handlers = { "chat-command": () => calls.push("command") };
+  const key = (code, glyph, props = {}) => event(code, glyph, { preventDefault() {}, stopPropagation() {}, ...props });
+  const typing = { closest: selector => selector.startsWith("input") };
+  assert.equal(handleRoomKey(obr, key("Slash", "/"), handlers), true);
+  assert.equal(handleRoomKey(obr, key("Digit7", "/", { shiftKey: true }), handlers), true);
+  assert.equal(handleRoomKey(obr, key("Slash", "/", { target: typing }), handlers), false);
+  assert.equal(handleRoomKey(obr, key("Slash", "/", { target: { ...typing, readOnly: true } }), handlers), true);
+  assert.equal(handleRoomKey(obr, key("Slash", "/", { repeat: true }), handlers), true);
+  assert.equal(handleRoomKey(obr, key("Slash", "/", { ctrlKey: true }), handlers), false);
+  assert.deepEqual(calls, ["command", "command", "command"]);
+  assert.equal(eventChord(event("Slash", "/")), undefined);
+  assert.equal(eventChord(event("Digit7", "/", { shiftKey: true })), undefined);
+  assert.deepEqual(assignBinding({}, "target", { code: "Slash", modifiers: 0 }), {});
+  assert.equal(resolveBindings({ target: { code: "Slash", modifiers: 0 } }).target.code, "KeyZ");
 });
 
 test("global tools are registered in function-key order with plain labels", async (t) => {

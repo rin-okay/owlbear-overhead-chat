@@ -1,21 +1,21 @@
 import { namedChatCheck, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.5.0";
-import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.5.1";
+import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.5.2";
 import { applyAvatarStep } from "./avatar-mirroring.js?v=4.5.0";
 import { beginRoll, createRollQueue, publishRollResult, rollNotationLabel } from "./roll-presentation.js?v=4.5.0";
 import { quickbarAttack } from "./quickbar-actions.js?v=4.5.0";
 import { genericActions } from "./generic-actions.js?v=4.5.0";
 import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.5.0";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.5.1";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.5.2";
 import { effectiveTokenMovement, tokenProfile } from "./token-profile.js?v=4.5.0";
-import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.5.0";
+import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.5.2";
 import { checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.5.0";
 import { resolveRoll } from "./roll-resolution.js?v=4.4.12";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.5.0";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.5.2";
 import { callHost } from "./hosting-rpc.js?v=4.5.0";
 import { CHARACTER_CHANNEL } from "./player-characters.js?v=4.5.0";
-import { preferenceKeys } from "./player-profiles.js?v=4.5.1";
+import { preferenceKeys } from "./player-profiles.js?v=4.5.2";
 import { setupChatWindowSize } from "./chat-window-size.js?v=4.3.3";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.1";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.2";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -30,22 +30,22 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.5.0";
 import { setupGMTab } from "./discord-panel.js?v=4.5.0";
-import { attackD20Face, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.1";
+import { attackD20Face, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.2";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, skillsStorageKey, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.5.0";
 import { ABILITIES, checkLabel } from "./stats.js?v=4.5.0";
-import { setupSkillPanel } from "./skill-panel.js?v=4.5.1";
+import { setupSkillPanel } from "./skill-panel.js?v=4.5.2";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.5.1";
-import { clearHudInteraction, listenForChatShortcut, recentHudInteraction, requestChatShortcut, setHudMoveActive } from "./chat-shortcut.js?v=4.4.20";
+import { setupTargeting } from "./targeting.js?v=4.5.2";
+import { clearHudInteraction, listenForChatShortcut, recentHudInteraction, requestChatShortcut, setHudMoveActive } from "./chat-shortcut.js?v=4.5.2";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.5.0";
 
 import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=3.6.26";
 import { concentrationBatchSize, rollSpans, validateRollSpans } from "./dice.js?v=4.4.12";
 import { dieFaceClass } from "./roll-display.js?v=4.4.12";
 import { rollDetailsButton } from "./roll-details.js?v=4.4.12";
-import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.5.1";
-import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.5.0";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.5.1";
+import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.5.2";
+import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.5.2";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.5.2";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -90,7 +90,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.1";
+const RUNNING_VERSION = "4.5.2";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -224,7 +224,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.5.1");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.5.2");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -446,6 +446,18 @@ async function getAvatar() {
   return { tokenId, observed: token, token, role, hint: "" };
 }
 
+function focusChatCommand() {
+  if (input.disabled || input.readOnly) return false;
+  input.focus();
+  if (input.value.startsWith("/")) input.setSelectionRange(input.value.length, input.value.length);
+  else {
+    input.value = ("/" + input.value).slice(0, input.maxLength);
+    input.setSelectionRange(1, 1);
+    refreshRollCompletion();
+  }
+  return true;
+}
+
 async function refresh() {
   const version = ++refreshVersion;
   try {
@@ -477,6 +489,8 @@ async function refresh() {
     } else if (shortcut === "move") {
       if (!moveButton.disabled) startTokenControl();
       else focusTokenControls();
+    } else if (shortcut === "chat-command") {
+      focusChatCommand();
     } else if ((shortcut || (shouldFocus && !controlsInactive)) && !tokenControl && !input.disabled) input.focus();
   } catch (error) {
     if (version !== refreshVersion) return;
@@ -1207,11 +1221,11 @@ function handleControlKeyDown(event, fromBar) {
   }
 }
 
-async function focusChatFromCombat() {
+async function focusChatFromCombat(mode = "chat") {
   stopTokenControl();
   combatModePaused = true;
   await OBR.action.open();
-  requestChatShortcut(OBR, "chat");
+  requestChatShortcut(OBR, mode);
 }
 
 if (!combatWindow) {
@@ -1673,6 +1687,7 @@ function setupPanelKeys(cameraFollow, openFromShortcut) {
     "hotbar-toggle": () => sendHotbarCommand(OBR, "toggle"),
     "hotbar-mode": () => sendHotbarCommand(OBR, "mode"),
     keyboard: showKeyboard,
+    "chat-command": () => combatWindow ? focusChatFromCombat("chat-command") : openFromShortcut("chat-command"),
     "saving-throw": () => openPanelDialog(() => openSavingThrow(OBR)),
     "move-mode": () => combatWindow
       ? (tokenControl ? focusChatFromCombat() : resumeCombatControls({ combatKey: true }))
@@ -1835,7 +1850,7 @@ function setupSettings() {
     return refreshTalkSlots?.(items, playerRole);
   };
   function loadAvatarView() {
-    avatarView ??= import("./avatar-panel.js?v=4.5.0").then(({ setupAvatarPanel }) => {
+    avatarView ??= import("./avatar-panel.js?v=4.5.2").then(({ setupAvatarPanel }) => {
       const controller = setupAvatarPanel({ quickbarPanel, hotbarPanel, creatorPanel, talkPanel }, openPanelDialog, playerMovement);
       updateQuickbarToken = controller.setQuickbarToken;
       refreshTalkSlots = controller.refresh;
@@ -2092,11 +2107,18 @@ function setupSettings() {
     }
     focusIntent++;
     if (mode === "toggle-move") mode = tokenControl ? "chat" : "move";
-    if (mode === "chat") {
+    if (mode === "chat" || mode === "chat-command") {
       select(0);
       tokenFocusHandoff = undefined;
       stopTokenControl();
       setControlsInactive(false);
+      if (mode === "chat-command") {
+        if (combatRoomSelected()) {
+          chatRoom.value = GENERAL_CHAT_ROOM;
+          chatRoom.dispatchEvent(new Event("change"));
+        }
+        if (focusChatCommand()) return;
+      }
     }
     pendingChatShortcut = mode;
     void refresh();

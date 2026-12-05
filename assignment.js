@@ -1,15 +1,15 @@
-import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.4.20";
+import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.5.2";
 import { genericAnimationSources } from "./generic-animation.js?v=4.5.0";
 import { writeGenericActions } from "./generic-action-profile.js?v=4.5.0";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.5.0";
 import { chronicleTokenLabel, chronicleTokenTag, matchesGrantFilters } from "./chronicle-source.js?v=4.2.22";
 import { splitTokenCombat } from "./token-imports.js?v=4.5.0";
 import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=4.5.0";
-import { setupGameplayPanel } from "./gameplay-panel.js?v=4.5.1";
+import { setupGameplayPanel } from "./gameplay-panel.js?v=4.5.2";
 import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.5.0";
 import { setupChronicleImport } from "./chronicle-panel.js?v=4.5.0";
-import { gmScene } from "./gm-actions.js?v=4.5.1";
-import { setupHostingPanel } from "./hosting-panel.js?v=4.5.1";
+import { gmScene } from "./gm-actions.js?v=4.5.2";
+import { setupHostingPanel } from "./hosting-panel.js?v=4.5.2";
 import { setupDiscordPanel } from "./discord-panel.js?v=4.5.0";
 import { callHost } from "./hosting-rpc.js?v=4.5.0";
 import { hostingRecord } from "./hosting-state.js?v=3.5.0";
@@ -17,12 +17,12 @@ import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.5.0";
 import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=4.5.0";
 import { setupCharacterAssignment } from "./character-assignment.js?v=4.5.0";
 import { CHARACTER_ID, characterLibraryKey } from "./player-characters.js?v=4.5.0";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.5.1";
-import { setupPlayerRoster } from "./profile-roster.js?v=4.5.1";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.5.2";
+import { setupPlayerRoster } from "./profile-roster.js?v=4.5.2";
 import OBR from "./obr.js";
 import { importToken, readTokenBackup, restoredConditions, saveTokenBackup, tokenSnapshot } from "./assignment-backup.js?v=4.5.0";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.5.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.5.1";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.5.2";
 import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.5.0";
 import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.5.0";
 import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.5.0";
@@ -224,8 +224,8 @@ function initialize(obr) {
     const pane = byId("token-generic-actions");
     pane.textContent = "Loading Generic Actions…";
     loadingGenericEditor = Promise.all([
-      import("./generic-actions-panel.js?v=4.5.1"),
-      fetch(new URL("./generic-actions.html?v=4.5.1", import.meta.url), { signal: AbortSignal.timeout(10_000) }).then(response => {
+      import("./generic-actions-panel.js?v=4.5.2"),
+      fetch(new URL("./generic-actions.html?v=4.5.2", import.meta.url), { signal: AbortSignal.timeout(10_000) }).then(response => {
         if (!response.ok) throw Error("Couldn’t load the Generic Actions editor.");
         return response.text();
       }),

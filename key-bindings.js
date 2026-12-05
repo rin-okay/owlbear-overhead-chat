@@ -35,7 +35,8 @@ export const KEYBOARD_KEYS = [
   ...row("Tab:6 KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP BracketLeft BracketRight Backslash:6", 4),
   ...row("CapsLock:7 KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon Quote Enter:9", 5),
   ...row("ShiftLeft:9", 6, 0, true),
-  ...row("KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash", 6, 9),
+  ...row("KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period", 6, 9),
+  ...row("Slash", 6, 45, true),
   ...row("ShiftRight:11", 6, 49, true),
   ...row("ControlLeft:5 MetaLeft:5 AltLeft:5", 7, 0, true),
   ...row("Space:25", 7, 15),
@@ -108,7 +109,7 @@ const room = { group: "Other" };
 add("generic-panel", "Toggle Generic Actions Panel", null, room);
 add("hotbar-toggle", "Show / hide hotbar", "Equal", room);
 add("hotbar-mode", "Show / hide quickbar", "Minus", room);
-add("keyboard", "Open keyboard settings", "Slash", room);
+add("keyboard", "Open keyboard settings", null, room);
 add("move-mode", "Toggle move mode", null, room);
 add("combat-log", "Open combat log", null, room);
 add("saving-throw", "Saves and checks", null, room);
@@ -277,7 +278,7 @@ function refreshCustomActions(obr, token) {
 }
 export const FIXED_KEYS = [
   ["F1", "Chat"], ["F2", "Move token"], ["F3", "Saves and checks"], ["F4", "Generic Actions"],
-  ["F6", "Camera follow"], ["F8", "GM Assign"], ["F10", "Keyboard settings"],
+  ["F6", "Camera follow"], ["F8", "GM Assign"], ["F10", "Keyboard settings"], ["Slash", "Begin chat command"],
 ];
 
 export function editableTarget(target) {
@@ -292,7 +293,7 @@ export function keyIdentity(event) {
 }
 
 export function eventChord(event) {
-  if (event.isComposing || event.keyCode === 229 || event.getModifierState?.("AltGraph")) return;
+  if (event.key === "/" || event.isComposing || event.keyCode === 229 || event.getModifierState?.("AltGraph")) return;
   const code = keyIdentity(event);
   if (!codeSet.has(code)) return;
   return chord(code, modifierMask(event));

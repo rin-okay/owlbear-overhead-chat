@@ -20,7 +20,7 @@ export function listenForChatShortcut(obr, openChat) {
     } catch {
       return;
     }
-    if (["chat", "move", "toggle-move", "resume-move"].includes(request?.mode) &&
+    if (["chat", "chat-command", "move", "toggle-move", "resume-move"].includes(request?.mode) &&
         Date.now() - request.time >= 0 && Date.now() - request.time < SHORTCUT_TTL) openChat(request.mode);
   }
   window.addEventListener("storage", (event) => {

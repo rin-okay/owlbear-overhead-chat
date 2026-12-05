@@ -1,4 +1,4 @@
-import { markHudInteraction } from "./chat-shortcut.js?v=4.4.20";
+import { markHudInteraction } from "./chat-shortcut.js?v=4.5.2";
 import { aimsAtLocation, SKILLS } from "./skills.js?v=4.5.0";
 
 const TTL = 15_000;

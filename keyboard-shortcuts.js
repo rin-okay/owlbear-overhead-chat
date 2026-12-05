@@ -1,4 +1,4 @@
-import { actionForEvent, editableTarget, keyboardProfile } from "./key-bindings.js?v=4.5.0";
+import { actionForEvent, editableTarget, keyboardProfile } from "./key-bindings.js?v=4.5.2";
 
 export const KEYBOARD_MODAL = "chat.overhead.keyboard";
 
@@ -54,7 +54,7 @@ export async function openKeyboard(obr, onClose) {
   };
   try {
     const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
-    const url = new URL("./keyboard.html?v=4.5.1", import.meta.url);
+    const url = new URL("./keyboard.html?v=4.5.2", import.meta.url);
     url.searchParams.set(KEYBOARD_SESSION, session);
     await obr.modal.open({
       id: KEYBOARD_MODAL, url: url.href,
@@ -97,8 +97,10 @@ export function handleRoomKey(obr, event, handlers) {
   const unmodified = !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
   const fixed = unmodified ? [event.code, event.key].find(key => Object.hasOwn(fixedRoomActions, key)) : undefined;
   const fixedAction = fixedRoomActions[fixed];
-  if (!fixedAction && editableTarget(event.target)) return false;
-  const id = fixedAction ?? actionForEvent(keyboardProfile(obr).bindings, event)?.id;
+  const command = event.key === "/" && !event.ctrlKey && !event.altKey && !event.metaKey &&
+    (!editableTarget(event.target) || event.target.readOnly === true);
+  if (!fixedAction && !command && editableTarget(event.target)) return false;
+  const id = (command ? "chat-command" : fixedAction) ?? actionForEvent(keyboardProfile(obr).bindings, event)?.id;
   if (!Object.hasOwn(handlers, id)) return false;
   event.preventDefault();
   event.stopPropagation();
