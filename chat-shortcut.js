@@ -20,7 +20,7 @@ export function listenForChatShortcut(obr, openChat) {
     } catch {
       return;
     }
-    if (["chat", "move", "toggle-move"].includes(request?.mode) &&
+    if (["chat", "move", "toggle-move", "resume-move"].includes(request?.mode) &&
         Date.now() - request.time >= 0 && Date.now() - request.time < SHORTCUT_TTL) openChat(request.mode);
   }
   window.addEventListener("storage", (event) => {
@@ -47,4 +47,40 @@ export function listenForMoveAfterClose(obr, focus) {
       void focus("move").catch(console.error);
     }
   });
+}
+
+const hudKey = (obr, name) => JSON.stringify(["chat.overhead.hud-focus", obr.room.id, obr.player.id, name]);
+
+export function markHudInteraction(obr) {
+  try { sessionStorage.setItem(hudKey(obr, "interaction"), String(Date.now())); } catch {}
+}
+
+export function recentHudInteraction(obr) {
+  try {
+    const age = Date.now() - Number(sessionStorage.getItem(hudKey(obr, "interaction")));
+    return age >= 0 && age <= 1200;
+  } catch { return false; }
+}
+
+export function clearHudInteraction(obr) {
+  try { sessionStorage.removeItem(hudKey(obr, "interaction")); } catch {}
+}
+
+export function hudMoveActive(obr) {
+  try { return sessionStorage.getItem(hudKey(obr, "move-active")) === "1"; }
+  catch { return false; }
+}
+
+export function setHudMoveActive(obr, active) {
+  try {
+    const key = hudKey(obr, "move-active");
+    if (active) sessionStorage.setItem(key, "1");
+    else sessionStorage.removeItem(key);
+  } catch {}
+}
+
+export async function restoreHudMoveFocus(obr) {
+  if (!hudMoveActive(obr)) return;
+  await obr.action.open();
+  requestChatShortcut(obr, "resume-move");
 }

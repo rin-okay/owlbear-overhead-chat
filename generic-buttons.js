@@ -1,12 +1,13 @@
+import { hudMoveActive, markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.4.20";
 import OBR from "./obr.js";
-import { handleRoomKey } from "./keyboard-shortcuts.js?v=4.4.19";
-import { requestBarAction } from "./bar-actions.js?v=4.4.9";
+import { handleRoomKey } from "./keyboard-shortcuts.js?v=4.4.20";
+import { requestBarAction } from "./bar-actions.js?v=4.4.20";
 import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.4.12";
 import { genericActions } from "./generic-actions.js?v=4.4.12";
 import {
   ACTION_PANEL_PLACEMENT, closeGenericActionWindow, GENERIC_PANEL, openGenericActionEditor, sendActionPanelCommand, watchGenericActionWindow,
-} from "./generic-window.js?v=4.4.19";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.4.19";
+} from "./generic-window.js?v=4.4.20";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.4.20";
 import { AVATAR, canSpeak } from "./rules.js?v=4.3.6";
 import { savedAvatar } from "./session.js?v=4.3.21";
 import { tokenProfile } from "./token-profile.js?v=4.3.21";
@@ -33,10 +34,16 @@ function report(error) {
   status.textContent = "Couldn’t open the action.";
 }
 
+function openEditor(tokenId, actionId) {
+  const resumeMove = hudMoveActive(OBR);
+  markHudInteraction(OBR);
+  return openGenericActionEditor(OBR, tokenId, actionId, { resumeMove });
+}
+
 const displayActions = setupGenericActionGrid({
   list, status, menu,
   onCast: (tokenId, actionId) => void requestBarAction(OBR, tokenId, actionId).catch(report),
-  onEdit: (tokenId, actionId) => void openGenericActionEditor(OBR, tokenId, actionId).catch(report),
+  onEdit: (tokenId, actionId) => void openEditor(tokenId, actionId).catch(report),
 });
 
 function render(item) {
@@ -62,6 +69,7 @@ async function refresh() {
 }
 
 OBR.onReady(() => {
+  document.addEventListener("pointerdown", () => markHudInteraction(OBR), true);
   const instance = params.get("window");
   watchGenericActionWindow(OBR, GENERIC_PANEL, instance);
   if (instance) {
@@ -72,14 +80,17 @@ OBR.onReady(() => {
     rotate.onclick = () => void send("rotate").catch(report);
   }
   editor.onclick = () => {
-    if (activeTokenId) void openGenericActionEditor(OBR, activeTokenId).catch(report);
+    if (activeTokenId) void openEditor(activeTokenId).catch(report);
   };
-  const close = () => void closeGenericActionWindow(OBR, GENERIC_PANEL, instance ?? undefined).catch(console.error);
-  closeButton.onclick = close;
+  const close = async () => {
+    await closeGenericActionWindow(OBR, GENERIC_PANEL, instance ?? undefined);
+    await restoreHudMoveFocus(OBR);
+  };
+  closeButton.onclick = () => void close().catch(report);
   const roomKeys = { "generic-panel": close };
   document.addEventListener("keydown", event => {
     if (handleRoomKey(OBR, event, roomKeys)) return;
-    if (event.key === "Escape" && !menu.matches(":popover-open") && !event.defaultPrevented) close();
+    if (event.key === "Escape" && !menu.matches(":popover-open") && !event.defaultPrevented) void close().catch(report);
   });
   const reload = () => { void refresh().catch(report); };
   let playerState;

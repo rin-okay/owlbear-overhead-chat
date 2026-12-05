@@ -1,4 +1,4 @@
-import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.2.7";
+import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.4.20";
 import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.4.19";
 import OBR from "./obr.js";
 import { GENERAL_CHAT_ROOM, SPEECH } from "./rules.js?v=4.3.6";
@@ -8,7 +8,7 @@ import { TOKEN_CONDITIONS } from "./conditions.js?v=4.3.21";
 import { TOKEN_STATS } from "./stats.js?v=4.3.6";
 import { bindSaveOptions, checkNotation, matchingRollChoices, rollChoices, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=4.3.21";
 import { resolveRoll } from "./roll-resolution.js?v=4.4.12";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.4.19";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.4.20";
 
 OBR.onReady(() => {
   resumeMoveWhenClosed(OBR);

@@ -1,3 +1,4 @@
+import { markHudInteraction } from "./chat-shortcut.js?v=4.4.20";
 import { aimsAtLocation, SKILLS } from "./skills.js?v=4.4.9";
 
 const TTL = 15_000;
@@ -28,6 +29,7 @@ function pendingBarActions(key) {
 }
 
 export async function requestBarAction(obr, tokenId, actionId, variant = "default") {
+  markHudInteraction(obr);
   await obr.action.open();
   const key = queueKey(obr);
   const queued = pendingBarActions(key);

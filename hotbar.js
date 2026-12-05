@@ -1,3 +1,4 @@
+import { restoreHudMoveFocus } from "./chat-shortcut.js?v=4.4.20";
 import { openHotbarOutline } from "./hotbar-outline.js?v=4.0.9";
 import { DEFAULT_BAR_SLOTS, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.4.12";
 
@@ -150,7 +151,7 @@ export function setupHotbar(obr, buildOutline) {
     const { viewport, position, compact, size } = await geometry(slots);
     const left = position === "left";
     const free = readPlacement(obr, position);
-    const url = new URL("./hotbar.html?v=4.4.19", import.meta.url);
+    const url = new URL("./hotbar.html?v=4.4.20", import.meta.url);
     if (position !== "bottom") url.searchParams.set("position", position);
     if (compact) url.searchParams.set("labels", "off");
     if (slots !== DEFAULT_BAR_SLOTS) url.searchParams.set("slots", String(slots));
@@ -302,7 +303,11 @@ export function setupHotbar(obr, buildOutline) {
   const ownConnection = obr.player.getConnectionId();
   obr.broadcast.onMessage(HOTBAR_COMMAND, async ({ connectionId, data }) => {
     try {
-      if (connectionId === await ownConnection) await change(data?.command, data?.movement);
+      if (connectionId !== await ownConnection) return;
+      await change(data?.command, data?.movement);
+      if (["rotate", "switch", "move", "cancel-placement"].includes(data?.command)) {
+        await restoreHudMoveFocus(obr).catch(console.error);
+      }
     } catch (error) {
       console.error("Overhead Chat hotbar", error);
       if (data?.command === "move") {

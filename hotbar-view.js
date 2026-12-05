@@ -1,26 +1,27 @@
-import { toggleGenericActionPanel } from "./generic-window.js?v=4.4.19";
+import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.4.20";
+import { toggleGenericActionPanel } from "./generic-window.js?v=4.4.20";
 import { cameraFollowPreference } from "./avatar-viewport.js?v=4.4.10";
 import { activeHotbarEffects } from "./hotbar-effects.js?v=4.3.21";
-import { barAlternateCasts, requestBarAction } from "./bar-actions.js?v=4.4.9";
+import { barAlternateCasts, requestBarAction } from "./bar-actions.js?v=4.4.20";
 import { conditionCatalog, mayControlConditions } from "./conditions.js?v=4.3.21";
 import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js?v=4.4.12";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.4.19";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.4.20";
 import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=3.6.8";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.4.19";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.4.20";
 import { tokenProfile } from "./token-profile.js?v=4.3.21";
 import OBR from "./obr.js";
 import { AVATAR, canSpeak, isPublicToken } from "./rules.js?v=4.3.6";
 import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=4.3.21";
 import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills } from "./skills.js?v=4.4.9";
-import { hotbarMode, sendHotbarCommand } from "./hotbar.js?v=4.4.19";
+import { hotbarMode, sendHotbarCommand } from "./hotbar.js?v=4.4.20";
 import { DEFAULT_BAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.4.12";
 import { hudHotbarSlots, ICONS, SHORT_NAMES } from "./hud-hotbar-slots.js?v=4.4.12";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.4.19";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.4.20";
 import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
 
 import { bindingLabel, keyboardProfile, KEY_ACTIONS, syncConditionActions } from "./key-bindings.js?v=4.4.12";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.4.19";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.4.19";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.4.20";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.4.20";
 
 const list = document.querySelector("#hotbar");
 const switchBar = document.querySelector("#switch-bar");
@@ -66,7 +67,10 @@ function dismissAlternates(restoreFocus = false) {
   alternateMenu.hidden = true;
   const anchor = list.querySelector(".slot-action[aria-expanded=true]");
   anchor?.setAttribute("aria-expanded", "false");
-  if (restoreFocus) anchor?.focus();
+  if (restoreFocus) {
+    anchor?.focus();
+    void restoreHudMoveFocus(OBR).catch(console.error);
+  }
 }
 
 function dispatchBarAction(tokenId, actionId, variant) {
@@ -92,6 +96,7 @@ function connectSlotAction(button, action, token, talkIds) {
   button.addEventListener("contextmenu", (event) => {
     if (document.body.classList.contains("placing-bar")) return;
     event.preventDefault();
+    markHudInteraction(OBR);
     if (alternates.length === 1) return dispatchBarAction(token.id, action.id, alternates[0].id);
     if (!alternateMenu) return;
     const toggle = button.getAttribute("aria-expanded") !== "true";
@@ -180,6 +185,7 @@ function render(loadout, role, tokens, activeAvatar, effects, permissions) {
 }
 
 OBR.onReady(() => {
+  document.addEventListener("pointerdown", () => markHudInteraction(OBR), true);
   if (switchBar) {
     switchBar.disabled = false;
     switchBar.addEventListener("click", () => void sendHotbarCommand(OBR, "switch").catch(console.error));

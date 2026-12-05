@@ -1,5 +1,6 @@
+import { restoreHudMoveFocus } from "./chat-shortcut.js?v=4.4.20";
 import { openHotbarOutline } from "./hotbar-outline.js?v=4.0.9";
-import { cleanHotbarPlacement } from "./hotbar.js?v=4.4.19";
+import { cleanHotbarPlacement } from "./hotbar.js?v=4.4.20";
 
 export const GENERIC_EDITOR = "chat.overhead.generic-actions";
 export const GENERIC_PANEL = "chat.overhead.generic-action-buttons";
@@ -85,11 +86,12 @@ export async function toggleGenericActions(obr, tokenId, avatar) {
   return avatar ? openGenericActionPanel(obr) : openGenericActionEditor(obr, tokenId, undefined, { fromTokenMenu: true });
 }
 
-export async function openGenericActionEditor(obr, tokenId, actionId, { fromTokenMenu = false } = {}) {
-  const url = new URL("./generic-actions.html?v=4.4.19", import.meta.url);
+export async function openGenericActionEditor(obr, tokenId, actionId, { fromTokenMenu = false, resumeMove = false } = {}) {
+  const url = new URL("./generic-actions.html?v=4.4.20", import.meta.url);
   url.searchParams.set("token", tokenId);
   if (actionId) url.searchParams.set("action", actionId);
   if (fromTokenMenu) url.searchParams.set("target", "token");
+  if (resumeMove) url.searchParams.set("move", "1");
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   return openGenericWindow(obr, GENERIC_EDITOR, url, {
     width: Math.min(940, width), height: Math.min(740, height), hidePaper: true,
@@ -127,7 +129,7 @@ async function panelGeometry(obr, wide, position = savedPosition(obr, wide)) {
 }
 
 async function openPanelAt(obr, wide, geometry, replace = false) {
-  const url = new URL("./generic-buttons.html?v=4.4.19", import.meta.url);
+  const url = new URL("./generic-buttons.html?v=4.4.20", import.meta.url);
   if (wide) url.searchParams.set("wide", "1");
   return openGenericWindow(obr, GENERIC_PANEL, url, {
     ...geometry.size,
@@ -214,8 +216,12 @@ export function setupActionPanelPlacement(obr, buildOutline) {
     if (!data || connectionId !== await ownConnection) return;
     const next = pending.then(() => change(data));
     pending = next.catch(() => {});
-    try { await next; }
-    catch (error) {
+    try {
+      await next;
+      if (["rotate", "move", "cancel-placement"].includes(data.command)) {
+        await restoreHudMoveFocus(obr).catch(console.error);
+      }
+    } catch (error) {
       console.error("Overhead Chat action panel", error);
       if (data.command === "move") {
         await obr.broadcast.sendMessage(errorChannel, data.movement?.id, { destination: "LOCAL" }).catch(console.error);

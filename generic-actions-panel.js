@@ -1,11 +1,11 @@
 import { conditionCatalog } from "./conditions.js?v=4.3.21";
-import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.2.7";
+import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.4.20";
 import { writeGenericActions } from "./generic-action-profile.js?v=4.4.12";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.4.19";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.4.20";
 import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.4.9";
 import OBR from "./obr.js";
 import { genericActionTile } from "./generic-action-tile.js?v=4.4.12";
-import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.4.19";
+import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.4.20";
 import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.4.9";
 import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle, GENERIC_OUTPUTS, GENERIC_TARGETS } from "./generic-actions.js?v=4.4.12";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.3.23";
@@ -523,7 +523,7 @@ if (standalone) OBR.onReady(async () => {
   const params = new URLSearchParams(location.search);
   const id = params.get("token");
   const fromTokenMenu = params.get("target") === "token";
-  if (fromTokenMenu) resumeMoveWhenClosed(OBR);
+  if (fromTokenMenu || params.get("move") === "1") resumeMoveWhenClosed(OBR);
   const readToken = async () => {
     const [role, permissions, meta, ready] = await Promise.all([
       OBR.player.getRole(), OBR.room.getPermissions(), OBR.player.getMetadata(), OBR.scene.isReady(),

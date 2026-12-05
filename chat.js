@@ -1,21 +1,21 @@
 import { namedChatCheck, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.4.13";
-import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.4.19";
+import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.4.20";
 import { applyAvatarStep } from "./avatar-mirroring.js?v=4.4.9";
 import { beginRoll, createRollQueue, publishRollResult, rollNotationLabel } from "./roll-presentation.js?v=4.4.19";
 import { quickbarAttack } from "./quickbar-actions.js?v=4.4.12";
 import { genericActions } from "./generic-actions.js?v=4.4.12";
 import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.4.12";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.4.19";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.4.20";
 import { effectiveTokenMovement, tokenProfile } from "./token-profile.js?v=4.3.21";
-import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.4.9";
+import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.4.20";
 import { checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.3.21";
 import { resolveRoll } from "./roll-resolution.js?v=4.4.12";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.4.19";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.4.20";
 import { callHost } from "./hosting-rpc.js?v=4.4.9";
 import { CHARACTER_CHANNEL, characterPlacementError } from "./player-characters.js?v=4.4.12";
-import { preferenceKeys } from "./player-profiles.js?v=4.4.19";
+import { preferenceKeys } from "./player-profiles.js?v=4.4.20";
 import { setupChatWindowSize } from "./chat-window-size.js?v=4.3.3";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.4.19";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.4.20";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -30,22 +30,22 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=3.2.15";
 import { setupGMTab } from "./discord-panel.js?v=4.4.8";
-import { attackD20Face, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.4.19";
+import { attackD20Face, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.4.20";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.4.9";
 import { ABILITIES, checkLabel } from "./stats.js?v=4.3.6";
-import { setupSkillPanel } from "./skill-panel.js?v=4.4.19";
+import { setupSkillPanel } from "./skill-panel.js?v=4.4.20";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.4.19";
-import { listenForChatShortcut, requestChatShortcut } from "./chat-shortcut.js?v=4.2.7";
+import { setupTargeting } from "./targeting.js?v=4.4.20";
+import { clearHudInteraction, listenForChatShortcut, recentHudInteraction, requestChatShortcut, setHudMoveActive } from "./chat-shortcut.js?v=4.4.20";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.4.10";
 
 import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=3.6.26";
 import { concentrationBatchSize, rollSpans, validateRollSpans } from "./dice.js?v=4.4.12";
 import { dieFaceClass } from "./roll-display.js?v=4.4.12";
 import { rollDetailsButton } from "./roll-details.js?v=4.4.12";
-import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.4.19";
+import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.4.20";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.4.12";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.4.19";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.4.20";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -90,7 +90,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.4.19";
+const RUNNING_VERSION = "4.4.20";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -105,6 +105,7 @@ let refreshVersion = 0;
 let tokenControl;
 let controlsInactive = false;
 let tokenFocusHandoff;
+let focusLossTimer;
 let panelDialogHandoff;
 let keyboardMoveMode;
 let pendingChatShortcut;
@@ -223,7 +224,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.4.19");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.4.20");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -490,7 +491,12 @@ async function refresh() {
 }
 
 function stopTokenControl() {
+  clearTimeout(focusLossTimer);
   if (!tokenControl) return;
+  if (!combatWindow) {
+    setHudMoveActive(OBR, false);
+    clearHudInteraction(OBR);
+  }
   stopRotation(tokenControl);
   tokenControl.projectilePrompt?.resolve(undefined);
   tokenControl = undefined;
@@ -506,15 +512,22 @@ function focusTokenControls() {
   return target;
 }
 
-function startTokenControl({ combatKey = false } = {}) {
+function startTokenControl({ combatKey = false, deferFailure = false } = {}) {
   if (moveButton.disabled || !avatar) return;
   const focusTarget = combatWindow || focusTokenControls();
   const focused = combatWindow && combatKey ||
     document.hasFocus() && (combatWindow || document.activeElement === focusTarget);
   if (!focused) {
-    suspendTokenControl();
-    setControlsInactive(true);
-    return;
+    if (!deferFailure) {
+      suspendTokenControl();
+      setControlsInactive(true);
+    }
+    return false;
+  }
+  clearTimeout(focusLossTimer);
+  if (!combatWindow) {
+    setHudMoveActive(OBR, true);
+    clearHudInteraction(OBR);
   }
   if (!tokenControl) {
     tokenControl = { tokenId: avatar.id, actions: [] };
@@ -527,6 +540,20 @@ function startTokenControl({ combatKey = false } = {}) {
   setControlsInactive(false);
   moveButton.setAttribute("aria-pressed", "true");
   updateControls();
+  return true;
+}
+
+async function focusHudMove(tokenId, current) {
+  for (let attempt = 0; attempt < 5 && current() && avatar?.id === tokenId; attempt++) {
+    window.focus();
+    if (startTokenControl({ deferFailure: true })) return true;
+    await new Promise(resolve => setTimeout(resolve, 35));
+  }
+  if (current() && avatar?.id === tokenId) {
+    suspendTokenControl();
+    setControlsInactive(true);
+  }
+  return false;
 }
 
 function toggleTokenControl() {
@@ -1056,8 +1083,22 @@ chatMain.addEventListener("focusout", () => stopRotation(tokenControl));
 window.addEventListener("blur", () => {
   const handoff = panelDialogHandoff;
   panelDialogHandoff = undefined;
-  if (tokenControl && (keyboardMoveMode === tokenControl || handoff?.mode === tokenControl)) stopRotation(tokenControl);
-  else suspendTokenControl(!combatWindow);
+  if (!tokenControl) return;
+  stopRotation(tokenControl);
+  if (keyboardMoveMode === tokenControl || handoff?.mode === tokenControl) return;
+  if (combatWindow) {
+    suspendTokenControl();
+    return;
+  }
+  const mode = tokenControl;
+  clearTimeout(focusLossTimer);
+  // The HUD iframe can receive its pointer event after Owlbear has blurred chat.
+  focusLossTimer = setTimeout(() => {
+    if (mode !== tokenControl) return;
+    if (recentHudInteraction(OBR)) {
+      focusLossTimer = setTimeout(() => { if (mode === tokenControl) suspendTokenControl(true); }, 15_000);
+    } else suspendTokenControl(true);
+  }, 350);
 });
 window.addEventListener("pagehide", () => suspendTokenControl());
 input.addEventListener("pointerdown", () => {
@@ -1111,6 +1152,8 @@ function handleControlKeyDown(event, fromBar) {
   }
   if (tokenControl) {
     if (["cancel", "confirm", "send"].includes(action?.id)) {
+      // A HUD confirm or cancel can finish a prompt, but an idle click keeps movement active.
+      if (fromBar) return;
       event.preventDefault();
       if (event.repeat) return;
       modeExitKey = physicalKey;
@@ -1567,7 +1610,7 @@ function setupPanelKeys(cameraFollow, openFromShortcut) {
     "hotbar-toggle": () => sendHotbarCommand(OBR, "toggle"),
     "hotbar-mode": () => sendHotbarCommand(OBR, "mode"),
     keyboard: showKeyboard,
-    "saving-throw": () => openSavingThrow(OBR),
+    "saving-throw": () => openPanelDialog(() => openSavingThrow(OBR)),
     "move-mode": () => combatWindow
       ? (tokenControl ? focusChatFromCombat() : resumeCombatControls({ combatKey: true }))
       : openFromShortcut("toggle-move"),
@@ -1773,7 +1816,9 @@ function setupSettings() {
     actionStatus.textContent = "Couldn’t open the action window.";
   };
   const openEditor = (tokenId, actionId) =>
-    void openPanelDialog(() => openGenericActionEditor(OBR, tokenId, actionId)).catch(reportActionWindow);
+    void openPanelDialog(() => openGenericActionEditor(OBR, tokenId, actionId, {
+      resumeMove: Boolean(tokenControl),
+    })).catch(reportActionWindow);
   const displayActions = setupGenericActionGrid({
     list: actions.querySelector("#player-action-grid"), status: actionStatus, menu: actionMenu,
     onCast: (tokenId, actionId) => queueBarAction({ tokenId, actionId, variant: "default" }),
@@ -1971,7 +2016,16 @@ function setupSettings() {
   settingsTab.addEventListener("click", () => select(1));
   playerTab.addEventListener("click", () => select(3));
   tokenTab.addEventListener("click", () => select(4));
+  let focusIntent = 0;
   function openFromShortcut(mode) {
+    if (mode === "resume-move") {
+      if (tokenControl) {
+        const intent = focusIntent;
+        void focusHudMove(tokenControl.tokenId, () => focusIntent === intent && Boolean(tokenControl));
+      }
+      return;
+    }
+    focusIntent++;
     if (mode === "toggle-move") mode = tokenControl ? "chat" : "move";
     if (mode === "chat") {
       select(0);
@@ -1985,15 +2039,20 @@ function setupSettings() {
   setupPanelKeys(cameraFollow, openFromShortcut);
   let barWork = Promise.resolve();
   function queueBarAction({ tokenId, actionId, variant }) {
+    const intent = focusIntent;
+    const version = rollSceneVersion;
+    const current = () => intent === focusIntent && version === rollSceneVersion;
     barWork = barWork.then(async () => {
+      if (!current()) return;
       select(0);
       if (avatar?.id !== tokenId) await refresh();
-      if (avatar?.id !== tokenId || avatar.locked) return;
+      if (!current() || avatar?.id !== tokenId || avatar.locked || !await focusHudMove(tokenId, current)) return;
+      const mode = tokenControl;
       keyboardProfile(OBR, avatar);
       let action = KEY_ACTIONS[actionId];
       if (!action || action.skill || action.weapon || action.digit || action.condition) {
         await skillPanel.whenLoadoutReady();
-        if (avatar?.id !== tokenId || avatar.locked) return;
+        if (!current() || tokenControl !== mode || avatar?.id !== tokenId || avatar.locked) return;
         const { bindings } = keyboardProfile(OBR, avatar);
         action = KEY_ACTIONS[actionId];
         if (!action?.digit && !bindings[actionId]) return;
@@ -2008,11 +2067,7 @@ function setupSettings() {
         status.textContent = "This avatar doesn’t have that action available.";
         return;
       }
-      if (!tokenControl) {
-        window.focus();
-        startTokenControl();
-      }
-      if (tokenControl?.tokenId === tokenId) handleControlKeyDown({ preventDefault() {} }, action);
+      if (current() && tokenControl === mode) handleControlKeyDown({ preventDefault() {} }, action);
     }).catch(console.error);
   }
   if (!welcome && !combatWindow) {
@@ -2039,6 +2094,7 @@ function setupSettings() {
 
 OBR.onReady(() => {
   if (!combatWindow) {
+    setHudMoveActive(OBR, false);
     try { controlsInactive = sessionStorage.getItem(inactiveKey()) === "1"; } catch {}
     window.addEventListener("storage", (event) => {
       if (event.key !== combatFocusKey() || event.storageArea !== sessionStorage ||
