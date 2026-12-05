@@ -1,4 +1,4 @@
-# Motif v0.3.10
+# Motif v0.4.0
 
 [Install in Owlbear Rodeo](https://rin-okay.github.io/owlbear-overhead-chat/motif/manifest.json).
 
@@ -25,6 +25,11 @@ In **Settings → Configuration backup**, the GM can export or import the custom
 Right-click a character token and choose **Enable audio**. The GM can review or change its listener in **Auto → Audio-enabled tokens**. If several tokens are assigned to the same Owlbear user, that client hears their combined cues with one playback per active entry.
 
 Press **Shift+M** and choose **Trigger definition (line)** or **Trigger definition (region)**. Place two endpoints for a line, or click the vertices of a polygon. Press **Enter** or click **Finish drawing**, then name it. In **Auto → Add new**, select the trigger and a direct audio cue. Choose the start and stop conditions, looping, the map ripple, the audience, and any music tags to mute for that audience while the cue is active.
+
+Enable **Proximity volume** in a trigger rule and select a placed token or object as its audio source. The source can move. Set the radius in grid squares and set the volume percentages next to the source and at the edge. Motif applies this distance adjustment after the GM level and the listener’s personal mix. Beyond the radius, or while the source is missing, the cue is silent. When several audio-enabled tokens belong to the same listener, Motif uses the loudest eligible one. Optional wall blocking checks the direct path against blocking Owlbear walls and supported Smoke walls. Opening a Smoke door can restore the sound. Restoring a rule in another scene may require reselecting its source if the object ID changed.
+
+To make a rat squeak every 12 seconds, draw a region, add a rule for the squeak, enable **Loop every**, and enter **12**. Enable proximity and select the rat as the audio source. The first token to enter starts the rhythm. Audio-enabled tokens hear it only while inside the region and in range. Tokens joining an occupied region hear the existing rhythm. The normal **Loop** option is for continuous playback. An interval starts the clip at each beat and cuts a clip short if it extends into the next one.
+
 
 A room-wide region rule starts on the first entry and stops on the last exit when configured that way. A rule with no start event can be started from Auto. Automatic cues stop when the scene closes. Suno embeds use the manual share flow.
 
