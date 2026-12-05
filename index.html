@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=4.4.13">
+  <link rel="stylesheet" href="./chat.css?v=4.4.23">
   <link rel="stylesheet" href="./combat-log.css?v=4.3.5">
-  <script type="module" src="./chat.js?v=4.4.22"></script>
+  <script type="module" src="./chat.js?v=4.4.23"></script>
   <link rel="stylesheet" href="./action-groups.css">
   <link rel="stylesheet" href="./generic-buttons.css?v=4.4.5">
 </head>
@@ -351,8 +351,8 @@
           <p id="gm-clear-combat-status" role="status"></p>
         </div>
       </section>
-      <section class="gm-settings-card" aria-labelledby="gm-bubbles-heading">
-        <h2 id="gm-bubbles-heading">Chat bubbles</h2>
+      <section class="gm-settings-card" aria-labelledby="gm-chat-heading">
+        <h2 id="gm-chat-heading">Chat</h2>
         <div id="gm-fog-settings" class="gm-setting" hidden>
           <div class="gm-option-row">
             <label class="discord-enabled"><input type="checkbox" aria-describedby="above-fog-help" disabled> Show bubbles above fog</label>
@@ -371,16 +371,15 @@
           <p role="status"></p>
           <p id="habbo-scale-status" role="status"></p>
         </div>
-      </section>
-      <section class="gm-settings-card" aria-labelledby="gm-chat-heading">
-        <h2 id="gm-chat-heading">Chat</h2>
-        <button type="button" id="gm-clear-chat">Clear chat history</button>
-        <div id="gm-clear-chat-confirmation" hidden>
-          <p>Clear messages from all Overhead Chat rooms for everyone here?</p>
-          <button type="button" id="gm-clear-chat-apply">Clear history</button>
-          <button type="button" id="gm-clear-chat-cancel">Cancel</button>
+        <div class="gm-setting">
+          <button type="button" id="gm-clear-chat">Clear chat history</button>
+          <div id="gm-clear-chat-confirmation" hidden>
+            <p>Clear messages from all Overhead Chat rooms for everyone here?</p>
+            <button type="button" id="gm-clear-chat-apply">Clear history</button>
+            <button type="button" id="gm-clear-chat-cancel">Cancel</button>
+          </div>
+          <p id="gm-clear-chat-status" role="status"></p>
         </div>
-        <p id="gm-clear-chat-status" role="status"></p>
       </section>
       <footer id="extension-version" aria-live="polite" hidden></footer>
     </section>

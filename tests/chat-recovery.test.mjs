@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { setupChatRecovery } from "../chat-recovery.js";
+import { readSavedChat, setupChatRecovery, writeSavedChat } from "../chat-recovery.js";
 
 test("clearing chat rejects older in-flight recovery but accepts new history", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -32,4 +32,28 @@ test("clearing chat rejects older in-flight recovery but accepts new history", a
   await new Promise(resolve => setImmediate(resolve));
   send(requests[1], "After the clear");
   assert.deepEqual(output.map(entry => entry.text), ["After the clear"]);
+});
+
+test("the browser keeps only the latest 20 completed chat entries for this GM and room", () => {
+  const data = new Map();
+  const storage = { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
+  const gm = { room: { id: "room" }, player: { id: "gm" } };
+  const entries = Array.from({ length: 23 }, (_, id) => ({
+    id: String(id), name: "Character", text: String(id), parts: [String(id)], receivedAt: id,
+    roomId: id % 2 ? "general" : "rin",
+  }));
+  const roll = { ...entries[22], rollPhase: "resolved", parts: [{ notation: "1d20", total: 12, detail: "12" }] };
+  writeSavedChat(gm, null, [...entries.slice(0, -1), roll, { ...entries[22], rolling: true },
+    { ...entries[22], localNotice: true }, { ...entries[22], rollError: "Failed" }], storage);
+  const afterRefresh = readSavedChat({ ...gm }, null, storage);
+  assert.equal(afterRefresh.length, 20);
+  assert.equal(afterRefresh[0].id, "3");
+  assert.deepEqual(afterRefresh.at(-1), roll);
+  assert.deepEqual(readSavedChat({ ...gm, room: { id: "different" } }, null, storage), []);
+  assert.deepEqual(readSavedChat({ ...gm, player: { id: "different" } }, null, storage), []);
+  const cleared = crypto.randomUUID();
+  assert.deepEqual(readSavedChat(gm, cleared, storage), []);
+  writeSavedChat(gm, cleared, [], storage);
+  assert.deepEqual(readSavedChat(gm, null, storage), []);
+  assert.deepEqual(readSavedChat(gm, cleared, storage), []);
 });

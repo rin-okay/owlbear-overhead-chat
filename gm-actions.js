@@ -1,5 +1,5 @@
-import { COMBAT_HISTORY_CLEAR, COMBAT_HISTORY_SCENE } from "./combat-log.js?v=4.4.22";
-import { CHAT_CLEAR } from "./chat-recovery.js?v=4.4.21";
+import { COMBAT_HISTORY_CLEAR, COMBAT_HISTORY_SCENE } from "./combat-log.js?v=4.4.23";
+import { CHAT_CLEAR } from "./chat-recovery.js?v=4.4.23";
 import { writeGenericActions } from "./generic-action-profile.js?v=4.4.12";
 import { conditionCatalog } from "./conditions.js?v=4.3.21";
 import { gmQuickbarActions, quickbarActionKey } from "./quickbar-actions.js?v=4.4.12";

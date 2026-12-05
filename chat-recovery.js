@@ -43,6 +43,31 @@ export function chatClearRevision(metadata) {
   return typeof value === "string" && ID.test(value) ? value : null;
 }
 
+const SAVED_CHAT_LIMIT = 20;
+const savedChatKey = obr => JSON.stringify(["chat.overhead.saved-chat.v1", obr.room.id, obr.player.id]);
+const canSaveChat = entry => Boolean(entry && !entry.localNotice && !entry.rolling && !entry.rollError &&
+  (!entry.rollPhase || entry.rollPhase === "resolved") && Number.isFinite(entry.receivedAt) && isChatRoom(entry.roomId) &&
+  typeof entry.id === "string" && typeof entry.text === "string" && Array.isArray(entry.parts));
+
+export function readSavedChat(obr, revision, storage = globalThis.localStorage) {
+  try {
+    const saved = JSON.parse(storage.getItem(savedChatKey(obr)));
+    if (saved?.revision === revision && Array.isArray(saved.entries)) {
+      return saved.entries.slice(-SAVED_CHAT_LIMIT).filter(canSaveChat);
+    }
+  } catch {}
+  return [];
+}
+
+export function writeSavedChat(obr, revision, entries, storage = globalThis.localStorage) {
+  try {
+    const tail = [...entries].filter(canSaveChat).slice(-SAVED_CHAT_LIMIT);
+    const key = savedChatKey(obr);
+    const next = JSON.stringify({ revision, entries: tail });
+    if (storage.getItem(key) !== next) storage.setItem(key, next);
+  } catch {}
+}
+
 export function setupChatRecovery(obr, getEntries, merge, clearRevision = () => null) {
   let connectionId;
   let pending;

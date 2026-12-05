@@ -1,20 +1,20 @@
-import { resetGenericActionWindows, setupActionPanelPlacement } from "./generic-window.js?v=4.4.22";
-import { setupTokenMenu } from "./token-menu.js?v=4.4.22";
+import { resetGenericActionWindows, setupActionPanelPlacement } from "./generic-window.js?v=4.4.23";
+import { setupTokenMenu } from "./token-menu.js?v=4.4.23";
 import { rollBubbleText, combatRollAction, rollNotationLabel, savingThrowBubbleText } from "./roll-presentation.js?v=4.4.19";
-import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.4.22";
-import { setupGameplayHosting } from "./gameplay.js?v=4.4.22";
-import { setupFallbackAudio } from "./gameplay-audio.js?v=4.4.22";
-import { setupCloudBackup } from "./cloud-backup.js?v=4.4.22";
+import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.4.23";
+import { setupGameplayHosting } from "./gameplay.js?v=4.4.23";
+import { setupFallbackAudio } from "./gameplay-audio.js?v=4.4.23";
+import { setupCloudBackup } from "./cloud-backup.js?v=4.4.23";
 import { CONDITION_MODES, conditionChatChanges } from "./conditions.js?v=4.3.21";
 import { savingThrowNotation } from "./saving-throws.js?v=4.3.21";
-import { registerRoomTools } from "./room-tools.js?v=4.4.22";
+import { registerRoomTools } from "./room-tools.js?v=4.4.23";
 import { setupConditionVisuals } from "./condition-visuals.js?v=4.3.21";
-import { setupGMActions } from "./gm-actions.js?v=4.4.22";
-import { setupHosting } from "./hosting.js?v=4.4.22";
+import { setupGMActions } from "./gm-actions.js?v=4.4.23";
+import { setupHosting } from "./hosting.js?v=4.4.23";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
 import { setupCharacterPlacement } from "./player-characters.js?v=4.4.12";
-import { setupPlayerProfiles } from "./player-profiles.js?v=4.4.22";
-import { openAssignment } from "./assignment-window.js?v=4.4.22";
+import { setupPlayerProfiles } from "./player-profiles.js?v=4.4.23";
+import { openAssignment } from "./assignment-window.js?v=4.4.23";
 import OBR, { buildImage, buildLabel, buildPath, buildShape, Command } from "./obr.js?v=4.2.2";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
@@ -30,17 +30,17 @@ import { chatParts, concentrationBatchSize, isRollCommand, rollSpans } from "./d
 import { queueDiscord } from "./discord.js?v=4.3.6";
 import { parseTray } from "./dice-replay.js?v=4.0.0";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=4.4.12";
-import { setupSkillHost } from "./skill-host.js?v=4.4.22";
-import { setupProjectilePlayback } from "./projectile-playback.js?v=4.4.22";
-import { setupHotbar } from "./hotbar.js?v=4.4.22";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.4.22";
+import { setupSkillHost } from "./skill-host.js?v=4.4.23";
+import { setupProjectilePlayback } from "./projectile-playback.js?v=4.4.23";
+import { setupHotbar } from "./hotbar.js?v=4.4.23";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.4.23";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=4.4.9";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=4.0.0";
 import { setupHeartProjectiles } from "./heart-spells.js?v=4.0.0";
-import { setupHitMarkers } from "./hit-markers.js?v=4.4.22";
+import { setupHitMarkers } from "./hit-markers.js?v=4.4.23";
 import { syncKeyboardLayout } from "./key-bindings.js?v=4.4.12";
 import { listenForMoveAfterClose, requestChatShortcut } from "./chat-shortcut.js?v=4.4.20";
-import { chatClearRevision, setupChatRecovery } from "./chat-recovery.js?v=4.4.21";
+import { chatClearRevision, readSavedChat, setupChatRecovery, writeSavedChat } from "./chat-recovery.js?v=4.4.23";
 import { setupCameraFollow } from "./avatar-viewport.js?v=4.4.10";
 import { hiddenRollText, MONSTER_ROLL, readDiceSizes, validRollTotal } from "./monster-rolls.js?v=4.4.12";
 
@@ -50,7 +50,23 @@ const ROLL_TIMEOUT_MS = 70_000;
 const transcript = new Map();
 let clearRevision = null;
 let chatClearedAt = -Infinity;
+let savedChatReady = false;
 const visibleChatEntry = entry => entry.receivedAt > chatClearedAt;
+
+function* visibleTranscript() {
+  for (const entry of transcript.values()) if (visibleChatEntry(entry)) yield entry;
+}
+
+function saveChatHistory() {
+  if (savedChatReady && role === "GM") writeSavedChat(OBR, clearRevision, visibleTranscript());
+}
+
+function restoreChatHistory() {
+  if (savedChatReady || !roomMetadata || role !== "GM") return;
+  savedChatReady = true;
+  mergeRecoveredEntries(readSavedChat(OBR, clearRevision));
+  saveChatHistory();
+}
 
 function syncChatClear(metadata, initial = false) {
   const revision = chatClearRevision(metadata);
@@ -60,6 +76,7 @@ function syncChatClear(metadata, initial = false) {
   chatClearedAt = Date.now();
   // Keep pending rolls until combat has consumed their results.
   for (const [id, entry] of transcript) if (!entry.rolling) transcript.delete(id);
+  saveChatHistory();
   transcriptChannel?.postMessage({ type: "chat-cleared" });
 }
 
@@ -235,6 +252,7 @@ function storeEntry(entry, type) {
     releaseRollBarrier(oldest);
     transcript.delete(oldest);
   }
+  if (!entry.rolling && visibleChatEntry(entry)) saveChatHistory();
   if (visibleChatEntry(entry)) transcriptChannel?.postMessage({
     type, entry, oldestSequence: transcript.values().next().value.sequence,
   });
@@ -281,6 +299,7 @@ function mergeRecoveredEntries(entries) {
     rollingEntries.delete(id);
   }
   while (settledRolls.size > HISTORY_LIMIT) settledRolls.delete(settledRolls.keys().next().value);
+  saveChatHistory();
   transcriptChannel?.postMessage({ type: "resync" });
 }
 
@@ -584,16 +603,6 @@ OBR.onReady(() => {
   setupSkillHost(OBR, buildImage, combatLog.record);
   listenForMoveAfterClose(OBR, openFromShortcut);
   void setupTokenMenu(OBR, openFromShortcut).catch(report);
-  setupChatRecovery(OBR, function* () {
-    for (const entry of transcript.values()) {
-      if (entry.localNotice || !visibleChatEntry(entry)) continue;
-      if (!entry.privateRoll) yield entry;
-      else if (entry.rollPhase === "resolved") {
-        const totals = entry.parts.filter(part => typeof part === "object").map(part => part.total);
-        if (totals.length) yield publicChatResult(entry, totals);
-      }
-    }
-  }, mergeRecoveredEntries, () => clearRevision);
   openSessionChannel().then((channel) => {
     transcriptChannel = channel;
     channel.onmessage = ({ data }) => {
@@ -652,7 +661,12 @@ OBR.onReady(() => {
     }
   });
 
-  OBR.player.onChange((player) => { role = player.role; });
+  OBR.player.onChange((player) => {
+    if (role === player.role) return;
+    role = player.role;
+    if (role !== "GM") savedChatReady = false;
+    else if (initialState) void initialState.then(restoreChatHistory);
+  });
   OBR.party.onChange((players) => {
     party = new Map(players.map((player) => [player.connectionId, player]));
   });
@@ -661,6 +675,7 @@ OBR.onReady(() => {
     syncChatClear(metadata, !roomMetadata);
     const wasFloating = roomMetadata?.[HABBO_MODE] === true;
     roomMetadata = metadata;
+    if (initialState) void initialState.then(restoreChatHistory);
     const floatingMode = metadata[HABBO_MODE] === true;
     if (wasFloating === floatingMode) return;
     queueScene(async (version) => {
@@ -690,7 +705,20 @@ OBR.onReady(() => {
     }),
   ]).then((results) => {
     for (const result of results) if (result.status === "rejected") report(result.reason);
+    restoreChatHistory();
   });
+  void initialState.then(() => {
+    setupChatRecovery(OBR, function* () {
+      for (const entry of transcript.values()) {
+        if (entry.localNotice || !visibleChatEntry(entry)) continue;
+        if (!entry.privateRoll) yield entry;
+        else if (entry.rollPhase === "resolved") {
+          const totals = entry.parts.filter(part => typeof part === "object").map(part => part.total);
+          if (totals.length) yield publicChatResult(entry, totals);
+        }
+      }
+    }, mergeRecoveredEntries, () => clearRevision);
+  }).catch(report);
   OBR.broadcast.onMessage(SPEECH, queueSpeech);
   OBR.broadcast.onMessage(MONSTER_ROLL, queueHiddenRoll);
   OBR.broadcast.onMessage(SKILL_CHANGED, async ({ connectionId: sender, data }) => {
@@ -752,7 +780,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=4.4.22&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=4.4.23&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

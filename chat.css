@@ -200,6 +200,7 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 #gm-panel .gm-settings-card + .gm-settings-card { margin-top: 9px; }
 #gm-panel .gm-settings-card h2 { margin: 0 0 9px; font-size: 13px; color: #e3d7f4; }
 #gm-panel .gm-setting + .gm-setting { margin-top: 8px; }
+#gm-panel :is(#gm-clear-chat, #gm-clear-combat) { min-height: 21px; }
 .gm-option-row { display: flex; align-items: center; gap: 6px; }
 #gm-panel .gm-option-row label { margin: 0; }
 .gm-help-toggle {

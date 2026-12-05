@@ -4,7 +4,7 @@ export async function openSavingThrow(obr, tokenId) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   const panelWidth = Math.max(1, Math.min(360, width - 24));
   const panelHeight = Math.max(1, Math.min(450, height - 24));
-  const url = new URL("./saving-throw.html?v=4.4.20", import.meta.url);
+  const url = new URL("./saving-throw.html?v=4.4.23", import.meta.url);
   if (tokenId) url.searchParams.set("token", tokenId);
   return obr.popover.open({
     id: SAVING_THROW_POPOVER,
