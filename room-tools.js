@@ -1,6 +1,6 @@
-import { setupAssignmentTool } from "./assignment-window.js?v=4.4.20";
-import { toggleGenericActionPanel } from "./generic-window.js?v=4.4.20";
-import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.4.20";
+import { setupAssignmentTool } from "./assignment-window.js?v=4.4.21";
+import { toggleGenericActionPanel } from "./generic-window.js?v=4.4.21";
+import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.4.21";
 import { registerSavingThrowTool } from "./saving-throw-window.js?v=4.4.20";
 
 export async function registerRoomTools(obr, openChat, toggleCameraFollow, report) {

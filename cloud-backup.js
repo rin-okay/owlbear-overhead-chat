@@ -1,8 +1,8 @@
 import { catalogSnapshot } from "./assignment-backup.js?v=4.4.12";
-import { hostedSoundStorageKeys, readHostedSounds } from "./hosting-data.js?v=4.4.20";
+import { hostedSoundStorageKeys, readHostedSounds } from "./hosting-data.js?v=4.4.21";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
 import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.4.12";
-import { playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.4.20";
+import { playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.4.21";
 import { readSkills, skillConnections, skillsStorageKey } from "./skills.js?v=4.4.9";
 import { BACKUP_PARTS, backupDecision, CLOUD_INTERVAL, fingerprint, sectionCounts } from "./cloud-backup-format.js?v=3.6.7";
 

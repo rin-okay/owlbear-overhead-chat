@@ -36,7 +36,14 @@ export function recoveryPackets(entries, address, now = Date.now()) {
   }));
 }
 
-export function setupChatRecovery(obr, getEntries, merge) {
+export const CHAT_CLEAR = "chat.overhead.chat-clear.v1";
+
+export function chatClearRevision(metadata) {
+  const value = metadata?.[CHAT_CLEAR];
+  return typeof value === "string" && ID.test(value) ? value : null;
+}
+
+export function setupChatRecovery(obr, getEntries, merge, clearRevision = () => null) {
   let connectionId;
   let pending;
   let finished = false;
@@ -52,12 +59,12 @@ export function setupChatRecovery(obr, getEntries, merge) {
     if (!gm) return;
     attempts++;
     const requestId = crypto.randomUUID();
-    pending = { requestId, gm: gm.connectionId, chunks: new Map() };
+    pending = { requestId, gm: gm.connectionId, revision: clearRevision(), chunks: new Map() };
     retryTimer = setTimeout(() => {
       pending = undefined;
       void obr.party.getPlayers().then(request).catch(console.error);
     }, 2500);
-    await obr.broadcast.sendMessage(REQUEST, { requestId, gm: gm.connectionId }, { destination: "REMOTE" });
+    await obr.broadcast.sendMessage(REQUEST, { requestId, gm: gm.connectionId, revision: pending.revision }, { destination: "REMOTE" });
   }
 
   obr.broadcast.onMessage(REQUEST, async ({ connectionId: sender, data }) => {
@@ -65,10 +72,12 @@ export function setupChatRecovery(obr, getEntries, merge) {
     try {
       const [role, players] = await Promise.all([obr.player.getRole(), obr.party.getPlayers()]);
       if (role !== "GM" || !players.some((p) => p.connectionId === sender)) return;
+      const revision = clearRevision();
+      if ((data.revision ?? null) !== revision) return;
       const now = Date.now();
       if (now - (repliedAt.get(sender) ?? -Infinity) < 2000) return;
       repliedAt.set(sender, now);
-      for (const packet of recoveryPackets(getEntries(), { target: sender, requestId: data.requestId })) {
+      for (const packet of recoveryPackets(getEntries(), { target: sender, requestId: data.requestId, revision })) {
         await obr.broadcast.sendMessage(RESPONSE, packet, { destination: "REMOTE" });
       }
     } catch (error) {
@@ -77,7 +86,7 @@ export function setupChatRecovery(obr, getEntries, merge) {
   });
 
   obr.broadcast.onMessage(RESPONSE, ({ connectionId: sender, data }) => {
-    if (!pending || sender !== pending.gm || data?.target !== connectionId || data.requestId !== pending.requestId ||
+    if (!pending || pending.revision !== clearRevision() || (data?.revision ?? null) !== pending.revision || sender !== pending.gm || data?.target !== connectionId || data.requestId !== pending.requestId ||
         !Number.isInteger(data.count) || data.count < 1 || data.count > MAX_ENTRIES ||
         !Number.isInteger(data.index) || data.index < 0 || data.index >= data.count ||
         !Number.isFinite(data.sentAt) || !Array.isArray(data.entries) || data.entries.length > MAX_ENTRIES) return;

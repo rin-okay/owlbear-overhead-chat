@@ -268,3 +268,17 @@ test("editing a known grant preserves saved grants with unavailable definitions"
   updateGrant(config, "t", { id: existingSkill, kind: "skill", name: "Known" }, false);
   assert.deepEqual(config.customSkillsByToken.t, [missingSkill]);
 });
+
+test("only the active host can clear shared chat history", async t => {
+  const { CHAT_CLEAR } = await import("../chat-recovery.js");
+  const h = room(t), host = h.client("a"), co = h.client("b");
+  host.start();
+  await h.until(() => h.read()?.ready);
+  await assert.rejects(co.run(() => callHost(co.obr, "clear-chat-history")), /Only the host/);
+  assert.equal((await host.obr.room.getMetadata())[CHAT_CLEAR], undefined);
+  await host.run(() => callHost(host.obr, "clear-chat-history"));
+  const marker = (await host.obr.room.getMetadata())[CHAT_CLEAR];
+  assert.match(marker, /^[a-f0-9-]{36}$/);
+  await host.run(() => callHost(host.obr, "clear-chat-history"));
+  assert.notEqual((await host.obr.room.getMetadata())[CHAT_CLEAR], marker);
+});

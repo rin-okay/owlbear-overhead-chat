@@ -1,3 +1,4 @@
+import { CHAT_CLEAR } from "./chat-recovery.js?v=4.4.21";
 import { writeGenericActions } from "./generic-action-profile.js?v=4.4.12";
 import { conditionCatalog } from "./conditions.js?v=4.3.21";
 import { gmQuickbarActions, quickbarActionKey } from "./quickbar-actions.js?v=4.4.12";
@@ -45,6 +46,10 @@ export function setupGMActions(obr, buildImage) {
           ({ id, owner, ...(kind ? { kind } : {}), art: { token: { name: art.token.name } } })) };
     }
     checked(record(data), "Invalid GM action.");
+    if (action === "clear-chat-history") {
+      checked(actor.role === "GM" && actor.connectionId === authority.self.connectionId, "Only the host can clear chat history.");
+      return obr.room.setMetadata({ [CHAT_CLEAR]: crypto.randomUUID() });
+    }
     const tokenAction = ["generic-actions", "grant", "token-definition", "team", "stats", "equipment", "quickbar", "register-character", "set-entry"].includes(action);
     const roomAction = ["definition", "spell-sounds", "combat", "room-setting"].includes(action);
     const sceneAction = tokenAction || ["character-owner", "place-character", "disable-entry"].includes(action);
