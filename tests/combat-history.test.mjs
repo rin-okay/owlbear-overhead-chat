@@ -2,7 +2,7 @@ import { conditionCatalog, TOKEN_CONDITIONS } from "../conditions.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { closeCombatLog, collapsedCombatIds, combatHitEffectReady, observeCombatLogPopover, setupCombatLog, toggleCombatLog } from "../combat-log.js";
+import { COMBAT_HISTORY_CLEAR, COMBAT_HISTORY_SCENE, closeCombatLog, collapsedCombatIds, combatHitEffectReady, observeCombatLogPopover, setupCombatLog, toggleCombatLog } from "../combat-log.js";
 
 test("the Settings toggle reflects opening the detached log and closing it from its own window", async context => {
   const saved = new Map();
@@ -56,9 +56,10 @@ test("a GM restores only the latest 20 local entries for the room and sees the c
   }
   const scenes = [{}, {}];
   const shared = [];
+  const observers = [];
   let scene = 0;
   const open = (role = "GM", playerId = "gm", roomId = "room") => {
-    let ready, metadataChanged;
+    let ready;
     const obr = {
       room: { id: roomId, getMetadata: async () => ({}) },
       player: { id: playerId, getRole: async () => role, getConnectionId: async () => playerId },
@@ -66,12 +67,12 @@ test("a GM restores only the latest 20 local entries for the room and sees the c
       scene: {
         isReady: async () => true,
         onReadyChange(callback) { ready = callback; },
-        onMetadataChange(callback) { metadataChanged = callback; },
+        onMetadataChange(callback) { observers.push(callback); },
         getMetadata: async () => ({ ...scenes[scene] }),
         setMetadata: async patch => {
           shared.push(patch);
           Object.assign(scenes[scene], patch);
-          metadataChanged(scenes[scene]);
+          for (const observer of observers) observer(scenes[scene]);
         },
       },
       broadcast: { onMessage() {}, sendMessage: async () => { sends++; } },
@@ -80,6 +81,7 @@ test("a GM restores only the latest 20 local entries for the room and sees the c
     const log = setupCombatLog(obr);
     return {
       log, get sends() { return sends; },
+      writeScene: obr.scene.setMetadata,
       switchScene(next) { ready(false); scene = next; ready(true); },
     };
   };
@@ -124,6 +126,22 @@ test("a GM restores only the latest 20 local entries for the room and sees the c
   await setImmediate();
   assert.ok(channels.slice(2).every(channel => channel.entries.length === 0));
   assert.equal(JSON.parse([...storage.values()][0]).length, 20);
+
+  const previousScene = scenes[0][COMBAT_HISTORY_SCENE];
+  const nextScene = crypto.randomUUID();
+  await reload.writeScene({ [COMBAT_HISTORY_SCENE]: nextScene, [COMBAT_HISTORY_CLEAR]: previousScene });
+  await setImmediate();
+  assert.ok(channels.every(channel => channel.entries.length === 0));
+  const history = JSON.parse([...storage.values()][0]);
+  assert.deepEqual(history.map(record => record.entry.action), ["other scene"]);
+  await record(reload.log, crypto.randomUUID(), "new combat");
+  assert.deepEqual(channels[1].entries.map(entry => entry.action), ["new combat"]);
+  open();
+  await setImmediate();
+  assert.deepEqual(channels.at(-1).entries.map(entry => entry.action), ["new combat"]);
+  reload.switchScene(1);
+  await setImmediate();
+  assert.deepEqual(channels[1].entries.map(entry => entry.action), ["other scene"]);
 });
 
 test("old-only collapse starts with the third entry and retains two expanded entries", () => {

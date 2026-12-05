@@ -1,11 +1,11 @@
 import { conditionCatalog } from "./conditions.js?v=4.3.21";
 import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.4.20";
 import { writeGenericActions } from "./generic-action-profile.js?v=4.4.12";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.4.21";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.4.22";
 import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.4.9";
 import OBR from "./obr.js";
 import { genericActionTile } from "./generic-action-tile.js?v=4.4.12";
-import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.4.21";
+import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.4.22";
 import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.4.9";
 import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle, GENERIC_OUTPUTS, GENERIC_TARGETS } from "./generic-actions.js?v=4.4.12";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.3.23";

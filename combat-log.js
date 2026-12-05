@@ -1,4 +1,4 @@
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.4.21";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.4.22";
 import { GENERIC_ID } from "./generic-actions.js?v=4.4.12";
 import { normalizeAppearance } from "./appearance.js?v=3.2.15";
 import { parseDice, scoreDice } from "./dice.js?v=4.4.12";
@@ -15,7 +15,8 @@ const COMBAT_EVENT = "chat.overhead.combat-event.v1";
 const LOG_LIMIT = 100;
 const ROLL_TIMEOUT = 70_000;
 const HISTORY_LIMIT = 20;
-const HISTORY_SCENE = "chat.overhead.combat-history-scene.v1";
+export const COMBAT_HISTORY_SCENE = "chat.overhead.combat-history-scene.v1";
+export const COMBAT_HISTORY_CLEAR = "chat.overhead.combat-history-clear.v1";
 const historyKey = obr => JSON.stringify(["chat.overhead.combat-history.v1", obr.room.id, obr.player.id]);
 const combatId = (value) => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
 const name = (value) => String(value || "unnamed token").slice(0, 80);
@@ -111,7 +112,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.4.21&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.4.22&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -385,6 +386,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
   let channel;
   let sceneVersion = 0;
   let historyScene;
+  let observedClear;
   let historyRole;
   let historyGeneration = 0;
   let incoming = Promise.resolve();
@@ -422,6 +424,32 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
     try { localStorage.setItem(key, next); } catch {}
   }
 
+  function resetLiveHistory() {
+    sceneVersion++;
+    historyGeneration++;
+    historyScene = undefined;
+    log.clear();
+    damageClaims.clear();
+    attackClaims.clear();
+    attackReveals.clear();
+    automaticReveals.clear();
+    publish();
+  }
+
+  function observeHistoryClear(metadata, initial = false) {
+    const current = metadata[COMBAT_HISTORY_SCENE];
+    const cleared = metadata[COMBAT_HISTORY_CLEAR];
+    if (!combatId(current) || !combatId(cleared) || current === cleared || current === observedClear) return;
+    observedClear = current;
+
+    const saved = readHistory();
+    const kept = saved.filter(record => record.scene !== cleared);
+    if (kept.length !== saved.length) {
+      try { localStorage.setItem(historyKey(obr), JSON.stringify(kept)); } catch {}
+    }
+    if (!initial) resetLiveHistory();
+  }
+
   async function loadHistory() {
     const generation = ++historyGeneration;
     const current = () => generation === historyGeneration;
@@ -429,17 +457,19 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
     const role = await obr.player.getRole();
     if (!current()) return;
     historyRole = role;
-    if (role !== "GM") return;
-    let id = (await obr.scene.getMetadata())[HISTORY_SCENE];
+    const metadata = await obr.scene.getMetadata();
     if (!current()) return;
+    observeHistoryClear(metadata, true);
+    if (role !== "GM") return;
+    let id = metadata[COMBAT_HISTORY_SCENE];
     if (!combatId(id)) {
       const { self, gm } = await skillConnections(obr);
       if (!current() || gm?.connectionId !== self.connectionId || !obr.scene.setMetadata) return;
-      id = (await obr.scene.getMetadata())[HISTORY_SCENE];
+      id = (await obr.scene.getMetadata())[COMBAT_HISTORY_SCENE];
       if (!current()) return;
       if (!combatId(id)) {
-        await obr.scene.setMetadata({ [HISTORY_SCENE]: crypto.randomUUID() });
-        id = (await obr.scene.getMetadata())[HISTORY_SCENE];
+        await obr.scene.setMetadata({ [COMBAT_HISTORY_SCENE]: crypto.randomUUID() });
+        id = (await obr.scene.getMetadata())[COMBAT_HISTORY_SCENE];
       }
     }
     if (!current() || !combatId(id) || historyScene === id) return;
@@ -537,19 +567,13 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
   }
 
   obr.scene.onReadyChange((ready) => {
-    sceneVersion++;
-    historyGeneration++;
-    historyScene = undefined;
-    log.clear();
-    damageClaims.clear();
-    attackClaims.clear();
-    attackReveals.clear();
-    automaticReveals.clear();
-    publish();
+    observedClear = undefined;
+    resetLiveHistory();
     if (ready) void loadHistory().catch(console.error);
   });
   obr.scene.onMetadataChange?.((metadata) => {
-    if (!historyScene && combatId(metadata[HISTORY_SCENE])) void loadHistory().catch(console.error);
+    observeHistoryClear(metadata);
+    if (!historyScene && historyRole !== "PLAYER" && combatId(metadata[COMBAT_HISTORY_SCENE])) void loadHistory().catch(console.error);
   });
   obr.room.onMetadataChange?.(() => {
     if (!historyScene && historyRole === "GM") void loadHistory().catch(console.error);

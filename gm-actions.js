@@ -1,3 +1,4 @@
+import { COMBAT_HISTORY_CLEAR, COMBAT_HISTORY_SCENE } from "./combat-log.js?v=4.4.22";
 import { CHAT_CLEAR } from "./chat-recovery.js?v=4.4.21";
 import { writeGenericActions } from "./generic-action-profile.js?v=4.4.12";
 import { conditionCatalog } from "./conditions.js?v=4.3.21";
@@ -49,6 +50,14 @@ export function setupGMActions(obr, buildImage) {
     if (action === "clear-chat-history") {
       checked(actor.role === "GM" && actor.connectionId === authority.self.connectionId, "Only the host can clear chat history.");
       return obr.room.setMetadata({ [CHAT_CLEAR]: crypto.randomUUID() });
+    }
+    if (action === "clear-combat-history") {
+      checked(actor.role === "GM" && actor.connectionId === authority.self.connectionId, "Only the host can clear combat log history.");
+      checked(await obr.scene.isReady(), "Open the scene you want to clear.");
+      const scene = (await obr.scene.getMetadata())[COMBAT_HISTORY_SCENE];
+      checked(typeof scene === "string" && /^[a-f0-9-]{36}$/i.test(scene) && scene === data.scene && current(),
+        "The scene or combat history changed. Open the confirmation again.");
+      return obr.scene.setMetadata({ [COMBAT_HISTORY_SCENE]: crypto.randomUUID(), [COMBAT_HISTORY_CLEAR]: scene });
     }
     const tokenAction = ["generic-actions", "grant", "token-definition", "team", "stats", "equipment", "quickbar", "register-character", "set-entry"].includes(action);
     const roomAction = ["definition", "spell-sounds", "combat", "room-setting"].includes(action);

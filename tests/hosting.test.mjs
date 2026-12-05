@@ -282,3 +282,18 @@ test("only the active host can clear shared chat history", async t => {
   await host.run(() => callHost(host.obr, "clear-chat-history"));
   assert.notEqual((await host.obr.room.getMetadata())[CHAT_CLEAR], marker);
 });
+
+test("combat history can be cleared only by the host for the confirmed scene", async t => {
+  const { COMBAT_HISTORY_CLEAR, COMBAT_HISTORY_SCENE } = await import("../combat-log.js");
+  const h = room(t), host = h.client("a"), co = h.client("b");
+  const scene = crypto.randomUUID();
+  host.start();
+  await h.until(() => h.read()?.ready);
+  await host.obr.scene.setMetadata({ [COMBAT_HISTORY_SCENE]: scene });
+  await assert.rejects(co.run(() => callHost(co.obr, "clear-combat-history", { scene })), /Only the host/);
+  await assert.rejects(host.run(() => callHost(host.obr, "clear-combat-history", { scene: crypto.randomUUID() })), /history changed/);
+  await host.run(() => callHost(host.obr, "clear-combat-history", { scene }));
+  const metadata = await host.obr.scene.getMetadata();
+  assert.equal(metadata[COMBAT_HISTORY_CLEAR], scene);
+  assert.notEqual(metadata[COMBAT_HISTORY_SCENE], scene);
+});

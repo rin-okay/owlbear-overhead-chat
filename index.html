@@ -6,7 +6,7 @@
   <title>overhead chat</title>
   <link rel="stylesheet" href="./chat.css?v=4.4.13">
   <link rel="stylesheet" href="./combat-log.css?v=4.3.5">
-  <script type="module" src="./chat.js?v=4.4.21"></script>
+  <script type="module" src="./chat.js?v=4.4.22"></script>
   <link rel="stylesheet" href="./action-groups.css">
   <link rel="stylesheet" href="./generic-buttons.css?v=4.4.5">
 </head>
@@ -340,6 +340,15 @@
           </div>
           <p id="monster-roll-help" hidden>Shows players blank dice and final results for recurring NPCs and other tokens without player-character registration.</p>
           <p role="status"></p>
+        </div>
+        <div class="gm-setting">
+          <button type="button" id="gm-clear-combat">Clear combat log history</button>
+          <div id="gm-clear-combat-confirmation" hidden>
+            <p>Clear the current scene’s combat log and its saved history for everyone here?</p>
+            <button type="button" id="gm-clear-combat-apply">Clear history</button>
+            <button type="button" id="gm-clear-combat-cancel">Cancel</button>
+          </div>
+          <p id="gm-clear-combat-status" role="status"></p>
         </div>
       </section>
       <section class="gm-settings-card" aria-labelledby="gm-bubbles-heading">
