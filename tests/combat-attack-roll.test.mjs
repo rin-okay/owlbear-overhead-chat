@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
 import { armorOutcome, attackCheck, attackD20Face, attackPreviewText, prepareCombatAttack, attackTargetContext, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, requestAttackControl, resolveAutomaticCombat, setupCombatLog } from "../combat-log.js";
-import { combatRollAction, d20BubbleText, rollNotationLabel } from "../roll-presentation.js";
+import { combatRollAction, rollBubbleText, rollNotationLabel } from "../roll-presentation.js";
 import { chatParts, concentrationBatchSize, parseDice, rollSpans, scoreDice } from "../dice.js";
 import { activeConditions, conditionCatalog, endConcentration, TOKEN_CONDITIONS } from "../conditions.js";
 import { REQUIRE_HIT_CONFIRM } from "../rules.js";
@@ -346,9 +346,15 @@ test("the host confirms hits, authorizes resets, and reports concentration saves
 
 test("attack bubbles show the action, its bonus, and the roll total", () => {
   const combatRoll = { kind: "attack", action: "  maul  " };
-  assert.equal(d20BubbleText({ notation: "1d20+7", total: 19 }, { combatRoll }), "maul (+7): 19");
-  assert.equal(d20BubbleText({ notation: "2d20kh1+1d4+7", total: 22 }, { combatRoll }), "maul (+1d4+7): 22");
-  assert.equal(d20BubbleText({ notation: "1d20+7", total: 19 }, { combatRoll: { ...combatRoll, kind: "damage" } }), undefined);
+  assert.equal(rollBubbleText({ notation: "1d20+7", total: 19 }, { combatRoll }), "maul (+7): 19");
+  assert.equal(rollBubbleText({ notation: "2d20kh1+1d4+7", total: 22 }, { combatRoll }), "maul (+1d4+7): 22");
+});
+
+test("damage bubbles show the attack name and total for ordinary and critical damage", () => {
+  const combatRoll = { kind: "damage", action: "dagger" };
+  assert.equal(rollBubbleText({ notation: "1d4+4", total: 8 }, { combatRoll }), "dagger (dmg): 8");
+  assert.equal(rollBubbleText({ notation: "1d4+4", total: 11 },
+    { combatRoll: { ...combatRoll, mode: "critical" } }), "dagger (dmg): 11");
 });
 
 test("to-hit and damage chat labels include the action and preserve the notation", () => {

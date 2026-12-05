@@ -13,10 +13,10 @@ export function rollNotationLabel(notation, action) {
   return action ? action + " (" + notation + ")" : notation;
 }
 
-export function d20BubbleText(roll, { check, combatRoll }) {
-  const label = isCheck(check) ? ABILITIES[check] ?? check :
-    combatRoll?.kind === "attack" ? combatRollAction(combatRoll) : "";
+export function rollBubbleText(roll, { check, combatRoll }) {
+  const label = isCheck(check) ? ABILITIES[check] ?? check : combatRollAction(combatRoll);
   if (!label || !Number.isFinite(roll?.total)) return;
+  if (combatRoll?.kind === "damage") return label + " (dmg): " + roll.total;
   const bonus = /^(?:1d20|2d20k[hl]1)((?:[+-]\d+(?:d\d+)?)*)$/i.exec(roll.notation)?.[1];
   if (bonus === undefined) return;
   return label + " (" + (bonus || "+0") + "): " + roll.total;
