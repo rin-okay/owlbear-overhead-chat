@@ -309,7 +309,7 @@ test("Motif backup keeps a region's proximity source and repeat cadence", async 
   assert.deepEqual(scene.state.metadata[ruleKey], rule);
 });
 
-test("Motif backup preserves proximity trigger objects and source ripples", async () => {
+test("Motif backup moves an older trigger boundary to its rule and preserves source ripples", async () => {
   const rat = token("moving-rat", "Rat");
   const scene = room("proximity-scene", [rat]);
   populateMotif(scene, "Squeak", rat.id);
@@ -319,9 +319,16 @@ test("Motif backup preserves proximity trigger objects and source ripples", asyn
   const triggerKey = APP + "/trigger/" + trigger.id, ruleKey = APP + "/rule/" + rule.id;
   Object.assign(scene.state.metadata, { [triggerKey]: trigger, [ruleKey]: rule });
   const saved = await snapshot(scene.sdk, ["motif"]);
+  const normalizedTrigger = { id: trigger.id, name: trigger.name, kind: trigger.kind, sourceId: trigger.sourceId };
+  const normalizedRule = { ...rule, proximityBoundary: { radius: 8, walls: true } };
+  const backup = saved.backup.sections.motif;
+  assert.deepEqual(backup.scene.triggers, [normalizedTrigger]);
+  assert.deepEqual(backup.scene.rules, [normalizedRule]);
+  backup.scene.triggers = [trigger];
+  backup.scene.rules = [rule];
   delete scene.state.metadata[triggerKey];
   delete scene.state.metadata[ruleKey];
-  await motif.applyMotifConfiguration(saved.backup.sections.motif, ready, undefined, ["scene"]);
-  assert.deepEqual(scene.state.metadata[triggerKey], trigger);
-  assert.deepEqual(scene.state.metadata[ruleKey], rule);
+  await motif.applyMotifConfiguration(backup, ready, undefined, ["scene"]);
+  assert.deepEqual(scene.state.metadata[triggerKey], normalizedTrigger);
+  assert.deepEqual(scene.state.metadata[ruleKey], normalizedRule);
 });
