@@ -1,4 +1,5 @@
 import { hideMonsterRoll, hiddenRollPacket, MONSTER_ROLL } from "./monster-rolls.js?v=4.4.12";
+import { ABILITIES, isCheck } from "./stats.js?v=4.3.6";
 
 export function combatRollAction(combatRoll) {
   const { kind, action } = combatRoll ?? {};
@@ -10,6 +11,13 @@ export function combatRollAction(combatRoll) {
 
 export function rollNotationLabel(notation, action) {
   return action ? action + " (" + notation + ")" : notation;
+}
+
+export function checkBubbleText(check, roll) {
+  if (!isCheck(check) || !Number.isFinite(roll?.total)) return;
+  const bonus = /^(?:1d20|2d20k[hl]1)((?:[+-]\d+(?:d\d+)?)*)$/i.exec(roll.notation)?.[1];
+  if (bonus === undefined) return;
+  return (ABILITIES[check] ?? check) + " (" + (bonus || "+0") + "): " + roll.total;
 }
 
 export function createRollQueue() {

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chatRollCompletions, namedChatCheck, setupChatRollCompletion } from "../chat-roll-completion.js";
+import { checkBubbleText } from "../roll-presentation.js";
 import { checkNotation } from "../saving-throws.js";
 import { ABILITIES, SKILL_ABILITIES, TOKEN_STATS } from "../stats.js";
 
@@ -70,4 +71,12 @@ test("Tab accepts and cycles the original prefix while normal typing can replace
   assert.ok(press("Tab"));
   assert.equal(input.value, "/r animal handling");
   assert.equal(press("Tab"), false);
+});
+
+test("check bubbles show the check name and its rolled bonus", () => {
+  assert.equal(checkBubbleText("persuasion", { notation: "1d20+5", total: 17 }), "persuasion (+5): 17");
+  assert.equal(checkBubbleText("str", { notation: "2d20kl1-2", total: 4 }), "strength (-2): 4");
+  assert.equal(checkBubbleText("stealth", { notation: "2d20kh1+1d4+3", total: 21 }), "stealth (+1d4+3): 21");
+  assert.equal(checkBubbleText("perception", { notation: "1d20+0", total: 12 }), "perception (+0): 12");
+  assert.equal(checkBubbleText(undefined, { notation: "1d20+0", total: 12 }), undefined);
 });
