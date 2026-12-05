@@ -308,3 +308,20 @@ test("Motif backup keeps a region's proximity source and repeat cadence", async 
   await motif.applyMotifConfiguration(backup, ready, undefined, ["scene"]);
   assert.deepEqual(scene.state.metadata[ruleKey], rule);
 });
+
+test("Motif backup preserves proximity trigger objects and source ripples", async () => {
+  const rat = token("moving-rat", "Rat");
+  const scene = room("proximity-scene", [rat]);
+  populateMotif(scene, "Squeak", rat.id);
+  const trigger = { id: "rat-radius", name: "Rat", kind: "proximity", sourceId: rat.id, radius: 8, walls: true };
+  const rule = { id: "squeak", triggerId: trigger.id, soundId: "$.cue", start: "enter", stop: "exit",
+    loop: false, loopEvery: 12, ripple: false, rippleAtSource: true, audience: "token", stopTags: [] };
+  const triggerKey = APP + "/trigger/" + trigger.id, ruleKey = APP + "/rule/" + rule.id;
+  Object.assign(scene.state.metadata, { [triggerKey]: trigger, [ruleKey]: rule });
+  const saved = await snapshot(scene.sdk, ["motif"]);
+  delete scene.state.metadata[triggerKey];
+  delete scene.state.metadata[ruleKey];
+  await motif.applyMotifConfiguration(saved.backup.sections.motif, ready, undefined, ["scene"]);
+  assert.deepEqual(scene.state.metadata[triggerKey], trigger);
+  assert.deepEqual(scene.state.metadata[ruleKey], rule);
+});
