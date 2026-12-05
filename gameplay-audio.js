@@ -2,7 +2,20 @@ import { acceptGameplayCast, gameplayConnections } from "./gameplay.js?v=4.4.13"
 import { MOTIF_EFFECTS } from "./motif-cues.js?v=4.0.0";
 import { GAMEPLAY, GAMEPLAY_CUES } from "./gameplay-format.js?v=3.6.8";
 
-const mixKey = "io.github.rin-okay.motif-v2/audio-settings";
+const motifKey = "io.github.rin-okay.motif-v2";
+const mixKey = motifKey + "/audio-settings";
+const music = new Set(["stillwater", "lantern-lane", "iron-pulse", "lantern-mist"]);
+const level = (value, fallback = 1) => Number.isFinite(value) ? Math.max(0, Math.min(value, 1)) : fallback;
+
+function readPersonalMix() {
+  let mix;
+  try { mix = JSON.parse(localStorage.getItem(mixKey) ?? "{}"); } catch {}
+  return { music: level(mix?.music, 0.7), effect: level(mix?.effect, 0.85) };
+}
+
+function readRoomMix(metadata) {
+  return { music: level(metadata[motifKey + "/gm-volume/music"]), effect: level(metadata[motifKey + "/gm-volume/effect"]) };
+}
 const bundled = new Set(["silver-bell", "low-knock", "soft-sweep", "stillwater", "lantern-lane", "iron-pulse"]);
 const hosted = { "fireball-explosion": "sfx/fireball-explosion.mp3", "lantern-mist": "music/lantern-mist.mp3" };
 
@@ -11,19 +24,28 @@ function clipFor(id, sounds) {
   if (id.startsWith("$.")) return sounds?.[id.slice(2)]?.audio;
   const url = bundled.has(id) ? new URL("./motif/audio/" + id + ".mp3", import.meta.url).href :
     Object.hasOwn(hosted, id) ? "https://rin-okay.github.io/motif-audio/" + hosted[id] : undefined;
-  if (url) return { url, volume: 0.65, start: 0, category: "effect" };
+  if (url) return { url, volume: 0.65, start: 0, category: music.has(id) ? "music" : "effect" };
 }
 
 export function setupFallbackAudio(obr) {
   const sounds = new Map();
   const timers = new Set();
   let scene = 0;
-  const stop = key => sounds.get(key)?.();
+  let personalMix = readPersonalMix();
+  let roomMix = { music: 1, effect: 1 };
+  const stop = key => sounds.get(key)?.dispose();
+  const refreshVolume = () => { for (const voice of sounds.values()) voice.updateVolume(); };
+  function updateRoomMix(metadata) {
+    const next = readRoomMix(metadata);
+    if (next.music === roomMix.music && next.effect === roomMix.effect) return;
+    roomMix = next;
+    refreshVolume();
+  }
   function clear() {
     scene++;
     for (const timer of timers) clearTimeout(timer);
     timers.clear();
-    for (const dispose of sounds.values()) dispose();
+    for (const voice of sounds.values()) voice.dispose();
   }
 
   function play(clip, { loop = false, key = crypto.randomUUID(), stopAfter } = {}) {
@@ -31,12 +53,12 @@ export function setupFallbackAudio(obr) {
     let url;
     try { url = new URL(clip.url); } catch { return; }
     if (url.protocol !== "https:" || url.username || url.password) return;
-    let mix = {};
-    try { mix = JSON.parse(localStorage.getItem(mixKey) ?? "{}"); } catch { /* Use the default mix. */ }
     const audio = new Audio(url.href);
-    const level = clip.category === "music" ? mix.music ?? 0.7 : mix.effect ?? 0.85;
-    const volume = level * (clip.volume ?? 0.65);
-    audio.volume = Number.isFinite(volume) ? Math.max(0, Math.min(volume, 1)) : 0.55;
+    const category = clip.category === "music" ? "music" : "effect";
+    const updateVolume = () => {
+      audio.volume = level(clip.volume, 0.65) * roomMix[category] * personalMix[category];
+    };
+    updateVolume();
     const start = Number.isFinite(clip.start) && clip.start >= 0 ? clip.start : 0;
     const end = Number.isFinite(clip.end) && clip.end > start ? clip.end : null;
     let expiry;
@@ -45,10 +67,10 @@ export function setupFallbackAudio(obr) {
       audio.pause();
       audio.removeAttribute("src");
       audio.load();
-      if (sounds.get(key) === dispose) sounds.delete(key);
+      if (sounds.get(key)?.dispose === dispose) sounds.delete(key);
     };
     stop(key);
-    sounds.set(key, dispose);
+    sounds.set(key, { dispose, updateVolume });
     audio.loop = loop && !end;
     audio.addEventListener("loadedmetadata", () => { if (start < audio.duration) audio.currentTime = start; }, { once: true });
     audio.addEventListener("timeupdate", () => {
@@ -99,10 +121,20 @@ export function setupFallbackAudio(obr) {
   });
   obr.scene.onReadyChange(clear);
   let revision;
+  let receivedMetadata = false;
   obr.room.onMetadataChange(metadata => {
+    receivedMetadata = true;
+    updateRoomMix(metadata);
     const current = metadata[GAMEPLAY]?.revision + "/" + metadata["chat.overhead.hosting.v1"]?.term;
     if (revision && revision !== current) clear();
     revision = current;
+  });
+  void obr.room.getMetadata().then(metadata => {
+    if (!receivedMetadata) updateRoomMix(metadata);
+  }).catch(console.error);
+  obr.broadcast.onMessage(mixKey, () => {
+    personalMix = readPersonalMix();
+    refreshVolume();
   });
   window.addEventListener("pagehide", clear, { once: true });
 }
