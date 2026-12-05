@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { runInNewContext } from "node:vm";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
 
@@ -56,6 +57,48 @@ test("the chat entry point embeds the version of the release manifest", () => {
   const chat = readFileSync(new URL("../chat.js", import.meta.url), "utf8");
   const version = chat.match(/^const RUNNING_VERSION = "([\d.]+)";$/m)?.[1];
   assert.equal(version, manifest.version);
+});
+
+test("the main chat ready callback reaches the transcript and history controls", () => {
+  const source = readFileSync(new URL("../chat.js", import.meta.url), "utf8");
+  const calls = [];
+  const noop = () => {};
+  const ready = source.slice(source.indexOf("\nOBR.onReady("));
+  runInNewContext('"use strict";\n' + ready, {
+    OBR: {
+      onReady: callback => callback(),
+      player: { getSelection: async () => [], getRole: async () => "GM", onChange: noop },
+      scene: { grid: { onChange: noop }, items: { onChange: noop }, onReadyChange: noop },
+      room: { onPermissionsChange: noop },
+    },
+    combatWindow: null,
+    combatOpenButton: { addEventListener: noop },
+    window: { addEventListener: noop },
+    setHudMoveActive: noop,
+    updateControls: noop,
+    setupTargeting: noop,
+    targeting: undefined,
+    updateMoveModeLabel: noop,
+    setupSettings() { calls.push("settings"); return noop; },
+    observeCombatLogPopover: noop,
+    setupRoomSetting: noop,
+    setupHabboScale: noop,
+    setupGMCombatSettings: noop,
+    setupClearHistory: id => calls.push(id),
+    setupCharacterButton: noop,
+    connectTranscript: () => calls.push("transcript"),
+    refreshAvatarPanel: noop,
+    refresh: noop,
+    ABOVE_FOG: "above-fog",
+    ROLL_DAMAGE_FROM_COMBAT_LOG: "roll-damage",
+    REQUIRE_HIT_CONFIRM: "hit-confirm",
+    COMBINE_COMBAT_CHAT: "combine-combat",
+    HIDE_MONSTER_ROLLS: "hide-monster-rolls",
+    HABBO_MODE: "habbo-mode",
+    hitConfirmMode: noop,
+    configureCombinedCombat: noop,
+  });
+  assert.deepEqual(calls, ["settings", "gm-clear-chat", "gm-clear-combat", "transcript"]);
 });
 
 test("the Host panel loads and updates the existing GM mirroring settings", async context => {

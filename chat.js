@@ -1,11 +1,11 @@
 import { namedChatCheck, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.5.0";
-import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.5.0";
+import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.5.1";
 import { applyAvatarStep } from "./avatar-mirroring.js?v=4.5.0";
 import { beginRoll, createRollQueue, publishRollResult, rollNotationLabel } from "./roll-presentation.js?v=4.5.0";
 import { quickbarAttack } from "./quickbar-actions.js?v=4.5.0";
 import { genericActions } from "./generic-actions.js?v=4.5.0";
 import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.5.0";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.5.0";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.5.1";
 import { effectiveTokenMovement, tokenProfile } from "./token-profile.js?v=4.5.0";
 import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.5.0";
 import { checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.5.0";
@@ -13,9 +13,9 @@ import { resolveRoll } from "./roll-resolution.js?v=4.4.12";
 import { openSavingThrow } from "./saving-throw-window.js?v=4.5.0";
 import { callHost } from "./hosting-rpc.js?v=4.5.0";
 import { CHARACTER_CHANNEL } from "./player-characters.js?v=4.5.0";
-import { preferenceKeys } from "./player-profiles.js?v=4.5.0";
+import { preferenceKeys } from "./player-profiles.js?v=4.5.1";
 import { setupChatWindowSize } from "./chat-window-size.js?v=4.3.3";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.0";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.1";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -30,12 +30,12 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.5.0";
 import { setupGMTab } from "./discord-panel.js?v=4.5.0";
-import { attackD20Face, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.0";
+import { attackD20Face, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.1";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, skillsStorageKey, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.5.0";
 import { ABILITIES, checkLabel } from "./stats.js?v=4.5.0";
-import { setupSkillPanel } from "./skill-panel.js?v=4.5.0";
+import { setupSkillPanel } from "./skill-panel.js?v=4.5.1";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.5.0";
+import { setupTargeting } from "./targeting.js?v=4.5.1";
 import { clearHudInteraction, listenForChatShortcut, recentHudInteraction, requestChatShortcut, setHudMoveActive } from "./chat-shortcut.js?v=4.4.20";
 import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.5.0";
 
@@ -43,9 +43,9 @@ import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } f
 import { concentrationBatchSize, rollSpans, validateRollSpans } from "./dice.js?v=4.4.12";
 import { dieFaceClass } from "./roll-display.js?v=4.4.12";
 import { rollDetailsButton } from "./roll-details.js?v=4.4.12";
-import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.5.0";
+import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.5.1";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.5.0";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.5.0";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.5.1";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -90,7 +90,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.0";
+const RUNNING_VERSION = "4.5.1";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -224,7 +224,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.5.0");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.5.1");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -2046,7 +2046,7 @@ function setupSettings() {
     { tab: tokenTab, panel: tokenPanel },
   ];
 
-  let refreshGMCombat;
+  const refreshGMCombat = setupGMCombatSettings();
   function select(index) {
     tutorialPanel.hidden = true;
     if (index !== 0) pendingChatShortcut = undefined;
@@ -2056,7 +2056,7 @@ function setupSettings() {
     });
     if (tokenPanel.hidden && actionMenu.matches(":popover-open")) actionMenu.hidePopover();
     if (index === 0) scrollToLatest();
-    if (index === 2) refreshGMCombat?.();
+    if (index === 2) refreshGMCombat();
     if (index === 3) selectPlayerView(playerView);
     if (index === 4) selectTokenView(tokenView);
   }
@@ -2193,7 +2193,6 @@ OBR.onReady(() => {
     setupRoomSetting("gm-monster-roll-settings", HIDE_MONSTER_ROLLS);
     setupRoomSetting("gm-habbo-settings", HABBO_MODE);
     setupHabboScale();
-    refreshGMCombat = setupGMCombatSettings();
     setupClearHistory("gm-clear-chat", "clear-chat-history", "Chat history");
     setupClearHistory("gm-clear-combat", "clear-combat-history", "Combat log history", async () => {
       if (!await OBR.scene.isReady()) throw Error("Open the scene you want to clear.");
