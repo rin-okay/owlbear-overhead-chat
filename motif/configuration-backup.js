@@ -14,7 +14,9 @@ function Tt(u, p) {
 }
 function Kt(u) {
   const p = u;
-  return !!(It(u) && dt(u) && p && xt(p.min) && xt(p.max) && p.min <= p.max);
+  if (!It(u) || !dt(u) || !p || !xt(p.min) || !xt(p.max) || p.min > p.max) return !1;
+  const d = p.minDistance === void 0 ? 0 : p.minDistance;
+  return Number.isFinite(d) && d >= 0 && d < u.radius;
 }
 function Gt(u) {
   return typeof u == "number" && Number.isFinite(u) && u >= 1 && u <= 3600;
@@ -26,7 +28,7 @@ async function pt(u) {
     W.player.getConnectionId(),
     W.party.getPlayers(),
     W.room.getMetadata()
-  ]), M = [{ id: p, connectionId: A, role: d }, ...h.filter((b) => b.connectionId !== A)], B = L["chat.overhead.hosting.v1"], Y = M.filter((b) => b.role === "GM").sort((b, U) => b.id.localeCompare(U.id) || b.connectionId.localeCompare(U.connectionId)), P = B ? B.ready && typeof B.expires == "number" && B.expires > Date.now() ? Y.find((b) => b.id === B.host && b.connectionId === B.connection) : void 0 : Y[0];
+  ]), M = [{ id: p, connectionId: A, role: d }, ...h.filter((b) => b.connectionId !== A)], B = L["chat.overhead.hosting.v1"], D = M.filter((b) => b.role === "GM").sort((b, U) => b.id.localeCompare(U.id) || b.connectionId.localeCompare(U.connectionId)), P = B ? B.ready && typeof B.expires == "number" && B.expires > Date.now() ? D.find((b) => b.id === B.host && b.connectionId === B.connection) : void 0 : D[0];
   return { host: (P == null ? void 0 : P.connectionId) === A, actor: M.find((b) => b.connectionId === A), self: A, gm: P };
 }
 const tt = "io.github.rin-okay.motif-v2", Wt = new URL("/owlbear-overhead-chat/motif/", window.location.origin).href, qt = (u) => new URL(u, Wt).href, Ut = {
@@ -41,8 +43,8 @@ function zt(u) {
   return { triggers: p.flatMap((h) => {
     if (h.kind !== "proximity") return [h];
     if (!It(h)) return [];
-    const { id: L, name: M, kind: B, sourceId: Y } = h;
-    return [{ id: L, name: M, kind: B, sourceId: Y }];
+    const { id: L, name: M, kind: B, sourceId: D } = h;
+    return [{ id: L, name: M, kind: B, sourceId: D }];
   }), rules: A };
 }
 function st(u) {
@@ -66,9 +68,9 @@ const rt = 1e-7, yt = (u, p) => ({ x: u.x - p.x, y: u.y - p.y }), lt = (u, p) =>
 function Xt(u, p, d, A) {
   const h = yt(p, u), L = yt(A, d), M = yt(d, u), B = lt(h, L);
   if (Math.abs(B) < rt) return;
-  const Y = lt(M, L) / B, P = lt(M, h) / B;
-  if (Y >= -rt && Y <= 1 + rt && P >= -rt && P <= 1 + rt)
-    return Math.max(0, Math.min(1, Y));
+  const D = lt(M, L) / B, P = lt(M, h) / B;
+  if (D >= -rt && D <= 1 + rt && P >= -rt && P <= 1 + rt)
+    return Math.max(0, Math.min(1, D));
 }
 function Qt(u, p) {
   if (!p.every((d) => Number.isFinite(d.x) && Number.isFinite(d.y))) return !1;
@@ -126,10 +128,10 @@ function ee() {
           }
           return h[P].exports;
         }
-        for (var B = typeof ct == "function" && ct, Y = 0; Y < L.length; Y++) M(L[Y]);
+        for (var B = typeof ct == "function" && ct, D = 0; D < L.length; D++) M(L[D]);
         return M;
       }({ 1: [function(d, A, h) {
-        (function(L, M, B, Y, P, b, U, O, F) {
+        (function(L, M, B, D, P, b, U, O, F) {
           var v = d("crypto");
           function x(s, l) {
             l = _(s, l);
@@ -299,7 +301,7 @@ Use "options.replacer" or "options.ignoreUnknown"
           };
         }).call(this, d("lYpoI2"), typeof self < "u" ? self : typeof window < "u" ? window : {}, d("buffer").Buffer, arguments[3], arguments[4], arguments[5], arguments[6], "/fake_9a5aa49d.js", "/");
       }, { buffer: 3, crypto: 5, lYpoI2: 11 }], 2: [function(d, A, h) {
-        (function(L, M, B, Y, P, b, U, O, F) {
+        (function(L, M, B, D, P, b, U, O, F) {
           (function(v) {
             var x = typeof Uint8Array < "u" ? Uint8Array : Array, f = 43, I = 47, _ = 48, m = 97, g = 65, k = 45, s = 95;
             function l(n) {
@@ -332,7 +334,7 @@ Use "options.replacer" or "options.ignoreUnknown"
           })(h === void 0 ? this.base64js = {} : h);
         }).call(this, d("lYpoI2"), typeof self < "u" ? self : typeof window < "u" ? window : {}, d("buffer").Buffer, arguments[3], arguments[4], arguments[5], arguments[6], "/node_modules/gulp-browserify/node_modules/base64-js/lib/b64.js", "/node_modules/gulp-browserify/node_modules/base64-js/lib");
       }, { buffer: 3, lYpoI2: 11 }], 3: [function(d, A, h) {
-        (function(L, M, f, Y, P, b, U, O, F) {
+        (function(L, M, f, D, P, b, U, O, F) {
           var v = d("base64-js"), x = d("ieee754");
           function f(t, r, i) {
             if (!(this instanceof f)) return new f(t, r, i);
@@ -697,7 +699,7 @@ list should be an Array.`), t.length === 0) return new f(0);
           };
         }).call(this, d("lYpoI2"), typeof self < "u" ? self : typeof window < "u" ? window : {}, d("buffer").Buffer, arguments[3], arguments[4], arguments[5], arguments[6], "/node_modules/gulp-browserify/node_modules/buffer/index.js", "/node_modules/gulp-browserify/node_modules/buffer");
       }, { "base64-js": 2, buffer: 3, ieee754: 10, lYpoI2: 11 }], 4: [function(d, A, h) {
-        (function(L, M, v, Y, P, b, U, O, F) {
+        (function(L, M, v, D, P, b, U, O, F) {
           var v = d("buffer").Buffer, x = 4, f = new v(x);
           f.fill(0), A.exports = { hash: function(I, _, m, g) {
             for (var k = _(function(e, a) {
@@ -709,7 +711,7 @@ list should be an Array.`), t.length === 0) return new f(0);
           } };
         }).call(this, d("lYpoI2"), typeof self < "u" ? self : typeof window < "u" ? window : {}, d("buffer").Buffer, arguments[3], arguments[4], arguments[5], arguments[6], "/node_modules/gulp-browserify/node_modules/crypto-browserify/helpers.js", "/node_modules/gulp-browserify/node_modules/crypto-browserify");
       }, { buffer: 3, lYpoI2: 11 }], 5: [function(d, A, h) {
-        (function(L, M, v, Y, P, b, U, O, F) {
+        (function(L, M, v, D, P, b, U, O, F) {
           var v = d("buffer").Buffer, x = d("./sha"), f = d("./sha256"), I = d("./rng"), _ = { sha1: x, sha256: f, md5: d("./md5") }, m = 64, g = new v(m);
           function k(e, a) {
             var c = _[e = e || "sha1"], j = [];
@@ -747,7 +749,7 @@ list should be an Array.`), t.length === 0) return new f(0);
           for (l in n) o(n[l]);
         }).call(this, d("lYpoI2"), typeof self < "u" ? self : typeof window < "u" ? window : {}, d("buffer").Buffer, arguments[3], arguments[4], arguments[5], arguments[6], "/node_modules/gulp-browserify/node_modules/crypto-browserify/index.js", "/node_modules/gulp-browserify/node_modules/crypto-browserify");
       }, { "./md5": 6, "./rng": 7, "./sha": 8, "./sha256": 9, buffer: 3, lYpoI2: 11 }], 6: [function(d, A, h) {
-        (function(L, M, B, Y, P, b, U, O, F) {
+        (function(L, M, B, D, P, b, U, O, F) {
           var v = d("./helpers");
           function x(s, l) {
             s[l >> 5] |= 128 << l % 32, s[14 + (l + 64 >>> 9 << 4)] = l;
@@ -781,14 +783,14 @@ list should be an Array.`), t.length === 0) return new f(0);
           };
         }).call(this, d("lYpoI2"), typeof self < "u" ? self : typeof window < "u" ? window : {}, d("buffer").Buffer, arguments[3], arguments[4], arguments[5], arguments[6], "/node_modules/gulp-browserify/node_modules/crypto-browserify/md5.js", "/node_modules/gulp-browserify/node_modules/crypto-browserify");
       }, { "./helpers": 4, buffer: 3, lYpoI2: 11 }], 7: [function(d, A, h) {
-        (function(L, M, B, Y, P, b, U, O, F) {
+        (function(L, M, B, D, P, b, U, O, F) {
           A.exports = function(v) {
             for (var x, f = new Array(v), I = 0; I < v; I++) (3 & I) == 0 && (x = 4294967296 * Math.random()), f[I] = x >>> ((3 & I) << 3) & 255;
             return f;
           };
         }).call(this, d("lYpoI2"), typeof self < "u" ? self : typeof window < "u" ? window : {}, d("buffer").Buffer, arguments[3], arguments[4], arguments[5], arguments[6], "/node_modules/gulp-browserify/node_modules/crypto-browserify/rng.js", "/node_modules/gulp-browserify/node_modules/crypto-browserify");
       }, { buffer: 3, lYpoI2: 11 }], 8: [function(d, A, h) {
-        (function(L, M, B, Y, P, b, U, O, F) {
+        (function(L, M, B, D, P, b, U, O, F) {
           var v = d("./helpers");
           function x(_, m) {
             _[m >> 5] |= 128 << 24 - m % 32, _[15 + (m + 64 >> 9 << 4)] = m;
@@ -813,7 +815,7 @@ list should be an Array.`), t.length === 0) return new f(0);
           };
         }).call(this, d("lYpoI2"), typeof self < "u" ? self : typeof window < "u" ? window : {}, d("buffer").Buffer, arguments[3], arguments[4], arguments[5], arguments[6], "/node_modules/gulp-browserify/node_modules/crypto-browserify/sha.js", "/node_modules/gulp-browserify/node_modules/crypto-browserify");
       }, { "./helpers": 4, buffer: 3, lYpoI2: 11 }], 9: [function(d, A, h) {
-        (function(L, M, B, Y, P, b, U, O, F) {
+        (function(L, M, B, D, P, b, U, O, F) {
           function v(m, g) {
             var k = (65535 & m) + (65535 & g);
             return (m >> 16) + (g >> 16) + (k >> 16) << 16 | 65535 & k;
@@ -837,7 +839,7 @@ list should be an Array.`), t.length === 0) return new f(0);
           };
         }).call(this, d("lYpoI2"), typeof self < "u" ? self : typeof window < "u" ? window : {}, d("buffer").Buffer, arguments[3], arguments[4], arguments[5], arguments[6], "/node_modules/gulp-browserify/node_modules/crypto-browserify/sha256.js", "/node_modules/gulp-browserify/node_modules/crypto-browserify");
       }, { "./helpers": 4, buffer: 3, lYpoI2: 11 }], 10: [function(d, A, h) {
-        (function(L, M, B, Y, P, b, U, O, F) {
+        (function(L, M, B, D, P, b, U, O, F) {
           h.read = function(v, x, f, I, a) {
             var m, g, k = 8 * a - I - 1, s = (1 << k) - 1, l = s >> 1, n = -7, o = f ? a - 1 : 0, e = f ? -1 : 1, a = v[x + o];
             for (o += e, m = a & (1 << -n) - 1, a >>= -n, n += k; 0 < n; m = 256 * m + v[x + o], o += e, n -= 8) ;
@@ -856,7 +858,7 @@ list should be an Array.`), t.length === 0) return new f(0);
           };
         }).call(this, d("lYpoI2"), typeof self < "u" ? self : typeof window < "u" ? window : {}, d("buffer").Buffer, arguments[3], arguments[4], arguments[5], arguments[6], "/node_modules/gulp-browserify/node_modules/ieee754/index.js", "/node_modules/gulp-browserify/node_modules/ieee754");
       }, { buffer: 3, lYpoI2: 11 }], 11: [function(d, A, h) {
-        (function(L, M, B, Y, P, b, U, O, F) {
+        (function(L, M, B, D, P, b, U, O, F) {
           var v, x, f;
           function I() {
           }
@@ -886,7 +888,7 @@ const re = /* @__PURE__ */ te(ne), oe = `${tt}/library-changed`, ie = `${tt}/set
 async function se(u) {
   if (!(await pt()).host) return;
   const p = localStorage.getItem(Ut.SPELL_LIST_METADATA_KEY), A = JSON.parse(p ?? "[]").map(
-    (h) => [h, Yt(`$.${h}`, !0)]
+    (h) => [h, Dt(`$.${h}`, !0)]
   ).filter(
     (h) => h[1] != null
   ).map(
@@ -931,7 +933,7 @@ const Ct = "https://rin-okay.github.io/motif-audio/", ce = [
   u,
   { name: p, audio: { url: M ?? qt("audio/" + u + ".mp3"), category: d, folder: A, tags: h, duration: L, volume: 0.65, start: 0, end: null, loop: d === "music" } }
 ])), fe = Object.keys(Rt);
-function Yt(u, p = !1) {
+function Dt(u, p = !1) {
   if (u.startsWith("$.")) {
     const d = u.substring(2), A = localStorage.getItem(
       p ? `${tt}/spells/${d}` : `${tt}/spells/${W.room.id}/${d}`
@@ -940,8 +942,8 @@ function Yt(u, p = !1) {
   }
   return Rt[u];
 }
-const bt = tt + "/audio-settings", at = "motif-configuration", Dt = tt + "/settings/" + Zt.PLAYERS_CAN_CAST_SPELLS, vt = Ut.SPELL_LIST_METADATA_KEY, le = (u) => tt + "/spells/" + u, et = (u) => u !== null && typeof u == "object" && !Array.isArray(u), ft = (u) => typeof u == "boolean", it = (u) => typeof u == "string" && /^[\w-]{1,128}$/.test(u), wt = (u) => typeof u == "string" && u.trim().length > 0 && u.length <= 255, Mt = (u) => typeof u == "number" && Number.isFinite(u) && u >= 0 && u <= 1;
-function D(u, p) {
+const bt = tt + "/audio-settings", at = "motif-configuration", Yt = tt + "/settings/" + Zt.PLAYERS_CAN_CAST_SPELLS, vt = Ut.SPELL_LIST_METADATA_KEY, le = (u) => tt + "/spells/" + u, et = (u) => u !== null && typeof u == "object" && !Array.isArray(u), ft = (u) => typeof u == "boolean", it = (u) => typeof u == "string" && /^[\w-]{1,128}$/.test(u), wt = (u) => typeof u == "string" && u.trim().length > 0 && u.length <= 255, Mt = (u) => typeof u == "number" && Number.isFinite(u) && u >= 0 && u <= 1;
+function Y(u, p) {
   if (!u) throw Error(p);
 }
 function $t() {
@@ -949,57 +951,57 @@ function $t() {
   return Array.isArray(u) ? u.filter(it) : [];
 }
 async function de(u, p) {
-  D((await pt()).host, "Only the current host can export Motif configuration.");
+  Y((await pt()).host, "Only the current host can export Motif configuration.");
   let d = null;
   if (await W.scene.isReady()) {
     const [M, B] = await Promise.all([W.scene.getMetadata(), u ?? W.scene.items.getItems(st)]);
     d = {
       ...zt(M),
-      playersCanCast: M[Dt] === !0,
-      listeners: Vt(B).map(({ tokenId: Y, userId: P, name: b }) => ({ tokenId: Y, userId: P, name: b }))
+      playersCanCast: M[Yt] === !0,
+      listeners: Vt(B).map(({ tokenId: D, userId: P, name: b }) => ({ tokenId: D, userId: P, name: b }))
     };
   }
   const A = Object.fromEntries($t().flatMap((M) => {
-    const B = Yt("$." + M, !0);
+    const B = Dt("$." + M, !0);
     return B ? [[M, B]] : [];
   })), { music: h = 0.7, effect: L = 0.85 } = p ?? JSON.parse(localStorage.getItem(bt) ?? "{}");
   return { type: at, version: 1, mix: { music: h, effect: L }, sounds: A, scene: d };
 }
 function Jt(u, p) {
-  D(et(u) && u.type === at && u.version === 1, "Choose a Motif configuration backup."), D(et(u.mix) && Mt(u.mix.music) && Mt(u.mix.effect), "The backup has invalid mix levels."), D(et(u.sounds) && Object.keys(u.sounds).length <= 50, "The backup has an invalid sound library.");
+  Y(et(u) && u.type === at && u.version === 1, "Choose a Motif configuration backup."), Y(et(u.mix) && Mt(u.mix.music) && Mt(u.mix.effect), "The backup has invalid mix levels."), Y(et(u.sounds) && Object.keys(u.sounds).length <= 50, "The backup has an invalid sound library.");
   const d = u.mix, A = {};
   for (const [b, U] of Object.entries(u.sounds)) {
-    D(/^[\w-]{1,80}$/.test(b) && !Object.hasOwn(Object.prototype, b) && et(U) && wt(U.name) && et(U.audio), "A sound definition is invalid.");
+    Y(/^[\w-]{1,80}$/.test(b) && !Object.hasOwn(Object.prototype, b) && et(U) && wt(U.name) && et(U.audio), "A sound definition is invalid.");
     const O = U.audio;
-    D(typeof O.url == "string" && (O.category === "music" || O.category === "effect") && typeof O.tags == "string" && O.tags.length <= 120 && (O.folder === void 0 || typeof O.folder == "string" && O.folder.length <= 80) && (O.duration === void 0 || Number.isFinite(O.duration) && Number(O.duration) > 0) && ae(O), "Invalid sound settings for " + U.name);
+    Y(typeof O.url == "string" && (O.category === "music" || O.category === "effect") && typeof O.tags == "string" && O.tags.length <= 120 && (O.folder === void 0 || typeof O.folder == "string" && O.folder.length <= 80) && (O.duration === void 0 || Number.isFinite(O.duration) && Number(O.duration) > 0) && ae(O), "Invalid sound settings for " + U.name);
     const F = ue(O.url);
-    D(!Pt(F) || O.category === "music", "A Suno track must be in Music.");
+    Y(!Pt(F) || O.category === "music", "A Suno track must be in Music.");
     const { category: v, folder: x, duration: f, tags: I, volume: _, start: m, end: g, loop: k } = O;
     A[b] = { name: U.name, audio: { url: F, category: v, folder: x, duration: f, tags: I, volume: _, start: m, end: g, loop: k } };
   }
   if (u.scene === null) return { type: at, version: 1, mix: d, sounds: A, scene: null };
   const h = u.scene;
-  D(
+  Y(
     et(h) && ft(h.playersCanCast) && Array.isArray(h.triggers) && h.triggers.length <= 250 && Array.isArray(h.rules) && h.rules.length <= 250 && Array.isArray(h.listeners) && h.listeners.length <= 1e3,
     "The backup has invalid scene settings."
   );
   const L = /* @__PURE__ */ new Map(), M = /* @__PURE__ */ new Map();
   for (const b of h.triggers) {
-    D(et(b) && it(b.id) && wt(b.name), "Invalid trigger.");
+    Y(et(b) && it(b.id) && wt(b.name), "Invalid trigger.");
     const U = b.id, O = b.name;
     if (b.kind === "proximity") {
-      D(It(b), "Invalid proximity trigger.");
+      Y(It(b), "Invalid proximity trigger.");
       const { sourceId: F } = b;
       M.set(U, b), L.set(U, { id: U, name: O, kind: "proximity", sourceId: F });
     } else
-      D((b.kind === "line" || b.kind === "region") && Array.isArray(b.points) && b.points.length <= 64 && b.points.every((F) => et(F) && Number.isFinite(F.x) && Number.isFinite(F.y)) && Qt(b.kind, b.points), "Invalid trigger geometry."), L.set(U, { id: U, name: O, kind: b.kind, points: b.points.map(({ x: F, y: v }) => ({ x: F, y: v })) });
+      Y((b.kind === "line" || b.kind === "region") && Array.isArray(b.points) && b.points.length <= 64 && b.points.every((F) => et(F) && Number.isFinite(F.x) && Number.isFinite(F.y)) && Qt(b.kind, b.points), "Invalid trigger geometry."), L.set(U, { id: U, name: O, kind: b.kind, points: b.points.map(({ x: F, y: v }) => ({ x: F, y: v })) });
   }
-  D(L.size === h.triggers.length, "The backup has duplicate trigger IDs.");
-  const B = /* @__PURE__ */ new Map(), Y = /* @__PURE__ */ new Set([...fe, ...p.concat(Object.keys(A)).map((b) => "$." + b)]);
+  Y(L.size === h.triggers.length, "The backup has duplicate trigger IDs.");
+  const B = /* @__PURE__ */ new Map(), D = /* @__PURE__ */ new Set([...fe, ...p.concat(Object.keys(A)).map((b) => "$." + b)]);
   for (const b of h.rules) {
-    D(et(b) && it(b.id) && typeof b.triggerId == "string" && typeof b.soundId == "string" && Y.has(b.soundId) && ft(b.loop) && ft(b.ripple) && (b.audience === "all" || b.audience === "token") && Array.isArray(b.stopTags) && b.stopTags.length <= 100 && b.stopTags.every((n) => typeof n == "string" && n.length <= 120), "An automation has invalid settings.");
+    Y(et(b) && it(b.id) && typeof b.triggerId == "string" && typeof b.soundId == "string" && D.has(b.soundId) && ft(b.loop) && ft(b.ripple) && (b.audience === "all" || b.audience === "token") && Array.isArray(b.stopTags) && b.stopTags.length <= 100 && b.stopTags.every((n) => typeof n == "string" && n.length <= 120), "An automation has invalid settings.");
     const U = L.get(b.triggerId);
-    D(U && ["none", ...Lt(U.kind)].includes(String(b.start)) && ["none", ...Lt(U.kind)].includes(String(b.stop)), "An automation references a missing trigger or event."), D(b.proximity === void 0 || Kt(b.proximity), "Invalid proximity audio settings."), D(b.loopEvery === void 0 || U.kind !== "line" && Gt(b.loopEvery), "Invalid repeat interval."), D(b.rippleAtSource === void 0 || U.kind === "proximity" && ft(b.rippleAtSource), "Invalid source ripple setting."), D(b.proximityBoundary === void 0 || U.kind === "proximity" && dt(b.proximityBoundary), "Invalid proximity rule boundary.");
+    Y(U && ["none", ...Lt(U.kind)].includes(String(b.start)) && ["none", ...Lt(U.kind)].includes(String(b.stop)), "An automation references a missing trigger or event."), Y(b.proximity === void 0 || Kt(b.proximity), "Invalid proximity audio settings."), Y(b.loopEvery === void 0 || U.kind !== "line" && Gt(b.loopEvery), "Invalid repeat interval."), Y(b.rippleAtSource === void 0 || U.kind === "proximity" && ft(b.rippleAtSource), "Invalid source ripple setting."), Y(b.proximityBoundary === void 0 || U.kind === "proximity" && dt(b.proximityBoundary), "Invalid proximity rule boundary.");
     const { id: O, triggerId: F, soundId: v, start: x, stop: f, loop: I, audience: _, ripple: m, rippleAtSource: g, stopTags: k, proximity: s, loopEvery: l } = b;
     B.set(O, {
       id: O,
@@ -1016,21 +1018,22 @@ function Jt(u, p) {
         radius: s.radius,
         min: s.min,
         max: s.max,
-        walls: s.walls
+        walls: s.walls,
+        ...s.minDistance !== void 0 && { minDistance: s.minDistance }
       } },
       ...l !== void 0 && { loopEvery: l },
       ...g !== void 0 && { rippleAtSource: g },
       ...U.kind === "proximity" && { proximityBoundary: Tt(b.proximityBoundary, M.get(F)) }
     });
   }
-  D(B.size === h.rules.length, "The backup has duplicate automation IDs.");
+  Y(B.size === h.rules.length, "The backup has duplicate automation IDs.");
   const P = /* @__PURE__ */ new Map();
   for (const b of h.listeners) {
-    D(et(b) && it(b.tokenId) && it(b.userId) && wt(b.name), "A token listener is invalid.");
+    Y(et(b) && it(b.tokenId) && it(b.userId) && wt(b.name), "A token listener is invalid.");
     const { tokenId: U, name: O, userId: F } = b;
     P.set(U, { tokenId: U, name: O, userId: F });
   }
-  return D(P.size === h.listeners.length, "The backup has duplicate token listeners."), { type: at, version: 1, mix: d, sounds: A, scene: {
+  return Y(P.size === h.listeners.length, "The backup has duplicate token listeners."), { type: at, version: 1, mix: d, sounds: A, scene: {
     triggers: [...L.values()],
     rules: [...B.values()],
     listeners: [...P.values()],
@@ -1048,8 +1051,8 @@ function pe(u, p) {
   for (const { name: B } of u) M.set(B, (M.get(B) ?? 0) + 1);
   for (const B of u) {
     if (L.has(B.tokenId) || M.get(B.name) !== 1) continue;
-    const Y = p.filter((P) => P.name === B.name);
-    Y.length === 1 && !d.has(Y[0].id) && (d.set(Y[0].id, B.userId), h.add(B.tokenId));
+    const D = p.filter((P) => P.name === B.name);
+    D.length === 1 && !d.has(D[0].id) && (d.set(D[0].id, B.userId), h.add(B.tokenId));
   }
   for (const B of u) h.has(B.tokenId) || A.push(B.name);
   return { matches: d, skipped: A };
@@ -1057,46 +1060,46 @@ function pe(u, p) {
 function he(u, p) {
   var L;
   const d = $t(), A = Jt(u, d), h = [.../* @__PURE__ */ new Set([...d, ...Object.keys(A.sounds)])];
-  return D(h.length <= 50, "The combined library would exceed Motif’s 50 custom sounds."), { backup: A, ids: h, ...pe(((L = A.scene) == null ? void 0 : L.listeners) ?? [], p) };
+  return Y(h.length <= 50, "The combined library would exceed Motif’s 50 custom sounds."), { backup: A, ids: h, ...pe(((L = A.scene) == null ? void 0 : L.listeners) ?? [], p) };
 }
 async function me(u, p = () => !0, d, A = ["sounds", "mix", "scene"]) {
   var O;
   const h = A.includes("sounds"), L = A.includes("mix");
-  D((await pt()).host, "Only the current host can import Motif configuration.");
+  Y((await pt()).host, "Only the current host can import Motif configuration.");
   let M = !1;
   const B = W.scene.onReadyChange(() => {
     M = !0;
-  }), Y = /* @__PURE__ */ new Map(), P = {};
+  }), D = /* @__PURE__ */ new Map(), P = {};
   let b = !1;
   function U(F, v) {
-    Y.set(F, localStorage.getItem(F)), localStorage.setItem(F, JSON.stringify(v));
+    D.set(F, localStorage.getItem(F)), localStorage.setItem(F, JSON.stringify(v));
   }
   try {
     const F = await W.scene.isReady(), v = F ? await W.scene.items.getItems(st) : [], { backup: x, ids: f, matches: I } = he(u, v);
     if (d) {
       const m = await de(v);
-      D(JSON.stringify(m) === JSON.stringify(d), "Motif data changed. Preview the backup again.");
+      Y(JSON.stringify(m) === JSON.stringify(d), "Motif data changed. Preview the backup again.");
     }
-    D(!x.scene || F, "Open a scene before importing this backup’s automations.");
+    Y(!x.scene || F, "Open a scene before importing this backup’s automations.");
     const _ = h ? { [vt]: f } : {};
     if (A.includes("scene") && x.scene) {
       const { triggers: m, rules: g, playersCanCast: k } = x.scene;
       for (const s of m) _[jt + s.id] = s;
       for (const s of g) _[Nt + s.id] = s;
-      _[Dt] = k;
+      _[Yt] = k;
     }
     if (F) {
       const m = await W.scene.getMetadata();
       for (const g of Object.keys(_)) P[g] = m[g];
     }
-    if (D((await pt()).host && !M && p(), "The scene or your GM access changed."), h) {
+    if (Y((await pt()).host && !M && p(), "The scene or your GM access changed."), h) {
       for (const [m, g] of Object.entries(x.sounds)) U(le(m), g);
       U(vt, f);
     }
-    if (L && U(bt, x.mix), F && Object.keys(_).length && (await W.scene.setMetadata(_), b = !0, D(!M && p(), "The scene changed during import."), A.includes("scene") && I.size && await W.scene.items.updateItems([...I.keys()], (m) => {
-      D(!M && p(), "The scene changed during import.");
+    if (L && U(bt, x.mix), F && Object.keys(_).length && (await W.scene.setMetadata(_), b = !0, Y(!M && p(), "The scene changed during import."), A.includes("scene") && I.size && await W.scene.items.updateItems([...I.keys()], (m) => {
+      Y(!M && p(), "The scene changed during import.");
       const g = new Set(m.filter(st).map((k) => k.id));
-      D([...I.keys()].every((k) => g.has(k)), "A Motif listener token disappeared.");
+      Y([...I.keys()].every((k) => g.has(k)), "A Motif listener token disappeared.");
       for (const k of m) st(k) && (k.metadata[Ot] = { userId: I.get(k.id) });
     })), F && h)
       try {
@@ -1110,7 +1113,7 @@ async function me(u, p = () => !0, d, A = ["sounds", "mix", "scene"]) {
     ]), { mix: x.mix, unmatched: (((O = x.scene) == null ? void 0 : O.listeners.length) ?? 0) - I.size };
   } catch (F) {
     b && !M && await W.scene.setMetadata(P).catch(console.warn);
-    for (const [v, x] of Y)
+    for (const [v, x] of D)
       try {
         x === null ? localStorage.removeItem(v) : localStorage.setItem(v, x);
       } catch (f) {
