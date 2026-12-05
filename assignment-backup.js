@@ -1,4 +1,4 @@
-import { normalizeEquipment, normalizeQuickbar, normalizeTokenMovement, quickbarSlots, tokenEquipment, tokenMovement, tokenProfile, withTokenGrants } from "./token-profile.js?v=4.5.0";
+import { normalizeEquipment, normalizeQuickbar, normalizeTokenMovement, quickbarSlots, tokenEquipment, tokenMovement, tokenProfile, withTokenGrants } from "./token-profile.js?v=4.5.3";
 import { CUSTOM_ID, customSkill, defaultSpellFormulas, isWeapon, validAppliedEffect, validCombatFormulas } from "./combat-catalog.js?v=4.5.0";
 import {
   DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, RANGED_WEAPONS, SKILLS, SPELLS, TEAMS, WEAPONS,
@@ -9,7 +9,7 @@ import { ABILITIES, COMBAT_STATS, readTokenStats, validAbilityScore, validAbilit
 import { weaponDefinition } from "./melee-damage.js?v=4.5.0";
 import { skillAnimationSource } from "./skill-animation.js?v=4.5.0";
 import { validWeaponDelay } from "./weapon-timing.js?v=4.5.0";
-import { normalizeCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.5.0";
+import { normalizeCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
 import { chronicleTokenTag } from "./chronicle-source.js?v=4.2.22";
 import { genericActions } from "./generic-actions.js?v=4.5.0";
 

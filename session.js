@@ -1,6 +1,6 @@
 import OBR from "./obr.js";
 import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=4.5.0";
-import { normalizeQuickbar, quickbarSlots, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.5.0";
+import { normalizeQuickbar, quickbarSlots, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.5.3";
 import { AVATAR } from "./rules.js?v=4.5.0";
 
 function avatarKey() {

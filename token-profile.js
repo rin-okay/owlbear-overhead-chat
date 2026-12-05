@@ -1,3 +1,4 @@
+import { TOKEN_STYLES, tokenStyleFromMirrors } from "./token-style.js?v=4.5.3";
 import { parseEmote } from "./emotes.js?v=4.0.0";
 import { canSpeak } from "./rules.js?v=4.5.0";
 
@@ -58,10 +59,11 @@ export function withTokenGrants(config, items) {
 }
 
 export function normalizeTokenMovement(value) {
-  if (!record(value) || typeof value.override !== "boolean" ||
-      !["directional", "forward"].includes(value.mode) || typeof value.x !== "boolean" || typeof value.y !== "boolean") return;
-  const { override, mode, x, y } = value;
-  return { override, mode, x, y };
+  if (!record(value) || typeof value.override !== "boolean" || !["directional", "forward"].includes(value.mode)) return;
+  const { override, mode } = value;
+  const style = value.style === undefined && typeof value.x === "boolean" && typeof value.y === "boolean"
+    ? tokenStyleFromMirrors(value.x, value.y) : value.style;
+  if (TOKEN_STYLES.includes(style)) return { override, mode, style };
 }
 
 export function tokenMovement(item) {

@@ -1,5 +1,5 @@
 import { TOKEN_STATS, ABILITIES, COMBAT_STATS, SKILL_ABILITIES, abilityModifier, readTokenStats, signedBonus, validAbilityScore, writeTokenStats } from "./stats.js?v=4.5.0";
-import { TOKEN_CONDITIONS, conditionAdjustment, formatConditionDice } from "./conditions.js?v=4.5.0";
+import { TOKEN_CONDITIONS, conditionAdjustment, formatConditionDice } from "./conditions.js?v=4.5.3";
 
 function statCard(heading, fields) {
   const card = document.createElement("section");

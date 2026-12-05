@@ -1,8 +1,9 @@
-import { cleanHotbarPlacement, HOTBAR_PLACEMENT_FIELDS, sendHotbarCommand } from "./hotbar.js?v=4.5.2";
+import { DEFAULT_TOKEN_STYLE, TOKEN_STYLES, previousTokenStyle, tokenStyleFromMirrors, tokenStyleKey } from "./token-style.js?v=4.5.3";
+import { cleanHotbarPlacement, HOTBAR_PLACEMENT_FIELDS, sendHotbarCommand } from "./hotbar.js?v=4.5.3";
 import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=4.5.0";
 import { skillConnections } from "./skills.js?v=4.5.0";
-import { KEYBOARD_LAYOUTS } from "./key-bindings.js?v=4.5.2";
-import { cleanHotbarSlotKeys, hotbarSlotKeysStorageKey } from "./hotbar-slot-layout.js?v=4.5.2";
+import { KEYBOARD_LAYOUTS } from "./key-bindings.js?v=4.5.3";
+import { cleanHotbarSlotKeys, hotbarSlotKeysStorageKey } from "./hotbar-slot-layout.js?v=4.5.3";
 import { normalizeChatWindowSize } from "./chat-window-size.js?v=4.3.3";
 
 export const PROFILE_CHANNEL = "chat.overhead.player-profile.v1";
@@ -13,7 +14,7 @@ const record = (value) => value && typeof value === "object" && !Array.isArray(v
 const profileId = (value) => typeof value === "string" && /^[a-z0-9-]{1,80}$/i.test(value);
 const userId = (value) => typeof value === "string" && value.length > 0 && value.length <= 128;
 const cleanName = (name) => normalizeAppearance({ name }).name;
-const flags = { camera: ["true", "false"], quickcast: ["on", "off"], mirror: ["on", "off"], mirrorY: ["on", "off"], labels: ["on", "off"],
+const flags = { camera: ["true", "false"], quickcast: ["on", "off"], tokenStyle: TOKEN_STYLES, labels: ["on", "off"],
   position: ["left", "bottom", "top"], movement: ["directional", "forward"], hideCombat: ["on", "off"], collapseCombat: ["on", "off", "old"] };
 
 export function preferenceKeys(obr) {
@@ -22,8 +23,7 @@ export function preferenceKeys(obr) {
     appearance: appearanceStorageKey(obr),
     keyboard: roomKey(obr, "chat.overhead.keyboard.v1"),
     camera: roomKey(obr, "chat.overhead.camera-follow.v1"),
-    mirror: roomKey(obr, "chat.overhead.auto-mirror-token"),
-    mirrorY: roomKey(obr, "chat.overhead.auto-mirror-token-y"),
+    tokenStyle: tokenStyleKey(obr),
     movement: roomKey(obr, "chat.overhead.movement-mode"),
     quickcast: roomKey(obr, "chat.overhead.quickcast"),
     hideCombat: roomKey(obr, "chat.overhead.hide-combat"),
@@ -69,6 +69,9 @@ function cleanPreferences(values) {
     const clean = cleanPreference(field, value);
     if (clean !== undefined) settings[field] = clean;
   }
+  if (!settings.tokenStyle && [values.mirror, values.mirrorY].some(value => value === "on" || value === "off")) {
+    settings.tokenStyle = tokenStyleFromMirrors(values.mirror !== "off", values.mirrorY === "on");
+  }
   return settings;
 }
 
@@ -85,6 +88,7 @@ export function readPlayerPreferences(obr, storage = localStorage) {
     for (const [field, key] of Object.entries(preferenceKeys(obr))) {
       settings[field] = decode(field, field === "appearance" ? readAppearanceStorage(obr, storage) : storage.getItem(key));
     }
+    if (settings.tokenStyle === null) settings.tokenStyle = previousTokenStyle(obr, storage);
   } catch { /* An unavailable device cache starts with defaults. */ }
   return cleanPreferences(settings);
 }
@@ -100,7 +104,10 @@ export function applyPlayerPreferences(obr, settings, storage = localStorage) {
         const base = preferences.keyboard ?? { overrides: {}, layoutMode: "auto" };
         const detectedLayout = decode(field, raw)?.detectedLayout;
         storage.setItem(key, JSON.stringify({ ...base, detectedLayout }));
-      } else if (!Object.hasOwn(preferences, field)) storage.removeItem(key);
+      } else if (!Object.hasOwn(preferences, field)) {
+        if (field === "tokenStyle" && previousTokenStyle(obr, storage)) storage.setItem(key, DEFAULT_TOKEN_STYLE);
+        else storage.removeItem(key);
+      }
       else {
         const value = preferences[field];
         storage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
@@ -399,7 +406,7 @@ export function setupPlayerProfiles(obr, activity) {
     } else if (data.kind === "offer" && cleanName(data.name) && (data.automatic !== true || !Object.keys(readPlayerPreferences(obr)).length)) {
       if (activeOffer?.id === data.id) return;
       activeOffer = { id: data.id, host: connectionId };
-      const url = new URL("./profile-restore.html?v=4.5.2", import.meta.url);
+      const url = new URL("./profile-restore.html?v=4.5.3", import.meta.url);
       url.searchParams.set("id", data.id);
       url.searchParams.set("name", cleanName(data.name));
       if (data.automatic === true) url.searchParams.set("missing", "1");

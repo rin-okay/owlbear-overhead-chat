@@ -1,6 +1,6 @@
-import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.5.0";
-import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.5.0";
-import { parseProfileBackup, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.5.2";
+import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.5.3";
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.5.3";
+import { parseProfileBackup, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.5.3";
 import { readSkills, skillCacheKey, skillsStorageKey } from "./skills.js?v=4.5.0";
 
 import { MOTIF_LIBRARY_KEY, MOTIF_SOUND_PREFIX } from "./gameplay-format.js?v=4.5.0";

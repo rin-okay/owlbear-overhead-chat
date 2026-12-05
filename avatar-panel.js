@@ -1,16 +1,16 @@
-import { tokenMovement, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.5.0";
+import { tokenMovement, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.5.3";
 import OBR from "./obr.js";
-import { setupAvatarCreator } from "./avatar-creator.js?v=4.5.0";
+import { setupAvatarCreator } from "./avatar-creator.js?v=4.5.3";
 import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
-import { QUICKBAR_TYPES, quickbarActionKey, quickbarActionName, quickbarActionType } from "./quickbar-actions.js?v=4.5.0";
+import { QUICKBAR_TYPES, quickbarActionKey, quickbarActionName, quickbarActionType } from "./quickbar-actions.js?v=4.5.3";
 import { isPublicToken } from "./rules.js?v=4.5.0";
-import { bindingStorageKey, eventChord } from "./key-bindings.js?v=4.5.2";
-import { hudHotbarSlots } from "./hud-hotbar-slots.js?v=4.5.2";
-import { hotbarSlotKeysStorageKey, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, resizeHotbarSlotLayout, setHotbarSlotKey } from "./hotbar-slot-layout.js?v=4.5.2";
+import { bindingStorageKey, eventChord } from "./key-bindings.js?v=4.5.3";
+import { hudHotbarSlots } from "./hud-hotbar-slots.js?v=4.5.3";
+import { hotbarSlotKeysStorageKey, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, resizeHotbarSlotLayout, setHotbarSlotKey } from "./hotbar-slot-layout.js?v=4.5.3";
 import {
   savedAvatarSlots, saveAvatarSlot,
   savedQuickbarSlots, saveQuickbarSlot,
-} from "./session.js?v=4.5.0";
+} from "./session.js?v=4.5.3";
 
 export function setupAvatarPanel({ quickbarPanel, hotbarPanel, creatorPanel, talkPanel }, openDialog, playerMovement) {
   const list = talkPanel.querySelector("#avatar-slots");
@@ -90,8 +90,7 @@ export function setupAvatarPanel({ quickbarPanel, hotbarPanel, creatorPanel, tal
 export function setupTokenMovementControls(obr, panel, playerMovement) {
   const override = panel.querySelector("#token-movement-override");
   const mode = panel.querySelector("#token-movement-mode");
-  const x = panel.querySelector("#token-mirror-x");
-  const y = panel.querySelector("#token-mirror-y");
+  const style = panel.querySelector("#token-style");
   const status = panel.querySelector("[role=status]");
   let token;
   let saved;
@@ -102,18 +101,17 @@ export function setupTokenMovementControls(obr, panel, playerMovement) {
     const value = pending?.value ?? saved ?? playerMovement;
     override.checked = (pending?.value ?? saved)?.override === true;
     mode.value = value.mode;
-    x.checked = value.x;
-    y.checked = value.y;
+    style.value = value.style;
     override.disabled = !token || token.locked || Boolean(pending);
     mode.disabled = override.disabled || !override.checked;
-    x.disabled = y.disabled = mode.disabled || value.mode === "forward";
+    style.disabled = mode.disabled || value.mode === "forward";
     status.textContent = !token || token.locked ? "Choose an unlocked avatar to edit its movement settings." : feedback;
   }
 
   async function save() {
     if (!token || token.locked || pending) return;
     const item = token;
-    const values = saved ? { mode: mode.value, x: x.checked, y: y.checked } : playerMovement;
+    const values = saved ? { mode: mode.value, style: style.value } : playerMovement;
     const value = { override: override.checked, ...values };
     const expected = JSON.stringify(saved);
     const request = pending = { value };
@@ -136,7 +134,7 @@ export function setupTokenMovementControls(obr, panel, playerMovement) {
     }
   }
 
-  for (const field of [override, mode, x, y]) field.addEventListener("change", () => void save());
+  for (const field of [override, mode, style]) field.addEventListener("change", () => void save());
   return (item) => {
     if (token?.id !== item?.id) {
       pending = undefined;

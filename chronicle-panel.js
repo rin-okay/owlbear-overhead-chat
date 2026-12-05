@@ -1,12 +1,12 @@
-import { readForge } from "./forge-import.js?v=4.5.0";
-import { readClash } from "./clash-import.js?v=4.5.0";
+import { readForge } from "./forge-import.js?v=4.5.3";
+import { readClash } from "./clash-import.js?v=4.5.3";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.5.0";
-import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.5.0";
-import { setupEffectAdjustments } from "./condition-panel.js?v=4.5.0";
-import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.5.0";
-import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.5.0";
+import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.5.3";
+import { setupEffectAdjustments } from "./condition-panel.js?v=4.5.3";
+import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.5.3";
+import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.5.3";
 import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.5.0";
-import { tokenProfile } from "./token-profile.js?v=4.5.0";
+import { tokenProfile } from "./token-profile.js?v=4.5.3";
 import { isWeapon } from "./combat-catalog.js?v=4.5.0";
 import { ABILITIES, TOKEN_STATS } from "./stats.js?v=4.5.0";
 

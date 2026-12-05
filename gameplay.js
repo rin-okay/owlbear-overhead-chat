@@ -8,7 +8,7 @@ const packageData = state => {
   const key = state.data;
   if (!cache.has(key)) {
     if (cache.size >= 4) cache.delete(cache.keys().next().value);
-    const rules = Promise.all([decodeGameplay(key), import("./hosting-data.js?v=4.5.2")])
+    const rules = Promise.all([decodeGameplay(key), import("./hosting-data.js?v=4.5.3")])
       .then(([data, { validatedCombat }]) => ({ config: validatedCombat(data.combat), sounds: data.motifSounds ?? {} }));
     cache.set(key, rules.catch(() => undefined));
   }
@@ -73,7 +73,7 @@ export async function publishGameplay(obr, settings, { refreshOnly = false } = {
   let data;
   if (enabled) {
     const [{ catalogSnapshot }, { readHostedSounds }] = await Promise.all([
-      import("./assignment-backup.js?v=4.5.0"), import("./hosting-data.js?v=4.5.2"),
+      import("./assignment-backup.js?v=4.5.3"), import("./hosting-data.js?v=4.5.3"),
     ]);
     data = await encodeGameplay({ combat: catalogSnapshot(readSkills(obr, "gm")), motifSounds: readHostedSounds() });
   }

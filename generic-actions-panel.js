@@ -1,18 +1,18 @@
-import { conditionCatalog } from "./conditions.js?v=4.5.0";
+import { conditionCatalog } from "./conditions.js?v=4.5.3";
 import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.5.2";
-import { writeGenericActions } from "./generic-action-profile.js?v=4.5.0";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.5.2";
+import { writeGenericActions } from "./generic-action-profile.js?v=4.5.3";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.5.3";
 import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.5.0";
 import OBR from "./obr.js";
 import { genericActionTile } from "./generic-action-tile.js?v=4.5.0";
-import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.5.2";
-import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.5.0";
+import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.5.3";
+import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.5.3";
 import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle, GENERIC_OUTPUTS, GENERIC_TARGETS } from "./generic-actions.js?v=4.5.0";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.5.0";
 import { AVATAR, canSpeak } from "./rules.js?v=4.5.0";
-import { savedAvatar } from "./session.js?v=4.5.0";
+import { savedAvatar } from "./session.js?v=4.5.3";
 import { ABILITIES } from "./stats.js?v=4.5.0";
-import { tokenProfile } from "./token-profile.js?v=4.5.0";
+import { tokenProfile } from "./token-profile.js?v=4.5.3";
 
 
 export function setupGenericActionEditor(root, { writeChanges, close, openPanel }) {

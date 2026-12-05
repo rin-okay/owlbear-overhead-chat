@@ -1,21 +1,22 @@
+import { DEFAULT_TOKEN_STYLE, TOKEN_STYLES, previousTokenStyle } from "./token-style.js?v=4.5.3";
 import { namedChatCheck, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.5.0";
-import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.5.2";
-import { applyAvatarStep } from "./avatar-mirroring.js?v=4.5.0";
+import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.5.3";
+import { applyAvatarStep } from "./avatar-mirroring.js?v=4.5.3";
 import { beginRoll, createRollQueue, publishRollResult, rollNotationLabel } from "./roll-presentation.js?v=4.5.0";
-import { quickbarAttack } from "./quickbar-actions.js?v=4.5.0";
+import { quickbarAttack } from "./quickbar-actions.js?v=4.5.3";
 import { genericActions } from "./generic-actions.js?v=4.5.0";
 import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.5.0";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.5.2";
-import { effectiveTokenMovement, tokenProfile } from "./token-profile.js?v=4.5.0";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.5.3";
+import { effectiveTokenMovement, tokenProfile } from "./token-profile.js?v=4.5.3";
 import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.5.2";
-import { checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.5.0";
+import { checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.5.3";
 import { resolveRoll } from "./roll-resolution.js?v=4.4.12";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.5.2";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.5.3";
 import { callHost } from "./hosting-rpc.js?v=4.5.0";
-import { CHARACTER_CHANNEL } from "./player-characters.js?v=4.5.0";
-import { preferenceKeys } from "./player-profiles.js?v=4.5.2";
+import { CHARACTER_CHANNEL } from "./player-characters.js?v=4.5.3";
+import { preferenceKeys } from "./player-profiles.js?v=4.5.3";
 import { setupChatWindowSize } from "./chat-window-size.js?v=4.3.3";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.2";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.3";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -26,26 +27,26 @@ import {
 import {
   openSessionChannel, savedAvatar, saveAvatar, savedAvatarSlots, savedAvatarMode, saveAvatarMode, savedQuickbarSlots,
   savedAppearance, saveAppearance,
-} from "./session.js?v=4.5.0";
+} from "./session.js?v=4.5.3";
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.5.0";
-import { setupGMTab } from "./discord-panel.js?v=4.5.0";
-import { attackD20Face, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.2";
+import { setupGMTab } from "./discord-panel.js?v=4.5.3";
+import { attackD20Face, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.3";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, skillsStorageKey, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.5.0";
 import { ABILITIES, checkLabel } from "./stats.js?v=4.5.0";
-import { setupSkillPanel } from "./skill-panel.js?v=4.5.2";
+import { setupSkillPanel } from "./skill-panel.js?v=4.5.3";
 import { EMOTE } from "./emotes.js?v=4.0.0";
-import { setupTargeting } from "./targeting.js?v=4.5.2";
+import { setupTargeting } from "./targeting.js?v=4.5.3";
 import { clearHudInteraction, listenForChatShortcut, recentHudInteraction, requestChatShortcut, setHudMoveActive } from "./chat-shortcut.js?v=4.5.2";
-import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.5.0";
+import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.5.3";
 
 import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=3.6.26";
 import { concentrationBatchSize, rollSpans, validateRollSpans } from "./dice.js?v=4.4.12";
 import { dieFaceClass } from "./roll-display.js?v=4.4.12";
 import { rollDetailsButton } from "./roll-details.js?v=4.4.12";
-import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.5.2";
-import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.5.2";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.5.2";
+import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.5.3";
+import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.5.3";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.5.3";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -90,7 +91,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.2";
+const RUNNING_VERSION = "4.5.3";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -120,7 +121,7 @@ let showPlayerStats;
 let showPlayerActions;
 let targeting;
 let quickcastEnabled = true;
-const playerMovement = { mode: "directional", x: true, y: false };
+const playerMovement = { mode: "directional", style: DEFAULT_TOKEN_STYLE };
 let moveWarningTimer;
 let moveWarningFade;
 const SLOT_DOUBLE_TAP_MS = 500;
@@ -224,7 +225,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.5.2");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.5.3");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -1764,13 +1765,13 @@ function setupSettings() {
     });
   }
   const moveMode = settingsPanel.querySelector("#movement-mode");
-  const mirrorSettings = settingsPanel.querySelectorAll("[data-directional-setting]");
+  const style = settingsPanel.querySelector("#player-token-style");
   const setMoveMode = (value) => {
     const next = value === "forward" ? "forward" : "directional";
     const before = effectiveTokenMovement(avatar, playerMovement).mode;
     moveMode.value = playerMovement.mode = next;
     if (effectiveTokenMovement(avatar, playerMovement).mode !== before) stopRotation(tokenControl);
-    for (const checkbox of mirrorSettings) checkbox.disabled = next === "forward";
+    style.disabled = next === "forward";
     updateMoveModeLabel();
   };
   try { setMoveMode(localStorage.getItem(playerKeys.movement)); } catch {}
@@ -1781,22 +1782,17 @@ function setupSettings() {
   window.addEventListener("storage", (event) => {
     if (event.storageArea === localStorage && (event.key === playerKeys.movement || event.key === null)) setMoveMode(event.newValue);
   });
-  for (const [axis, key] of [["x", playerKeys.mirror], ["y", playerKeys.mirrorY]]) {
-    const checkbox = settingsPanel.querySelector("#auto-mirror-token-" + axis);
-    if (!checkbox) continue;
-    const read = (value) => axis === "x" ? value !== "off" : value === "on";
-    try { playerMovement[axis] = read(localStorage.getItem(key)); } catch {}
-    checkbox.checked = playerMovement[axis];
-    checkbox.addEventListener("change", () => {
-      playerMovement[axis] = checkbox.checked;
-      try { localStorage.setItem(key, checkbox.checked ? "on" : "off"); } catch {}
-    });
-    window.addEventListener("storage", (event) => {
-      if (event.storageArea === localStorage && (event.key === key || event.key === null)) {
-        checkbox.checked = playerMovement[axis] = read(event.newValue);
-      }
-    });
-  }
+  const setStyle = value => {
+    style.value = playerMovement.style = TOKEN_STYLES.includes(value) ? value : DEFAULT_TOKEN_STYLE;
+  };
+  try { setStyle(localStorage.getItem(playerKeys.tokenStyle) ?? previousTokenStyle(OBR, localStorage)); } catch {}
+  style.addEventListener("change", () => {
+    setStyle(style.value);
+    try { localStorage.setItem(playerKeys.tokenStyle, playerMovement.style); } catch {}
+  });
+  window.addEventListener("storage", event => {
+    if (event.storageArea === localStorage && (event.key === playerKeys.tokenStyle || event.key === null)) setStyle(event.newValue);
+  });
   const quickcast = document.querySelector("#quickcast");
   if (quickcast) {
     const key = JSON.stringify(["chat.overhead.quickcast", OBR.room.id, OBR.player.id]);
@@ -1850,7 +1846,7 @@ function setupSettings() {
     return refreshTalkSlots?.(items, playerRole);
   };
   function loadAvatarView() {
-    avatarView ??= import("./avatar-panel.js?v=4.5.2").then(({ setupAvatarPanel }) => {
+    avatarView ??= import("./avatar-panel.js?v=4.5.3").then(({ setupAvatarPanel }) => {
       const controller = setupAvatarPanel({ quickbarPanel, hotbarPanel, creatorPanel, talkPanel }, openPanelDialog, playerMovement);
       updateQuickbarToken = controller.setQuickbarToken;
       refreshTalkSlots = controller.refresh;
@@ -1927,7 +1923,7 @@ function setupSettings() {
   editorButton.addEventListener("click", () => { if (avatar && !avatar.locked) openEditor(avatar.id); });
   let statsView;
   function loadStatsView() {
-    statsView ??= import("./stats-panel.js?v=4.5.0")
+    statsView ??= import("./stats-panel.js?v=4.5.3")
       .then(({ setupStatsEditor }) => {
         showPlayerStats = setupStatsEditor(OBR, stats.querySelector("form"), { rollSave: rollStatSave });
         showPlayerStats(avatar);

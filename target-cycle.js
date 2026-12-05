@@ -1,5 +1,5 @@
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.5.2";
-import { withTokenGrants } from "./token-profile.js?v=4.5.0";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.5.3";
+import { withTokenGrants } from "./token-profile.js?v=4.5.3";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, projectileImpact, projectileTokenContainsPoint, tokenCircle,
 } from "./projectile-collision.js?v=4.5.0";

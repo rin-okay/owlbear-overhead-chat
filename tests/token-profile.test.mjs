@@ -171,15 +171,15 @@ test("equipment is per token and respects native ownership in normal use", async
 });
 
 test("token movement controls save and retain an override while disabled, including through backup", async () => {
-  const keys = ["#token-movement-override", "#token-movement-mode", "#token-mirror-x", "#token-mirror-y", "[role=status]"];
+  const keys = ["#token-movement-override", "#token-movement-mode", "#token-style", "[role=status]"];
   const nodes = new Map(keys.map(key => [key, {
     addEventListener(_, listener) { this.change = listener; },
   }]));
-  const [override, mode, x, y] = keys.map(key => nodes.get(key));
+  const [override, mode, style] = keys.map(key => nodes.get(key));
   const a = token("a");
   const b = token("b");
   const { sdk } = fakeSDK([a, b]);
-  const playerSettings = { mode: "directional", x: true, y: false };
+  const playerSettings = { mode: "directional", style: "side-facing" };
   const show = setupTokenMovementControls(sdk, { querySelector: key => nodes.get(key) }, playerSettings);
   const save = async control => {
     control.change();
@@ -188,28 +188,30 @@ test("token movement controls save and retain an override while disabled, includ
 
   show(a);
   assert.equal(override.checked, false);
-  assert.ok(mode.disabled && x.disabled && y.disabled);
-  playerSettings.y = true;
+  assert.ok(mode.disabled && style.disabled);
+  playerSettings.style = "top-down";
   override.checked = true;
   await save(override);
   assert.deepEqual(tokenMovement(a), { ...playerSettings, override: true });
   assert.equal(mode.disabled, false);
 
-  y.checked = false;
-  await save(y);
-  assert.equal(effectiveTokenMovement(a, playerSettings).y, false);
-  assert.equal(effectiveTokenMovement(b, playerSettings).y, true);
+  style.value = "side-facing";
+  await save(style);
+  assert.equal(effectiveTokenMovement(a, playerSettings).style, "side-facing");
+  assert.equal(effectiveTokenMovement(b, playerSettings).style, "top-down");
   mode.value = "forward";
   await save(mode);
   assert.equal(effectiveTokenMovement(a, playerSettings).mode, "forward");
-  assert.ok(x.disabled && y.disabled);
+  assert.ok(style.disabled);
 
   override.checked = false;
   await save(override);
   assert.equal(effectiveTokenMovement(a, playerSettings), playerSettings);
   const snapshot = tokenSnapshot({}, a);
   const restored = importToken({}, "restored", snapshot);
-  assert.deepEqual(restored.setup.movement, { mode: "forward", x: true, y: false, override: false });
+  assert.deepEqual(restored.setup.movement, { mode: "forward", style: "side-facing", override: false });
+  const oldBackup = { ...snapshot, setup: { ...snapshot.setup, movement: { mode: "directional", x: false, y: true, override: true } } };
+  assert.deepEqual(importToken({}, "old-token", oldBackup).setup.movement, { mode: "directional", style: "top-down", override: true });
   assert.throws(() => importToken({}, "invalid", { ...snapshot, setup: { ...snapshot.setup, movement: { override: true } } }), /invalid movement/);
   override.checked = true;
   await save(override);

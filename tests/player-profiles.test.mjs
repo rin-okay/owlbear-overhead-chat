@@ -17,7 +17,7 @@ test("restore keeps device keyboard detection and applies the named profile's sa
   const keys = preferenceKeys(obr);
   const storage = memory();
   storage.setItem(keys.keyboard, JSON.stringify({ overrides: {}, layoutMode: "us", detectedLayout: { KeyA: "q" } }));
-  storage.setItem(keys.mirror, "on");
+  storage.setItem(JSON.stringify(["chat.overhead.auto-mirror-token", obr.room.id, obr.player.id]), "on");
   applyPlayerPreferences(obr, {
     appearance: { name: "   Lantern   Fox " }, keyboard: { overrides: {}, layoutMode: "fr" },
     motif: { music: .4, effect: .6 }, "bottom-height": "20", mirrorY: "on", movement: "forward",
@@ -31,7 +31,7 @@ test("restore keeps device keyboard detection and applies the named profile's sa
   assert.equal(settings.keyboard.layoutMode, "fr");
   assert.deepEqual(JSON.parse(storage.getItem(keys.keyboard)).detectedLayout, { KeyA: "q" });
   assert.equal(settings.mirror, undefined);
-  assert.equal(settings.mirrorY, "on");
+  assert.equal(settings.tokenStyle, "top-down");
   assert.equal(settings.movement, "forward");
   assert.equal(settings.hideCombat, "on");
   assert.equal(settings.collapseCombat, "off");
@@ -202,10 +202,10 @@ test("the GM captures player profiles, restores with consent, and can assign a p
   const [profile] = read();
   assert.equal(profile.name, "Lantern Fox");
   assert.equal(profile.settings.quickcast, "off");
-  original.set("mirror", "on");
+  original.set("tokenStyle", "top-down");
   await delay(700);
   await settle();
-  assert.equal(read()[0].settings.mirror, "on");
+  assert.equal(read()[0].settings.tokenStyle, "top-down");
   original.active = false;
 
   const laptop = client("player", "second-device", "PLAYER");
@@ -217,7 +217,7 @@ test("the GM captures player profiles, restores with consent, and can assign a p
   await laptop.run(() => answerPlayerOffer(laptop.obr, laptop.offers[0].get("id"), true));
   await settle();
   assert.equal(laptop.settings().appearance.name, "Lantern Fox");
-  assert.equal(laptop.settings().mirror, "on");
+  assert.equal(laptop.settings().tokenStyle, "top-down");
 
   const guest = client("new-guest", "guest-connection", "PLAYER");
   guest.start();
@@ -305,10 +305,10 @@ test("the GM captures player profiles, restores with consent, and can assign a p
   assert.deepEqual(read().map(({ id }) => id), [gmProfile.id]);
   assert.equal(Object.hasOwn(gm.run(() => playerRosterBackup(gm.obr)), "ignoredUsers"), false);
   gm.run(() => mergePlayerRoster(gm.obr, parseProfileBackup(backup)));
-  gm.set("mirror", "off");
+  gm.set("tokenStyle", "face");
   await delay(700);
   await settle();
   const restored = read().find(({ id }) => id === profile.id);
   assert.deepEqual(restored.users, ["player", "new-guest", "gm"]);
-  assert.equal(restored.settings.mirror, "off");
+  assert.equal(restored.settings.tokenStyle, "face");
 });

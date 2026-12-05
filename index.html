@@ -6,7 +6,7 @@
   <title>overhead chat</title>
   <link rel="stylesheet" href="./chat.css?v=4.4.23">
   <link rel="stylesheet" href="./combat-log.css?v=4.3.5">
-  <script type="module" src="./chat.js?v=4.5.2"></script>
+  <script type="module" src="./chat.js?v=4.5.3"></script>
   <link rel="stylesheet" href="./action-groups.css">
   <link rel="stylesheet" href="./generic-buttons.css?v=4.4.5">
 </head>
@@ -94,8 +94,13 @@
       <section class="settings-group" aria-labelledby="movement-settings-heading">
         <h2 id="movement-settings-heading">movement and targeting</h2>
         <label>Move mode <select id="movement-mode"><option value="directional">Directional</option><option value="forward">Forward</option></select></label>
-        <label class="discord-enabled"><input id="auto-mirror-token-x" data-directional-setting type="checkbox" checked> Auto mirror token X</label>
-        <label class="discord-enabled"><input id="auto-mirror-token-y" data-directional-setting type="checkbox"> Auto mirror token Y</label>
+        <label>Token style
+          <select id="player-token-style" data-directional-setting>
+            <option value="top-down">Top down</option>
+            <option value="side-facing" selected>Side facing</option>
+            <option value="face">Face</option>
+          </select>
+        </label>
         <label class="discord-enabled"><input id="follow-camera" type="checkbox" aria-keyshortcuts="F6"> camera follow mode</label>
         <label class="discord-enabled"><input id="quickcast" type="checkbox" checked> quickcast at target marker</label>
         <div class="settings-actions">
@@ -216,8 +221,13 @@
               <option value="forward">Forward</option>
             </select>
           </label>
-          <label class="discord-enabled"><input id="token-mirror-x" data-directional-setting type="checkbox" checked disabled> Auto mirror token X</label>
-          <label class="discord-enabled"><input id="token-mirror-y" data-directional-setting type="checkbox" disabled> Auto mirror token Y</label>
+          <label>Token style
+            <select id="token-style" data-directional-setting disabled>
+              <option value="top-down">Top down</option>
+              <option value="side-facing" selected>Side facing</option>
+              <option value="face">Face</option>
+            </select>
+          </label>
           <p class="skill-feedback" role="status"></p>
         </section>
         <section class="settings-group" aria-labelledby="avatar-create-heading">

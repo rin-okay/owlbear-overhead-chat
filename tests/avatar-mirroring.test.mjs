@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import { applyAvatarStep, movementFacing } from "../avatar-mirroring.js";
+import { artworkFacingAngle } from "../skills.js";
 import { effectiveTokenMovement, TOKEN_PROFILE } from "../token-profile.js";
 import { avatarMovementAction, turnAvatar, turnGridHeading } from "../movement.js";
 
@@ -95,9 +96,9 @@ test("forward S backs away from the mirrored heading and directional S keeps its
 });
 
 test("the active token can override both direction handling and first-press mirroring", () => {
-  const player = { mode: "directional", x: false, y: false };
+  const player = { mode: "directional", style: "face" };
   const token = { rotation: 0, scale: { x: 1, y: 1 }, position: { x: 0, y: 0 },
-    metadata: { [TOKEN_PROFILE]: { movement: { override: true, mode: "directional", x: true, y: false } } } };
+    metadata: { [TOKEN_PROFILE]: { movement: { override: true, mode: "directional", style: "side-facing" } } } };
   const apply = action => {
     const settings = effectiveTokenMovement(token, player);
     return applyAvatarStep(token, avatarMovementAction(action, settings.mode), grid, 0, settings);
@@ -108,6 +109,9 @@ test("the active token can override both direction handling and first-press mirr
   assert.deepEqual(apply({ offset: [0, -1] }), { x: -100, y: 0 });
   token.metadata[TOKEN_PROFILE].movement.override = false;
   assert.deepEqual(apply({ offset: [0, -1] }), { x: 0, y: -100 });
+  player.style = "top-down";
+  assert.equal(apply({ offset: [0, -1] }), undefined);
+  assert.equal((360 + token.rotation + artworkFacingAngle(token, 0)) % 360, 270);
 });
 
 test("shifted turns use 45 degrees in directional mode and 90 degrees in forward mode", () => {

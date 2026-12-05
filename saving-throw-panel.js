@@ -3,12 +3,12 @@ import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.5.0";
 import OBR from "./obr.js";
 import { GENERAL_CHAT_ROOM, SPEECH } from "./rules.js?v=4.5.0";
 import { normalizeAppearance } from "./appearance.js?v=4.5.0";
-import { savedAppearance, savedAvatar } from "./session.js?v=4.5.0";
-import { TOKEN_CONDITIONS } from "./conditions.js?v=4.5.0";
+import { savedAppearance, savedAvatar } from "./session.js?v=4.5.3";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
 import { TOKEN_STATS } from "./stats.js?v=4.5.0";
-import { bindSaveOptions, checkNotation, matchingRollChoices, rollChoices, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=4.5.0";
+import { bindSaveOptions, checkNotation, matchingRollChoices, rollChoices, savingThrowCharacter, savingThrowNotation } from "./saving-throws.js?v=4.5.3";
 import { resolveRoll } from "./roll-resolution.js?v=4.4.12";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.5.2";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.5.3";
 
 OBR.onReady(() => {
   resumeMoveWhenClosed(OBR);
