@@ -2,10 +2,18 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { assignBinding, resolveBindings, actionForEvent } from "../key-bindings.js";
 import { handleRoomKey } from "../keyboard-shortcuts.js";
-import { createRollQueue } from "../roll-presentation.js";
+import { createRollQueue, savingThrowBubbleText } from "../roll-presentation.js";
 import { setupCombatLog, validSavingThrowResult } from "../combat-log.js";
 import { openSavingThrow, registerSavingThrowTool } from "../saving-throw-window.js";
 import { checkNotation, matchingRollChoices, rollChoices, savingThrowCharacter, savingThrowNotation } from "../saving-throws.js";
+
+test("saving throw bubbles show the abbreviated ability and resolved totals", () => {
+  assert.equal(savingThrowBubbleText("con", [17]), "con save: 17");
+  assert.equal(savingThrowBubbleText("dex", [-2]), "dex save: -2");
+  assert.equal(savingThrowBubbleText("con", [17, 8, 12]), "con saves: 17 · 8 · 12");
+  assert.equal(savingThrowBubbleText("str", []), undefined);
+  assert.equal(savingThrowBubbleText("perception", [17]), undefined);
+});
 
 test("F3 opens the save popup and the player can bind a second shortcut", async () => {
   const overrides = assignBinding({}, "saving-throw", { code: "KeyY", modifiers: 0 });

@@ -22,6 +22,11 @@ export function rollBubbleText(roll, { check, combatRoll }) {
   return label + " (" + (bonus || "+0") + "): " + roll.total;
 }
 
+export function savingThrowBubbleText(ability, totals) {
+  if (!Object.hasOwn(ABILITIES, ability) || !totals.length || !totals.every(Number.isFinite)) return;
+  return ability + (totals.length === 1 ? " save: " : " saves: ") + totals.join(" · ");
+}
+
 export function createRollQueue() {
   let tail = Promise.resolve();
   return submit => {
