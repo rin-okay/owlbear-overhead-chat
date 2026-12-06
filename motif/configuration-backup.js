@@ -93,6 +93,9 @@ function re(a, d) {
         return !1;
   return Math.abs(d.reduce((p, A, m) => p + ft(A, d[(m + 1) % d.length]), 0)) > rt;
 }
+const oe = {
+  PLAYERS_CAN_CAST_SPELLS: "players-cast-spells"
+};
 function Rt(a) {
   return a.hostname === "suno.com" || a.hostname === "www.suno.com";
 }
@@ -108,9 +111,6 @@ function Dt(a) {
   const p = (A = /^\/(?:embed|song)\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/?$/i.exec(d.pathname)) == null ? void 0 : A[1];
   return p ? "https://suno.com/embed/" + p.toLowerCase() : void 0;
 }
-const oe = {
-  PLAYERS_CAN_CAST_SPELLS: "players-cast-spells"
-};
 function ie(a) {
   return a && a.__esModule && Object.prototype.hasOwnProperty.call(a, "default") ? a.default : a;
 }

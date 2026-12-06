@@ -1,4 +1,4 @@
-# Motif v0.4.12
+# Motif v0.4.13
 
 [Install in Owlbear Rodeo](https://rin-okay.github.io/owlbear-overhead-chat/motif/manifest.json).
 
@@ -14,7 +14,7 @@ Paste a Suno embed or full song URL into Custom to share a Suno track in Active.
 
 Use Active to pause, resume, hide and mute, change volume, set clip points or looping, or stop a sound. Settings has personal music and effect volumes, plus the GM switch for player casting in the active scene. v0.2 starts a fresh custom library.
 
-**Settings → GM volume** sets room-wide Music and Effects levels. Each listener’s **Settings → Your mix** sliders scale those levels. A room level of 60% with a personal level of 50% plays at 30% of the track’s own volume. Changes apply to active Motif audio as soon as they are saved.
+**Settings → GM volume** sets room-wide Music and Effects levels. Each listener’s **Settings → Your mix** sliders scale those levels. A room level of 60% with a personal level of 50% plays at 30% of the track’s own volume. Changes apply to active Motif audio as soon as they are saved. **Settings → Your mix → Disable directional audio** turns off token-facing panning and rear muffling for your player in the current browser. Distance and wall attenuation still apply.
 
 After a refresh, Motif resumes room audio at the shared playback position. If the browser blocks autoplay, open Motif and click **Resume audio**.
 
