@@ -1,4 +1,4 @@
-# Motif v0.4.10
+# Motif v0.4.11
 
 [Install in Owlbear Rodeo](https://rin-okay.github.io/owlbear-overhead-chat/motif/manifest.json).
 
@@ -6,7 +6,7 @@ This extension is adapted from [Embers by Armindo Flores](https://github.com/Arm
 
 ## Play and manage sounds
 
-Open the Motif tool with Shift+M or its toolbar icon, then press period to select a sound and Enter to play it. Optionally click a map cell or token to show a ripple. Music can play alongside effects. Manual playback goes to all audio-enabled tokens in the scene. A manually played music cue becomes the room’s fallback. Triggered music can take over for its listeners while the fallback keeps playing muted. It becomes audible again at its current position when the listener has no active music override. Right-click **Play selected sound** and choose **Force play** to override other music, including new automation cues, until the forced track stops. Sound effects continue to play. The GM can right-click the play button and choose **Play for** to send a cue only to the checked audio-enabled tokens.
+Open Motif and choose a cue in the library. Use **Play selected sound**, or press **Enter** with the Motif tool active. Music can play alongside effects. Manual playback goes to all audio-enabled tokens in the scene. A manually played music cue becomes the room’s fallback. Triggered music can take over for its listeners while the fallback keeps playing muted. It becomes audible again at its current position when the listener has no active music override. Right-click **Play selected sound** and choose **Force play** to override other music, including new automation cues, until the forced track stops. Sound effects continue to play. The GM can right-click the play button and choose **Play for** to send a cue only to the checked audio-enabled tokens.
 
 The library is grouped into Sound effects and Music folders. Search matches track names, tags, and folders. The playback button stays in the footer. The GM can add music or effects under Custom using a public HTTPS media URL and set the folder, comma-separated tags, and optional duration. Motif reads duration from direct audio when it is available. Suno tracks can use a manually entered duration. Dropbox share links are normalized automatically. Audio needs to be directly playable by the browser. Motif prefetches the examples and prefetches a cue when selected, following Embers’ browser-cache approach. Sources that can’t be prefetched can stream directly.
 
@@ -18,7 +18,7 @@ Use Active to pause, resume, hide and mute, change volume, set clip points or lo
 
 After a refresh, Motif resumes room audio at the shared playback position. If the browser blocks autoplay, open Motif and click **Resume audio**.
 
-In **Settings → Configuration backup**, the GM can export or import the custom sound library, personal mix, and the current scene’s trigger lines, regions, automation rules, player-casting setting, and token listeners. Imports merge by ID. Listener assignments match by token ID or an exact, unique name. Backups store audio URLs and settings. Active playback is session state.
+In **Settings → Configuration backup**, the GM can export or import the custom sound library, personal mix, and the current scene’s trigger lines, regions, markers, drawn soundproof walls, automation rules, player-casting setting, and token listeners. Imports merge by ID. Listener assignments match by token ID or an exact, unique name. Backups store audio URLs and settings. Active playback is session state.
 
 ## Map triggers
 
@@ -28,8 +28,15 @@ Press **Shift+M** and choose **Trigger definition (line)** or **Trigger definiti
 
 Under **Shift+M → Define proximity trigger object**, click a token or map object and name the trigger. In **Triggers**, add a rule for the object, then set that rule’s radius and whether it can trigger through walls. Several rules can share one object and use different distances. Movement by either the source or an audio-enabled listener can fire **Enter** or **Exit**. The source itself does not count as a listener for its own trigger. Optional wall blocking treats an obstructed listener as outside the radius. **Loop every** uses the same interval behavior as drawn regions. Choose **Play ripple at source** to show the cue’s starting ripple on the object.
 
+Enable **Always on** in a proximity trigger rule to keep a shared playback clock while nobody is in range. Listeners enter at the current point in the loop or **Loop every** schedule. The clock is saved with the rule, so refreshes and backups preserve its timing.
+
+
 Use **Shift+M → Create proximity marker** to place and name a fixed point on the map. Choose that marker as a rule trigger or as the source for **Proximity volume**. Marker overlays appear only to the GM while using the trigger drawing or placement tools. The point is saved with the scene’s trigger definitions.
 
+
+Choose **Shift+M → Edit**, click a drawing, then drag one of its handles. Regions have a handle on each corner, lines have a handle at each endpoint, and proximity markers have a single handle. Release to save the new geometry. Attached proximity sources follow their Owlbear objects.
+
+Choose **Shift+M → Soundproof walls** to draw an audio barrier. Place both endpoints and choose **Finish drawing**, then name the wall. On existing Smoke & Spectre walls, right-click and choose **Make soundproof** or **Remove soundproofing**. The toggle stays on the wall item. Opening a soundproofed Smoke door lets sound pass. Both kinds of soundproof walls silence positioned audio across them even at 100% **Volume through walls**. They need both a source and a listening token position.
 
 Enable **Proximity volume** in a trigger rule and select a designated proximity trigger object as its audio source. The source can move. Set the distances in grid squares. The cue stays at max volume through **Min distance**, then falls toward min volume at **Max audible distance**. Existing rules use a min distance of zero. Motif applies this distance adjustment after the GM level and the listener’s personal mix. Beyond the radius, or while the source is missing, the cue is silent. When several audio-enabled tokens belong to the same listener, Motif uses the loudest eligible one. **Stereo panning** places a cue to the left or right of the listening token based on its facing. **Top down** follows token facing. **Side facing** centers sounds straight ahead and pans sounds the token faces away from toward the source’s horizontal side. Sounds directly above and below are centered. Turning toward them reduces the rear muffling. **Face** keeps the map’s left and right, with up in front and down behind. Rear sound is mildly muffled, and sound within one fifth of a grid square is centered. Forward move mode uses the token’s facing. Cues that Motif cannot fetch for stereo processing still play through the ordinary audio path. **Volume through walls** sets how much of the distance-adjusted volume passes through blocking Owlbear walls or supported Smoke walls. At 25%, an obstructed cue plays at a quarter of its usual volume. At 0% the wall silences it, and at 100% the wall leaves the volume alone. Opening a Smoke door restores the unobstructed volume. Restoring a rule in another scene may require reselecting its source if the object ID changed.
 

@@ -333,21 +333,25 @@ test("Motif backup moves an older trigger boundary to its rule and preserves sou
   assert.deepEqual(scene.state.metadata[ruleKey], normalizedRule);
 });
 
-test("Motif backup restores a proximity marker and its rule with no placed source item", async () => {
+test("Motif backup restores a proximity marker, its always-on rule, and a soundproof wall", async () => {
   const listener = token("marker-listener", "Listener");
   const scene = room("marker-scene", [listener]);
   populateMotif(scene, "Brazier", listener.id);
   const marker = { id: "brazier", name: "Brazier", kind: "proximity", sourceId: "brazier", position: { x: 100, y: 50 } };
   const rule = { id: "fire", triggerId: marker.id, soundId: "$.cue", start: "enter", stop: "exit",
-    loop: true, ripple: false, rippleAtSource: true, audience: "token", stopTags: [], proximityBoundary: { radius: 4, walls: false },
+    loop: true, alwaysOnSince: 123_000, ripple: false, rippleAtSource: true, audience: "token", stopTags: [], proximityBoundary: { radius: 4, walls: false },
     proximity: { sourceId: marker.id, radius: 8, min: 0, max: 100, wallVolume: 25 } };
   const markerKey = APP + "/trigger/" + marker.id, ruleKey = APP + "/rule/" + rule.id;
-  Object.assign(scene.state.metadata, { [markerKey]: marker, [ruleKey]: rule });
+  const wall = { id: "wall", name: "Stone wall", kind: "soundproof", points: [{ x: 50, y: 0 }, { x: 50, y: 100 }] };
+  const wallKey = APP + "/trigger/" + wall.id;
+  Object.assign(scene.state.metadata, { [markerKey]: marker, [ruleKey]: rule, [wallKey]: wall });
   const saved = await snapshot(scene.sdk, ["motif"]);
   delete scene.state.metadata[markerKey];
   delete scene.state.metadata[ruleKey];
+  delete scene.state.metadata[wallKey];
   await motif.applyMotifConfiguration(saved.backup.sections.motif, ready, undefined, ["scene"]);
   assert.deepEqual(scene.state.metadata[markerKey], marker);
   assert.deepEqual(scene.state.metadata[ruleKey], rule);
+  assert.deepEqual(scene.state.metadata[wallKey], wall);
   assert.deepEqual(scene.state.items.map(item => item.id), [listener.id]);
 });
