@@ -289,14 +289,14 @@ test("the character library can be restored independently into another room for 
   assert.ok(localStorage.getItem(characterLibraryKey(destination.sdk)));
 });
 
-test("Motif backup keeps a region's proximity volume, wall attenuation, stereo and repeat cadence", async () => {
+test("Motif backup keeps a region's audio mix, suppression threshold and repeat cadence", async () => {
   const rat = token("rat", "Rat");
   const scene = room("rat-scene", [rat]);
   populateMotif(scene, "Squeak", rat.id);
   const trigger = { id: "rat-room", name: "Rat room", kind: "region",
     points: [{ x: 0, y: 0 }, { x: 6, y: 0 }, { x: 6, y: 6 }, { x: 0, y: 6 }] };
   const rule = { id: "squeak", triggerId: trigger.id, soundId: "$.cue", start: "enter", stop: "exit",
-    loop: false, loopEvery: 12, ripple: false, audience: "token", stopTags: [],
+    loop: false, loopEvery: 12, ripple: false, audience: "token", stopTags: ["ambient"], stopVolumeThreshold: 40,
     proximity: { sourceId: rat.id, radius: 8, minDistance: 2, min: 5, max: 80, wallVolume: 25, stereo: true } };
   const ruleKey = APP + "/rule/" + rule.id;
   scene.state.metadata[APP + "/trigger/" + trigger.id] = trigger;
