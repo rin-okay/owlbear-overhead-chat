@@ -171,6 +171,41 @@ test("Bite centers its effect one square ahead while checking melee hits from th
   assert.deepEqual(records[0].hits.map(token => token.id), ["protected"]);
 });
 
+test("a melee hit records damage and acknowledges the cast while its visuals are still pending", async context => {
+  const share = await shareFixture();
+  share.metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] = true;
+  share.party.push(gm);
+  const caster = harness(gm, share);
+  const storage = { getItem: () => JSON.stringify(combat) };
+  const oldStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
+  context.after(() => oldStorage ? Object.defineProperty(globalThis, "localStorage", oldStorage) : delete globalThis.localStorage);
+  caster.token.metadata[TOKEN_PROFILE].grants.weapons = ["maul"];
+  caster.other.position = { x: 100, y: 0 };
+  const records = [];
+  const visualReplies = [];
+  const sendMessage = caster.obr.broadcast.sendMessage;
+  caster.obr.broadcast.sendMessage = async (channel, data) => {
+    await sendMessage(channel, data);
+    if ([HIT_MARKERS, EMBERS_EFFECTS].includes(channel)) await new Promise(resolve => visualReplies.push(resolve));
+  };
+  setupSkillHost(caster.obr, undefined, entry => records.push(entry));
+  const requestId = crypto.randomUUID();
+  const cast = caster.handlers.get(SKILL_REQUEST)({ connectionId: "b", data: {
+    requestId, type: "cast", skill: "spear", weapon: "maul", facing: 0,
+    tokenId: "caster", executor: gm.connectionId,
+  } });
+  let timeout;
+  context.after(() => { clearTimeout(timeout); visualReplies.forEach(resolve => resolve()); });
+  await Promise.race([cast, new Promise((_resolve, reject) => {
+    timeout = setTimeout(() => reject(Error("The cast waited for its visuals")), 500);
+  })]);
+  assert.ok(visualReplies.length >= 2);
+  assert.deepEqual(records[0].hits.map(token => token.id), ["protected"]);
+  assert.equal(damageNotation(records[0].damageFormula), "2d6");
+  assert.ok(caster.sends.some(({ type, data }) => type === SKILL_RESULT && data.requestId === requestId && !data.error));
+});
+
 test("a generic combat action reads the token definition during handoff and does not play an animation", async () => {
   const share = await shareFixture();
   share.metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] = true;

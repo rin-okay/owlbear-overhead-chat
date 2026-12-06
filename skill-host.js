@@ -108,6 +108,11 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
     const answer = (result) => obr.broadcast.sendMessage(SKILL_RESULT, {
       ...result, connectionId, requestId: data.requestId, tokenId: data.tokenId,
     }, { destination: "ALL" });
+    async function sendVisual(channel, packet) {
+      try { await obr.broadcast.sendMessage(channel, packet, { destination: "ALL" }); }
+      catch (error) { console.error("Overhead Chat cast visuals", error); }
+    }
+    let canReply = false;
     try {
       const authority = await gameplayConnections(obr);
       const { gm, self, players, rules, metadata: roomSettings } = authority;
@@ -119,6 +124,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           (fallback && (data.executor !== self.connectionId || data.gameplayRevision !== authority.state.revision)) ||
           !await obr.scene.isReady()) return;
       if (fallback && data.type !== "list" && self.connectionId !== sender.connectionId) return;
+      canReply = true;
       const sharedConfig = () => fallback ? rules.config : readSkills(obr, "gm");
       const envelope = gameplayEnvelope(authority, data.tokenId);
       const [[token], permissions] = await Promise.all([
@@ -169,11 +175,10 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
             });
             if (visual) {
               const flight = projectileFlight(visual.instructions, dpi);
-              await (flight
-                ? obr.broadcast.sendMessage(PROJECTILE_PLAYBACK, { ...flight, ...envelope }, { destination: "ALL" })
-                : obr.broadcast.sendMessage(EMBERS_EFFECTS, {
-                  instructions: visual.instructions, spellData: { name: definition.name, caster: sender.id },
-                }, { destination: "ALL" })).catch(console.error);
+              if (flight) void sendVisual(PROJECTILE_PLAYBACK, { ...flight, ...envelope });
+              else void sendVisual(EMBERS_EFFECTS, {
+                instructions: visual.instructions, spellData: { name: definition.name, caster: sender.id },
+              });
             }
           }
         }
@@ -199,10 +204,10 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         if (target && (resolved?.damage || resolved && resolved.defense !== "hit")) {
           const defense = resolved.defense === "hit" ? undefined : resolved.defense;
           const damage = hiddenRoll ? publicDamage(resolved.damage) : resolved.damage;
-          await obr.broadcast.sendMessage(HIT_MARKERS, {
+          void sendVisual(HIT_MARKERS, {
             requestId: data.requestId, tokenIds: [target.id], delay: 0, hiddenRoll, ...envelope,
             ...(defense ? { defense } : { damage }),
-          }, { destination: "ALL" }).catch(console.error);
+          });
         }
         await recordCombat?.({
           requestId: data.requestId, caster: token, skill: data.skill, definition, selected: target, hits: target ? [target] : [],
@@ -761,16 +766,16 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         }
         const shown = hiddenRoll && damage ? publicDamage(missileFollowUps ? combatDamage([damage, ...missileFollowUps]) : damage) : damage;
         const hideCue = hiddenRoll && Boolean(damage) && !resolution;
-        return obr.broadcast.sendMessage(HIT_MARKERS, {
-        requestId, tokenIds, delay: hideCue ? Math.max(delay, BLANK_ROLL_DURATION) : delay,
-        useAnimationCue: useAnimationCue && !hideCue, hitSound: fallback ? undefined : hitSound, ...envelope,
-        splat: manual && !missileBlocked && !damage && !defense,
-        ...(shown ? { damage: shown } : {}),
-        ...(hiddenRoll ? { hiddenRoll: true } : {}),
-        ...(!hiddenRoll && missileFollowUps ? { missileFollowUps } : {}),
-        ...(dartCount ? { dartCount } : {}),
-        ...(defense ? { defense } : {}),
-        }, { destination: "ALL" }).catch((error) => console.error("Overhead Chat hit markers", error));
+        void sendVisual(HIT_MARKERS, {
+          requestId, tokenIds, delay: hideCue ? Math.max(delay, BLANK_ROLL_DURATION) : delay,
+          useAnimationCue: useAnimationCue && !hideCue, hitSound: fallback ? undefined : hitSound, ...envelope,
+          splat: manual && !missileBlocked && !damage && !defense,
+          ...(shown ? { damage: shown } : {}),
+          ...(hiddenRoll ? { hiddenRoll: true } : {}),
+          ...(!hiddenRoll && missileFollowUps ? { missileFollowUps } : {}),
+          ...(dartCount ? { dartCount } : {}),
+          ...(defense ? { defense } : {}),
+        });
       };
       if (weaponHit) {
         const cueDelay = visual?.delay ?? weaponDelay(animationDuration, equipped.hitDelay);
@@ -786,7 +791,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           if (!current()) return;
           if (rollManually(formula)) damageFormula = formula;
           else damageRolls = [rollAttackDamage(formula)];
-          await sendMarkers(cueDelay + (flight ? 0 : 750), damageRolls?.[0], { useAnimationCue: !flight });
+          sendMarkers(cueDelay + (flight ? 0 : 750), damageRolls?.[0], { useAnimationCue: !flight });
           if (!current()) return;
         }
       }
@@ -818,14 +823,10 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         }
       }
       if (instructions[0].id) {
-        if (flight) {
-          await obr.broadcast.sendMessage(PROJECTILE_PLAYBACK, { ...flight, ...envelope }, { destination: "ALL" })
-            .catch((error) => console.error("Overhead Chat projectile broadcast", error));
-        } else {
-          await obr.broadcast.sendMessage(EMBERS_EFFECTS, {
-            instructions, spellData: { name: skill.name, caster: sender.id },
-          }, { destination: "ALL" });
-        }
+        if (flight) void sendVisual(PROJECTILE_PLAYBACK, { ...flight, ...envelope });
+        else void sendVisual(EMBERS_EFFECTS, {
+          instructions, spellData: { name: skill.name, caster: sender.id },
+        });
       }
       if (doorId && version === sceneVersion) {
         await openMeleeDoor(obr, doorId, sender.role, () => version === sceneVersion)
@@ -858,7 +859,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           if (!current()) return;
           const defense = resolved.defense === "hit" ? undefined : resolved.defense;
           if (!defense) affected.add(target.id);
-          if (defense || resolved.damage) await sendMarkers(cueDelay + (weaponHit && !flight && !index ? 750 : 0),
+          if (defense || resolved.damage) sendMarkers(cueDelay + (weaponHit && !flight && !index ? 750 : 0),
             resolved.damage, { requestId, tokenIds: [target.id], useAnimationCue: weaponHit && !flight && !index, defense });
           const label = eldritch && beamFormula.count > 1 ? " (beam " + (index + 1) + ")" : "";
           await logCast({
@@ -893,7 +894,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
             records.push({ requestId, action, selected, attack: true, hitBonus, attackAbility, hits: hit ? [hit] : [],
               damage, damageFormula: pending ? formula : undefined });
           }
-          if (hit) await sendMarkers(visual?.delay ?? skill.hitDelay, combatDamage(rolls), {
+          if (hit) sendMarkers(visual?.delay ?? skill.hitDelay, combatDamage(rolls), {
             requestId: records[0].requestId, tokenIds: [hit.id],
           });
           for (const record of records) await logCast(record);
@@ -916,11 +917,11 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           const pending = hit && !blocked && rollManually(adjusted);
           if (hit) {
             const delay = skill.hitDelay + firstDart * MAGIC_MISSILE_INTERVAL;
-            if (pending) await sendMarkers(delay, undefined, { ...marker, dartCount: count });
+            if (pending) sendMarkers(delay, undefined, { ...marker, dartCount: count });
             else {
               rolls = missileRolls(count, blocked, effect);
               const [damage, ...followUps] = rolls;
-              await sendMarkers(delay, damage, { ...marker, missileFollowUps: followUps.length ? followUps : undefined });
+              sendMarkers(delay, damage, { ...marker, missileFollowUps: followUps.length ? followUps : undefined });
             }
           }
           await logCast({
@@ -942,11 +943,11 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         const adjusted = effect ? applyConditionDamage(formula, effect) : formula;
         if (!missileBlocked && rollManually(adjusted)) {
           damageFormula = adjusted;
-          await sendMarkers(skill.hitDelay, undefined, { dartCount: count });
+          sendMarkers(skill.hitDelay, undefined, { dartCount: count });
         } else {
           damageRolls = missileRolls(count, missileBlocked, effect);
           const [damage, ...missileFollowUps] = damageRolls;
-          await sendMarkers(skill.hitDelay, damage, { missileFollowUps });
+          sendMarkers(skill.hitDelay, damage, { missileFollowUps });
         }
       } else if (version === sceneVersion && hitTokenIds.length && !weaponHit && !skill.heartMarker) {
         const effect = baseline ? await nextDamageEffect() : undefined;
@@ -954,7 +955,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         const formula = effect ? applyConditionDamage(baseline, effect) : baseline;
         if (rollManually(formula)) damageFormula = formula;
         else if (formula) damageRolls = [rollAttackDamage(formula)];
-        if (formula || !skill.custom) await sendMarkers(visual?.delay ?? skill.impact?.delay ?? skill.hitDelay, damageRolls?.[0]);
+        if (formula || !skill.custom) sendMarkers(visual?.delay ?? skill.impact?.delay ?? skill.hitDelay, damageRolls?.[0]);
       }
       await linkEffect(missileBlocked ? [] : hitTokenIds);
       await logCast({
@@ -967,6 +968,11 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       if (version === sceneVersion) await answer(latestLoadout);
     } catch (error) {
       console.error("Overhead Chat skills", error);
+      if (canReply && version === sceneVersion) {
+        const message = data.type === "list" ? "The gameplay host couldn’t load this token’s skills."
+          : "The gameplay host couldn’t finish this action. Check the combat log before retrying.";
+        await answer({ error: message }).catch(console.error);
+      }
     }
   });
 }
