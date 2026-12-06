@@ -206,6 +206,36 @@ test("a melee hit records damage and acknowledges the cast while its visuals are
   assert.ok(caster.sends.some(({ type, data }) => type === SKILL_RESULT && data.requestId === requestId && !data.error));
 });
 
+test("a GM's saved Maul override can land a hit when it has no stored damage rows", async context => {
+  const share = await shareFixture();
+  share.party.push(gm);
+  share.metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] = true;
+  const host = harness(gm, share);
+  const storage = { getItem: () => JSON.stringify({ ...combat, catalog: {
+    maul: { kind: "weapon", name: "Maul", animation: "maul", hitDelay: 65 },
+  } }) };
+  const oldStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
+  context.after(() => oldStorage ? Object.defineProperty(globalThis, "localStorage", oldStorage) : delete globalThis.localStorage);
+  host.token.createdUserId = gm.id;
+  host.token.metadata[TOKEN_PROFILE].grants.weapons = ["maul"];
+  host.other.position = { x: 100, y: 0 };
+  const records = [];
+  setupSkillHost(host.obr, undefined, entry => records.push(entry));
+  const requestId = crypto.randomUUID();
+  await host.handlers.get(SKILL_REQUEST)({ connectionId: gm.connectionId, data: {
+    requestId, type: "cast", skill: "spear", weapon: "maul", facing: 0,
+    tokenId: "caster", executor: gm.connectionId,
+  } });
+  const reply = host.sends.find(({ type, data }) => type === SKILL_RESULT && data.requestId === requestId);
+  assert.equal(reply?.data.error, undefined);
+  assert.deepEqual(records[0].hits.map(token => token.id), ["protected"]);
+  assert.equal(damageNotation(records[0].damageFormula), "2d6");
+  assert.equal(records[0].hitBonus, 2);
+  assert.ok(host.sends.some(({ type, data }) => type === EMBERS_EFFECTS &&
+    data.instructions.some(({ type, delay }) => type === "action" && delay === 1840)));
+});
+
 test("a generic combat action reads the token definition during handoff and does not play an animation", async () => {
   const share = await shareFixture();
   share.metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] = true;

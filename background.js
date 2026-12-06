@@ -14,7 +14,7 @@ import { setupHosting } from "./hosting.js?v=4.5.3";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
 import { setupCharacterPlacement } from "./player-characters.js?v=4.5.3";
 import { setupPlayerProfiles } from "./player-profiles.js?v=4.5.3";
-import { openAssignment } from "./assignment-window.js?v=4.5.3";
+import { openAssignment } from "./assignment-window.js?v=4.5.5";
 import OBR, { buildImage, buildLabel, buildPath, buildShape, Command } from "./obr.js?v=4.2.2";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
@@ -30,7 +30,7 @@ import { chatParts, concentrationBatchSize, isRollCommand, rollSpans } from "./d
 import { queueDiscord } from "./discord.js?v=4.5.0";
 import { parseTray } from "./dice-replay.js?v=4.0.0";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=4.5.0";
-import { setupSkillHost } from "./skill-host.js?v=4.5.4";
+import { setupSkillHost } from "./skill-host.js?v=4.5.5";
 import { setupProjectilePlayback } from "./projectile-playback.js?v=4.5.3";
 import { setupHotbar } from "./hotbar.js?v=4.5.3";
 import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.5.3";

@@ -15,8 +15,8 @@ import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
 } from "./projectile-collision.js?v=4.5.0";
 import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.5.3";
-import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.5.0";
-import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage } from "./combat-catalog.js?v=4.5.0";
+import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.5.5";
+import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage, validCombatFormulas } from "./combat-catalog.js?v=4.5.0";
 import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=4.5.0";
 import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=4.5.0";
 import { cloneSkillAnimation } from "./skill-animation.js?v=4.5.0";
@@ -454,6 +454,10 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       const spellFormulas = skill.spellBase ? skill : latest.spellSounds?.[data.skill]?.combat;
       const stats = readTokenStats(latestToken);
       const weaponFormulas = equipped && definitionFormulas(equipped);
+      if (weaponFormulas && !validCombatFormulas(weaponFormulas, { required: true })) {
+        await answer({ ...latestLoadout, error: `Fix the damage and to-hit formulas for ${equipped.name} in GM Assign.` });
+        return;
+      }
       const weaponHitFormula = skill.toHit?.trim() || weaponFormulas?.toHit;
       const weaponDamageExpression = weaponFormulas?.damageRows[0]?.expression;
       const ability = formulaAbility(weaponHitFormula, latestToken) ?? equipped?.attackAbility ??

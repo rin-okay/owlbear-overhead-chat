@@ -42,15 +42,22 @@ export function definitionFormulas(definition) {
 
 export function weaponDefinition(config, kind, id) {
   const stock = kind === "weapon" ? WEAPONS : RANGED_WEAPONS;
-  const edited = config.catalog?.[id];
-  if (edited?.kind === kind) return edited;
-  if (!Object.hasOwn(stock, id)) return;
+  const candidate = config.catalog?.[id];
+  const edited = candidate?.kind === kind ? candidate : undefined;
+  if (!Object.hasOwn(stock, id)) return edited;
   const damage = kind === "weapon" ? MELEE_WEAPON_DAMAGE[id] : { count: 1, sides: 8, type: piercing };
   const modifier = kind === "ranged-weapon" ? "DEX" : damage.finesse ? "FINESSE" : "STR";
-  return {
+  const defaults = {
     kind, name: stock[id], animation: id, toHit: "+" + modifier + "+PROF",
     damageRows: [{ expression: damage.count + "d" + damage.sides + "+" + modifier, type: damage.type }],
     sound: "",
+  };
+  if (!edited) return defaults;
+  return {
+    ...defaults, ...edited,
+    toHit: edited.toHit ?? defaults.toHit,
+    damageRows: edited.damageRows == null || Array.isArray(edited.damageRows) && !edited.damageRows.length
+      ? defaults.damageRows : edited.damageRows,
   };
 }
 
