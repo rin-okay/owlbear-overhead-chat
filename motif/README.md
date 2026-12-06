@@ -1,4 +1,4 @@
-# Motif v0.4.14
+# Motif v0.4.15
 
 [Install in Owlbear Rodeo](https://rin-okay.github.io/owlbear-overhead-chat/motif/manifest.json).
 
@@ -24,7 +24,7 @@ In **Settings → Configuration backup**, the GM can export or import the custom
 
 Right-click a character token and choose **Enable audio**. The GM can review or change its listener in **Auto → Audio-enabled tokens**. If several tokens are assigned to the same Owlbear user, that client hears their combined cues with one playback per active entry.
 
-Press **Shift+M** and choose **Trigger definition (line)** or **Trigger definition (region)**. Place two endpoints for a line, or click the vertices of a polygon. Press **Enter** or click **Finish drawing**, then name it. In **Auto → Add new**, select the trigger and a direct audio cue. Choose the start and stop conditions, looping, the map ripple, the audience, and any sound types or tags to mute for that audience while the cue is active. **Volume threshold** sets the cue level required to mute them. Motif uses the clip volume after distance and wall attenuation, before the GM and listener mix. Sounds return when the listener drops below the threshold. **Save rule** applies your edits and keeps the editor open. Use **Close** when you are finished.
+Press **Shift+M** and choose **Trigger definition (line)** or **Trigger definition (region)**. Place two endpoints for a line, or click the vertices of a polygon. Press **Enter** or click **Finish drawing**, then name it. In **Auto → Add new**, select the trigger and a direct audio cue. Choose the start and stop conditions, looping, the map ripple, the audience, and any sound types or tags to mute for that audience while the cue is active. **Volume threshold** sets the cue level required to mute them. Motif uses the clip volume after distance and wall attenuation, before the GM and listener mix. Matching sounds can be muted regardless of start order. If overlapping rules would mute one another, Motif keeps the cue with the higher effective level audible, using the saved rule IDs to break ties. Sounds return when the listener drops below the threshold. **Save rule** applies your edits and keeps the editor open. Use **Close** when you are finished.
 
 Right-click a rule in **Auto** to **Disable**, **Enable**, or **Duplicate** it. Disabling stops playback from that rule and keeps its settings. A duplicate keeps the original’s settings and enabled state, with a fresh playback clock for **Always on**.
 
