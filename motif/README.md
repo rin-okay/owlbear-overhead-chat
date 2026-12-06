@@ -1,4 +1,4 @@
-# Motif v0.4.7
+# Motif v0.4.8
 
 [Install in Owlbear Rodeo](https://rin-okay.github.io/owlbear-overhead-chat/motif/manifest.json).
 
@@ -24,7 +24,7 @@ In **Settings → Configuration backup**, the GM can export or import the custom
 
 Right-click a character token and choose **Enable audio**. The GM can review or change its listener in **Auto → Audio-enabled tokens**. If several tokens are assigned to the same Owlbear user, that client hears their combined cues with one playback per active entry.
 
-Press **Shift+M** and choose **Trigger definition (line)** or **Trigger definition (region)**. Place two endpoints for a line, or click the vertices of a polygon. Press **Enter** or click **Finish drawing**, then name it. In **Auto → Add new**, select the trigger and a direct audio cue. Choose the start and stop conditions, looping, the map ripple, the audience, and any music tags to mute for that audience while the cue is active.
+Press **Shift+M** and choose **Trigger definition (line)** or **Trigger definition (region)**. Place two endpoints for a line, or click the vertices of a polygon. Press **Enter** or click **Finish drawing**, then name it. In **Auto → Add new**, select the trigger and a direct audio cue. Choose the start and stop conditions, looping, the map ripple, the audience, and any music tags to mute for that audience while the cue is active. **Save rule** applies your edits and keeps the editor open. Use **Close** when you are finished.
 
 Under **Shift+M → Define proximity trigger object**, click a token or map object and name the trigger. In **Triggers**, add a rule for the object, then set that rule’s radius and whether it can trigger through walls. Several rules can share one object and use different distances. Movement by either the source or an audio-enabled listener can fire **Enter** or **Exit**. The source itself does not count as a listener for its own trigger. Optional wall blocking treats an obstructed listener as outside the radius. **Loop every** uses the same interval behavior as drawn regions. Choose **Play ripple at source** to show the cue’s starting ripple on the object.
 
