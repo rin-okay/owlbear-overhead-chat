@@ -1,3 +1,4 @@
+import { cloudCampaign } from "../cloud-backup-format.js";
 import { characterLibraryKey, readCharacterLibrary } from "../player-characters.js";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
@@ -118,6 +119,36 @@ test("Chat-only restore matches cross-room names, skips missing characters, and 
   assert.equal(JSON.parse(localStorage.getItem(APP + "/spells/cue")).name, "Current cue");
   const after = await snapshot(destination.sdk, ["chat", "motif"]);
   assert.equal(samePreview(before, after), false);
+});
+
+test("a saved stock Dagger override with missing formulas can be backed up and restored", async () => {
+  const source = room("dagger-source", [token("source", "Dagger user")]);
+  const dagger = { name: "dagger", kind: "weapon", animation: "dagger", hitDelay: 30, hitSound: "silver-bell" };
+  writeSkills(source.sdk, "gm", { enabled: true, catalog: { dagger } });
+  const sourceToken = source.state.items[0];
+  sourceToken.metadata[TOKEN_PROFILE] = { grants: { weapons: ["dagger"] }, equipment: { weapon: "dagger" } };
+  const { backup } = await snapshot(source.sdk, ["chat"]);
+  const complete = { ...dagger, sound: "", toHit: "+FINESSE+PROF", damageRows: [{ expression: "1d4+FINESSE", type: "piercing" }] };
+  assert.deepEqual(backup.sections.chat.catalog.catalog.dagger, complete);
+  assert.deepEqual(backup.sections.chat.tokens[0].catalog.dagger, complete);
+
+  // A saved copy from before the defaults were included still restores.
+  backup.sections.chat.catalog.catalog.dagger = dagger;
+  backup.sections.chat.tokens[0].catalog.dagger = dagger;
+  const destination = room("dagger-dest", [token("target", "Dagger user")]);
+  const before = await snapshot(destination.sdk, ["chat"]);
+  const cloud = cloudCampaign(source.sdk.room.id, [{ part: "catalog", savedAt: backup.createdAt, data: backup.sections.chat.catalog }]);
+  const cloudDestination = room("dagger-cloud-dest", [token("cloud-target", "Dagger user")]);
+  const cloudBefore = await snapshot(cloudDestination.sdk, ["chat"]);
+  const cloudPlan = makeRestorePlan(cloudDestination.sdk, cloud, cloudBefore, motif, ["chat"]).chat;
+  assert.equal(cloudPlan.error, undefined);
+  await applyChatPlan(cloudDestination.sdk, cloudPlan, ready);
+  assert.deepEqual(readSkills(cloudDestination.sdk, "gm").catalog.dagger, complete);
+  const localPlan = makeRestorePlan(destination.sdk, await extract(backup), before, motif, ["chat"]).chat;
+  assert.equal(localPlan.error, undefined);
+  await applyChatPlan(destination.sdk, localPlan, ready);
+  assert.deepEqual(readSkills(destination.sdk, "gm").catalog.dagger, complete);
+  assert.equal(destination.state.items[0].metadata[TOKEN_PROFILE].equipment.weapon, "dagger");
 });
 
 test("Motif-only restore reports and overwrites a cue without changing Chat", async () => {

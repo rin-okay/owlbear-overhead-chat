@@ -4,7 +4,7 @@ import { rollBubbleText, combatRollAction, rollNotationLabel, savingThrowBubbleT
 import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.5.3";
 import { setupGameplayHosting } from "./gameplay.js?v=4.5.3";
 import { setupFallbackAudio } from "./gameplay-audio.js?v=4.5.3";
-import { setupCloudBackup } from "./cloud-backup.js?v=4.5.3";
+import { setupCloudBackup } from "./cloud-backup.js?v=4.5.6";
 import { CONDITION_MODES, conditionChatChanges } from "./conditions.js?v=4.5.3";
 import { savingThrowNotation } from "./saving-throws.js?v=4.5.3";
 import { registerRoomTools } from "./room-tools.js?v=4.5.3";
@@ -14,7 +14,7 @@ import { setupHosting } from "./hosting.js?v=4.5.3";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
 import { setupCharacterPlacement } from "./player-characters.js?v=4.5.3";
 import { setupPlayerProfiles } from "./player-profiles.js?v=4.5.3";
-import { openAssignment } from "./assignment-window.js?v=4.5.5";
+import { openAssignment } from "./assignment-window.js?v=4.5.6";
 import OBR, { buildImage, buildLabel, buildPath, buildShape, Command } from "./obr.js?v=4.2.2";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,

@@ -6,7 +6,7 @@ import {
   friendlyFireMode, tokenTeams, validSpellParameter,
 } from "./skills.js?v=4.5.0";
 import { ABILITIES, COMBAT_STATS, readTokenStats, validAbilityScore, validAbilitySaves, validSkillBonuses } from "./stats.js?v=4.5.0";
-import { weaponDefinition } from "./melee-damage.js?v=4.5.0";
+import { weaponDefinition } from "./melee-damage.js?v=4.5.5";
 import { skillAnimationSource } from "./skill-animation.js?v=4.5.0";
 import { validWeaponDelay } from "./weapon-timing.js?v=4.5.0";
 import { normalizeCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
@@ -40,9 +40,17 @@ export async function readTokenBackup(file) {
   return backup.data;
 }
 
+function completeStockWeapons(catalog) {
+  return Object.fromEntries(Object.entries(catalog).map(([id, definition]) => {
+    const stock = definition?.kind === "weapon" ? WEAPONS : definition?.kind === "ranged-weapon" ? RANGED_WEAPONS : null;
+    return [id, stock && Object.hasOwn(stock, id) ? weaponDefinition({ catalog }, definition.kind, id) : definition];
+  }));
+}
+
 function checkCatalog(catalog) {
   requireValid(record(catalog) && Object.keys(catalog).length <= 1000, "The catalog contains invalid definitions.");
-  for (const [id, definition] of Object.entries(catalog)) {
+  const complete = completeStockWeapons(catalog);
+  for (const [id, definition] of Object.entries(complete)) {
     const name = definition?.name;
     requireValid(typeof name === "string" && name.trim() && name.length <= 80, "A definition has an invalid name.");
     if (isWeapon(definition.kind)) {
@@ -63,11 +71,11 @@ function checkCatalog(catalog) {
         ["castDelay", "missDelay"].every(key => definition[key] === undefined || bounded(definition[key], 0, 10000)), "Invalid skill definition: " + name);
     }
   }
-  return catalog;
+  return complete;
 }
 
 export function catalogSnapshot(config) {
-  return { catalog: config.catalog ?? {}, spellSounds: config.spellSounds ?? {},
+  return { catalog: completeStockWeapons(config.catalog ?? {}), spellSounds: config.spellSounds ?? {},
     enabled: config.enabled === true, friendlyFire: friendlyFireMode(config) };
 }
 
@@ -129,7 +137,7 @@ export function tokenSnapshot(config, token) {
   ]);
   for (const id of Object.keys(profile.combatDefinitions ?? {})) delete catalog[id];
   return { name: token.name || "Character", stats: { scores, details, editable, ...(Object.keys(saves).length ? { saves } : {}),
-    ...(Object.keys(skillBonuses).length ? { skillBonuses } : {}) }, grants, catalog,
+    ...(Object.keys(skillBonuses).length ? { skillBonuses } : {}) }, grants, catalog: completeStockWeapons(catalog),
     spellParameters: spellParameters(config.spellParametersByToken?.[id] ?? {}, grants.spellsByToken), setup: {
       equipment, quickbar, ...(movement ? { movement } : {}),
       ...(actions ? { genericActions: actions, genericActionOrder: Object.keys(actions) } : {}),
@@ -188,9 +196,9 @@ function readTokenSetup(setup) {
 }
 
 export function importToken(config, tokenId, data) {
-  const catalog = { ...checkCatalog(data.catalog), ...data.setup?.combatDefinitions };
-  const { stats, grants } = data;
   const setup = readTokenSetup(data.setup);
+  const catalog = { ...checkCatalog(data.catalog), ...setup.combatDefinitions };
+  const { stats, grants } = data;
   requireValid(record(stats?.scores) && record(stats?.details) && typeof stats.editable === "boolean" &&
     Object.keys(ABILITIES).every(key => validAbilityScore(stats.scores[key])) &&
     (stats.saves === undefined || validAbilitySaves(stats.saves)) &&
@@ -225,8 +233,9 @@ export function importToken(config, tokenId, data) {
       continue;
     }
     if (!used.has(id)) continue;
-    const previous = definitions[id] ?? (isWeapon(definition.kind)
-      ? weaponDefinition({ catalog: definitions }, definition.kind, id) : undefined);
+    const existing = definitions[id];
+    const previous = isWeapon(definition.kind) && (!existing || existing.kind === definition.kind)
+      ? weaponDefinition({ catalog: definitions }, definition.kind, id) : existing;
     // Keep existing stock overrides and custom definitions in use by other characters.
     if (sameDefinition(previous, definition)) continue;
     const equivalent = previous && Object.entries(definitions).find(([other, entry]) =>
