@@ -58,13 +58,13 @@ function te(a) {
     return [{ id: x, name: C, kind: B, sourceId: D, ...j && { position: j } }];
   }), rules: A };
 }
-function st(a) {
+function at(a) {
   return a.layer === "CHARACTER" && a.type === "IMAGE";
 }
 function ee(a) {
   return a.flatMap((d) => {
     const p = d.metadata[Ft];
-    return st(d) && (p != null && p.userId) ? [{
+    return at(d) && (p != null && p.userId) ? [{
       tokenId: d.id,
       userId: p.userId,
       name: d.name || "Character",
@@ -144,10 +144,10 @@ function se() {
       }({ 1: [function(p, A, m) {
         (function(x, C, B, D, j, h, M, F, P) {
           var w = p("crypto");
-          function L(s, c) {
-            c = _(s, c);
+          function L(s, l) {
+            l = _(s, l);
             var n;
-            return (n = c.algorithm !== "passthrough" ? w.createHash(c.algorithm) : new k()).write === void 0 && (n.write = n.update, n.end = n.update), g(c, n).dispatch(s), n.update || n.end(""), n.digest ? n.digest(c.encoding === "buffer" ? void 0 : c.encoding) : (s = n.read(), c.encoding !== "buffer" ? s.toString(c.encoding) : s);
+            return (n = l.algorithm !== "passthrough" ? w.createHash(l.algorithm) : new k()).write === void 0 && (n.write = n.update, n.end = n.update), g(l, n).dispatch(s), n.update || n.end(""), n.digest ? n.digest(l.encoding === "buffer" ? void 0 : l.encoding) : (s = n.read(), l.encoding !== "buffer" ? s.toString(l.encoding) : s);
           }
           (m = A.exports = L).sha1 = function(s) {
             return L(s);
@@ -159,9 +159,9 @@ function se() {
             return L(s, { algorithm: "md5", encoding: "hex", excludeValues: !0 });
           };
           var f = w.getHashes ? w.getHashes().slice() : ["sha1", "md5"], I = (f.push("passthrough"), ["buffer", "hex", "binary", "base64"]);
-          function _(s, c) {
+          function _(s, l) {
             var n = {};
-            if (n.algorithm = (c = c || {}).algorithm || "sha1", n.encoding = c.encoding || "hex", n.excludeValues = !!c.excludeValues, n.algorithm = n.algorithm.toLowerCase(), n.encoding = n.encoding.toLowerCase(), n.ignoreUnknown = c.ignoreUnknown === !0, n.respectType = c.respectType !== !1, n.respectFunctionNames = c.respectFunctionNames !== !1, n.respectFunctionProperties = c.respectFunctionProperties !== !1, n.unorderedArrays = c.unorderedArrays === !0, n.unorderedSets = c.unorderedSets !== !1, n.unorderedObjects = c.unorderedObjects !== !1, n.replacer = c.replacer || void 0, n.excludeKeys = c.excludeKeys || void 0, s === void 0) throw new Error("Object argument required.");
+            if (n.algorithm = (l = l || {}).algorithm || "sha1", n.encoding = l.encoding || "hex", n.excludeValues = !!l.excludeValues, n.algorithm = n.algorithm.toLowerCase(), n.encoding = n.encoding.toLowerCase(), n.ignoreUnknown = l.ignoreUnknown === !0, n.respectType = l.respectType !== !1, n.respectFunctionNames = l.respectFunctionNames !== !1, n.respectFunctionProperties = l.respectFunctionProperties !== !1, n.unorderedArrays = l.unorderedArrays === !0, n.unorderedSets = l.unorderedSets !== !1, n.unorderedObjects = l.unorderedObjects !== !1, n.replacer = l.replacer || void 0, n.excludeKeys = l.excludeKeys || void 0, s === void 0) throw new Error("Object argument required.");
             for (var o = 0; o < f.length; ++o) f[o].toLowerCase() === n.algorithm.toLowerCase() && (n.algorithm = f[o]);
             if (f.indexOf(n.algorithm) === -1) throw new Error('Algorithm "' + n.algorithm + '"  not supported. supported values: ' + f.join(", "));
             if (I.indexOf(n.encoding) === -1 && n.algorithm !== "passthrough") throw new Error('Encoding "' + n.encoding + '"  not supported. supported values: ' + I.join(", "));
@@ -170,20 +170,20 @@ function se() {
           function b(s) {
             if (typeof s == "function") return /^function\s+\w*\s*\(\s*\)\s*{\s+\[native code\]\s+}$/i.exec(Function.prototype.toString.call(s)) != null;
           }
-          function g(s, c, n) {
+          function g(s, l, n) {
             n = n || [];
             function o(e) {
-              return c.update ? c.update(e, "utf8") : c.write(e, "utf8");
+              return l.update ? l.update(e, "utf8") : l.write(e, "utf8");
             }
             return { dispatch: function(e) {
               return this["_" + ((e = s.replacer ? s.replacer(e) : e) === null ? "null" : typeof e)](e);
             }, _object: function(e) {
-              var u, l = Object.prototype.toString.call(e), N = /\[object (.*)\]/i.exec(l);
-              if (N = (N = N ? N[1] : "unknown:[" + l + "]").toLowerCase(), 0 <= (l = n.indexOf(e))) return this.dispatch("[CIRCULAR:" + l + "]");
+              var u, c = Object.prototype.toString.call(e), N = /\[object (.*)\]/i.exec(c);
+              if (N = (N = N ? N[1] : "unknown:[" + c + "]").toLowerCase(), 0 <= (c = n.indexOf(e))) return this.dispatch("[CIRCULAR:" + c + "]");
               if (n.push(e), B !== void 0 && B.isBuffer && B.isBuffer(e)) return o("buffer:"), o(e);
-              if (N === "object" || N === "function" || N === "asyncfunction") return l = Object.keys(e), s.unorderedObjects && (l = l.sort()), s.respectType === !1 || b(e) || l.splice(0, 0, "prototype", "__proto__", "constructor"), s.excludeKeys && (l = l.filter(function(U) {
+              if (N === "object" || N === "function" || N === "asyncfunction") return c = Object.keys(e), s.unorderedObjects && (c = c.sort()), s.respectType === !1 || b(e) || c.splice(0, 0, "prototype", "__proto__", "constructor"), s.excludeKeys && (c = c.filter(function(U) {
                 return !s.excludeKeys(U);
-              })), o("object:" + l.length + ":"), u = this, l.forEach(function(U) {
+              })), o("object:" + c.length + ":"), u = this, c.forEach(function(U) {
                 u.dispatch(U), o(":"), s.excludeValues || u.dispatch(e[U]), o(",");
               });
               if (!this["_" + N]) {
@@ -193,9 +193,9 @@ function se() {
               this["_" + N](e);
             }, _array: function(e, U) {
               U = U !== void 0 ? U : s.unorderedArrays !== !1;
-              var l = this;
+              var c = this;
               if (o("array:" + e.length + ":"), !U || e.length <= 1) return e.forEach(function(O) {
-                return l.dispatch(O);
+                return c.dispatch(O);
               });
               var N = [], U = e.map(function(O) {
                 var T = new k(), V = n.slice();
@@ -307,32 +307,32 @@ Use "options.replacer" or "options.ignoreUnknown"
               return this.buf;
             } };
           }
-          m.writeToStream = function(s, c, n) {
-            return n === void 0 && (n = c, c = {}), g(c = _(s, c), n).dispatch(s);
+          m.writeToStream = function(s, l, n) {
+            return n === void 0 && (n = l, l = {}), g(l = _(s, l), n).dispatch(s);
           };
         }).call(this, p("lYpoI2"), typeof self < "u" ? self : typeof window < "u" ? window : {}, p("buffer").Buffer, arguments[3], arguments[4], arguments[5], arguments[6], "/fake_9a5aa49d.js", "/");
       }, { buffer: 3, crypto: 5, lYpoI2: 11 }], 2: [function(p, A, m) {
         (function(x, C, B, D, j, h, M, F, P) {
           (function(w) {
             var L = typeof Uint8Array < "u" ? Uint8Array : Array, f = 43, I = 47, _ = 48, b = 97, g = 65, k = 45, s = 95;
-            function c(n) {
+            function l(n) {
               return n = n.charCodeAt(0), n === f || n === k ? 62 : n === I || n === s ? 63 : n < _ ? -1 : n < _ + 10 ? n - _ + 26 + 26 : n < g + 26 ? n - g : n < b + 26 ? n - b + 26 : void 0;
             }
             w.toByteArray = function(n) {
               var o, e;
               if (0 < n.length % 4) throw new Error("Invalid string. Length must be a multiple of 4");
-              var u = n.length, u = n.charAt(u - 2) === "=" ? 2 : n.charAt(u - 1) === "=" ? 1 : 0, l = new L(3 * n.length / 4 - u), N = 0 < u ? n.length - 4 : n.length, U = 0;
+              var u = n.length, u = n.charAt(u - 2) === "=" ? 2 : n.charAt(u - 1) === "=" ? 1 : 0, c = new L(3 * n.length / 4 - u), N = 0 < u ? n.length - 4 : n.length, U = 0;
               function O(T) {
-                l[U++] = T;
+                c[U++] = T;
               }
-              for (o = 0; o < N; o += 4, 0) O((16711680 & (e = c(n.charAt(o)) << 18 | c(n.charAt(o + 1)) << 12 | c(n.charAt(o + 2)) << 6 | c(n.charAt(o + 3)))) >> 16), O((65280 & e) >> 8), O(255 & e);
-              return u == 2 ? O(255 & (e = c(n.charAt(o)) << 2 | c(n.charAt(o + 1)) >> 4)) : u == 1 && (O((e = c(n.charAt(o)) << 10 | c(n.charAt(o + 1)) << 4 | c(n.charAt(o + 2)) >> 2) >> 8 & 255), O(255 & e)), l;
+              for (o = 0; o < N; o += 4, 0) O((16711680 & (e = l(n.charAt(o)) << 18 | l(n.charAt(o + 1)) << 12 | l(n.charAt(o + 2)) << 6 | l(n.charAt(o + 3)))) >> 16), O((65280 & e) >> 8), O(255 & e);
+              return u == 2 ? O(255 & (e = l(n.charAt(o)) << 2 | l(n.charAt(o + 1)) >> 4)) : u == 1 && (O((e = l(n.charAt(o)) << 10 | l(n.charAt(o + 1)) << 4 | l(n.charAt(o + 2)) >> 2) >> 8 & 255), O(255 & e)), c;
             }, w.fromByteArray = function(n) {
-              var o, e, u, l, N = n.length % 3, U = "";
+              var o, e, u, c, N = n.length % 3, U = "";
               function O(T) {
                 return "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".charAt(T);
               }
-              for (o = 0, u = n.length - N; o < u; o += 3) e = (n[o] << 16) + (n[o + 1] << 8) + n[o + 2], U += O((l = e) >> 18 & 63) + O(l >> 12 & 63) + O(l >> 6 & 63) + O(63 & l);
+              for (o = 0, u = n.length - N; o < u; o += 3) e = (n[o] << 16) + (n[o + 1] << 8) + n[o + 2], U += O((c = e) >> 18 & 63) + O(c >> 12 & 63) + O(c >> 6 & 63) + O(63 & c);
               switch (N) {
                 case 1:
                   U = (U += O((e = n[n.length - 1]) >> 2)) + O(e << 4 & 63) + "==";
@@ -364,13 +364,13 @@ Use "options.replacer" or "options.ignoreUnknown"
             return y;
           }
           function I(t, r, i, v) {
-            return f._charsWritten = ut(function(y) {
+            return f._charsWritten = lt(function(y) {
               for (var S = [], R = 0; R < y.length; R++) S.push(255 & y.charCodeAt(R));
               return S;
             }(r), t, i, v);
           }
           function _(t, r, i, v) {
-            return f._charsWritten = ut(function(y) {
+            return f._charsWritten = lt(function(y) {
               for (var S, R, H = [], W = 0; W < y.length; W++) R = y.charCodeAt(W), S = R >> 8, R = R % 256, H.push(R), H.push(S);
               return H;
             }(r), t, i, v);
@@ -394,7 +394,7 @@ Use "options.replacer" or "options.ignoreUnknown"
           function s(t, r, i, v) {
             if (v || (E(typeof i == "boolean", "missing or invalid endian"), E(r != null, "missing offset"), E(r + 1 < t.length, "Trying to read beyond buffer length")), !(t.length <= r)) return v = g(t, r, i, !0), 32768 & v ? -1 * (65535 - v + 1) : v;
           }
-          function c(t, r, i, v) {
+          function l(t, r, i, v) {
             if (v || (E(typeof i == "boolean", "missing or invalid endian"), E(r != null, "missing offset"), E(r + 3 < t.length, "Trying to read beyond buffer length")), !(t.length <= r)) return v = k(t, r, i, !0), 2147483648 & v ? -1 * (4294967295 - v + 1) : v;
           }
           function n(t, r, i, v) {
@@ -409,7 +409,7 @@ Use "options.replacer" or "options.ignoreUnknown"
           function u(t, r, i, v, y) {
             if (y || (E(r != null, "missing value"), E(typeof v == "boolean", "missing or invalid endian"), E(i != null, "missing offset"), E(i + 3 < t.length, "trying to write beyond buffer length"), pt(r, 4294967295)), y = t.length, !(y <= i)) for (var S = 0, R = Math.min(y - i, 4); S < R; S++) t[i + S] = r >>> 8 * (v ? S : 3 - S) & 255;
           }
-          function l(t, r, i, v, y) {
+          function c(t, r, i, v, y) {
             y || (E(r != null, "missing value"), E(typeof v == "boolean", "missing or invalid endian"), E(i != null, "missing offset"), E(i + 1 < t.length, "Trying to write beyond buffer length"), ht(r, 32767, -32768)), t.length <= i || e(t, 0 <= r ? r : 65535 + r + 1, i, v, y);
           }
           function N(t, r, i, v, y) {
@@ -505,14 +505,14 @@ list should be an Array.`), t.length === 0) return new f(0);
                 break;
               case "utf8":
               case "utf-8":
-                S = this, R = r, H = i, y = f._charsWritten = ut(nt(t), S, R, H);
+                S = this, R = r, H = i, y = f._charsWritten = lt(nt(t), S, R, H);
                 break;
               case "ascii":
               case "binary":
                 y = I(this, t, r, i);
                 break;
               case "base64":
-                S = this, R = r, H = i, y = f._charsWritten = ut(_t(t), S, R, H);
+                S = this, R = r, H = i, y = f._charsWritten = lt(_t(t), S, R, H);
                 break;
               case "ucs2":
               case "ucs-2":
@@ -600,9 +600,9 @@ list should be an Array.`), t.length === 0) return new f(0);
           }, f.prototype.readInt16BE = function(t, r) {
             return s(this, t, !1, r);
           }, f.prototype.readInt32LE = function(t, r) {
-            return c(this, t, !0, r);
+            return l(this, t, !0, r);
           }, f.prototype.readInt32BE = function(t, r) {
-            return c(this, t, !1, r);
+            return l(this, t, !1, r);
           }, f.prototype.readFloatLE = function(t, r) {
             return n(this, t, !0, r);
           }, f.prototype.readFloatBE = function(t, r) {
@@ -624,9 +624,9 @@ list should be an Array.`), t.length === 0) return new f(0);
           }, f.prototype.writeInt8 = function(t, r, i) {
             i || (E(t != null, "missing value"), E(r != null, "missing offset"), E(r < this.length, "Trying to write beyond buffer length"), ht(t, 127, -128)), r >= this.length || (0 <= t ? this.writeUInt8(t, r, i) : this.writeUInt8(255 + t + 1, r, i));
           }, f.prototype.writeInt16LE = function(t, r, i) {
-            l(this, t, r, !0, i);
+            c(this, t, r, !0, i);
           }, f.prototype.writeInt16BE = function(t, r, i) {
-            l(this, t, r, !1, i);
+            c(this, t, r, !1, i);
           }, f.prototype.writeInt32LE = function(t, r, i) {
             N(this, t, r, !0, i);
           }, f.prototype.writeInt32BE = function(t, r, i) {
@@ -682,7 +682,7 @@ list should be an Array.`), t.length === 0) return new f(0);
           function _t(t) {
             return w.toByteArray(t);
           }
-          function ut(t, r, i, v) {
+          function lt(t, r, i, v) {
             for (var y = 0; y < v && !(y + i >= r.length || y >= t.length); y++) r[y + i] = t[y];
             return y;
           }
@@ -714,10 +714,10 @@ list should be an Array.`), t.length === 0) return new f(0);
           var w = p("buffer").Buffer, L = 4, f = new w(L);
           f.fill(0), A.exports = { hash: function(I, _, b, g) {
             for (var k = _(function(e, u) {
-              e.length % L != 0 && (l = e.length + (L - e.length % L), e = w.concat([e, f], l));
-              for (var l, N = [], U = u ? e.readInt32BE : e.readInt32LE, O = 0; O < e.length; O += L) N.push(U.call(e, O));
+              e.length % L != 0 && (c = e.length + (L - e.length % L), e = w.concat([e, f], c));
+              for (var c, N = [], U = u ? e.readInt32BE : e.readInt32LE, O = 0; O < e.length; O += L) N.push(U.call(e, O));
               return N;
-            }(I = w.isBuffer(I) ? I : new w(I), g), 8 * I.length), _ = g, s = new w(b), c = _ ? s.writeInt32BE : s.writeInt32LE, n = 0; n < k.length; n++) c.call(s, k[n], 4 * n, !0);
+            }(I = w.isBuffer(I) ? I : new w(I), g), 8 * I.length), _ = g, s = new w(b), l = _ ? s.writeInt32BE : s.writeInt32LE, n = 0; n < k.length; n++) l.call(s, k[n], 4 * n, !0);
             return s;
           } };
         }).call(this, p("lYpoI2"), typeof self < "u" ? self : typeof window < "u" ? window : {}, p("buffer").Buffer, arguments[3], arguments[4], arguments[5], arguments[6], "/node_modules/gulp-browserify/node_modules/crypto-browserify/helpers.js", "/node_modules/gulp-browserify/node_modules/crypto-browserify");
@@ -725,15 +725,15 @@ list should be an Array.`), t.length === 0) return new f(0);
         (function(x, C, w, D, j, h, M, F, P) {
           var w = p("buffer").Buffer, L = p("./sha"), f = p("./sha256"), I = p("./rng"), _ = { sha1: L, sha256: f, md5: p("./md5") }, b = 64, g = new w(b);
           function k(e, u) {
-            var l = _[e = e || "sha1"], N = [];
-            return l || s("algorithm:", e, "is not yet supported"), { update: function(U) {
+            var c = _[e = e || "sha1"], N = [];
+            return c || s("algorithm:", e, "is not yet supported"), { update: function(U) {
               return w.isBuffer(U) || (U = new w(U)), N.push(U), U.length, this;
             }, digest: function(U) {
               var O = w.concat(N), O = u ? function(T, V, z) {
                 w.isBuffer(V) || (V = new w(V)), w.isBuffer(z) || (z = new w(z)), V.length > b ? V = T(V) : V.length < b && (V = w.concat([V, g], b));
                 for (var J = new w(b), $ = new w(b), nt = 0; nt < b; nt++) J[nt] = 54 ^ V[nt], $[nt] = 92 ^ V[nt];
                 return z = T(w.concat([J, z])), T(w.concat([$, z]));
-              }(l, u, O) : l(O);
+              }(c, u, O) : c(O);
               return N = null, U ? O.toString(U) : O;
             } };
           }
@@ -748,46 +748,46 @@ list should be an Array.`), t.length === 0) return new f(0);
             if (!u || !u.call) return new w(I(e));
             try {
               u.call(this, void 0, new w(I(e)));
-            } catch (l) {
-              u(l);
+            } catch (c) {
+              u(c);
             }
           };
-          var c, n = ["createCredentials", "createCipher", "createCipheriv", "createDecipher", "createDecipheriv", "createSign", "createVerify", "createDiffieHellman", "pbkdf2"], o = function(e) {
+          var l, n = ["createCredentials", "createCipher", "createCipheriv", "createDecipher", "createDecipheriv", "createSign", "createVerify", "createDiffieHellman", "pbkdf2"], o = function(e) {
             m[e] = function() {
               s("sorry,", e, "is not implemented yet");
             };
           };
-          for (c in n) o(n[c]);
+          for (l in n) o(n[l]);
         }).call(this, p("lYpoI2"), typeof self < "u" ? self : typeof window < "u" ? window : {}, p("buffer").Buffer, arguments[3], arguments[4], arguments[5], arguments[6], "/node_modules/gulp-browserify/node_modules/crypto-browserify/index.js", "/node_modules/gulp-browserify/node_modules/crypto-browserify");
       }, { "./md5": 6, "./rng": 7, "./sha": 8, "./sha256": 9, buffer: 3, lYpoI2: 11 }], 6: [function(p, A, m) {
         (function(x, C, B, D, j, h, M, F, P) {
           var w = p("./helpers");
-          function L(s, c) {
-            s[c >> 5] |= 128 << c % 32, s[14 + (c + 64 >>> 9 << 4)] = c;
-            for (var n = 1732584193, o = -271733879, e = -1732584194, u = 271733878, l = 0; l < s.length; l += 16) {
-              var N = n, U = o, O = e, T = u, n = I(n, o, e, u, s[l + 0], 7, -680876936), u = I(u, n, o, e, s[l + 1], 12, -389564586), e = I(e, u, n, o, s[l + 2], 17, 606105819), o = I(o, e, u, n, s[l + 3], 22, -1044525330);
-              n = I(n, o, e, u, s[l + 4], 7, -176418897), u = I(u, n, o, e, s[l + 5], 12, 1200080426), e = I(e, u, n, o, s[l + 6], 17, -1473231341), o = I(o, e, u, n, s[l + 7], 22, -45705983), n = I(n, o, e, u, s[l + 8], 7, 1770035416), u = I(u, n, o, e, s[l + 9], 12, -1958414417), e = I(e, u, n, o, s[l + 10], 17, -42063), o = I(o, e, u, n, s[l + 11], 22, -1990404162), n = I(n, o, e, u, s[l + 12], 7, 1804603682), u = I(u, n, o, e, s[l + 13], 12, -40341101), e = I(e, u, n, o, s[l + 14], 17, -1502002290), n = _(n, o = I(o, e, u, n, s[l + 15], 22, 1236535329), e, u, s[l + 1], 5, -165796510), u = _(u, n, o, e, s[l + 6], 9, -1069501632), e = _(e, u, n, o, s[l + 11], 14, 643717713), o = _(o, e, u, n, s[l + 0], 20, -373897302), n = _(n, o, e, u, s[l + 5], 5, -701558691), u = _(u, n, o, e, s[l + 10], 9, 38016083), e = _(e, u, n, o, s[l + 15], 14, -660478335), o = _(o, e, u, n, s[l + 4], 20, -405537848), n = _(n, o, e, u, s[l + 9], 5, 568446438), u = _(u, n, o, e, s[l + 14], 9, -1019803690), e = _(e, u, n, o, s[l + 3], 14, -187363961), o = _(o, e, u, n, s[l + 8], 20, 1163531501), n = _(n, o, e, u, s[l + 13], 5, -1444681467), u = _(u, n, o, e, s[l + 2], 9, -51403784), e = _(e, u, n, o, s[l + 7], 14, 1735328473), n = b(n, o = _(o, e, u, n, s[l + 12], 20, -1926607734), e, u, s[l + 5], 4, -378558), u = b(u, n, o, e, s[l + 8], 11, -2022574463), e = b(e, u, n, o, s[l + 11], 16, 1839030562), o = b(o, e, u, n, s[l + 14], 23, -35309556), n = b(n, o, e, u, s[l + 1], 4, -1530992060), u = b(u, n, o, e, s[l + 4], 11, 1272893353), e = b(e, u, n, o, s[l + 7], 16, -155497632), o = b(o, e, u, n, s[l + 10], 23, -1094730640), n = b(n, o, e, u, s[l + 13], 4, 681279174), u = b(u, n, o, e, s[l + 0], 11, -358537222), e = b(e, u, n, o, s[l + 3], 16, -722521979), o = b(o, e, u, n, s[l + 6], 23, 76029189), n = b(n, o, e, u, s[l + 9], 4, -640364487), u = b(u, n, o, e, s[l + 12], 11, -421815835), e = b(e, u, n, o, s[l + 15], 16, 530742520), n = g(n, o = b(o, e, u, n, s[l + 2], 23, -995338651), e, u, s[l + 0], 6, -198630844), u = g(u, n, o, e, s[l + 7], 10, 1126891415), e = g(e, u, n, o, s[l + 14], 15, -1416354905), o = g(o, e, u, n, s[l + 5], 21, -57434055), n = g(n, o, e, u, s[l + 12], 6, 1700485571), u = g(u, n, o, e, s[l + 3], 10, -1894986606), e = g(e, u, n, o, s[l + 10], 15, -1051523), o = g(o, e, u, n, s[l + 1], 21, -2054922799), n = g(n, o, e, u, s[l + 8], 6, 1873313359), u = g(u, n, o, e, s[l + 15], 10, -30611744), e = g(e, u, n, o, s[l + 6], 15, -1560198380), o = g(o, e, u, n, s[l + 13], 21, 1309151649), n = g(n, o, e, u, s[l + 4], 6, -145523070), u = g(u, n, o, e, s[l + 11], 10, -1120210379), e = g(e, u, n, o, s[l + 2], 15, 718787259), o = g(o, e, u, n, s[l + 9], 21, -343485551), n = k(n, N), o = k(o, U), e = k(e, O), u = k(u, T);
+          function L(s, l) {
+            s[l >> 5] |= 128 << l % 32, s[14 + (l + 64 >>> 9 << 4)] = l;
+            for (var n = 1732584193, o = -271733879, e = -1732584194, u = 271733878, c = 0; c < s.length; c += 16) {
+              var N = n, U = o, O = e, T = u, n = I(n, o, e, u, s[c + 0], 7, -680876936), u = I(u, n, o, e, s[c + 1], 12, -389564586), e = I(e, u, n, o, s[c + 2], 17, 606105819), o = I(o, e, u, n, s[c + 3], 22, -1044525330);
+              n = I(n, o, e, u, s[c + 4], 7, -176418897), u = I(u, n, o, e, s[c + 5], 12, 1200080426), e = I(e, u, n, o, s[c + 6], 17, -1473231341), o = I(o, e, u, n, s[c + 7], 22, -45705983), n = I(n, o, e, u, s[c + 8], 7, 1770035416), u = I(u, n, o, e, s[c + 9], 12, -1958414417), e = I(e, u, n, o, s[c + 10], 17, -42063), o = I(o, e, u, n, s[c + 11], 22, -1990404162), n = I(n, o, e, u, s[c + 12], 7, 1804603682), u = I(u, n, o, e, s[c + 13], 12, -40341101), e = I(e, u, n, o, s[c + 14], 17, -1502002290), n = _(n, o = I(o, e, u, n, s[c + 15], 22, 1236535329), e, u, s[c + 1], 5, -165796510), u = _(u, n, o, e, s[c + 6], 9, -1069501632), e = _(e, u, n, o, s[c + 11], 14, 643717713), o = _(o, e, u, n, s[c + 0], 20, -373897302), n = _(n, o, e, u, s[c + 5], 5, -701558691), u = _(u, n, o, e, s[c + 10], 9, 38016083), e = _(e, u, n, o, s[c + 15], 14, -660478335), o = _(o, e, u, n, s[c + 4], 20, -405537848), n = _(n, o, e, u, s[c + 9], 5, 568446438), u = _(u, n, o, e, s[c + 14], 9, -1019803690), e = _(e, u, n, o, s[c + 3], 14, -187363961), o = _(o, e, u, n, s[c + 8], 20, 1163531501), n = _(n, o, e, u, s[c + 13], 5, -1444681467), u = _(u, n, o, e, s[c + 2], 9, -51403784), e = _(e, u, n, o, s[c + 7], 14, 1735328473), n = b(n, o = _(o, e, u, n, s[c + 12], 20, -1926607734), e, u, s[c + 5], 4, -378558), u = b(u, n, o, e, s[c + 8], 11, -2022574463), e = b(e, u, n, o, s[c + 11], 16, 1839030562), o = b(o, e, u, n, s[c + 14], 23, -35309556), n = b(n, o, e, u, s[c + 1], 4, -1530992060), u = b(u, n, o, e, s[c + 4], 11, 1272893353), e = b(e, u, n, o, s[c + 7], 16, -155497632), o = b(o, e, u, n, s[c + 10], 23, -1094730640), n = b(n, o, e, u, s[c + 13], 4, 681279174), u = b(u, n, o, e, s[c + 0], 11, -358537222), e = b(e, u, n, o, s[c + 3], 16, -722521979), o = b(o, e, u, n, s[c + 6], 23, 76029189), n = b(n, o, e, u, s[c + 9], 4, -640364487), u = b(u, n, o, e, s[c + 12], 11, -421815835), e = b(e, u, n, o, s[c + 15], 16, 530742520), n = g(n, o = b(o, e, u, n, s[c + 2], 23, -995338651), e, u, s[c + 0], 6, -198630844), u = g(u, n, o, e, s[c + 7], 10, 1126891415), e = g(e, u, n, o, s[c + 14], 15, -1416354905), o = g(o, e, u, n, s[c + 5], 21, -57434055), n = g(n, o, e, u, s[c + 12], 6, 1700485571), u = g(u, n, o, e, s[c + 3], 10, -1894986606), e = g(e, u, n, o, s[c + 10], 15, -1051523), o = g(o, e, u, n, s[c + 1], 21, -2054922799), n = g(n, o, e, u, s[c + 8], 6, 1873313359), u = g(u, n, o, e, s[c + 15], 10, -30611744), e = g(e, u, n, o, s[c + 6], 15, -1560198380), o = g(o, e, u, n, s[c + 13], 21, 1309151649), n = g(n, o, e, u, s[c + 4], 6, -145523070), u = g(u, n, o, e, s[c + 11], 10, -1120210379), e = g(e, u, n, o, s[c + 2], 15, 718787259), o = g(o, e, u, n, s[c + 9], 21, -343485551), n = k(n, N), o = k(o, U), e = k(e, O), u = k(u, T);
             }
             return Array(n, o, e, u);
           }
-          function f(s, c, n, o, e, u) {
-            return k((c = k(k(c, s), k(o, u))) << e | c >>> 32 - e, n);
+          function f(s, l, n, o, e, u) {
+            return k((l = k(k(l, s), k(o, u))) << e | l >>> 32 - e, n);
           }
-          function I(s, c, n, o, e, u, l) {
-            return f(c & n | ~c & o, s, c, e, u, l);
+          function I(s, l, n, o, e, u, c) {
+            return f(l & n | ~l & o, s, l, e, u, c);
           }
-          function _(s, c, n, o, e, u, l) {
-            return f(c & o | n & ~o, s, c, e, u, l);
+          function _(s, l, n, o, e, u, c) {
+            return f(l & o | n & ~o, s, l, e, u, c);
           }
-          function b(s, c, n, o, e, u, l) {
-            return f(c ^ n ^ o, s, c, e, u, l);
+          function b(s, l, n, o, e, u, c) {
+            return f(l ^ n ^ o, s, l, e, u, c);
           }
-          function g(s, c, n, o, e, u, l) {
-            return f(n ^ (c | ~o), s, c, e, u, l);
+          function g(s, l, n, o, e, u, c) {
+            return f(n ^ (l | ~o), s, l, e, u, c);
           }
-          function k(s, c) {
-            var n = (65535 & s) + (65535 & c);
-            return (s >> 16) + (c >> 16) + (n >> 16) << 16 | 65535 & n;
+          function k(s, l) {
+            var n = (65535 & s) + (65535 & l);
+            return (s >> 16) + (l >> 16) + (n >> 16) << 16 | 65535 & n;
           }
           A.exports = function(s) {
             return w.hash(s, L, 16);
@@ -805,14 +805,14 @@ list should be an Array.`), t.length === 0) return new f(0);
           var w = p("./helpers");
           function L(_, b) {
             _[b >> 5] |= 128 << 24 - b % 32, _[15 + (b + 64 >> 9 << 4)] = b;
-            for (var g, k, s, c = Array(80), n = 1732584193, o = -271733879, e = -1732584194, u = 271733878, l = -1009589776, N = 0; N < _.length; N += 16) {
-              for (var U = n, O = o, T = e, V = u, z = l, J = 0; J < 80; J++) {
-                c[J] = J < 16 ? _[N + J] : I(c[J - 3] ^ c[J - 8] ^ c[J - 14] ^ c[J - 16], 1);
-                var $ = f(f(I(n, 5), ($ = o, k = e, s = u, (g = J) < 20 ? $ & k | ~$ & s : !(g < 40) && g < 60 ? $ & k | $ & s | k & s : $ ^ k ^ s)), f(f(l, c[J]), (g = J) < 20 ? 1518500249 : g < 40 ? 1859775393 : g < 60 ? -1894007588 : -899497514)), l = u, u = e, e = I(o, 30), o = n, n = $;
+            for (var g, k, s, l = Array(80), n = 1732584193, o = -271733879, e = -1732584194, u = 271733878, c = -1009589776, N = 0; N < _.length; N += 16) {
+              for (var U = n, O = o, T = e, V = u, z = c, J = 0; J < 80; J++) {
+                l[J] = J < 16 ? _[N + J] : I(l[J - 3] ^ l[J - 8] ^ l[J - 14] ^ l[J - 16], 1);
+                var $ = f(f(I(n, 5), ($ = o, k = e, s = u, (g = J) < 20 ? $ & k | ~$ & s : !(g < 40) && g < 60 ? $ & k | $ & s | k & s : $ ^ k ^ s)), f(f(c, l[J]), (g = J) < 20 ? 1518500249 : g < 40 ? 1859775393 : g < 60 ? -1894007588 : -899497514)), c = u, u = e, e = I(o, 30), o = n, n = $;
               }
-              n = f(n, U), o = f(o, O), e = f(e, T), u = f(u, V), l = f(l, z);
+              n = f(n, U), o = f(o, O), e = f(e, T), u = f(u, V), c = f(c, z);
             }
-            return Array(n, o, e, u, l);
+            return Array(n, o, e, u, c);
           }
           function f(_, b) {
             var g = (65535 & _) + (65535 & b);
@@ -832,13 +832,13 @@ list should be an Array.`), t.length === 0) return new f(0);
             return (b >> 16) + (g >> 16) + (k >> 16) << 16 | 65535 & k;
           }
           function L(b, g) {
-            var k, s = new Array(1116352408, 1899447441, 3049323471, 3921009573, 961987163, 1508970993, 2453635748, 2870763221, 3624381080, 310598401, 607225278, 1426881987, 1925078388, 2162078206, 2614888103, 3248222580, 3835390401, 4022224774, 264347078, 604807628, 770255983, 1249150122, 1555081692, 1996064986, 2554220882, 2821834349, 2952996808, 3210313671, 3336571891, 3584528711, 113926993, 338241895, 666307205, 773529912, 1294757372, 1396182291, 1695183700, 1986661051, 2177026350, 2456956037, 2730485921, 2820302411, 3259730800, 3345764771, 3516065817, 3600352804, 4094571909, 275423344, 430227734, 506948616, 659060556, 883997877, 958139571, 1322822218, 1537002063, 1747873779, 1955562222, 2024104815, 2227730452, 2361852424, 2428436474, 2756734187, 3204031479, 3329325298), c = new Array(1779033703, 3144134277, 1013904242, 2773480762, 1359893119, 2600822924, 528734635, 1541459225), n = new Array(64);
+            var k, s = new Array(1116352408, 1899447441, 3049323471, 3921009573, 961987163, 1508970993, 2453635748, 2870763221, 3624381080, 310598401, 607225278, 1426881987, 1925078388, 2162078206, 2614888103, 3248222580, 3835390401, 4022224774, 264347078, 604807628, 770255983, 1249150122, 1555081692, 1996064986, 2554220882, 2821834349, 2952996808, 3210313671, 3336571891, 3584528711, 113926993, 338241895, 666307205, 773529912, 1294757372, 1396182291, 1695183700, 1986661051, 2177026350, 2456956037, 2730485921, 2820302411, 3259730800, 3345764771, 3516065817, 3600352804, 4094571909, 275423344, 430227734, 506948616, 659060556, 883997877, 958139571, 1322822218, 1537002063, 1747873779, 1955562222, 2024104815, 2227730452, 2361852424, 2428436474, 2756734187, 3204031479, 3329325298), l = new Array(1779033703, 3144134277, 1013904242, 2773480762, 1359893119, 2600822924, 528734635, 1541459225), n = new Array(64);
             b[g >> 5] |= 128 << 24 - g % 32, b[15 + (g + 64 >> 9 << 4)] = g;
             for (var o, e, u = 0; u < b.length; u += 16) {
-              for (var l = c[0], N = c[1], U = c[2], O = c[3], T = c[4], V = c[5], z = c[6], J = c[7], $ = 0; $ < 64; $++) n[$] = $ < 16 ? b[$ + u] : w(w(w((e = n[$ - 2], I(e, 17) ^ I(e, 19) ^ _(e, 10)), n[$ - 7]), (e = n[$ - 15], I(e, 7) ^ I(e, 18) ^ _(e, 3))), n[$ - 16]), k = w(w(w(w(J, I(e = T, 6) ^ I(e, 11) ^ I(e, 25)), T & V ^ ~T & z), s[$]), n[$]), o = w(I(o = l, 2) ^ I(o, 13) ^ I(o, 22), l & N ^ l & U ^ N & U), J = z, z = V, V = T, T = w(O, k), O = U, U = N, N = l, l = w(k, o);
-              c[0] = w(l, c[0]), c[1] = w(N, c[1]), c[2] = w(U, c[2]), c[3] = w(O, c[3]), c[4] = w(T, c[4]), c[5] = w(V, c[5]), c[6] = w(z, c[6]), c[7] = w(J, c[7]);
+              for (var c = l[0], N = l[1], U = l[2], O = l[3], T = l[4], V = l[5], z = l[6], J = l[7], $ = 0; $ < 64; $++) n[$] = $ < 16 ? b[$ + u] : w(w(w((e = n[$ - 2], I(e, 17) ^ I(e, 19) ^ _(e, 10)), n[$ - 7]), (e = n[$ - 15], I(e, 7) ^ I(e, 18) ^ _(e, 3))), n[$ - 16]), k = w(w(w(w(J, I(e = T, 6) ^ I(e, 11) ^ I(e, 25)), T & V ^ ~T & z), s[$]), n[$]), o = w(I(o = c, 2) ^ I(o, 13) ^ I(o, 22), c & N ^ c & U ^ N & U), J = z, z = V, V = T, T = w(O, k), O = U, U = N, N = c, c = w(k, o);
+              l[0] = w(c, l[0]), l[1] = w(N, l[1]), l[2] = w(U, l[2]), l[3] = w(O, l[3]), l[4] = w(T, l[4]), l[5] = w(V, l[5]), l[6] = w(z, l[6]), l[7] = w(J, l[7]);
             }
-            return c;
+            return l;
           }
           var f = p("./helpers"), I = function(b, g) {
             return b >>> g | b << 32 - g;
@@ -852,20 +852,20 @@ list should be an Array.`), t.length === 0) return new f(0);
       }, { "./helpers": 4, buffer: 3, lYpoI2: 11 }], 10: [function(p, A, m) {
         (function(x, C, B, D, j, h, M, F, P) {
           m.read = function(w, L, f, I, u) {
-            var b, g, k = 8 * u - I - 1, s = (1 << k) - 1, c = s >> 1, n = -7, o = f ? u - 1 : 0, e = f ? -1 : 1, u = w[L + o];
+            var b, g, k = 8 * u - I - 1, s = (1 << k) - 1, l = s >> 1, n = -7, o = f ? u - 1 : 0, e = f ? -1 : 1, u = w[L + o];
             for (o += e, b = u & (1 << -n) - 1, u >>= -n, n += k; 0 < n; b = 256 * b + w[L + o], o += e, n -= 8) ;
             for (g = b & (1 << -n) - 1, b >>= -n, n += I; 0 < n; g = 256 * g + w[L + o], o += e, n -= 8) ;
-            if (b === 0) b = 1 - c;
+            if (b === 0) b = 1 - l;
             else {
               if (b === s) return g ? NaN : 1 / 0 * (u ? -1 : 1);
-              g += Math.pow(2, I), b -= c;
+              g += Math.pow(2, I), b -= l;
             }
             return (u ? -1 : 1) * g * Math.pow(2, b - I);
-          }, m.write = function(w, L, f, I, _, l) {
-            var g, k, s = 8 * l - _ - 1, c = (1 << s) - 1, n = c >> 1, o = _ === 23 ? Math.pow(2, -24) - Math.pow(2, -77) : 0, e = I ? 0 : l - 1, u = I ? 1 : -1, l = L < 0 || L === 0 && 1 / L < 0 ? 1 : 0;
-            for (L = Math.abs(L), isNaN(L) || L === 1 / 0 ? (k = isNaN(L) ? 1 : 0, g = c) : (g = Math.floor(Math.log(L) / Math.LN2), L * (I = Math.pow(2, -g)) < 1 && (g--, I *= 2), 2 <= (L += 1 <= g + n ? o / I : o * Math.pow(2, 1 - n)) * I && (g++, I /= 2), c <= g + n ? (k = 0, g = c) : 1 <= g + n ? (k = (L * I - 1) * Math.pow(2, _), g += n) : (k = L * Math.pow(2, n - 1) * Math.pow(2, _), g = 0)); 8 <= _; w[f + e] = 255 & k, e += u, k /= 256, _ -= 8) ;
+          }, m.write = function(w, L, f, I, _, c) {
+            var g, k, s = 8 * c - _ - 1, l = (1 << s) - 1, n = l >> 1, o = _ === 23 ? Math.pow(2, -24) - Math.pow(2, -77) : 0, e = I ? 0 : c - 1, u = I ? 1 : -1, c = L < 0 || L === 0 && 1 / L < 0 ? 1 : 0;
+            for (L = Math.abs(L), isNaN(L) || L === 1 / 0 ? (k = isNaN(L) ? 1 : 0, g = l) : (g = Math.floor(Math.log(L) / Math.LN2), L * (I = Math.pow(2, -g)) < 1 && (g--, I *= 2), 2 <= (L += 1 <= g + n ? o / I : o * Math.pow(2, 1 - n)) * I && (g++, I /= 2), l <= g + n ? (k = 0, g = l) : 1 <= g + n ? (k = (L * I - 1) * Math.pow(2, _), g += n) : (k = L * Math.pow(2, n - 1) * Math.pow(2, _), g = 0)); 8 <= _; w[f + e] = 255 & k, e += u, k /= 256, _ -= 8) ;
             for (g = g << _ | k, s += _; 0 < s; w[f + e] = 255 & g, e += u, g /= 256, s -= 8) ;
-            w[f + e - u] |= 128 * l;
+            w[f + e - u] |= 128 * c;
           };
         }).call(this, p("lYpoI2"), typeof self < "u" ? self : typeof window < "u" ? window : {}, p("buffer").Buffer, arguments[3], arguments[4], arguments[5], arguments[6], "/node_modules/gulp-browserify/node_modules/ieee754/index.js", "/node_modules/gulp-browserify/node_modules/ieee754");
       }, { buffer: 3, lYpoI2: 11 }], 11: [function(p, A, m) {
@@ -895,7 +895,7 @@ list should be an Array.`), t.length === 0) return new f(0);
   }(yt)), yt.exports;
 }
 var ae = se();
-const ue = /* @__PURE__ */ ie(ae), ce = `${tt}/library-changed`, le = `${tt}/setup`;
+const ue = /* @__PURE__ */ ie(ae), le = `${tt}/library-changed`, ce = `${tt}/setup`;
 async function fe(a) {
   if (!(await dt()).host) return;
   const d = localStorage.getItem(jt.SPELL_LIST_METADATA_KEY), A = JSON.parse(d ?? "[]").map(
@@ -906,7 +906,7 @@ async function fe(a) {
     ([m, x]) => [m, ue.sha1(x)]
   );
   G.broadcast.sendMessage(
-    le,
+    ce,
     {
       type: "LOCAL_SPELLS_LIST",
       destination: a,
@@ -953,19 +953,19 @@ function $t(a, d = !1) {
   }
   return Yt[a];
 }
-const vt = tt + "/audio-settings", at = "motif-configuration", Vt = tt + "/settings/" + oe.PLAYERS_CAN_CAST_SPELLS, It = jt.SPELL_LIST_METADATA_KEY, me = (a) => tt + "/spells/" + a, et = (a) => a !== null && typeof a == "object" && !Array.isArray(a), lt = (a) => typeof a == "boolean", it = (a) => typeof a == "string" && /^[\w-]{1,128}$/.test(a), wt = (a) => typeof a == "string" && a.trim().length > 0 && a.length <= 255, Tt = (a) => typeof a == "number" && Number.isFinite(a) && a >= 0 && a <= 1;
+const vt = tt + "/audio-settings", ut = "motif-configuration", Vt = tt + "/settings/" + oe.PLAYERS_CAN_CAST_SPELLS, It = jt.SPELL_LIST_METADATA_KEY, me = (a) => tt + "/spells/" + a, et = (a) => a !== null && typeof a == "object" && !Array.isArray(a), it = (a) => typeof a == "boolean", st = (a) => typeof a == "string" && /^[\w-]{1,128}$/.test(a), wt = (a) => typeof a == "string" && a.trim().length > 0 && a.length <= 255, Tt = (a) => typeof a == "number" && Number.isFinite(a) && a >= 0 && a <= 1;
 function Y(a, d) {
   if (!a) throw Error(d);
 }
 function Jt() {
   const a = JSON.parse(localStorage.getItem(It) ?? "[]");
-  return Array.isArray(a) ? a.filter(it) : [];
+  return Array.isArray(a) ? a.filter(st) : [];
 }
 async function ye(a, d) {
   Y((await dt()).host, "Only the current host can export Motif configuration.");
   let p = null;
   if (await G.scene.isReady()) {
-    const [C, B] = await Promise.all([G.scene.getMetadata(), a ?? G.scene.items.getItems(st)]);
+    const [C, B] = await Promise.all([G.scene.getMetadata(), a ?? G.scene.items.getItems(at)]);
     p = {
       ...te(C),
       playersCanCast: C[Vt] === !0,
@@ -976,10 +976,10 @@ async function ye(a, d) {
     const B = $t("$." + C, !0);
     return B ? [[C, B]] : [];
   })), { music: m = 0.7, effect: x = 0.85 } = d ?? JSON.parse(localStorage.getItem(vt) ?? "{}");
-  return { type: at, version: 1, mix: { music: m, effect: x }, sounds: A, scene: p };
+  return { type: ut, version: 1, mix: { music: m, effect: x }, sounds: A, scene: p };
 }
 function Ht(a, d) {
-  Y(et(a) && a.type === at && a.version === 1, "Choose a Motif configuration backup."), Y(et(a.mix) && Tt(a.mix.music) && Tt(a.mix.effect), "The backup has invalid mix levels."), Y(et(a.sounds) && Object.keys(a.sounds).length <= 50, "The backup has an invalid sound library.");
+  Y(et(a) && a.type === ut && a.version === 1, "Choose a Motif configuration backup."), Y(et(a.mix) && Tt(a.mix.music) && Tt(a.mix.effect), "The backup has invalid mix levels."), Y(et(a.sounds) && Object.keys(a.sounds).length <= 50, "The backup has an invalid sound library.");
   const p = a.mix, A = {};
   for (const [h, M] of Object.entries(a.sounds)) {
     Y(/^[\w-]{1,80}$/.test(h) && !Object.hasOwn(Object.prototype, h) && et(M) && wt(M.name) && et(M.audio), "A sound definition is invalid.");
@@ -990,15 +990,15 @@ function Ht(a, d) {
     const { category: w, folder: L, duration: f, tags: I, volume: _, start: b, end: g, loop: k } = F;
     A[h] = { name: M.name, audio: { url: P, category: w, folder: L, duration: f, tags: I, volume: _, start: b, end: g, loop: k } };
   }
-  if (a.scene === null) return { type: at, version: 1, mix: p, sounds: A, scene: null };
+  if (a.scene === null) return { type: ut, version: 1, mix: p, sounds: A, scene: null };
   const m = a.scene;
   Y(
-    et(m) && lt(m.playersCanCast) && Array.isArray(m.triggers) && m.triggers.length <= 250 && Array.isArray(m.rules) && m.rules.length <= 250 && Array.isArray(m.listeners) && m.listeners.length <= 1e3,
+    et(m) && it(m.playersCanCast) && Array.isArray(m.triggers) && m.triggers.length <= 250 && Array.isArray(m.rules) && m.rules.length <= 250 && Array.isArray(m.listeners) && m.listeners.length <= 1e3,
     "The backup has invalid scene settings."
   );
   const x = /* @__PURE__ */ new Map(), C = /* @__PURE__ */ new Map();
   for (const h of m.triggers) {
-    Y(et(h) && it(h.id) && wt(h.name), "Invalid trigger.");
+    Y(et(h) && st(h.id) && wt(h.name), "Invalid trigger.");
     const M = h.id, F = h.name;
     if (h.kind === "proximity") {
       Y(Pt(h), "Invalid proximity trigger.");
@@ -1010,10 +1010,10 @@ function Ht(a, d) {
   Y(x.size === m.triggers.length, "The backup has duplicate trigger IDs.");
   const B = /* @__PURE__ */ new Map(), D = /* @__PURE__ */ new Set([...ge, ...d.concat(Object.keys(A)).map((h) => "$." + h)]);
   for (const h of m.rules) {
-    Y(et(h) && it(h.id) && typeof h.triggerId == "string" && typeof h.soundId == "string" && D.has(h.soundId) && lt(h.loop) && lt(h.ripple) && (h.audience === "all" || h.audience === "token") && Array.isArray(h.stopTags) && h.stopTags.length <= 100 && h.stopTags.every((e) => typeof e == "string" && e.length <= 120), "An automation has invalid settings.");
+    Y(et(h) && st(h.id) && typeof h.triggerId == "string" && typeof h.soundId == "string" && D.has(h.soundId) && it(h.loop) && it(h.ripple) && (h.audience === "all" || h.audience === "token") && Array.isArray(h.stopTags) && h.stopTags.length <= 100 && h.stopTags.every((u) => typeof u == "string" && u.length <= 120), "An automation has invalid settings.");
     const M = x.get(h.triggerId);
-    Y(M && M.kind !== "soundproof" && ["none", ...xt(M.kind)].includes(String(h.start)) && ["none", ...xt(M.kind)].includes(String(h.stop)), "An automation references a missing trigger or event."), Y(h.proximity === void 0 || qt(h.proximity), "Invalid proximity audio settings."), Y(h.loopEvery === void 0 || M.kind !== "line" && zt(h.loopEvery), "Invalid repeat interval."), Y(h.rippleAtSource === void 0 || M.kind === "proximity" && lt(h.rippleAtSource), "Invalid source ripple setting."), Y(h.proximityBoundary === void 0 || M.kind === "proximity" && bt(h.proximityBoundary), "Invalid proximity rule boundary."), Y(h.stopVolumeThreshold === void 0 || Xt(h.stopVolumeThreshold), "Invalid sound suppression threshold."), Y(h.alwaysOnSince === void 0 || M.kind === "proximity" && Qt(h.alwaysOnSince), "Invalid always-on clock.");
-    const { id: F, triggerId: P, soundId: w, start: L, stop: f, loop: I, audience: _, ripple: b, rippleAtSource: g, stopTags: k, stopVolumeThreshold: s, proximity: c, loopEvery: n, alwaysOnSince: o } = h;
+    Y(M && M.kind !== "soundproof" && ["none", ...xt(M.kind)].includes(String(h.start)) && ["none", ...xt(M.kind)].includes(String(h.stop)), "An automation references a missing trigger or event."), Y(h.disabled === void 0 || it(h.disabled), "Invalid rule disabled setting."), Y(h.proximity === void 0 || qt(h.proximity), "Invalid proximity audio settings."), Y(h.loopEvery === void 0 || M.kind !== "line" && zt(h.loopEvery), "Invalid repeat interval."), Y(h.rippleAtSource === void 0 || M.kind === "proximity" && it(h.rippleAtSource), "Invalid source ripple setting."), Y(h.proximityBoundary === void 0 || M.kind === "proximity" && bt(h.proximityBoundary), "Invalid proximity rule boundary."), Y(h.stopVolumeThreshold === void 0 || Xt(h.stopVolumeThreshold), "Invalid sound suppression threshold."), Y(h.alwaysOnSince === void 0 || M.kind === "proximity" && Qt(h.alwaysOnSince), "Invalid always-on clock.");
+    const { id: F, triggerId: P, soundId: w, start: L, stop: f, loop: I, audience: _, ripple: b, rippleAtSource: g, stopTags: k, stopVolumeThreshold: s, proximity: l, loopEvery: n, alwaysOnSince: o, disabled: e } = h;
     B.set(F, {
       id: F,
       triggerId: P,
@@ -1024,18 +1024,19 @@ function Ht(a, d) {
       audience: _,
       ripple: b,
       stopTags: k,
-      ...c && { proximity: {
-        sourceId: c.sourceId,
-        radius: c.radius,
-        min: c.min,
-        max: c.max,
-        ...c.wallVolume !== void 0 ? { wallVolume: c.wallVolume } : { walls: c.walls },
-        ...c.minDistance !== void 0 && { minDistance: c.minDistance },
-        ...c.stereo !== void 0 && { stereo: c.stereo }
+      ...l && { proximity: {
+        sourceId: l.sourceId,
+        radius: l.radius,
+        min: l.min,
+        max: l.max,
+        ...l.wallVolume !== void 0 ? { wallVolume: l.wallVolume } : { walls: l.walls },
+        ...l.minDistance !== void 0 && { minDistance: l.minDistance },
+        ...l.stereo !== void 0 && { stereo: l.stereo }
       } },
       ...n !== void 0 && { loopEvery: n },
       ...g !== void 0 && { rippleAtSource: g },
       ...o !== void 0 && { alwaysOnSince: o },
+      ...e !== void 0 && { disabled: e },
       ...s !== void 0 && { stopVolumeThreshold: s },
       ...M.kind === "proximity" && { proximityBoundary: Ut(h.proximityBoundary, C.get(P)) }
     });
@@ -1043,11 +1044,11 @@ function Ht(a, d) {
   Y(B.size === m.rules.length, "The backup has duplicate automation IDs.");
   const j = /* @__PURE__ */ new Map();
   for (const h of m.listeners) {
-    Y(et(h) && it(h.tokenId) && it(h.userId) && wt(h.name), "A token listener is invalid.");
+    Y(et(h) && st(h.tokenId) && st(h.userId) && wt(h.name), "A token listener is invalid.");
     const { tokenId: M, name: F, userId: P } = h;
     j.set(M, { tokenId: M, name: F, userId: P });
   }
-  return Y(j.size === m.listeners.length, "The backup has duplicate token listeners."), { type: at, version: 1, mix: p, sounds: A, scene: {
+  return Y(j.size === m.listeners.length, "The backup has duplicate token listeners."), { type: ut, version: 1, mix: p, sounds: A, scene: {
     triggers: [...x.values()],
     rules: [...B.values()],
     listeners: [...j.values()],
@@ -1055,7 +1056,7 @@ function Ht(a, d) {
   } };
 }
 function Ie(a) {
-  return Ht({ type: at, version: 1, sounds: a, mix: { music: 0.7, effect: 0.85 }, scene: null }, []).sounds;
+  return Ht({ type: ut, version: 1, sounds: a, mix: { music: 0.7, effect: 0.85 }, scene: null }, []).sounds;
 }
 function we(a, d) {
   const p = /* @__PURE__ */ new Map(), A = [], m = /* @__PURE__ */ new Set(), x = new Map(d.map((B) => [B.id, B]));
@@ -1089,7 +1090,7 @@ async function _e(a, d = () => !0, p, A = ["sounds", "mix", "scene"]) {
     D.set(P, localStorage.getItem(P)), localStorage.setItem(P, JSON.stringify(w));
   }
   try {
-    const P = await G.scene.isReady(), w = P ? await G.scene.items.getItems(st) : [], { backup: L, ids: f, matches: I } = be(a, w);
+    const P = await G.scene.isReady(), w = P ? await G.scene.items.getItems(at) : [], { backup: L, ids: f, matches: I } = be(a, w);
     if (p) {
       const b = await ye(w);
       Y(JSON.stringify(b) === JSON.stringify(p), "Motif data changed. Preview the backup again.");
@@ -1112,9 +1113,9 @@ async function _e(a, d = () => !0, p, A = ["sounds", "mix", "scene"]) {
     }
     if (x && M(vt, L.mix), P && Object.keys(_).length && (await G.scene.setMetadata(_), h = !0, Y(!C && d(), "The scene changed during import."), A.includes("scene") && I.size && await G.scene.items.updateItems([...I.keys()], (b) => {
       Y(!C && d(), "The scene changed during import.");
-      const g = new Set(b.filter(st).map((k) => k.id));
+      const g = new Set(b.filter(at).map((k) => k.id));
       Y([...I.keys()].every((k) => g.has(k)), "A Motif listener token disappeared.");
-      for (const k of b) st(k) && (k.metadata[Ft] = { userId: I.get(k.id) });
+      for (const k of b) at(k) && (k.metadata[Ft] = { userId: I.get(k.id) });
     })), P && m)
       try {
         await fe("all");
@@ -1122,7 +1123,7 @@ async function _e(a, d = () => !0, p, A = ["sounds", "mix", "scene"]) {
         console.warn(b);
       }
     return await Promise.allSettled([
-      ...m ? [G.broadcast.sendMessage(ce, {}, { destination: "LOCAL" })] : [],
+      ...m ? [G.broadcast.sendMessage(le, {}, { destination: "LOCAL" })] : [],
       ...x ? [G.broadcast.sendMessage(vt, {}, { destination: "LOCAL" })] : []
     ]), { mix: L.mix, unmatched: (((F = L.scene) == null ? void 0 : F.listeners.length) ?? 0) - I.size };
   } catch (P) {
