@@ -92,7 +92,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.11";
+const RUNNING_VERSION = "4.5.12";
 
 let avatar = null;
 let selectedAvatarId = null;

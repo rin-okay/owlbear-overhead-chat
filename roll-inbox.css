@@ -30,7 +30,7 @@
 .roll-inbox>:nth-child(6){z-index:3}
 .roll-inbox>:nth-child(7){z-index:2}
 .roll-inbox>:nth-child(8){z-index:1}
-.roll-inbox-tab.roll-inbox-next{height:24px;background:#c7b6f8;color:#271c3a;border-color:#c7b6f8}
+.roll-inbox-tab.roll-inbox-next{height:24px}
 .roll-inbox>.roll-inbox-tab:hover,.roll-inbox>.roll-inbox-tab:focus-visible,.roll-inbox>.roll-inbox-overflow:hover,.roll-inbox>.roll-inbox-overflow:focus-within{z-index:9}
 .roll-inbox-tab:enabled:hover,.roll-inbox-tab:focus-visible{background:#ded1ff;color:#271c3a}
 .roll-inbox-overflow{position:relative;display:flex;align-items:flex-start}
