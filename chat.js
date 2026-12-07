@@ -98,7 +98,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.24";
+const RUNNING_VERSION = "4.5.25";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -154,7 +154,7 @@ function updateOfferButtons() {
 
 function appendOffer(line, entry) {
   const offer = entry.rollOffer;
-  line.className = "combat-log-entry roll-offer-message";
+  line.className = "combat-log-entry combat-log-entry--inline";
   const title = document.createElement("div");
   title.textContent = entry.text;
   line.append(title);
