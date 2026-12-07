@@ -61,9 +61,12 @@ test("silent attacks classify failed attack totals against armor and Dexterity",
   const target = { id: "target", metadata: { [TOKEN_STATS]: { scores: { dex: 16 }, details: { ac: 17 } } } };
   assert.deepEqual([9, 10, 14, 15, 16, 17].map(n => armorOutcome(n, readTokenStats(target))),
     ["miss", "blocked", "blocked", "dodged", "dodged", "hit"]);
-  target.metadata[TOKEN_STATS].armorClass = { base: 10, armor: 6, dex: 0, other: 1 };
-  assert.equal(armorOutcome(16, readTokenStats(target)), "blocked");
+  target.metadata[TOKEN_STATS].armorClass = { base: 10, armor: 6, other: -2 };
+  assert.equal(armorOutcome(17, readTokenStats(target)), "hit");
+  target.metadata[TOKEN_STATS].scores.dex = 18;
+  assert.equal(armorOutcome(17, readTokenStats(target)), "dodged");
   delete target.metadata[TOKEN_STATS].armorClass;
+  target.metadata[TOKEN_STATS].scores.dex = 16;
   let damageCalls = 0;
   const resolved = await resolveAutomaticCombat({}, {
     caster: {}, target, hitBonus: 0, compareArmor: true, damageFormula: () => { damageCalls++; },

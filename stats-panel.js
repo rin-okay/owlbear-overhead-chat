@@ -1,5 +1,5 @@
 import { readShieldArmorBonus, shieldArmorBonus } from "./shield.js?v=4.5.31";
-import { TOKEN_STATS, ABILITIES, ARMOR_COMPONENTS, COMBAT_STATS, SKILL_ABILITIES, abilityModifier, armorClassText, armorClassTotal, readTokenStats, signedBonus, validAbilityScore, writeTokenStats } from "./stats.js?v=4.5.32";
+import { TOKEN_STATS, ABILITIES, ARMOR_COMPONENTS, COMBAT_STATS, SKILL_ABILITIES, abilityModifier, armorClassText, armorClassTotal, readTokenStats, signedBonus, validAbilityScore, writeTokenStats } from "./stats.js?v=4.5.34";
 import { TOKEN_CONDITIONS, conditionAdjustment, formatConditionDice } from "./conditions.js?v=4.5.3";
 
 function statCard(heading, fields) {
@@ -152,7 +152,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
   armorLabel.className = "armor-class-label";
   armorLabel.textContent = "AC";
   armorFields.append(armorLabel);
-  const armorControls = Object.fromEntries(Object.entries(ARMOR_COMPONENTS).map(([key, name]) => {
+  const armorControls = Object.fromEntries(Object.entries(ARMOR_COMPONENTS).filter(([key]) => key !== "dex").map(([key, name]) => {
     const input = document.createElement("input");
     Object.assign(input, { type: "text", name: "ac-" + key, inputMode: "numeric", value: "", required: true });
     input.setAttribute("aria-label", name + " armor class");
@@ -160,13 +160,16 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     armorFields.append(input);
     return [key, input];
   }));
+  const armorDex = document.createElement("output");
+  armorDex.setAttribute("aria-label", "Dexterity modifier applied to armor class");
   const armorEffects = document.createElement("output");
   armorEffects.setAttribute("aria-label", "Armor class bonus from active effects");
   const armorTotal = document.createElement("output");
   armorTotal.className = "armor-class-total";
   armorTotal.setAttribute("aria-label", "Total armor class");
-  armorFields.append(armorEffects, armorTotal);
+  armorFields.append(armorDex, armorEffects, armorTotal);
   details.append(armorFields);
+  controls.dex.input.addEventListener("input", updateArmorDisplay);
   let armorRevision = 0;
   let effects = 0;
 
@@ -174,7 +177,10 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     [key, /^[+-]?[0-9]+$/.test(value.trim()) ? Number(value) : NaN]));
 
   function updateArmorDisplay() {
-    const breakdown = { ...readArmorFields(), effects };
+    const dexterity = controls.dex.input.valueAsNumber ?? Number(controls.dex.input.value);
+    const dex = validAbilityScore(dexterity) ? abilityModifier(dexterity) : NaN;
+    const breakdown = { ...readArmorFields(), dex, effects };
+    armorDex.value = Number.isInteger(dex) ? (dex ? signedBonus(dex) : "0") : "—";
     const total = armorClassTotal(breakdown);
     armorTotal.value = Number.isSafeInteger(total) ? String(total) : "—";
     armorTotal.title = Number.isSafeInteger(total) ? armorClassText(breakdown) : "";

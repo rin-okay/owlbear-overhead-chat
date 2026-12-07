@@ -5,7 +5,7 @@ import {
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons, canCloneSpell,
   friendlyFireMode, tokenTeams, validSpellParameter,
 } from "./skills.js?v=4.5.0";
-import { ABILITIES, ARMOR_COMPONENTS, COMBAT_STATS, TOKEN_STATS, armorClassTotal, validArmorClass, readTokenStats, validAbilityScore, validAbilitySaves, validSkillBonuses } from "./stats.js?v=4.5.32";
+import { ABILITIES, COMBAT_STATS, TOKEN_STATS, abilityModifier, armorClassTotal, armorFields, validArmorClass, readTokenStats, validAbilityScore, validAbilitySaves, validSkillBonuses } from "./stats.js?v=4.5.34";
 import { weaponDefinition } from "./melee-damage.js?v=4.5.5";
 import { skillAnimationSource } from "./skill-animation.js?v=4.5.0";
 import { validWeaponDelay } from "./weapon-timing.js?v=4.5.0";
@@ -124,7 +124,8 @@ export function tokenSnapshot(config, token) {
     grants.autoHotkeySkillsByToken = autoHotkeys.filter(id => granted.has(id));
   }
   const { scores, details, editable, saves, skillBonuses, armorClass } = readTokenStats(token);
-  const hasArmorClass = validArmorClass(token.metadata?.[TOKEN_STATS]?.armorClass);
+  const savedArmor = token.metadata?.[TOKEN_STATS]?.armorClass;
+  const hasArmorClass = validArmorClass(savedArmor, savedArmor?.dex ?? armorClass.dex);
   const equipment = tokenEquipment(token);
   const profile = tokenProfile(token);
   const movement = tokenMovement(token);
@@ -270,7 +271,10 @@ export function importToken(config, tokenId, data) {
   const restoredStats = {
     scores: Object.fromEntries(Object.keys(ABILITIES).map(key => [key, stats.scores[key]])),
     details: Object.fromEntries(Object.keys(COMBAT_STATS).map(key => [key, stats.details[key]])),
-    ...(stats.armorClass ? { armorClass: Object.fromEntries(Object.keys(ARMOR_COMPONENTS).map(key => [key, stats.armorClass[key]])) } : {}),
+    ...(stats.armorClass ? { armorClass: {
+      ...armorFields(stats.armorClass),
+      other: stats.details.ac - stats.armorClass.base - stats.armorClass.armor - abilityModifier(stats.scores.dex),
+    } } : {}),
     ...(stats.saves && Object.keys(stats.saves).length ? { saves: stats.saves } : {}),
     ...(stats.skillBonuses && Object.keys(stats.skillBonuses).length ? { skillBonuses: stats.skillBonuses } : {}),
     editable: stats.editable,

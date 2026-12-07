@@ -15,7 +15,7 @@ function statsEditorFixture(context) {
       before(...children) { this.beforeNodes = children; },
       get firstElementChild() { return this.children[0]; },
       setAttribute(name, value) { attrs[name] = value; },
-      addEventListener() {},
+      addEventListener(name, handler) { (this.listeners ??= {})[name] = handler; },
       focus() {},
       getBoundingClientRect: () => ({ left: 30, top: 30, bottom: 60 }),
       showPopover() { this.open = true; },
@@ -96,18 +96,19 @@ test("the stats editor updates effective AC from Shield without resetting Armor 
     onChange: listener => { updateItems = listener; },
   } } };
   const render = setupStatsEditor(obr, form, { gm: true });
-  const token = { id: "avatar", metadata: { [TOKEN_STATS]: { armorClass: { base: 10, armor: 3, dex: 2, other: 1 } } } };
+  const token = { id: "avatar", metadata: { [TOKEN_STATS]: { scores: { dex: 14 }, armorClass: { base: 10, armor: 3, other: 1 } } } };
   render(token);
   const [armorClass] = section[".stats-details"].children;
   const [, ...headings] = armorClass.children.slice(0, 7);
-  assert.deepEqual(headings.map(heading => heading.textContent), ["Base", "Armor", "Dex", "Other", "Effects", "Total"]);
-  const [label, base, armor, dex, other, effects, total] = armorClass.children.slice(7);
+  assert.deepEqual(headings.map(heading => heading.textContent), ["Base", "Armor", "Other", "Dex", "Effects", "Total"]);
+  const [label, base, armor, other, dex, effects, total] = armorClass.children.slice(7);
   assert.equal(label.textContent, "AC");
   assert.equal(total.tag, "output");
+  assert.equal(dex.tag, "output");
   assert.deepEqual([base, armor, dex, other].map(input => input.value), ["10", "+3", "+2", "+1"]);
   assert.equal(total.value, "16");
   assert.equal(effects.value, "0");
-  assert.ok([base, armor, dex, other].every(input => !input.readOnly));
+  assert.ok([base, armor, other].every(input => !input.readOnly));
   armor.value = "+4";
   const shield = { type: "IMAGE", layer: "ATTACHMENT", attachedTo: "avatar",
     metadata: { "chat.overhead.shield.v1": true },
@@ -119,5 +120,10 @@ test("the stats editor updates effective AC from Shield without resetting Armor 
   updateItems([token]);
   assert.equal(effects.value, "0");
   assert.equal(armor.value, "+4");
+  const dexterity = section.fieldset.children[1].children[0].children[0];
+  dexterity.valueAsNumber = 16;
+  dexterity.listeners.input();
+  assert.equal(dex.value, "+3");
+  assert.equal(total.value, "18");
   await Promise.resolve();
 });

@@ -20,21 +20,31 @@ export const COMBAT_STATS = {
   proficiency: { label: "proficiency bonus", minimum: 0, initial: 2 },
   spellLevel: { label: "spell level", minimum: 0, maximum: 9, initial: 9 },
 };
-export const ARMOR_COMPONENTS = { base: "Base", armor: "Armor", dex: "Dex", other: "Other" };
+export const ARMOR_COMPONENTS = { base: "Base", armor: "Armor", other: "Other", dex: "Dex" };
 
 export function armorClassTotal({ base, armor, dex, other, effects = 0 }) {
   return base + armor + dex + other + effects;
 }
 
-export function validArmorClass(value) {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value) &&
-    value.effects === undefined && Object.keys(ARMOR_COMPONENTS).every(key => Number.isSafeInteger(value[key])) &&
-    value.base >= 0 && value.armor >= 0 && Number.isSafeInteger(armorClassTotal(value)) && armorClassTotal(value) >= 0);
+export function armorFields({ base, armor, other }) {
+  return { base, armor, other };
+}
+
+export function validArmorClass(value, dex = value?.dex) {
+  if (!value || typeof value !== "object" || Array.isArray(value) || value.effects !== undefined) return false;
+  const components = { ...armorFields(value), dex };
+  const total = armorClassTotal(components);
+  return Object.values(components).every(Number.isSafeInteger) &&
+    components.base >= 0 && components.armor >= 0 && Number.isSafeInteger(total) && total >= 0;
 }
 
 function readArmorClass(value, ac, dex) {
-  if (!validArmorClass(value)) return { base: 10, armor: 0, dex, other: ac - 10 - dex };
-  return Object.fromEntries(Object.keys(ARMOR_COMPONENTS).map(key => [key, value[key]]));
+  if (validArmorClass(value, value?.dex ?? dex)) {
+    const fields = armorFields(value);
+    if (value.dex !== undefined) fields.other += value.dex - dex;
+    return { ...fields, dex };
+  }
+  return { base: 10, armor: 0, other: ac - 10 - dex, dex };
 }
 
 export function armorClassText(armorClass) {
@@ -86,7 +96,8 @@ export async function writeTokenStats(obr, tokenId, scores, { gm, editable, expe
   if (!keys.every((key) => validAbilityScore(scores?.[key]))) {
     throw Error("Enter whole scores from 1 to 30.");
   }
-  if (armorClass !== undefined && !validArmorClass(armorClass)) {
+  const dex = abilityModifier(scores.dex);
+  if (armorClass !== undefined && !validArmorClass(armorClass, dex)) {
     throw Error("Enter whole numbers for AC. Base, Armor, and total AC must be zero or higher.");
   }
   if (saves !== undefined && !validAbilitySaves(saves)) throw Error("Enter saving throw bonuses from −99 to 99.");
@@ -108,15 +119,15 @@ export async function writeTokenStats(obr, tokenId, scores, { gm, editable, expe
     if (JSON.stringify(previous) !== expected) throw Error("The stats changed. Review the latest scores and try again.");
     const saveValues = saves ?? previous.saves;
     const skillValues = skillBonuses ?? previous.skillBonuses;
-    const previousArmor = item.metadata[TOKEN_STATS]?.armorClass;
-    const savedArmor = armorClass ?? (details?.ac === undefined || details.ac === previous.details.ac ? previousArmor : undefined);
     const values = Object.fromEntries(Object.keys(COMBAT_STATS).map(key => [key, details?.[key] ?? previous.details[key]]));
-    const components = validArmorClass(savedArmor) ? readArmorClass(savedArmor) : undefined;
-    if (components) values.ac = armorClassTotal(components);
+    const components = armorFields(armorClass ?? (details?.ac === undefined || details.ac === previous.details.ac
+      ? previous.armorClass : readArmorClass(undefined, values.ac, dex)));
+    if (!validArmorClass(components, dex)) throw Error("Total AC must be zero or higher.");
+    values.ac = armorClassTotal({ ...components, dex });
     item.metadata[TOKEN_STATS] = {
       scores: Object.fromEntries(keys.map((key) => [key, scores[key]])),
       details: values,
-      ...(components ? { armorClass: components } : {}),
+      armorClass: components,
       ...(Object.keys(saveValues).length ? { saves: saveValues } : {}),
       ...(Object.keys(skillValues).length ? { skillBonuses: skillValues } : {}),
       editable: gm ? editable === true : previous.editable,

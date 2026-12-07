@@ -5,7 +5,7 @@ import { activeHotbarEffects } from "./hotbar-effects.js?v=4.5.3";
 import { barAlternateCasts, requestBarAction } from "./bar-actions.js?v=4.5.2";
 import { conditionCatalog, mayControlConditions } from "./conditions.js?v=4.5.3";
 import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js?v=4.5.3";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.5.32";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.5.34";
 import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=4.5.0";
 import { openSavingThrow } from "./saving-throw-window.js?v=4.5.29";
 import { tokenProfile } from "./token-profile.js?v=4.5.3";
@@ -13,14 +13,14 @@ import OBR from "./obr.js";
 import { AVATAR, canSpeak, isPublicToken } from "./rules.js?v=4.5.0";
 import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=4.5.3";
 import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills } from "./skills.js?v=4.5.0";
-import { hotbarMode, sendHotbarCommand } from "./hotbar.js?v=4.5.33";
+import { hotbarMode, sendHotbarCommand } from "./hotbar.js?v=4.5.34";
 import { DEFAULT_BAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.5.20";
 import { hudHotbarSlots, ICONS, SHORT_NAMES } from "./hud-hotbar-slots.js?v=4.5.20";
 import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.5.3";
 import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
 
 import { bindingLabel, keyboardProfile, KEY_ACTIONS, syncConditionActions } from "./key-bindings.js?v=4.5.20";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.33";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.34";
 import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.5.20";
 
 const list = document.querySelector("#hotbar");

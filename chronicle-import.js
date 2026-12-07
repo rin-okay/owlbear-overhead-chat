@@ -5,7 +5,7 @@ import { CUSTOM_ID, DAMAGE_TYPES, customSkill, isWeapon, validCombatFormulas, pa
 import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.5.0";
 import { weaponDefinition } from "./melee-damage.js?v=4.5.0";
 import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=4.5.0";
-import { ABILITIES, SKILL_ABILITIES, abilityModifier, readTokenStats, TOKEN_STATS, validArmorClass, validAbilityScore, validAbilitySave } from "./stats.js?v=4.5.32";
+import { ABILITIES, SKILL_ABILITIES, abilityModifier, armorClassTotal, armorFields, readTokenStats, TOKEN_STATS, validArmorClass, validAbilityScore, validAbilitySave } from "./stats.js?v=4.5.34";
 
 const abilities = Object.keys(ABILITIES);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -243,10 +243,14 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
   const previous = readTokenStats(token);
   const saves = { ...previous.saves, ...sheet.saves };
   const skillBonuses = { ...previous.skillBonuses, ...sheet.skillBonuses };
+  const scores = { ...previous.scores, ...sheet.scores };
+  const details = { ...previous.details, ...sheet.details };
+  const savedArmor = token.metadata?.[TOKEN_STATS]?.armorClass;
+  const armorClass = sheet.details?.ac === undefined && validArmorClass(savedArmor, savedArmor?.dex ?? previous.armorClass.dex)
+    ? armorFields(previous.armorClass) : undefined;
+  if (armorClass) details.ac = armorClassTotal({ ...armorClass, dex: abilityModifier(scores.dex) });
   return { stats: { ...(Object.keys(saves).length ? { saves } : {}), ...(Object.keys(skillBonuses).length ? { skillBonuses } : {}),
-    scores: { ...previous.scores, ...sheet.scores }, details: { ...previous.details, ...sheet.details },
-    ...(sheet.details?.ac === undefined && validArmorClass(token.metadata?.[TOKEN_STATS]?.armorClass)
-      ? { armorClass: previous.armorClass } : {}),
+    scores, details, ...(armorClass ? { armorClass } : {}),
     editable: previous.editable } };
 }
 
