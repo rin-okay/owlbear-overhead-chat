@@ -245,6 +245,7 @@ test("catalog-only restore from a combined file leaves tokens, roster, and Motif
   writeSkills(initial.sdk, "gm", { enabled: true, friendlyFire: "aoe" });
   const { backup } = await snapshot(initial.sdk, ["chat", "motif"]);
   const destination = room("select-catalog", [token("new-aria", "Aria", 8)]);
+  writeSkills(destination.sdk, "gm", { enabled: false });
   populateMotif(destination, "Untouched cue", "new-aria");
   const savedProfiles = { ...playerRosterBackup(destination.sdk), profiles: [
     { id: "local", name: "Local profile", users: ["u"], updatedAt: 200, settings: {} },

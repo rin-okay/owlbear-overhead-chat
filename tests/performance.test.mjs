@@ -217,7 +217,7 @@ test("party-only updates leave the enabled GM handoff idle and a catalog edit re
   for (let i = 0; i < 100; i++) listener({ ...snapshot, players: [self, { connectionId: "player" + i }] });
   await new Promise(resolve => setTimeout(resolve, 10));
   assert.equal(reads, initial);
-  storage.set(skillsStorageKey(obr, "gm"), JSON.stringify({ enabled: true }));
+  storage.set(skillsStorageKey(obr, "gm"), JSON.stringify({ enabled: false }));
   for (let i = 0; i < 10; i++) events.get(SKILL_CHANGED)();
   await waitForWrites(2);
   assert.equal(reads, initial + 2);

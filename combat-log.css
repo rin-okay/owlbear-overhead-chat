@@ -1,3 +1,5 @@
+:root { --combat-critical-text: #f4d38d; }
+
 html:has(body.combat-view) {
   color-scheme: dark;
   font: 14px/1.45 system-ui, sans-serif;
@@ -118,7 +120,7 @@ body.combat-view > main[hidden] { display: none; }
 .combat-log-entry .damage.combat-roll-bubble { width: fit-content; max-width: 100%; padding-block: 3px; }
 
 .combat-log-entry .attack-result { font-variant-numeric: tabular-nums; }
-.combat-log-entry .attack-critical { color: #f4d38d; font-weight: 650; }
+.combat-log-entry .attack-critical { color: var(--combat-critical-text); font-weight: 650; }
 
 #entries .combat-log-entry {
   padding: 6px 8px;

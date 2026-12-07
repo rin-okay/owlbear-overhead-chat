@@ -1,5 +1,5 @@
-import { catalogSnapshot } from "./assignment-backup.js?v=4.5.6";
-import { hostedSoundStorageKeys, readHostedSounds } from "./hosting-data.js?v=4.5.3";
+import { catalogSnapshot } from "./assignment-backup.js?v=4.5.19";
+import { hostedSoundStorageKeys, readHostedSounds } from "./hosting-data.js?v=4.5.19";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
 import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.5.3";
 import { playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.5.3";

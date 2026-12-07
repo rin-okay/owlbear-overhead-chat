@@ -39,6 +39,12 @@
 }
 .roll-inbox>.roll-inbox-tab:hover,.roll-inbox>.roll-inbox-tab:focus-visible,.roll-inbox>.roll-inbox-overflow:hover,.roll-inbox>.roll-inbox-overflow:focus-within{z-index:9}
 .roll-inbox-tab:enabled:hover,.roll-inbox-tab:focus-visible{background:#ded1ff;color:#271c3a}
+.roll-inbox-tab.roll-inbox-critical { color: var(--combat-critical-text); }
+.roll-inbox-tab.roll-inbox-critical:enabled:hover,
+.roll-inbox-tab.roll-inbox-critical:focus-visible {
+  background: #514267;
+  color: var(--combat-critical-text);
+}
 .roll-inbox-overflow{position:relative;display:flex;align-items:flex-start}
 .roll-inbox-menu{display:none;position:absolute;top:100%;right:-7px;min-width:82px;padding:4px;background:#211c2b;border:1px solid #645775;border-radius:0 6px 6px 6px;box-shadow:0 4px 10px #0008}
 .roll-inbox-overflow:hover .roll-inbox-menu,.roll-inbox-overflow:focus-within .roll-inbox-menu,.roll-inbox-overflow.expanded .roll-inbox-menu{display:grid;gap:3px}

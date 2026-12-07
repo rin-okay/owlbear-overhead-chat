@@ -1,4 +1,4 @@
-import { genericAnimationSources } from "./generic-animation.js?v=4.5.3";
+import { genericAnimationSources } from "./generic-animation.js?v=4.5.19";
 import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.5.3";
 import { activeConditions, attackBlockingCondition, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions } from "./conditions.js?v=4.5.3";
 import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.5.3";
@@ -7,10 +7,10 @@ import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.5.0";
 import { reachableTargets, resolveGenericDestination, targetGeometry } from "./target-cycle.js?v=4.5.3";
 import { addHeartEffects } from "./heart-spells.js?v=4.0.0";
 import { setupBless } from "./bless.js?v=4.5.3";
-import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.5.3";
+import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.5.19";
 import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=4.5.0";
 import { setupSleep } from "./sleep.js?v=3.2.3";
-import { canSpeak, hitConfirmMode, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.5.0";
+import { canSpeak, hitConfirmMode, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.5.19";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
 } from "./projectile-collision.js?v=4.5.0";
@@ -137,7 +137,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       }
       const hiddenRoll = hideMonsterRoll(roomSettings, token);
       const compareArmor = hitConfirmMode(roomSettings) === "automatic";
-      const resolution = roomSettings[ROLL_DAMAGE_FROM_COMBAT_LOG] === true ? undefined :
+      const resolution = roomToggle(roomSettings, ROLL_DAMAGE_FROM_COMBAT_LOG) ? undefined :
         compareArmor ? "automatic" : "summary";
       if (data.type === "generic") {
         const definition = genericActions(tokenProfile(token).genericActions)[data.skill];
@@ -189,7 +189,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         }
         const formula = evaluateDamageRows(definition.damageRows, token);
         const dice = formula ? diceGroups(formula) : [];
-        const manual = roomSettings[ROLL_DAMAGE_FROM_COMBAT_LOG] === true && dice.length &&
+        const manual = roomToggle(roomSettings, ROLL_DAMAGE_FROM_COMBAT_LOG) && dice.length &&
           dice.reduce((total, group) => total + group.count, 0) <= 100 && damageNotation(formula).length <= 80;
         const effect = definition.appliedEffect;
         const effectName = effect && conditionCatalog(roomSettings, [token])[effect.id]?.name;
@@ -222,8 +222,8 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         return;
       }
       const getLoadout = (config) => {
-        const enabled = config.enabled === true;
-        const skills = availableSkills(config, token.id);
+        const enabled = config.enabled !== false;
+        const skills = availableSkills({ ...config, enabled }, token.id);
         const weapons = enabled ? availableWeapons(config.weaponsByToken?.[token.id], config) : [];
         const rangedWeapons = enabled ? availableRangedWeapons(config.rangedWeaponsByToken?.[token.id], config) : [];
         const weaponLabels = Object.fromEntries([
@@ -271,7 +271,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         (await readShieldGraphics(obr, token.id, data.skill)).length > 0;
       if (version !== sceneVersion) return;
       if (!granted && !removingShield) {
-        await answer({ ...result, error: config.enabled ? "This avatar hasn’t been granted that skill." : "The GM hasn’t enabled skill hotkeys." });
+        await answer({ ...result, error: result.enabled ? "This avatar hasn’t been granted that skill." : "The GM hasn’t enabled skill hotkeys." });
         return;
       }
       const melee = data.skill === "spear" || skill.uses === "weapon";

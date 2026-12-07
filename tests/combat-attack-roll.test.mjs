@@ -273,7 +273,7 @@ test("the host confirms hits, authorizes resets, and reports concentration saves
     return data;
   }
 
-  const never = await cast(undefined);
+  const never = await cast("never");
   assert.equal(combatOutcomesReady(find(never)), true);
   const always = await cast("always");
   assert.equal(combatOutcomesReady(find(always)), false);

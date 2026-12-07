@@ -6,11 +6,11 @@ import { CUSTOM_ID, damageComponents, damageFromDice, damageModifier, diceGroups
 import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.5.3";
 import { MAX_CAST_LEVEL, SKILLS, skillConnections } from "./skills.js?v=4.5.0";
 import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.5.0";
-import { hitConfirmMode } from "./rules.js?v=4.5.0";
+import { hitConfirmMode } from "./rules.js?v=4.5.19";
 import { readTokenStats } from "./stats.js?v=4.5.0";
 import { savingThrowNotation } from "./saving-throws.js?v=4.5.3";
 
-import { setupRollInbox } from "./roll-inbox.js?v=4.5.11";
+import { setupRollInbox } from "./roll-inbox.js?v=4.5.19";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
 const COMBAT_EVENT = "chat.overhead.combat-event.v1";
@@ -114,7 +114,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.5.11&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.5.19&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -393,7 +393,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
   let historyGeneration = 0;
   let incoming = Promise.resolve();
   const liveInboxEntries = new Set();
-  const inbox = setupRollInbox(obr, { outcomesReady: combatOutcomesReady,
+  const inbox = setupRollInbox(obr, { outcomesReady: combatOutcomesReady, hasCriticalDamage,
     needsConfirmation: needsHitConfirmation, concentrationCount: concentrationSaveCount });
   const publish = () => {
     const entries = [...log.values()];

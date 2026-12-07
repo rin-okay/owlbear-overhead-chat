@@ -270,7 +270,7 @@ export function writeSkills(obr, type, settings) {
 }
 
 export function availableSkills(config, tokenId) {
-  if (config.enabled !== true) return ["sleep"];
+  if (config.enabled === false) return ["sleep"];
   const ranged = availableRangedWeapons(config.rangedWeaponsByToken?.[tokenId], config);
   return ["spear", "sleep", ...(ranged.length ? ["ranged"] : []), ...availableSpells(config, tokenId), ...availableCustomSkills(config, tokenId)];
 }

@@ -1,5 +1,5 @@
 import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.5.2";
-import { genericAnimationSources } from "./generic-animation.js?v=4.5.3";
+import { genericAnimationSources } from "./generic-animation.js?v=4.5.19";
 import { writeGenericActions } from "./generic-action-profile.js?v=4.5.3";
 import { setupFormulaEditor } from "./formula-editor.js?v=4.5.0";
 import { chronicleTokenLabel, chronicleTokenTag, matchesGrantFilters } from "./chronicle-source.js?v=4.2.22";
@@ -8,7 +8,7 @@ import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditio
 import { setupGameplayPanel } from "./gameplay-panel.js?v=4.5.3";
 import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.5.3";
 import { setupChronicleImport } from "./chronicle-panel.js?v=4.5.3";
-import { gmScene } from "./gm-actions.js?v=4.5.3";
+import { gmScene } from "./gm-actions.js?v=4.5.19";
 import { setupHostingPanel } from "./hosting-panel.js?v=4.5.3";
 import { setupDiscordPanel } from "./discord-panel.js?v=4.5.3";
 import { callHost } from "./hosting-rpc.js?v=4.5.0";
@@ -20,9 +20,9 @@ import { CHARACTER_ID, characterLibraryKey } from "./player-characters.js?v=4.5.
 import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.5.6";
 import { setupPlayerRoster } from "./profile-roster.js?v=4.5.3";
 import OBR from "./obr.js";
-import { importToken, readTokenBackup, restoredConditions, saveTokenBackup, tokenSnapshot } from "./assignment-backup.js?v=4.5.6";
+import { importToken, readTokenBackup, restoredConditions, saveTokenBackup, tokenSnapshot } from "./assignment-backup.js?v=4.5.19";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.5.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.5.6";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.5.19";
 import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.5.0";
 import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.5.5";
 import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.5.0";

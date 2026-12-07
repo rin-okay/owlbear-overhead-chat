@@ -1,4 +1,4 @@
-import { AVATAR, PLAYER_CHARACTER_MARKER, ROLL_DAMAGE_FROM_COMBAT_LOG, canSpeak } from "./rules.js?v=4.5.0";
+import { AVATAR, PLAYER_CHARACTER_MARKER, ROLL_DAMAGE_FROM_COMBAT_LOG, canSpeak, roomToggle } from "./rules.js?v=4.5.19";
 
 export const rollLabel = kind => ({attack:"hit", damage:"dmg", save:"save", concentration:"save"})[kind];
 
@@ -82,6 +82,7 @@ export function setupRollInbox(obr, combat) {
     const items=inbox.items().map(({key,kind,tokenId,entry,ability,concentrationIndex}) => ({
       key,kind,tokenId,tokenName:tokens.get(tokenId)?.name || entry?.actor || "character",
       action:entry?.action,ability,concentrationIndex,
+      ...(kind === "damage" && combat.hasCriticalDamage?.(entry.attackRoll) ? { critical: true } : {}),
     }));
     const next=JSON.stringify(items);
     if (!force && next===signature) return;
@@ -125,7 +126,7 @@ export function setupRollInbox(obr, combat) {
   }
   obr.player.onChange?.(player=>{roleRevision++;updatePlayer(player);});
   obr.room.onPermissionsChange?.(value=>{permissionRevision++;permissions=value;sync();});
-  obr.room.onMetadataChange?.(value=>{roomRevision++;rollFromLog=value[ROLL_DAMAGE_FROM_COMBAT_LOG]===true;sync();});
+  obr.room.onMetadataChange?.(value=>{roomRevision++;rollFromLog=roomToggle(value, ROLL_DAMAGE_FROM_COMBAT_LOG);sync();});
   obr.scene.items.onChange?.(items=>{itemRevision++;updateItems(items);});
   obr.scene.onReadyChange?.(ready=>{itemRevision++;tokens.clear();if(ready)void loadItems().catch(console.error);});
   if (obr.player.getRole && obr.player.getMetadata) void Promise.all([obr.player.getRole(),obr.player.getMetadata()])
@@ -134,7 +135,7 @@ export function setupRollInbox(obr, combat) {
     if(!permissionRevision){permissions=value;sync();}
   }).catch(console.error);
   if (obr.room.getMetadata) void obr.room.getMetadata().then(value=>{
-    if(!roomRevision){rollFromLog=value[ROLL_DAMAGE_FROM_COMBAT_LOG]===true;sync();}
+    if(!roomRevision){rollFromLog=roomToggle(value, ROLL_DAMAGE_FROM_COMBAT_LOG);sync();}
   }).catch(console.error);
   if (obr.scene.items.getItems) void loadItems().catch(console.error);
   return {

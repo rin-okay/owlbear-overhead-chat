@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import { hasCriticalDamage } from "../combat-log.js";
 import { createInbox, pendingRolls, setupRollInbox, visibleTabs } from "../roll-inbox.js";
 
 test("roll inbox caps at ten, discards oldest and does not reinsert discarded rolls", () => {
@@ -47,7 +48,7 @@ test("preview preserves the combat roll and a failed claim can be retried", asyn
     room: { getPermissions: async () => ["CHARACTER_UPDATE", "CHARACTER_OWNER_ONLY"] },
     scene: { isReady: async () => true, items: { getItems: async () => [token] } },
   };
-  const inbox = setupRollInbox(obr, { outcomesReady: () => true, needsConfirmation: () => true, concentrationCount: () => 0 });
+  const inbox = setupRollInbox(obr, { outcomesReady: () => true, needsConfirmation: () => true, concentrationCount: () => 0, hasCriticalDamage });
   context.after(() => inbox.reset());
   inbox.attach({ postMessage: packet => messages.push(packet) });
   await new Promise(setImmediate);
@@ -92,6 +93,14 @@ test("preview preserves the combat roll and a failed claim can be retried", asyn
   inbox.update([pending, { ...pending, id: "new-strike" }]);
   assert.equal(state().length, 1);
   assert.notEqual(state()[0].key, dismissedKey);
+
+  inbox.update([19, 20].map(face => ({
+    ...pending, id: "rolled-" + face, damageFormula: "2d6",
+    attackRoll: { notation: "1d20+5", breakdown: [face, 5] },
+  })));
+  assert.deepEqual(state().map(({ kind, critical }) => [kind, critical]), [
+    ["damage", undefined], ["damage", true],
+  ]);
 });
 
 test("F3 publishes checks and saves immediately, with the chosen roll mode", async () => {

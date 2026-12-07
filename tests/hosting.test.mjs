@@ -90,8 +90,11 @@ function room(t) {
 
 test("a co-GM can change combat through the host but cannot invoke destructive operations", async t => {
   const h = room(t), gm = h.client("a"), co = h.client("b"), player = h.client("player", "PLAYER");
+  gm.run(() => writeSkills(gm.obr, "gm", { enabled: false }));
+  co.run(() => writeSkills(co.obr, "gm", { enabled: false }));
   gm.start();
   await h.until(() => h.read()?.ready);
+  assert.equal(gm.run(() => hostData(gm.obr)).catalog.enabled, false);
   await co.run(() => callHost(co.obr, "combat", { enabled: true }));
   assert.equal(gm.run(() => hostData(gm.obr)).catalog.enabled, true);
   assert.equal(co.run(() => hostData(co.obr)).catalog.enabled, false);
@@ -193,6 +196,7 @@ test("co-GM edits use the host scene and persist grants, stats, quickbar, equipm
 test("reclaim with the primary copy preserves the acting host’s copy for recovery", async t => {
   const h = room(t), primary = h.client("a"), co = h.client("b");
   primary.start();
+  co.run(() => writeSkills(co.obr, "gm", { enabled: false }));
   co.start();
   await h.until(() => h.read()?.ready);
   await primary.run(() => writeSkills(primary.obr, "gm", { enabled: true }));

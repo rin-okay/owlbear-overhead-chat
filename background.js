@@ -2,24 +2,24 @@ import { resetGenericActionWindows, setupActionPanelPlacement } from "./generic-
 import { setupTokenMenu } from "./token-menu.js?v=4.5.14";
 import { rollBubbleText, combatRollAction, rollNotationLabel, savingThrowBubbleText } from "./roll-presentation.js?v=4.5.0";
 import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.5.3";
-import { setupGameplayHosting } from "./gameplay.js?v=4.5.3";
+import { setupGameplayHosting } from "./gameplay.js?v=4.5.19";
 import { setupFallbackAudio } from "./gameplay-audio.js?v=4.5.3";
-import { setupCloudBackup } from "./cloud-backup.js?v=4.5.6";
+import { setupCloudBackup } from "./cloud-backup.js?v=4.5.19";
 import { CONDITION_MODES, conditionChatChanges } from "./conditions.js?v=4.5.3";
 import { savingThrowNotation } from "./saving-throws.js?v=4.5.3";
 import { registerRoomTools } from "./room-tools.js?v=4.5.14";
 import { setupConditionVisuals } from "./condition-visuals.js?v=4.5.3";
-import { setupGMActions } from "./gm-actions.js?v=4.5.3";
-import { setupHosting } from "./hosting.js?v=4.5.3";
+import { setupGMActions } from "./gm-actions.js?v=4.5.19";
+import { setupHosting } from "./hosting.js?v=4.5.19";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
 import { setupCharacterPlacement } from "./player-characters.js?v=4.5.3";
 import { setupPlayerProfiles } from "./player-profiles.js?v=4.5.3";
-import { openAssignment } from "./assignment-window.js?v=4.5.6";
+import { openAssignment } from "./assignment-window.js?v=4.5.19";
 import OBR, { buildImage, buildLabel, buildPath, buildShape, Command } from "./obr.js?v=4.2.2";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
-  canSpeak, isChatRoom, isPublicToken, normalizeHabboScale, parseSpeech,
-} from "./rules.js?v=4.5.0";
+  canSpeak, isChatRoom, isPublicToken, normalizeHabboScale, parseSpeech, roomToggle,
+} from "./rules.js?v=4.5.19";
 
 import { BUBBLE_LINE_HEIGHT, drawBubble, drawFloatingBubble, fonts, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.5.0";
 import { canvasPaths } from "./bubble-paths.js?v=2.5.1";
@@ -30,10 +30,10 @@ import { chatParts, concentrationBatchSize, isRollCommand, rollSpans } from "./d
 import { queueDiscord } from "./discord.js?v=4.5.0";
 import { parseTray } from "./dice-replay.js?v=4.0.0";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=4.5.0";
-import { setupSkillHost } from "./skill-host.js?v=4.5.5";
+import { setupSkillHost } from "./skill-host.js?v=4.5.19";
 import { setupProjectilePlayback } from "./projectile-playback.js?v=4.5.3";
 import { setupHotbar } from "./hotbar.js?v=4.5.18";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.5.11";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.5.19";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=4.5.0";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=4.0.0";
 import { setupHeartProjectiles } from "./heart-spells.js?v=4.0.0";
@@ -516,7 +516,7 @@ async function showBubble({ tokenId, text, appearance, itemsAtValidation }, vers
   const [bounds] = await Promise.all([
     OBR.scene.items.getItemBounds([tokenId]), prepareBubbleFont(appearance),
   ]);
-  const layer = roomMetadata?.[ABOVE_FOG] === true ? "CONTROL" : "TEXT";
+  const layer = roomToggle(roomMetadata, ABOVE_FOG) ? "CONTROL" : "TEXT";
   if (!current() || !Number.isFinite(bounds?.min?.y) ||
       !Number.isFinite(bounds?.max?.y) ||
       !Number.isFinite(bounds?.center?.x)) return;

@@ -1,4 +1,4 @@
-import { setupRollInboxView } from "./roll-inbox-view.js?v=4.5.11";
+import { setupRollInboxView } from "./roll-inbox-view.js?v=4.5.19";
 import { DEFAULT_TOKEN_STYLE, TOKEN_STYLES, previousTokenStyle } from "./token-style.js?v=4.5.3";
 import { namedChatCheck, namedChatSave, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.5.17";
 import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.5.3";
@@ -17,13 +17,13 @@ import { callHost } from "./hosting-rpc.js?v=4.5.0";
 import { CHARACTER_CHANNEL } from "./player-characters.js?v=4.5.3";
 import { preferenceKeys } from "./player-profiles.js?v=4.5.3";
 import { setupChatWindowSize } from "./chat-window-size.js?v=4.3.3";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.6";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.19";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
   REQUIRE_HIT_CONFIRM, ROLL_DAMAGE_FROM_COMBAT_LOG, SPEECH,
-  canSpeak, hitConfirmMode, isPublicToken, normalizeHabboScale, parseSpeech,
-} from "./rules.js?v=4.5.0";
+  canSpeak, hitConfirmMode, isPublicToken, normalizeHabboScale, parseSpeech, roomToggle,
+} from "./rules.js?v=4.5.19";
 
 import {
   openSessionChannel, savedAvatar, saveAvatar, savedAvatarSlots, savedAvatarMode, saveAvatarMode, savedQuickbarSlots,
@@ -32,7 +32,7 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.5.0";
 import { setupGMTab } from "./discord-panel.js?v=4.5.3";
-import { attackD20Face, hasCriticalDamage, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.11";
+import { attackD20Face, hasCriticalDamage, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.19";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, skillsStorageKey, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.5.0";
 import { ABILITIES, checkLabel } from "./stats.js?v=4.5.0";
 import { setupSkillPanel } from "./skill-panel.js?v=4.5.3";
@@ -92,7 +92,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.18";
+const RUNNING_VERSION = "4.5.19";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -227,7 +227,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.5.3");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.5.19");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -1452,7 +1452,7 @@ async function previewInboxRoll({ entry, tokenId, kind, ability }) {
   return savingThrowNotation(token, ability, "normal");
 }
 
-function setupRoomSetting(id, key, onSync, read = (metadata) => metadata[key] === true) {
+function setupRoomSetting(id, key, onSync, read = (metadata) => roomToggle(metadata, key)) {
   const setting = document.getElementById(id);
   const control = setting.querySelector("input, select");
   const field = control.type === "checkbox" ? "checked" : "value";
@@ -1558,7 +1558,7 @@ function setupGMCombatSettings() {
     const config = !allowed ? {} : self.connectionId === gm.connectionId ? readSkills(OBR, "gm") :
       await callHost(OBR, "combat-settings");
     if (request !== revision) return;
-    enable.checked = config.enabled === true;
+    enable.checked = allowed && config.enabled !== false;
     friendly.value = friendlyFireMode(config);
     enable.disabled = friendly.disabled = !allowed || saving;
   }

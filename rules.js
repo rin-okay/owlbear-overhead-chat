@@ -8,16 +8,23 @@ export const AVATAR = "chat.overhead.avatar.v1";
 export const ABOVE_FOG = "chat.overhead.above-fog.v1";
 export const HABBO_MODE = "chat.overhead.habbo-mode.v1";
 export const HABBO_SCALE = "chat.overhead.habbo-scale.v1";
-export const DEFAULT_HABBO_SCALE = 2;
+export const DEFAULT_HABBO_SCALE = 3;
 export const SPEECH = "chat.overhead.speech.v1";
 export const MAX_LENGTH = 180;
 export const BUBBLE_MS = 6000;
 export const GENERAL_CHAT_ROOM = "general";
 const CHAT_ROOMS = new Set([GENERAL_CHAT_ROOM, "rin", "kim"]);
 
+const enabledByDefault = new Set([ABOVE_FOG, COMBINE_COMBAT_CHAT, ROLL_DAMAGE_FROM_COMBAT_LOG]);
+
+export function roomToggle(metadata, key) {
+  const saved = metadata?.[key];
+  return typeof saved === "boolean" ? saved : enabledByDefault.has(key);
+}
+
 export function hitConfirmMode(metadata) {
   const mode = metadata?.[REQUIRE_HIT_CONFIRM];
-  return HIT_CONFIRM_MODES.includes(mode) ? mode : "never";
+  return HIT_CONFIRM_MODES.includes(mode) ? mode : "automatic";
 }
 
 export function normalizeHabboScale(value) {

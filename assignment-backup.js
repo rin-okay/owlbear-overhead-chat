@@ -76,7 +76,7 @@ function checkCatalog(catalog) {
 
 export function catalogSnapshot(config) {
   return { catalog: completeStockWeapons(config.catalog ?? {}), spellSounds: config.spellSounds ?? {},
-    enabled: config.enabled === true, friendlyFire: friendlyFireMode(config) };
+    enabled: config.enabled !== false, friendlyFire: friendlyFireMode(config) };
 }
 
 export function importCatalog(config, data) {

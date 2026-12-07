@@ -1,10 +1,10 @@
 import { normalizeAppearance } from "./appearance.js?v=4.5.0";
 import { ABILITIES } from "./stats.js?v=4.5.0";
 import { GENERIC_ID } from "./generic-actions.js?v=4.5.0";
-import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG } from "./rules.js?v=4.5.0";
+import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.5.19";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.5.3";
 import OBR from "./obr.js";
-import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.5.3";
+import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.5.19";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.5.0";
 import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.5.0";
@@ -866,7 +866,7 @@ export function setupCombatLogPanel(options) {
   });
   const updateRoom = (metadata) => {
     const nextHpKey = forgeHpKey(metadata);
-    const nextRollMode = metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] === true;
+    const nextRollMode = roomToggle(metadata, ROLL_DAMAGE_FROM_COMBAT_LOG);
     if (hpKey === nextHpKey && rollFromLog === nextRollMode) return;
     hpKey = nextHpKey;
     rollFromLog = nextRollMode;

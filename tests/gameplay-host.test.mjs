@@ -128,6 +128,7 @@ test("targeted Magic Missile reaches distant single and split targets", async ()
 
 test("automatic Magic Missile rolls a concentration save for each dart", async () => {
   const share = await shareFixture();
+  share.metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] = false;
   share.metadata[REQUIRE_HIT_CONFIRM] = "automatic";
   const caster = harness(share.party[1], share);
   caster.other.position = { x: 100, y: 0 };
@@ -379,6 +380,7 @@ test("custom skill targeting and cloned animations keep separate gameplay and vi
 
 test("edited Magic Missile damage applies to each dart without changing projectile count", async () => {
   const share = await shareFixture();
+  share.metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] = false;
   share.metadata[GAMEPLAY].data = await encodeGameplay({
     ...dataset, combat: { ...combat, spellSounds: {
       missile: { castSound: "", hitSound: "", loopSound: "", castDelay: 0, combat: {
@@ -435,6 +437,7 @@ test("an independently granted Eldritch Blast clone keeps scaling beams and uses
 test("silent Eldritch Blast publishes separate armor outcomes or yellow critical damage for its beams", async context => {
   for (const mode of ["automatic", "always"]) {
     const share = await shareFixture();
+    share.metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] = false;
     share.metadata[REQUIRE_HIT_CONFIRM] = mode;
     const caster = harness(share.party[1], share);
     caster.token.metadata[TOKEN_PROFILE].grants.spells = ["eldritch-blast"];

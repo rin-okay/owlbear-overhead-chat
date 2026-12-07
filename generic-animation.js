@@ -5,7 +5,7 @@ import { readTokenStats } from "./stats.js?v=4.5.0";
 import { tokenEquipment } from "./token-profile.js?v=4.5.3";
 
 export function genericAnimationSources(config, token) {
-  if (config.enabled !== true) return [];
+  if (config.enabled === false) return [];
   const sources = [];
   const add = (kind, id, name, animation, radius) => {
     if (animation && skillAnimationSource(animation.kind, animation.id)) {
@@ -26,7 +26,7 @@ export function genericAnimationSources(config, token) {
     return animationOf(kind, ids.includes(selected) ? selected : ids[0]);
   };
   const { spellLevel } = readTokenStats(token).details;
-  for (const id of availableSkills(config, token.id)) {
+  for (const id of availableSkills({ ...config, enabled: true }, token.id)) {
     if (id === "spear" || id === "ranged") continue;
     const skill = configuredSkill(config, id);
     if (!skill || skill.spellLevel > spellLevel || skill.location === "teleport" ||
