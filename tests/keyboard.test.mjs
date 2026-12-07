@@ -326,6 +326,7 @@ test("minus opens, switches to, and closes the quickbar while equals controls th
       async close() { calls.push("close " + hotbarMode(obr)); },
     },
   };
+  setHotbarOrientation(obr, "left");
   const dispatch = setupHotbar(obr);
   await dispatch("mode");
   await dispatch("mode");
@@ -361,7 +362,7 @@ test("minus opens, switches to, and closes the quickbar while equals controls th
   assert.equal(hotbarOrientation(obr), "left");
 });
 
-test("Top uses its own offsets and stays anchored when the open hotbar resizes", async t => {
+test("a new HUD opens at the top and keeps its placement when resized", async t => {
   const { obr } = client(t, "top-layout");
   const session = new Map();
   const previous = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
@@ -376,17 +377,21 @@ test("Top uses its own offsets and stays anchored when the open hotbar resizes",
     viewport: { getWidth: async () => 1000, getHeight: async () => 700 },
     popover: { async open(options) { opened.push(options); }, async close() {}, async setWidth() {} },
   });
-  setHotbarOrientation(obr, "top");
   assert.equal(hotbarOrientation(obr), "top");
   const dispatch = setupHotbar(obr);
   await dispatch("open-quickbar");
   assert.equal(new URL(opened[0].url).searchParams.get("position"), "top");
-  assert.deepEqual(opened[0].transformOrigin, { horizontal: "CENTER", vertical: "TOP" });
-  assert.deepEqual(opened[0].anchorPosition, { left: 500, top: 12 });
+  assert.deepEqual(opened[0].transformOrigin, { horizontal: "LEFT", vertical: "TOP" });
+  assert.deepEqual(opened[0].anchorPosition, { left: 0.468 * (1000 - opened[0].width), top: 0 });
+  assert.equal(opened[0].marginThreshold, 0);
   await dispatch("resize", { position: "bottom", compact: false, slots: 12 });
   assert.equal(opened.length, 1);
-  await dispatch("resize", { position: "top", compact: false, slots: 12 });
+  await dispatch("resize", { mode: "quickbar", position: "top", compact: false, slots: 12 });
   assert.equal(opened.length, 1);
+  await dispatch("switch");
+  await dispatch("resize", { mode: "skills", position: "top", compact: false, slots: 12 });
+  assert.equal(opened.length, 2);
+  assert.deepEqual(opened[1].anchorPosition, { left: 0.468 * (1000 - opened[1].width), top: 0 });
 });
 
 test("Free placement previews the current bar, commits one move without snapping and remembers each orientation", async t => {
@@ -451,7 +456,7 @@ test("Free placement previews the current bar, commits one move without snapping
   assert.equal(opened.at(-1).anchorPosition.left, point.x * (1000 - opened.at(-1).width));
   setHotbarOrientation(obr, "top");
   await dispatch("layout");
-  assert.equal(opened.at(-1).anchorPosition.top, 12);
+  assert.equal(opened.at(-1).anchorPosition.top, 0);
   setHotbarOrientation(obr, "bottom");
   await dispatch("layout");
   assert.equal(opened.at(-1).anchorPosition.top, 264.375);
@@ -508,6 +513,7 @@ test("the vertical Hotbar resizes to the edited row count and the Quickbar stays
     viewport: { getWidth: async () => 1000, getHeight: async () => viewportHeight },
     popover: { async open(options) { opened.push(options); }, async close() {} },
   });
+  setHotbarOrientation(obr, "left");
   const dispatch = setupHotbar(obr);
   await dispatch("toggle");
   assert.equal(opened.at(-1).height, 450);

@@ -11,6 +11,8 @@ export const HOTBAR_PLACEMENT_FIELDS = ["bottom-placement", "top-placement", "le
 const VERTICAL_BAR_CONTROLS = 2 * 26;
 const VERTICAL_BAR_INSET = 2 + 2 * 4;
 const SLOT_GAP = 3;
+const DEFAULT_POSITION = "top";
+const DEFAULT_TOP_PLACEMENT = { x: 0.468, y: 0 };
 
 function hotbarLength(left, viewport, slots, compact, quickbar = false) {
   const slotSize = left ? (compact ? 36 : 45) : (compact ? 46 : 76);
@@ -29,7 +31,11 @@ export function cleanHotbarPlacement(value) {
 }
 
 function readPlacement(obr, position) {
-  try { return cleanHotbarPlacement(JSON.parse(localStorage.getItem(placementKey(obr, position)))); } catch {}
+  try {
+    const saved = cleanHotbarPlacement(JSON.parse(localStorage.getItem(placementKey(obr, position))));
+    if (saved) return saved;
+  } catch {}
+  return position === DEFAULT_POSITION ? DEFAULT_TOP_PLACEMENT : undefined;
 }
 
 function dimensions(left, compact, slots, viewport, quickbar) {
@@ -47,9 +53,9 @@ function anchorPosition(position, viewport, size) {
 
 export function hotbarOrientation(obr) {
   try {
-    return positionName(localStorage.getItem(key(obr, "position")) ?? "left");
+    return positionName(localStorage.getItem(key(obr, "position")) ?? DEFAULT_POSITION);
   } catch {}
-  return "left";
+  return DEFAULT_POSITION;
 }
 
 export function setHotbarOrientation(obr, value) {
