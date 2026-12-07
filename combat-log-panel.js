@@ -1,10 +1,11 @@
+import { adjustmentHeading } from "./gm-combat-commands.js?v=4.5.26";
 import { normalizeAppearance } from "./appearance.js?v=4.5.0";
 import { ABILITIES } from "./stats.js?v=4.5.0";
 import { GENERIC_ID } from "./generic-actions.js?v=4.5.0";
 import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.5.19";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.5.20";
 import OBR from "./obr.js";
-import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.5.19";
+import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, damageFormulaForRoll, damageNotation, formatCombatDamage, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.5.26";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.5.0";
 import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.5.0";
@@ -51,8 +52,13 @@ function paragraph(text, className) {
 const customDialog = document.querySelector("#custom-damage");
 const customInput = customDialog.querySelector("input");
 
-function askCustomDamage(target, type) {
-  customDialog.querySelector("label").textContent = "Custom " + (type ? type + " " : "") + "damage for " + target.name;
+function askCustomDamage(target, type, adjustment) {
+  const healing = adjustment === "healing";
+  customDialog.querySelector("label").textContent = "Custom " + (healing ? "healing" : (type ? type + " " : "") + "damage") + " for " + target.name;
+  const help = customDialog.querySelector("#custom-damage-help");
+  if (help) help.hidden = Boolean(adjustment);
+  if (adjustment) customInput.min = "0";
+  else if (help) customInput.removeAttribute("min");
   customDialog.returnValue = "";
   customInput.value = "";
   return new Promise((resolve) => {
@@ -68,7 +74,8 @@ function applyControls(entry, target, parent, { damage = entry.damage, type, vis
   const pending = Boolean((entry.damageFormula || entry.damagePending) && !entry.damage);
   const form = document.createElement("form");
   form.className = "apply-row";
-  const damageLabel = type ? type + " damage" : combined ? "combined damage" : "damage";
+  const heals = entry.adjustment === "healing";
+  const damageLabel = heals ? "healing" : type ? type + " damage" : combined ? "combined damage" : "damage";
   const resultType = combined ? "damage" : damage?.type ?? "damage";
   form.setAttribute("aria-label", damageLabel + " for " + target.name);
   if (type || combined) {
@@ -114,7 +121,7 @@ function applyControls(entry, target, parent, { damage = entry.damage, type, vis
     button.type = applied ? "button" : "submit";
     button.disabled = pending || busy || combined && !applied;
     const healing = receipt < 0;
-    const result = applied ? Math.abs(receipt) + " " + (healing ? "healing" : resultType) : "";
+    const result = applied ? Math.abs(receipt) + " " + (healing || heals ? "healing" : resultType) : "";
     button.textContent = result || "apply";
     button.title = applied ? "Right-click to revert " + result : "";
     button.classList.toggle("applied", applied);
@@ -126,7 +133,7 @@ function applyControls(entry, target, parent, { damage = entry.damage, type, vis
     else button.removeAttribute("aria-haspopup");
     feedback.hidden = !visibleToGM;
     feedback.textContent = error || (!token ? "target unavailable"
-      : !ready ? "set this token’s current HP in Forge! to apply damage" : "");
+      : !ready ? "set this token’s current HP in Forge! to apply " + damageLabel : "");
   }
 
   async function submit(kind, undoing = false) {
@@ -138,13 +145,13 @@ function applyControls(entry, target, parent, { damage = entry.damage, type, vis
     error = "";
     update();
     try {
-      const amount = undoing ? undefined : kind === "custom" ? await askCustomDamage(target, type)
+      const amount = undoing ? undefined : kind === "custom" ? await askCustomDamage(target, type, entry.adjustment)
         : kind === "half" ? Math.floor(damage.amount / 2) : damage.amount;
       if ((!undoing && amount === undefined) || !current()) return;
       const before = tokens.get(target.id);
       const applied = undoing
         ? await undoForgeDamage(OBR, target.id, entry.id, current, type)
-        : await applyForgeDamage(OBR, target.id, entry.id, amount, current, type);
+        : await applyForgeDamage(OBR, target.id, entry.id, heals ? -amount : amount, current, type);
       if (current() && tokens.get(target.id) === before) localReceipt = { token: before, amount: applied };
     } catch (cause) {
       error = cause.message || "Couldn’t update damage.";
@@ -466,6 +473,11 @@ function styleCombatRollBubble(element, palette) {
 function damageLine(entry) {
   if (entry.damage) {
     const line = paragraph("", "damage");
+    if (entry.adjustment) {
+      line.textContent = entry.adjustmentExpression + " " + entry.damage.type + " → " + entry.damage.amount;
+      line.title = formatCombatDamage(entry.damage);
+      return combatControlRow("gm", line).row;
+    }
     if (entry.damage.criticalPalette) styleCombatRollBubble(line, entry.damage.criticalPalette);
     for (const part of combatDamageParts(entry.damage)) {
       if (typeof part === "string") line.append(part);
@@ -590,8 +602,10 @@ function createEntry(entry, inline) {
     : entry.actor + uses + level;
   const header = document.createElement("div");
   header.className = "combat-entry-heading";
-  const headingLine = inline ? chatRollHeading(entry.actor, uses) : paragraph(heading, "action");
-  if (!generic && entry.hits.length) {
+  const adjustment = entry.adjustment && entry.hits[0];
+  const headingLine = adjustment ? paragraph("", "action")
+    : inline ? chatRollHeading(entry.actor, uses) : paragraph(heading, "action");
+  if (!adjustment && !generic && entry.hits.length) {
     const targeting = document.createElement("span");
     targeting.className = "combat-entry-targets";
     targeting.textContent = "targeting: " + entry.hits.map(({ name }) => name).join(", ");
@@ -703,9 +717,21 @@ function createEntry(entry, inline) {
       }
       if (hitSection.childElementCount) details.append(hitSection);
     }
-    if (hasDamageLine && (entry.hits.length || entry.untargeted)) details.append(damageLine(entry));
+    if (hasDamageLine && (entry.hits.length || entry.untargeted)) {
+      const row = damageLine(entry);
+      if (adjustment) {
+        const update = () => {
+          const applied = appliedCombatDamage(tokens.get(adjustment.id), entry.id);
+          headingLine.textContent = adjustmentHeading(entry, applied);
+          row.hidden = applied !== undefined && role !== "GM";
+        };
+        update();
+        controls.push(update);
+      }
+      details.append(row);
+    }
     for (const hit of entry.hits) {
-      if ((entry.attack || generic && hasDamageLine) && !entry.damage?.blocked) {
+      if ((adjustment || entry.attack || generic && hasDamageLine) && !entry.damage?.blocked) {
         const { row, content } = combatControlRow("gm");
         if (multiple) {
           const recipient = document.createElement("span");
@@ -776,7 +802,7 @@ function render(log, collapseMode, defaultChanged) {
   const inline = mixed?.inline() === true;
   const previousDefaults = inlineDefaults;
   if (inline) {
-    inlineDefaults = collapsedCombatIds(latest, collapseMode);
+    inlineDefaults = collapsedCombatIds(log, collapseMode);
     if (collapseMode === "old") {
       for (const id of inlineDefaults) if (!previousDefaults.has(id)) inlineCollapse.delete(id);
     }
@@ -849,15 +875,16 @@ export function setupCombatLogPanel(options) {
   let previousDefault = mixed?.collapseMode();
   const refresh = () => {
     const visible = !mixed || mixed.visible();
+    const adjustmentsVisible = mixed?.adjustmentsVisible?.();
     const collapseDefault = mixed?.collapseMode();
     const defaultChanged = collapseDefault !== previousDefault;
     if (defaultChanged) inlineCollapse.clear();
     previousDefault = collapseDefault;
-    if (!visible) {
+    if (!visible && !adjustmentsVisible) {
       if (customDialog.open) customDialog.close();
       if (saveMenu.matches(":popover-open")) saveMenu.hidePopover();
     }
-    render(visible ? latest : [], collapseDefault, defaultChanged);
+    render(visible ? latest : adjustmentsVisible ? latest.filter(entry => entry.adjustment) : [], collapseDefault, defaultChanged);
   };
   OBR.player.onChange((player) => {
     if (role === player.role) return;

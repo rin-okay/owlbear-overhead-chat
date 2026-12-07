@@ -1,13 +1,14 @@
+import { adjustmentFormula } from "./gm-combat-commands.js?v=4.5.26";
 import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.5.3";
 import { GENERIC_ID } from "./generic-actions.js?v=4.5.0";
 import { normalizeAppearance } from "./appearance.js?v=4.5.0";
 import { parseDice, scoreDice } from "./dice.js?v=4.4.12";
-import { CUSTOM_ID, damageComponents, damageFromDice, damageModifier, diceGroups, rollAttackDamage, validAppliedEffect } from "./combat-catalog.js?v=4.5.0";
+import { CUSTOM_ID, DAMAGE_TYPES, damageComponents, damageFromDice, damageModifier, diceGroups, rollAttackDamage, validAppliedEffect } from "./combat-catalog.js?v=4.5.0";
 import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.5.3";
 import { MAX_CAST_LEVEL, SKILLS, skillConnections } from "./skills.js?v=4.5.0";
 import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.5.0";
-import { hitConfirmMode } from "./rules.js?v=4.5.19";
-import { readTokenStats } from "./stats.js?v=4.5.0";
+import { hitConfirmMode, isPublicToken } from "./rules.js?v=4.5.19";
+import { ABILITIES, readTokenStats } from "./stats.js?v=4.5.0";
 import { savingThrowNotation } from "./saving-throws.js?v=4.5.3";
 
 import { setupRollInbox } from "./roll-inbox.js?v=4.5.21";
@@ -114,7 +115,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.5.21&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.5.26&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -614,12 +615,16 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
     if (data?.type === "attack-control-request") return acceptAttackControl(connectionId, data);
     const version = sceneVersion;
     const update = data?.type === "roll";
+    const adjustment = data?.adjustment === "damage" || data?.adjustment === "healing";
     const entry = typeof data?.id === "string" && /^[0-9a-f-]{36}(?:\.\d+)?$/i.test(data.id) &&
-      (Object.hasOwn(SKILLS, data.skill) || typeof data.skill === "string" && (CUSTOM_ID.test(data.skill) || GENERIC_ID.test(data.skill))) &&
+      (adjustment || Object.hasOwn(SKILLS, data.skill) || typeof data.skill === "string" && (CUSTOM_ID.test(data.skill) || GENERIC_ID.test(data.skill))) &&
       Array.isArray(data.hits) && data.hits.length <= 20;
     if (update ? !combatId(data.id) : !entry) return;
     incoming = incoming.then(async () => {
-      if (!await obr.scene.isReady() || !await acceptGameplayCast(obr, connectionId, data) || version !== sceneVersion) return;
+      if (!await obr.scene.isReady()) return;
+      const authority = adjustment ? await gameplayConnections(obr) : undefined;
+      if (adjustment && authority.gm?.connectionId !== connectionId ||
+          !await acceptGameplayCast(obr, connectionId, data, authority) || version !== sceneVersion) return;
       if (!update) receivePublicEntry(data);
       else if (data.attackRoll || data.attackControl) {
         const reveal = Promise.all([
@@ -711,6 +716,28 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
         await obr.broadcast.sendMessage(COMBAT_EVENT, publicEntry, { destination: "REMOTE" });
       }
     } catch (error) { console.error("Overhead Chat combat log", error); }
+  }
+
+  async function recordAdjustment({ requestId, tokenId, expression, type, saveAbility }, current) {
+    const version = sceneVersion;
+    const healing = type === "healing";
+    if (!combatId(requestId) || typeof tokenId !== "string" || !tokenId || tokenId.length > 128 ||
+        !healing && !DAMAGE_TYPES.includes(type) ||
+        saveAbility !== undefined && (healing || typeof saveAbility !== "string" || !Object.hasOwn(ABILITIES, saveAbility))) {
+      throw Error("Invalid damage or healing command.");
+    }
+    if (log.has(requestId)) return;
+    const formula = adjustmentFormula(expression, type);
+    const [token] = await obr.scene.items.getItems([tokenId]);
+    if (version !== sceneVersion || !current()) throw Error("The scene or active GM changed. Try again.");
+    if (!isPublicToken(token)) throw Error("Choose a visible token in the current scene.");
+    const entry = {
+      id: requestId, actor: "gm", casterId: tokenId, action: healing ? "Healing" : "Damage",
+      adjustment: healing ? "healing" : "damage", adjustmentExpression: expression.trim(), saveAbility,
+      hits: [{ id: tokenId, name: name(token.name) }], damage: rollAttackDamage(formula),
+    };
+    await obr.broadcast.sendMessage(COMBAT_EVENT, entry, { destination: "REMOTE" });
+    if (version === sceneVersion && current()) receive(entry);
   }
 
   async function acceptRoll({ id, kind, token, tokenId, notation, roll, phase, chatId, saveAbility, expectedNotation,
@@ -830,5 +857,5 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
     receiveResult({ id, save: { tokenId, total, totals, concentration, concentrationIndex } });
   }
 
-  return { record, recordSave, acceptRoll, recordPublicSave, acceptPublicSave, updateOffers: inbox.updateOffers };
+  return { record, recordAdjustment, recordSave, acceptRoll, recordPublicSave, acceptPublicSave, updateOffers: inbox.updateOffers };
 }

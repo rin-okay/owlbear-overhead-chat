@@ -1,6 +1,7 @@
+import { isGMCombatCommand, parseGMCombatCommand } from "./gm-combat-commands.js?v=4.5.26";
 import { setupChatCommandHistory } from "./chat-command-history.js?v=4.5.22";
 import { ROLL_OFFER, isOfferTarget, isRollOfferCommand, offerLabel, parseRollOffer } from "./roll-offers.js?v=4.5.21";
-import { setupRollInboxView } from "./roll-inbox-view.js?v=4.5.21";
+import { setupRollInboxView } from "./roll-inbox-view.js?v=4.5.26";
 import { DEFAULT_TOKEN_STYLE, TOKEN_STYLES, previousTokenStyle } from "./token-style.js?v=4.5.3";
 import { namedChatCheck, namedChatSave, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.5.24";
 import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.5.3";
@@ -34,7 +35,7 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.5.0";
 import { setupGMTab } from "./discord-panel.js?v=4.5.3";
-import { attackD20Face, hasCriticalDamage, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.21";
+import { attackD20Face, hasCriticalDamage, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.26";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, skillsStorageKey, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.5.0";
 import { ABILITIES, checkLabel } from "./stats.js?v=4.5.0";
 import { setupSkillPanel } from "./skill-panel.js?v=4.5.20";
@@ -98,7 +99,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.25";
+const RUNNING_VERSION = "4.5.26";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -293,7 +294,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.5.20");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.5.26");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -320,6 +321,7 @@ function connectTranscript() {
     let wasCombined = false;
     const showCombat = () => combinedCombatEnabled &&
       (combatRoomSelected() || (chatRoom.value === GENERAL_CHAT_ROOM && !hideCombat.checked));
+    const showAdjustments = () => chatRoom.value === GENERAL_CHAT_ROOM;
     const updateEmpty = () => { empty.hidden = rows.size + combatCount > 0; };
     const clearChatRows = () => {
       for (const row of rows.values()) row.remove();
@@ -328,7 +330,7 @@ function connectTranscript() {
     };
     const sendRequest = () => channel.postMessage({ type: "request", ...request });
     const chatCombat = {
-      transcript, entries, visible: showCombat, inline: () => !combatRoomSelected(),
+      transcript, entries, visible: showCombat, adjustmentsVisible: showAdjustments, inline: () => !combatRoomSelected(),
       collapseMode: () => collapseCombat.value,
       insert: row => insertActivity(entries, row),
       onChange(count) {
@@ -337,7 +339,7 @@ function connectTranscript() {
       },
     };
     function updateCombat() {
-      const showing = showCombat();
+      const showing = showCombat() || showAdjustments();
       if (showing && !wasCombined) {
         const ordered = Array.from(entries.children).sort((a, b) => Number(a.dataset.activityAt) - Number(b.dataset.activityAt));
         for (let index = 0; index < ordered.length; index++) {
@@ -405,7 +407,7 @@ function connectTranscript() {
         for (const entry of data.entries) {
           if (!rows.has(entry.id)) rows.set(entry.id, appendLine(entry, fragment));
         }
-        if (showCombat()) {
+        if (showCombat() || showAdjustments()) {
           mergeActivity(entries, fragment);
         } else if (initial) entries.append(fragment);
         else entries.prepend(fragment);
@@ -428,7 +430,7 @@ function connectTranscript() {
           } else if (data.type === "line") {
             const row = appendLine(entry);
             rows.set(entry.id, row);
-            if (showCombat()) insertActivity(entries, row);
+            if (showCombat() || showAdjustments()) insertActivity(entries, row);
             else entries.append(row);
           }
         }
@@ -1391,11 +1393,16 @@ form.addEventListener("submit", async (event) => {
   if (sending || tokenControl || controlsInactive || combatRoomSelected()) return;
 
   const draft = input.value;
-  if (isRollOfferCommand(draft.trimStart())) {
+  const command = draft.trim();
+  if (isRollOfferCommand(command) || isGMCombatCommand(command)) {
     sending = true;
     updateControls();
     try {
-      await sendRollOffer(draft.trim());
+      if (isGMCombatCommand(command)) {
+        if (await OBR.player.getRole() !== "GM") throw Error("Only a GM can use /dmg or /heal.");
+        const adjustment = parseGMCombatCommand(command, await OBR.scene.items.getItems());
+        await callHost(OBR, "combat-adjustment", { ...adjustment, requestId: crypto.randomUUID() });
+      } else await sendRollOffer(command);
       rememberChatCommand(draft);
       if (input.value === draft) input.value = "";
       if (chatRoom.value !== GENERAL_CHAT_ROOM) {
@@ -1404,7 +1411,7 @@ form.addEventListener("submit", async (event) => {
       }
       status.textContent = "";
     } catch (error) {
-      status.textContent = error.message || "Couldn’t offer the roll.";
+      status.textContent = error.message || "Couldn’t send the command.";
     } finally {
       sending = false;
       updateControls();

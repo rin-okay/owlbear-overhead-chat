@@ -1,4 +1,4 @@
-import { COMBAT_HISTORY_CLEAR, COMBAT_HISTORY_SCENE } from "./combat-log.js?v=4.5.19";
+import { COMBAT_HISTORY_CLEAR, COMBAT_HISTORY_SCENE } from "./combat-log.js?v=4.5.26";
 import { CHAT_CLEAR } from "./chat-recovery.js?v=4.5.0";
 import { writeGenericActions } from "./generic-action-profile.js?v=4.5.3";
 import { conditionCatalog } from "./conditions.js?v=4.5.3";
@@ -25,7 +25,7 @@ export async function gmScene(obr) {
   return (await obr.scene.getMetadata())[sceneKey];
 }
 
-export function setupGMActions(obr, buildImage) {
+export function setupGMActions(obr, buildImage, recordAdjustment) {
   let epoch = 0;
   let stamped;
   obr.scene.onReadyChange(() => epoch++);
@@ -48,6 +48,16 @@ export function setupGMActions(obr, buildImage) {
           ({ id, owner, ...(kind ? { kind } : {}), art: { token: { name: art.token.name } } })) };
     }
     checked(record(data), "Invalid GM action.");
+    if (action === "combat-adjustment") {
+      checked(actor.role === "GM" && recordAdjustment, "Only a GM can offer damage or healing.");
+      checked(await obr.scene.isReady(), "Open a scene before offering damage or healing.");
+      const latest = await skillConnections(obr);
+      const stillHost = () => current() && latest.gm?.connectionId === authority.self.connectionId &&
+        latest.hosting?.term === authority.hosting?.term;
+      checked(stillHost() && latest.players.some(player => player.role === "GM" &&
+        player.connectionId === actor.connectionId), "GM access or the active host changed. Try again.");
+      return recordAdjustment(data, stillHost);
+    }
     if (action === "clear-chat-history") {
       checked(actor.role === "GM" && actor.connectionId === authority.self.connectionId, "Only the host can clear chat history.");
       return obr.room.setMetadata({ [CHAT_CLEAR]: crypto.randomUUID() });
