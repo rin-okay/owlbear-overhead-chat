@@ -1,3 +1,4 @@
+import { setupChatCommandHistory } from "./chat-command-history.js?v=4.5.22";
 import { ROLL_OFFER, isOfferTarget, isRollOfferCommand, offerLabel, parseRollOffer } from "./roll-offers.js?v=4.5.21";
 import { setupRollInboxView } from "./roll-inbox-view.js?v=4.5.21";
 import { DEFAULT_TOKEN_STYLE, TOKEN_STYLES, previousTokenStyle } from "./token-style.js?v=4.5.3";
@@ -62,6 +63,8 @@ const input = document.querySelector("#message");
 let offerNames = [];
 const refreshRollCompletion = setupChatRollCompletion(input, document.querySelector("#roll-completion"),
   () => playerRole === "GM" ? offerNames : undefined);
+const rememberChatCommand = setupChatCommandHistory(input, refreshRollCompletion,
+  () => JSON.stringify(["chat.overhead.command-history.v1", OBR.room.id, OBR.player.id]));
 const send = form.querySelector("[type=submit]");
 const moveButton = form.querySelector("#move-avatar");
 const combatOpenButton = document.querySelector("#combat-log-open");
@@ -95,7 +98,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.21";
+const RUNNING_VERSION = "4.5.22";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -1393,6 +1396,7 @@ form.addEventListener("submit", async (event) => {
     updateControls();
     try {
       await sendRollOffer(draft.trim());
+      rememberChatCommand(draft);
       if (input.value === draft) input.value = "";
       if (chatRoom.value !== GENERAL_CHAT_ROOM) {
         chatRoom.value = GENERAL_CHAT_ROOM;
@@ -1451,6 +1455,7 @@ form.addEventListener("submit", async (event) => {
     } else {
       await OBR.broadcast.sendMessage(SPEECH, message, { destination: "ALL" });
     }
+    rememberChatCommand(draft);
     if (input.value === draft) input.value = "";
     status.textContent = "";
   } catch (error) {
