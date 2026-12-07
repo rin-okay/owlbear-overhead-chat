@@ -99,9 +99,13 @@ test("the stats editor updates effective AC from Shield without resetting Armor 
   const token = { id: "avatar", metadata: { [TOKEN_STATS]: { armorClass: { base: 10, armor: 3, dex: 2, other: 1 } } } };
   render(token);
   const [armorClass] = section[".stats-details"].children;
-  const [total, base, armor, dex, other, effects] = armorClass.children.slice(6);
+  const [, ...headings] = armorClass.children.slice(0, 7);
+  assert.deepEqual(headings.map(heading => heading.textContent), ["Base", "Armor", "Dex", "Other", "Effects", "Total"]);
+  const [label, base, armor, dex, other, effects, total] = armorClass.children.slice(7);
+  assert.equal(label.textContent, "AC");
+  assert.equal(total.tag, "output");
   assert.deepEqual([base, armor, dex, other].map(input => input.value), ["10", "+3", "+2", "+1"]);
-  assert.equal(total.value, "AC 16");
+  assert.equal(total.value, "16");
   assert.equal(effects.value, "0");
   assert.ok([base, armor, dex, other].every(input => !input.readOnly));
   armor.value = "+4";
@@ -111,7 +115,7 @@ test("the stats editor updates effective AC from Shield without resetting Armor 
   updateItems([token, shield]);
   assert.equal(effects.tag, "output");
   assert.equal(effects.value, "+2");
-  assert.equal(total.value, "AC 19");
+  assert.equal(total.value, "19");
   updateItems([token]);
   assert.equal(effects.value, "0");
   assert.equal(armor.value, "+4");

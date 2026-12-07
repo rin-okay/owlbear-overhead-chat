@@ -22,7 +22,7 @@ import { setupPlayerRoster } from "./profile-roster.js?v=4.5.3";
 import OBR from "./obr.js";
 import { importToken, readTokenBackup, restoredConditions, saveTokenBackup, tokenSnapshot } from "./assignment-backup.js?v=4.5.32";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.5.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.5.32";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.5.33";
 import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.5.0";
 import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.5.5";
 import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.5.0";
@@ -34,7 +34,7 @@ import {
 } from "./skills.js?v=4.5.0";
 import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=4.5.32";
 import { addedQuickbarGrants, fillQuickbar, isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenEquipment, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.5.3";
-import { setupStatsEditor } from "./stats-panel.js?v=4.5.32";
+import { setupStatsEditor } from "./stats-panel.js?v=4.5.33";
 
 const labels = { spell: "Spell", weapon: "Weapon", "ranged-weapon": "Ranged weapon", skill: "Skill", ability: "Special ability" };
 const byId = (id) => document.getElementById(id);

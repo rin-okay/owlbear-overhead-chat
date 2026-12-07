@@ -143,14 +143,15 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
   const armorFields = document.createElement("div");
   armorFields.className = "armor-class-components";
   armorFields.append(document.createElement("span"));
-  for (const name of [...Object.values(ARMOR_COMPONENTS), "Effects"]) {
+  for (const name of [...Object.values(ARMOR_COMPONENTS), "Effects", "Total"]) {
     const heading = document.createElement("span");
     heading.textContent = name;
     armorFields.append(heading);
   }
-  const armorTotal = document.createElement("output");
-  armorTotal.setAttribute("aria-label", "Total armor class");
-  armorFields.append(armorTotal);
+  const armorLabel = document.createElement("span");
+  armorLabel.className = "armor-class-label";
+  armorLabel.textContent = "AC";
+  armorFields.append(armorLabel);
   const armorControls = Object.fromEntries(Object.entries(ARMOR_COMPONENTS).map(([key, name]) => {
     const input = document.createElement("input");
     Object.assign(input, { type: "text", name: "ac-" + key, inputMode: "numeric", value: "", required: true });
@@ -161,7 +162,10 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
   }));
   const armorEffects = document.createElement("output");
   armorEffects.setAttribute("aria-label", "Armor class bonus from active effects");
-  armorFields.append(armorEffects);
+  const armorTotal = document.createElement("output");
+  armorTotal.className = "armor-class-total";
+  armorTotal.setAttribute("aria-label", "Total armor class");
+  armorFields.append(armorEffects, armorTotal);
   details.append(armorFields);
   let armorRevision = 0;
   let effects = 0;
@@ -172,7 +176,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
   function updateArmorDisplay() {
     const breakdown = { ...readArmorFields(), effects };
     const total = armorClassTotal(breakdown);
-    armorTotal.value = Number.isSafeInteger(total) ? "AC " + total : "AC";
+    armorTotal.value = Number.isSafeInteger(total) ? String(total) : "—";
     armorTotal.title = Number.isSafeInteger(total) ? armorClassText(breakdown) : "";
     armorEffects.value = effects ? signedBonus(effects) : "0";
     armorEffects.title = effects ? signedBonus(effects) + " from Shield" : "";
