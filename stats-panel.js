@@ -1,4 +1,4 @@
-import { readShieldArmorBonus, shieldArmorBonus } from "./shield.js?v=4.5.30";
+import { readShieldArmorBonus, shieldArmorBonus } from "./shield.js?v=4.5.31";
 import { TOKEN_STATS, ABILITIES, COMBAT_STATS, SKILL_ABILITIES, abilityModifier, readTokenStats, signedBonus, validAbilityScore, writeTokenStats } from "./stats.js?v=4.5.0";
 import { TOKEN_CONDITIONS, conditionAdjustment, formatConditionDice } from "./conditions.js?v=4.5.3";
 

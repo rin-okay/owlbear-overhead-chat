@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
-import { armorOutcome, attackCheck, attackD20Face, attackPreviewText, prepareCombatAttack, attackTargetContext, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, requestAttackControl, resolveAutomaticCombat, setupCombatLog } from "../combat-log.js";
+import { armorOutcome, attackOutcomeText, mayReadTargetAC, attackCheck, attackD20Face, attackPreviewText, prepareCombatAttack, attackTargetContext, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, requestAttackControl, resolveAutomaticCombat, setupCombatLog } from "../combat-log.js";
 import { combatRollAction, rollBubbleText, rollNotationLabel } from "../roll-presentation.js";
 import { chatParts, concentrationBatchSize, parseDice, rollSpans, scoreDice } from "../dice.js";
 import { activeConditions, conditionCatalog, endConcentration, TOKEN_CONDITIONS } from "../conditions.js";
-import { REQUIRE_HIT_CONFIRM } from "../rules.js";
+import { HIDE_MONSTER_ROLLS, REQUIRE_HIT_CONFIRM } from "../rules.js";
 import { readTokenStats, TOKEN_STATS } from "../stats.js";
 
 const disadvantage = {
@@ -42,6 +42,19 @@ test("automatic attacks use base AC plus two while Shield is attached and clones
   assert.equal(readTokenStats(target).details.ac, 17);
 });
 
+test("hit and miss labels include AC only when the viewer is allowed to read it", () => {
+  const defender = { createdUserId: "owner" };
+  assert.equal(mayReadTargetAC("PLAYER", "other", defender, false), true);
+  assert.equal(mayReadTargetAC("PLAYER", "other", defender, true), false);
+  assert.equal(mayReadTargetAC("PLAYER", "owner", defender, true), true);
+  assert.equal(mayReadTargetAC("GM", "other", defender, true), true);
+  assert.equal(attackOutcomeText({ attackRoll: { total: 13 } }, 14), "Miss vs. AC 14");
+  assert.equal(attackOutcomeText({ attackRoll: { total: 14 } }, 14), "Hit vs. AC 14");
+  assert.equal(attackOutcomeText({ hitConfirmed: false }, 14), "Miss vs. AC 14");
+  assert.equal(attackOutcomeText({ hitConfirmed: true, hitConfirm: "automatic" }, 14), "Hit vs. AC 14");
+  assert.equal(attackOutcomeText({ hitConfirmed: false }), "Miss");
+  assert.equal(attackOutcomeText({ attackRoll: { total: 14 } }), "");
+});
 test("silent attacks classify failed attack totals against armor and Dexterity", async () => {
   const target = { id: "target", metadata: { [TOKEN_STATS]: { scores: { dex: 16 }, details: { ac: 17 } } } };
   assert.deepEqual([9, 10, 14, 15, 16, 17].map(n => armorOutcome(n, readTokenStats(target))),
@@ -248,7 +261,7 @@ test("a doubled combat roll can exceed the usual chat dice limit and retain its 
 
 test("the host confirms hits, authorizes resets, and reports concentration saves on the same attack", async context => {
   const original = globalThis.BroadcastChannel;
-  let entries = [], receive, mode;
+  let entries = [], receive, mode, hideArmor = false;
   const broadcasts = [];
   globalThis.BroadcastChannel = class {
     postMessage(update) { entries = update.entries; }
@@ -265,7 +278,7 @@ test("the host confirms hits, authorizes resets, and reports concentration saves
   } };
   const tokens = new Map([attacker, defender].map(token => [token.id, token]));
   const obr = {
-    room: { id: "room", getMetadata: async () => ({ [REQUIRE_HIT_CONFIRM]: mode }),
+    room: { id: "room", getMetadata: async () => ({ [REQUIRE_HIT_CONFIRM]: mode, [HIDE_MONSTER_ROLLS]: hideArmor }),
       getPermissions: async () => ["CHARACTER_UPDATE", "CHARACTER_OWNER_ONLY"] },
     player: { id: "gm", getRole: async () => "GM", getConnectionId: async () => "gm" },
     party: { getPlayers: async () => ["owner", "other"].map(id => ({ id, role: "PLAYER", connectionId: id })) },
@@ -369,13 +382,17 @@ test("the host confirms hits, authorizes resets, and reports concentration saves
   await attack(automatic, 12);
   assert.equal(find(automatic).attackRoll.total, 17);
   assert.equal(combatOutcomesReady(find(automatic)), true);
+  assert.equal(broadcasts.at(-1).attackRoll.targetAC, 17);
+  hideArmor = true;
 
   const activeShield = shieldGraphic(defender.id);
   tokens.set(activeShield.id, activeShield);
   await control(automatic, "reset", "gm");
   await attack(automatic, 13);
   assert.equal(find(automatic).attackRoll.total, 18);
+  assert.equal(find(automatic).attackRoll.targetAC, 19);
   assert.equal(find(automatic).hitConfirmed, false);
+  assert.equal(broadcasts.at(-1).attackRoll.targetAC, undefined);
   await control(automatic, "reset", "gm");
   await attack(automatic, 14);
   assert.equal(find(automatic).hitConfirmed, true);

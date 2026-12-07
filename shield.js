@@ -19,7 +19,7 @@ export function isShieldGraphic(item) {
     (item.image?.url === SHIELD_IMAGE.url || item.image?.url === SHIELD_INTRO.url);
 }
 
-const SHIELD_AC_BONUS = 2;
+export const SHIELD_AC_BONUS = 2;
 const shieldsToken = (item, tokenId) => item.attachedTo === tokenId && isShieldGraphic(item);
 
 export function shieldArmorBonus(items, tokenId) {

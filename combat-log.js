@@ -1,4 +1,4 @@
-import { readShieldArmorBonus } from "./shield.js?v=4.5.30";
+import { readShieldArmorBonus } from "./shield.js?v=4.5.31";
 import { adjustmentFormula } from "./gm-combat-commands.js?v=4.5.26";
 import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.5.3";
 import { GENERIC_ID } from "./generic-actions.js?v=4.5.0";
@@ -8,7 +8,7 @@ import { CUSTOM_ID, DAMAGE_TYPES, damageComponents, damageFromDice, damageModifi
 import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.5.3";
 import { MAX_CAST_LEVEL, SKILLS, skillConnections } from "./skills.js?v=4.5.0";
 import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.5.0";
-import { hitConfirmMode, isPublicToken } from "./rules.js?v=4.5.19";
+import { HIDE_MONSTER_ROLLS, hitConfirmMode, isPublicToken } from "./rules.js?v=4.5.19";
 import { ABILITIES, readTokenStats } from "./stats.js?v=4.5.0";
 import { savingThrowNotation } from "./saving-throws.js?v=4.5.3";
 
@@ -32,6 +32,31 @@ export function combatHitEffectReady(entry, rollFromLog) {
 export const needsHitConfirmation = entry => entry.hitConfirm === "always" || entry.hitConfirm === "automatic";
 export const combatOutcomesReady = entry => (!entry.defense || entry.defense === "hit") &&
   (!needsHitConfirmation(entry) || entry.hitConfirmed === true);
+
+export function mayReadTargetAC(role, playerId, target, hideMonsterRolls) {
+  return role === "GM" || role === "PLAYER" && (!hideMonsterRolls || target?.createdUserId === playerId);
+}
+
+export function attackOutcomeText(entry, armorClass) {
+  const { attackRoll, defense, hitConfirmed } = entry;
+  const ac = Number.isSafeInteger(armorClass) && armorClass >= 0 ? armorClass : undefined;
+  let result = "";
+  if (defense === "blocked") result = "Blocked";
+  else if (defense === "dodged") result = "Dodged";
+  else if (defense === "miss" || hitConfirmed === false) result = "Miss";
+  else if (defense === "hit" || entry.resolution === "automatic" ||
+      entry.hitConfirm === "automatic" && hitConfirmed === true) result = "Hit";
+  else if (ac !== undefined && Number.isSafeInteger(attackRoll?.total)) {
+    result = attackRoll.total >= ac ? "Hit" : "Miss";
+  }
+  return result && ac !== undefined ? result + " vs. AC " + ac : result;
+}
+
+function shareTargetAC(attackRoll, hideArmor) {
+  if (!attackRoll || !hideArmor || attackRoll.targetAC === undefined) return attackRoll;
+  const { targetAC, ...visible } = attackRoll;
+  return visible;
+}
 
 const multipleDarts = count => Number.isInteger(count) && count > 1 && count <= MAX_CAST_LEVEL + 2;
 
@@ -116,7 +141,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.5.30&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.5.31&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -365,8 +390,13 @@ export async function resolveAutomaticCombat(obr, {
     const { notation, effects, criticalOnHit } = attackCheck(hitBonus, caster, "normal", context);
     attackRoll = { ...roll(notation), effects, criticalOnHit };
   }
-  const defense = target && compareArmor && attackRoll
-    ? armorOutcome(attackRoll.total, readTokenStats(target), shieldBonus ?? await readShieldArmorBonus(obr, target.id)) : "hit";
+  let defense = "hit";
+  if (target && compareArmor && attackRoll) {
+    const stats = readTokenStats(target);
+    const bonus = shieldBonus ?? await readShieldArmorBonus(obr, target.id);
+    attackRoll.targetAC = stats.details.ac + bonus;
+    defense = armorOutcome(attackRoll.total, stats, bonus);
+  }
   if (defense !== "hit") return { attackRoll, defense };
   const save = target && compareArmor && saveAbility ? roll(savingThrowNotation(target, saveAbility, "normal")).total : undefined;
   const concentration = target && compareArmor && isAttack && activeConditions(target).some(({ id }) => id === "concentrating")
@@ -713,7 +743,12 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
             damage, damageFormula, attackRoll, saves, concentrationSaves, defense,
           } : {}),
         };
-        const publicEntry = hiddenRoll && !summary ? publicCombatRoll(entry) : entry;
+        const hideArmor = attackRoll?.targetAC !== undefined &&
+          (roomSettings ?? await obr.room.getMetadata())[HIDE_MONSTER_ROLLS] === true;
+        if (version !== sceneVersion) break;
+        const sharedAttackRoll = shareTargetAC(attackRoll, hideArmor);
+        const publicEntry = hiddenRoll && !summary ? publicCombatRoll(entry)
+          : sharedAttackRoll !== attackRoll ? { ...entry, attackRoll: sharedAttackRoll } : entry;
         if (localDetails) receive(entry);
         else receivePublicEntry(publicEntry);
         await obr.broadcast.sendMessage(COMBAT_EVENT, publicEntry, { destination: "REMOTE" });
@@ -798,17 +833,20 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
         attackClaims.delete(id);
         return;
       }
-      if (entry.hitConfirm === "automatic") {
+      let targetAC;
+      if (entry.hits.length === 1) {
         const targetId = entry.hits[0].id;
         const [[target], shieldBonus] = await Promise.all([
           obr.scene.items.getItems([targetId]), readShieldArmorBonus(obr, targetId),
         ]);
         if (version !== sceneVersion || attackClaims.get(id) !== claim) return;
-        result.hitConfirmed = Boolean(target && roll.total >= readTokenStats(target).details.ac + shieldBonus);
+        if (target) targetAC = readTokenStats(target).details.ac + shieldBonus;
       }
+      if (entry.hitConfirm === "automatic") result.hitConfirmed = targetAC !== undefined && roll.total >= targetAC;
       attackClaims.delete(id);
       result.attackRoll = { total: roll.total, notation: claim.notation, detail: roll.detail, effects: claim.effects,
-        palette: claim.palette, ...(roll.breakdown ? { breakdown: roll.breakdown } : {}),
+        palette: claim.palette, ...(targetAC === undefined ? {} : { targetAC }),
+        ...(roll.breakdown ? { breakdown: roll.breakdown } : {}),
         ...(isCriticalAttack(roll) ? { critical: true } : {}),
         ...(claim.criticalOnHit ? { criticalOnHit: true } : {}) };
     } else {
@@ -825,10 +863,12 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
           ...(concentrationIndex !== undefined ? { concentrationIndex } : {}) };
       }
     }
+    const hideArmor = result.attackRoll?.targetAC !== undefined && authority.metadata?.[HIDE_MONSTER_ROLLS] === true;
     receiveResult(result);
+    const attackRoll = shareTargetAC(result.attackRoll, hideArmor);
     const shared = privateRoll || entries[0]?.hiddenRoll
-      ? { ...result, damage: publicDamage(result.damage), attackRoll: result.attackRoll && { total: result.attackRoll.total } }
-      : result;
+      ? { ...result, damage: publicDamage(result.damage), attackRoll: attackRoll && { total: attackRoll.total } }
+      : attackRoll !== result.attackRoll ? { ...result, attackRoll } : result;
     await obr.broadcast.sendMessage(COMBAT_EVENT, shared, { destination: "REMOTE" });
   }
 

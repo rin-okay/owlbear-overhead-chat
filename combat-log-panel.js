@@ -1,11 +1,12 @@
+import { isShieldGraphic, SHIELD_AC_BONUS } from "./shield.js?v=4.5.31";
 import { adjustmentHeading } from "./gm-combat-commands.js?v=4.5.26";
 import { normalizeAppearance } from "./appearance.js?v=4.5.0";
-import { ABILITIES } from "./stats.js?v=4.5.0";
+import { ABILITIES, readTokenStats, TOKEN_STATS } from "./stats.js?v=4.5.0";
 import { GENERIC_ID } from "./generic-actions.js?v=4.5.0";
-import { canSpeak, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.5.19";
+import { canSpeak, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.5.19";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.5.20";
 import OBR from "./obr.js";
-import { attackD20Face, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, damageFormulaForRoll, damageNotation, formatCombatDamage, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.5.30";
+import { attackD20Face, attackOutcomeText, mayReadTargetAC, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, damageFormulaForRoll, damageNotation, formatCombatDamage, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.5.31";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.5.0";
 import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.5.0";
@@ -31,6 +32,8 @@ let rollSave;
 let rollDamage;
 let rollAttack;
 let rollFromLog = false;
+let hideMonsterRolls;
+let shieldTargets = new Set();
 
 export function setCombatRollers(saveRoller, damageRoller, attackRoller) {
   rollSave = saveRoller;
@@ -650,8 +653,21 @@ function createEntry(entry, inline) {
       critical.textContent = combatOutcomesReady(entry) ? "Critical hit" : "Natural 20";
       content.append(critical);
     }
-    if (entry.defense && entry.defense !== "hit") content.append(entry.defense);
-    if (entry.hitConfirmed === false) content.append("Miss");
+    const outcome = document.createElement("span");
+    const targetId = entry.hits.length === 1 ? entry.hits[0].id : undefined;
+    const updateOutcome = () => {
+      const target = tokens.get(targetId);
+      const canSeeAC = targetId && (role === "GM" ||
+        hideMonsterRolls !== undefined && mayReadTargetAC(role, OBR.player.id, target, hideMonsterRolls));
+      const armorClass = canSeeAC ? entry.attackRoll.targetAC ??
+        (target ? readTokenStats(target).details.ac + (shieldTargets.has(targetId) ? SHIELD_AC_BONUS : 0) : undefined) : undefined;
+      const text = attackOutcomeText(entry, armorClass);
+      outcome.textContent = text;
+      outcome.hidden = !text;
+    };
+    updateOutcome();
+    controls.push(updateOutcome);
+    content.append(outcome);
     if (entry.hitConfirm === "always" && !entry.hitConfirmed) {
       const confirm = confirmAttackControl(entry);
       controls.push(confirm.update);
@@ -842,10 +858,12 @@ function refreshControls() {
 
 function updateItems(items) {
   const previous = tokens;
+  const previousShields = shieldTargets;
+  shieldTargets = new Set(items.filter(isShieldGraphic).map(item => item.attachedTo));
   tokens = new Map(items.map((item) => [item.id, item]));
   const checked = new Map();
   const tokenState = token => token && JSON.stringify([token.type, token.layer, token.visible, token.locked,
-    token.createdUserId, token.metadata?.[hpKey], token.metadata?.[COMBAT_APPLICATIONS], token.metadata?.[TOKEN_CONDITIONS]]);
+    token.createdUserId, token.metadata?.[TOKEN_STATS]?.details?.ac, token.metadata?.[hpKey], token.metadata?.[COMBAT_APPLICATIONS], token.metadata?.[TOKEN_CONDITIONS]]);
   for (const { controls, targets } of displayed.values()) {
     if (!controls.length) continue;
     let changed = false;
@@ -853,7 +871,7 @@ function updateItems(items) {
       if (!checked.has(id)) {
         const old = previous.get(id);
         const next = tokens.get(id);
-        const differs = tokenState(old) !== tokenState(next);
+        const differs = previousShields.has(id) !== shieldTargets.has(id) || tokenState(old) !== tokenState(next);
         checked.set(id, differs);
         if (!differs && old) tokens.set(id, old);
       }
@@ -894,7 +912,9 @@ export function setupCombatLogPanel(options) {
   const updateRoom = (metadata) => {
     const nextHpKey = forgeHpKey(metadata);
     const nextRollMode = roomToggle(metadata, ROLL_DAMAGE_FROM_COMBAT_LOG);
-    if (hpKey === nextHpKey && rollFromLog === nextRollMode) return;
+    const nextHide = metadata[HIDE_MONSTER_ROLLS] === true;
+    if (hpKey === nextHpKey && rollFromLog === nextRollMode && hideMonsterRolls === nextHide) return;
+    hideMonsterRolls = nextHide;
     hpKey = nextHpKey;
     rollFromLog = nextRollMode;
     refreshControls();

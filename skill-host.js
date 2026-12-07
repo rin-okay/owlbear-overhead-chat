@@ -7,8 +7,8 @@ import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.5.0";
 import { reachableTargets, resolveGenericDestination, targetGeometry } from "./target-cycle.js?v=4.5.3";
 import { addHeartEffects } from "./heart-spells.js?v=4.0.0";
 import { setupBless } from "./bless.js?v=4.5.3";
-import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.5.30";
-import { isShieldGraphic, readShieldGraphics, setupShield, shieldArmorBonus } from "./shield.js?v=4.5.30";
+import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.5.31";
+import { isShieldGraphic, readShieldGraphics, setupShield, shieldArmorBonus } from "./shield.js?v=4.5.31";
 import { setupSleep } from "./sleep.js?v=3.2.3";
 import { canSpeak, hitConfirmMode, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.5.19";
 import {

@@ -31,10 +31,10 @@ import { chatParts, concentrationBatchSize, isRollCommand, rollSpans } from "./d
 import { queueDiscord } from "./discord.js?v=4.5.0";
 import { parseTray } from "./dice-replay.js?v=4.0.0";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=4.5.0";
-import { setupSkillHost } from "./skill-host.js?v=4.5.30";
+import { setupSkillHost } from "./skill-host.js?v=4.5.31";
 import { setupProjectilePlayback } from "./projectile-playback.js?v=4.5.3";
 import { setupHotbar } from "./hotbar.js?v=4.5.30";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.5.30";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.5.31";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=4.5.0";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=4.0.0";
 import { setupHeartProjectiles } from "./heart-spells.js?v=4.0.0";
