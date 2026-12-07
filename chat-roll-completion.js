@@ -1,3 +1,4 @@
+import { gmCombatCompletions, isGMCombatCommand } from "./gm-combat-commands.js?v=4.5.27";
 import { isRollOfferCommand, rollOfferCompletions } from "./roll-offers.js?v=4.5.21";
 import { ABILITIES, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.5.0";
 
@@ -42,7 +43,7 @@ export function chatRollCompletions(text) {
     .map(name => text + name.slice(query.length));
 }
 
-export function setupChatRollCompletion(input, preview, offerNames = () => undefined) {
+export function setupChatRollCompletion(input, preview, offerNames = () => undefined, combatNames = () => undefined) {
   const [prefix, suffix] = preview.children;
   let focused = false;
   let dismissed = false;
@@ -51,6 +52,10 @@ export function setupChatRollCompletion(input, preview, offerNames = () => undef
     input.selectionStart === input.value.length && input.selectionEnd === input.value.length;
 
   function completions(value) {
+    if (isGMCombatCommand(value)) {
+      const names = combatNames();
+      return names ? gmCombatCompletions(value, names) : [];
+    }
     if (!isRollOfferCommand(value)) return chatRollCompletions(value);
     const names = offerNames();
     return names ? rollOfferCompletions(value, names) : [];
@@ -60,7 +65,7 @@ export function setupChatRollCompletion(input, preview, offerNames = () => undef
     const value = input.value;
     if (cycle?.value !== value || !available()) cycle = undefined;
     const next = available() && !dismissed && !cycle ? completions(value)[0] : undefined;
-    preview.hidden = !next || next === value;
+    preview.hidden = !next || next.length <= value.length || !next.toLowerCase().startsWith(value.toLowerCase());
     if (preview.hidden) return;
     prefix.textContent = value;
     suffix.textContent = next.slice(value.length);

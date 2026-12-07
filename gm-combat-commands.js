@@ -8,6 +8,52 @@ const damageEnding = new RegExp("\\s+(" + DAMAGE_TYPES.join("|") + ")(?:\\s+(.+)
 
 export const isGMCombatCommand = text => commandPattern.test(text);
 
+const draftPattern = /^\/(dmg|heal)([ \t]*)([^\r\n]*)$/i;
+const amountDraft = /^([\dD+−-][-\dD+− \t]*?)([ \t]+)([a-z][a-z \t]*|)$/i;
+const saveLabels = Object.values(ABILITIES).map(name => name + " save");
+
+function tabChoices(prefix, values, query, separator = "") {
+  const matches = values.filter(value => value.toLowerCase().startsWith(query.toLowerCase()));
+  return matches.map(value => prefix + value + (matches.length === 1 ? separator : ""));
+}
+
+export function gmCombatCompletions(text, names) {
+  if (!isGMCombatCommand(text)) return [];
+  const match = draftPattern.exec(text);
+  if (!match) return [];
+  const [, command, whitespace, body] = match;
+  const prefix = text.slice(0, command.length + 1 + whitespace.length) + (whitespace ? "" : " ");
+  const lower = body.toLowerCase();
+  const completedName = names.flatMap(name => [name, '"' + name + '"'])
+    .filter(name => lower.startsWith(name.toLowerCase()) && /^[ \t]/.test(body.slice(name.length)))
+    .sort((a, b) => b.length - a.length)[0];
+  if (completedName) {
+    const separator = /^[ \t]+/.exec(body.slice(completedName.length))[0];
+    const start = completedName.length + separator.length;
+    const tail = body.slice(start);
+    if (!tail || /^(?:[+−\d-]|d\d)/i.test(tail)) {
+      if (command.toLowerCase() === "heal") return [];
+      const amount = amountDraft.exec(tail);
+      if (!amount) return [];
+      const [, expression, afterAmount, next] = amount;
+      try { adjustmentFormula(expression, ""); } catch { return []; }
+      const afterExpression = prefix + body.slice(0, start) + expression + afterAmount;
+      const damage = /^([a-z]+)([ \t]+)(.*)$/i.exec(next);
+      if (damage && DAMAGE_TYPES.includes(damage[1].toLowerCase())) {
+        const [, type, afterType, save] = damage;
+        const alias = /^(str|dex|con|int|wis|cha)([ \t]+)(s(?:a(?:v(?:e)?)?)?)$/i.exec(save);
+        const query = alias ? ABILITIES[alias[1].toLowerCase()] + " " + alias[3] : save;
+        return tabChoices(afterExpression + type + afterType, saveLabels, query);
+      }
+      return tabChoices(afterExpression, DAMAGE_TYPES, next, " ");
+    }
+  }
+
+  const quoted = body.startsWith('"');
+  const choices = quoted ? names.map(name => '"' + name + '"') : names;
+  return tabChoices(prefix, choices, body, " ");
+}
+
 export function adjustmentFormula(expression, type) {
   const text = typeof expression === "string" ? expression.replace(/\s/g, "").replaceAll("−", "-") : "";
   if (!text || text.length > 80 || !/^[\dd+-]+$/i.test(text)) throw Error("Use dice, a flat number, or a sum like 4d6 + 2.");

@@ -146,3 +146,58 @@ test("GM roll offers complete the roll, then cycle matching player-character nam
   type("/o ath");
   assert.equal(tab(), false);
 });
+
+
+test("damage and healing autocomplete cycle visible token names and advance to damage type and save", () => {
+  const listeners = {};
+  const names = ["City Guard", "City Guide", "Kim"];
+  const preview = { children: [{}, {}] };
+  const input = {
+    value: "", addEventListener(event, handler) { listeners[event] = handler; },
+    setSelectionRange(start, end) { this.selectionStart = start; this.selectionEnd = end; },
+  };
+  let gm = true;
+  setupChatRollCompletion(input, preview, () => undefined, () => gm ? names : undefined);
+  listeners.focus();
+
+  function type(value) {
+    input.value = value;
+    input.setSelectionRange(value.length, value.length);
+    listeners.input();
+  }
+
+  function tab() {
+    let handled = false;
+    listeners.keydown({ key: "Tab", preventDefault() { handled = true; } });
+    return handled;
+  }
+
+  type("/dmg ");
+  for (const name of [...names, names[0]]) {
+    assert.ok(tab());
+    assert.equal(input.value, "/dmg " + name);
+  }
+  type(input.value + " 4d6 + 2 f");
+  for (const damage of ["fire", "force", "fire"]) {
+    assert.ok(tab());
+    assert.equal(input.value, "/dmg City Guard 4d6 + 2 " + damage);
+  }
+  type(input.value + " dex");
+  assert.ok(tab());
+  assert.equal(input.value, "/dmg City Guard 4d6 + 2 fire dexterity save");
+  type("/dmg City Guard d6 bl");
+  assert.ok(tab());
+  assert.equal(input.value, "/dmg City Guard d6 bludgeoning ");
+  assert.ok(tab());
+  assert.match(input.value, /strength save$/);
+  assert.ok(tab());
+  assert.match(input.value, /dexterity save$/);
+  type('/heal "k');
+  assert.ok(tab());
+  assert.equal(input.value, '/heal "Kim" ');
+  type(input.value + "3d6 ");
+  assert.equal(tab(), false);
+  gm = false;
+  type("/dmg k");
+  assert.equal(tab(), false);
+});

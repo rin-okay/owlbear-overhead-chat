@@ -1,9 +1,9 @@
-import { isGMCombatCommand, parseGMCombatCommand } from "./gm-combat-commands.js?v=4.5.26";
+import { isGMCombatCommand, parseGMCombatCommand } from "./gm-combat-commands.js?v=4.5.27";
 import { setupChatCommandHistory } from "./chat-command-history.js?v=4.5.22";
 import { ROLL_OFFER, isOfferTarget, isRollOfferCommand, offerLabel, parseRollOffer } from "./roll-offers.js?v=4.5.21";
 import { setupRollInboxView } from "./roll-inbox-view.js?v=4.5.26";
 import { DEFAULT_TOKEN_STYLE, TOKEN_STYLES, previousTokenStyle } from "./token-style.js?v=4.5.3";
-import { namedChatCheck, namedChatSave, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.5.24";
+import { namedChatCheck, namedChatSave, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.5.27";
 import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.5.3";
 import { applyAvatarStep } from "./avatar-mirroring.js?v=4.5.3";
 import { beginRoll, createRollQueue, publishRollResult, rollNotationLabel } from "./roll-presentation.js?v=4.5.0";
@@ -62,8 +62,10 @@ const form = document.querySelector("form");
 const speaker = document.querySelector("#speaker");
 const input = document.querySelector("#message");
 let offerNames = [];
+let combatNames = [];
 const refreshRollCompletion = setupChatRollCompletion(input, document.querySelector("#roll-completion"),
-  () => playerRole === "GM" ? offerNames : undefined);
+  () => playerRole === "GM" ? offerNames : undefined,
+  () => playerRole === "GM" ? combatNames : undefined);
 const rememberChatCommand = setupChatCommandHistory(input, refreshRollCompletion,
   () => JSON.stringify(["chat.overhead.command-history.v1", OBR.room.id, OBR.player.id]));
 const send = form.querySelector("[type=submit]");
@@ -99,7 +101,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.26";
+const RUNNING_VERSION = "4.5.27";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -1381,11 +1383,15 @@ async function sendRollOffer(text) {
   }, { destination: "ALL" });
 }
 
-function setOfferTargets(items) {
-  const names = [...new Set(items.filter(isOfferTarget).map(token => token.name).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  if (JSON.stringify(names) === JSON.stringify(offerNames)) return;
-  offerNames = names;
-  if (isRollOfferCommand(input.value)) refreshRollCompletion();
+function setCommandTargets(items) {
+  const sortedNames = tokens => [...new Set(tokens.map(token => token.name?.trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+  const offers = sortedNames(items.filter(isOfferTarget));
+  const combat = sortedNames(items.filter(isPublicToken));
+  if (JSON.stringify([offers, combat]) === JSON.stringify([offerNames, combatNames])) return;
+  offerNames = offers;
+  combatNames = combat;
+  if (isRollOfferCommand(input.value) || isGMCombatCommand(input.value)) refreshRollCompletion();
 }
 
 form.addEventListener("submit", async (event) => {
@@ -2433,16 +2439,16 @@ OBR.onReady(() => {
   OBR.scene.grid.onChange(() => {
     if (tokenControl) tokenControl.movementGrid = undefined;
   });
-  const loadOfferTargets = () => {
+  const loadCommandTargets = () => {
     const version = rollSceneVersion;
     void OBR.scene.items.getItems().then(items => {
-      if (version === rollSceneVersion) setOfferTargets(items);
+      if (version === rollSceneVersion) setCommandTargets(items);
     }).catch(console.error);
   };
   OBR.scene.onReadyChange((ready) => {
-    if (ready) loadOfferTargets();
+    if (ready) loadCommandTargets();
     else {
-      setOfferTargets([]);
+      setCommandTargets([]);
       rollSceneVersion++;
       combatAvatarId = undefined;
       tokenFocusHandoff = undefined;
@@ -2454,7 +2460,7 @@ OBR.onReady(() => {
     void refreshAvatarPanel();
   });
   OBR.scene.items.onChange((items) => {
-    setOfferTargets(items);
+    setCommandTargets(items);
     void refreshAvatarPanel(items);
     if (!selectedAvatarId) return;
     const next = items.find((item) => item.id === selectedAvatarId) ?? null;
@@ -2477,6 +2483,6 @@ OBR.onReady(() => {
     void refresh();
     void refreshAvatarPanel();
   });
-  void OBR.scene.isReady().then(ready => { if (ready) loadOfferTargets(); }).catch(console.error);
+  void OBR.scene.isReady().then(ready => { if (ready) loadCommandTargets(); }).catch(console.error);
   void refresh();
 });
