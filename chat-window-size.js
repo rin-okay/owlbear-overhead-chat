@@ -35,6 +35,11 @@ export function setupChatWindowSize(obr, section, key) {
   const status = section.querySelector("[role=status]");
   let pending = Promise.resolve();
   let applied;
+  let preferred;
+  let sceneReady = false;
+  let sceneRevision = 0;
+  let retryTimer;
+  let saveFailed = false;
 
   function showValue(axis) {
     const { input, output } = controls[axis];
@@ -42,56 +47,92 @@ export function setupChatWindowSize(obr, section, key) {
     input.setAttribute("aria-valuetext", output.value);
   }
 
-  function resize(preferred, save = false) {
+  function resize(retry = true) {
+    clearTimeout(retryTimer);
+    if (!sceneReady || !preferred) return;
+    const requested = preferred;
+    const revision = sceneRevision;
+    const sameScene = () => sceneReady && revision === sceneRevision;
+    const current = () => sameScene() && requested === preferred;
+
     pending = pending.then(async () => {
+      if (!current()) return;
       const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
-      const size = fitChatWindowSize(preferred, { width, height });
+      const size = fitChatWindowSize(requested, { width, height });
+      if (!current()) return;
       if (!applied) {
         const [currentWidth, currentHeight] = await Promise.all([obr.action.getWidth(), obr.action.getHeight()]);
+        if (!sameScene()) return;
         applied = { width: currentWidth, height: currentHeight };
       }
-      if (applied.width !== size.width) {
-        await obr.action.setWidth(size.width);
-        applied.width = size.width;
+      for (const axis of axes) {
+        if (!current()) return;
+        if (applied[axis] === size[axis]) continue;
+        if (axis === "width") await obr.action.setWidth(size.width);
+        else await obr.action.setHeight(size.height);
+        if (!sameScene()) return;
+        applied[axis] = size[axis];
       }
-      if (applied.height !== size.height) {
-        await obr.action.setHeight(size.height);
-        applied.height = size.height;
-      }
-      if (save) {
-        try { localStorage.setItem(key, JSON.stringify(preferred)); }
-        catch { status.textContent = "Window resized. This browser couldn’t save the preference."; return; }
-      }
-      status.textContent = size.width < preferred.width || size.height < preferred.height
-        ? "Using " + size.width + " × " + size.height + " px to fit the viewport." : "";
+      if (!current()) return;
+      status.textContent = saveFailed ? "Window resized. This browser couldn’t save the preference."
+        : size.width < requested.width || size.height < requested.height
+          ? "Using " + size.width + " × " + size.height + " px to fit the viewport." : "";
     }).catch(error => {
+      if (!current()) return;
+      const cause = error?.error ?? error;
+      if (cause?.name === "MissingDataError" && cause.message === "No scene found") {
+        status.textContent = "Waiting for Owlbear to finish opening the scene.";
+        if (retry) retryTimer = setTimeout(() => { if (current()) resize(false); }, 200);
+        return;
+      }
       console.error("Overhead Chat could not resize", error);
       status.textContent = "Couldn’t resize the chat window.";
     });
   }
 
+  function updateScene(ready) {
+    sceneRevision++;
+    sceneReady = ready;
+    applied = undefined;
+    resize();
+  }
+
   function load() {
     let stored;
     try { stored = JSON.parse(localStorage.getItem(key)); } catch {}
-    const preferred = normalizeChatWindowSize(stored);
+    preferred = normalizeChatWindowSize(stored);
+    saveFailed = false;
     for (const axis of axes) {
       controls[axis].input.value = preferred[axis];
       showValue(axis);
     }
-    resize(preferred);
+    resize();
   }
 
   for (const axis of axes) {
     controls[axis].input.addEventListener("input", () => showValue(axis));
     controls[axis].input.addEventListener("change", () => {
-      const preferred = normalizeChatWindowSize({
+      preferred = normalizeChatWindowSize({
         width: controls.width.input.valueAsNumber, height: controls.height.input.valueAsNumber,
       });
-      resize(preferred, true);
+      saveFailed = false;
+      try { localStorage.setItem(key, JSON.stringify(preferred)); }
+      catch {
+        saveFailed = true;
+        status.textContent = "This browser couldn’t save the window size.";
+      }
+      resize();
     });
   }
   window.addEventListener("storage", event => {
     if (event.storageArea === localStorage && (event.key === key || event.key === null)) load();
+  });
+  obr.scene.onReadyChange(updateScene);
+  const initialRevision = sceneRevision;
+  void obr.scene.isReady().then(ready => {
+    if (sceneRevision === initialRevision) updateScene(ready);
+  }).catch(error => {
+    if (sceneRevision === initialRevision) console.error("Overhead Chat could not check scene readiness", error);
   });
   load();
 }

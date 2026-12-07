@@ -1,8 +1,8 @@
 import OBR from "./obr.js";
-import { openAssignment } from "./assignment-window.js?v=4.5.3";
+import { openAssignment } from "./assignment-window.js?v=4.5.29";
 import { mayControlConditions } from "./conditions.js?v=4.5.3";
 import { toggleGenericActions } from "./generic-window.js?v=4.5.3";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.5.14";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.5.29";
 import { AVATAR, canSpeak } from "./rules.js?v=4.5.0";
 import { sendHotbarCommand } from "./hotbar.js?v=4.5.20";
 import { savedAvatar, saveAvatar, saveAvatarMode } from "./session.js?v=4.5.3";

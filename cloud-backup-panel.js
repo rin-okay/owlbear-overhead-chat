@@ -184,6 +184,7 @@ export function setupCloudBackupPanel(obr, byId, preview, usable) {
       " as the latest backup? Earlier cloud versions will remain in history.";
     dialog.returnValue = "";
     dialog.showModal();
+    dialog.querySelector('button[value="cancel"]').focus({ preventScroll: true });
   });
   dialog.addEventListener("close", () => {
     const approval = approvedLocal;

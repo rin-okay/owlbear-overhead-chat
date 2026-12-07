@@ -17,12 +17,12 @@ import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.5.3";
 import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=4.5.0";
 import { setupCharacterAssignment } from "./character-assignment.js?v=4.5.3";
 import { CHARACTER_ID, characterLibraryKey } from "./player-characters.js?v=4.5.3";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.5.6";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.5.29";
 import { setupPlayerRoster } from "./profile-roster.js?v=4.5.3";
 import OBR from "./obr.js";
 import { importToken, readTokenBackup, restoredConditions, saveTokenBackup, tokenSnapshot } from "./assignment-backup.js?v=4.5.19";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.5.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.5.19";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.5.29";
 import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.5.0";
 import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.5.5";
 import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.5.0";
@@ -713,6 +713,7 @@ function initialize(obr) {
     byId("delete-definition-title").textContent = "Delete " + definition.name + "?";
     confirmDelete.returnValue = "";
     confirmDelete.showModal();
+    confirmDelete.querySelector('button[value="cancel"]').focus({ preventScroll: true });
   });
   confirmDelete.addEventListener("close", () => {
     const deletion = pendingDeletion;

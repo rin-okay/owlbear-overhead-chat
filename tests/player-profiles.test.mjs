@@ -73,9 +73,17 @@ test("chat window sliders preview while dragging and resize on commit within vie
     nodes['output[for="' + id + '"]'] = {};
   }
   const calls = [];
+  let onReadyChange;
+  let viewportReady = false;
+  let viewportReads = 0;
   nodes["[role=status]"] = {};
   const obr = {
-    viewport: { getWidth: async () => 530, getHeight: async () => 540 },
+    scene: { isReady: async () => false, onReadyChange(callback) { onReadyChange = callback; } },
+    viewport: { getWidth: async () => {
+      viewportReads++;
+      if (!viewportReady) throw { error: { name: "MissingDataError", message: "No scene found" } };
+      return 530;
+    }, getHeight: async () => 540 },
     action: { getWidth: async () => 380, getHeight: async () => 440,
       setWidth: async n => calls.push(["width", n]), setHeight: async n => calls.push(["height", n]),
     },
@@ -90,8 +98,21 @@ test("chat window sliders preview while dragging and resize on commit within vie
   assert.deepEqual(calls, []);
   width.events.change();
   await setImmediate();
-  assert.deepEqual(calls, [["width", 506], ["height", 476]]);
+  assert.equal(viewportReads, 0);
+  assert.deepEqual(calls, []);
   assert.deepEqual(JSON.parse(storage.getItem("size")), { width: 560, height: 600 });
+
+  onReadyChange(true);
+  await setImmediate();
+  assert.equal(viewportReads, 1);
+  assert.match(nodes["[role=status]"].textContent, /waiting/i);
+  viewportReady = true;
+  for (let i = 0; i < 30 && calls.length < 2; i++) {
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  assert.deepEqual(calls, [["width", 506], ["height", 476]]);
+  assert.equal(viewportReads, 2);
+  assert.match(nodes["[role=status]"].textContent, /506 × 476/);
 });
 
 test("combat collapse modes round-trip through player preferences", () => {

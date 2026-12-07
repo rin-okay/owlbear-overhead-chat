@@ -7,7 +7,7 @@ import { conditionCatalog, mayControlConditions } from "./conditions.js?v=4.5.3"
 import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js?v=4.5.3";
 import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.5.3";
 import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=4.5.0";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.5.3";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.5.29";
 import { tokenProfile } from "./token-profile.js?v=4.5.3";
 import OBR from "./obr.js";
 import { AVATAR, canSpeak, isPublicToken } from "./rules.js?v=4.5.0";
@@ -20,7 +20,7 @@ import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.5.3";
 import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
 
 import { bindingLabel, keyboardProfile, KEY_ACTIONS, syncConditionActions } from "./key-bindings.js?v=4.5.20";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.3";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.29";
 import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.5.20";
 
 const list = document.querySelector("#hotbar");
