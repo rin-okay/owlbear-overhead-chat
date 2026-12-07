@@ -9,8 +9,8 @@ import OBR from "./obr.js";
 import {
   KEY_ACTIONS, KEYBOARD_KEYS, INTERNATIONAL_KEYS, FIXED_KEYS, KEYBOARD_LAYOUTS, MODIFIERS, actionForEvent, assignBinding, bindingLabel, bindingStorageKey, editableTarget, eventChord,
   automaticSkillHotkeys, keyLabel, readKeyboard, resolveBindings, setKeyboardLayout, syncConditionActions, syncKeyboardLayout, syncWeaponActions, unassignedSpellDefaults, weaponLabelStorageKey, writeKeyboard,
-} from "./key-bindings.js?v=4.5.7";
-import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=4.5.7";
+} from "./key-bindings.js?v=4.5.20";
+import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=4.5.20";
 
 OBR.onReady(() => {
   const board = document.querySelector("#board");

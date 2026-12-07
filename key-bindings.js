@@ -154,10 +154,11 @@ for (const digit of "1234567890") {
     group: "Other", digit, aim: true, upcast: true, base: "slot-" + digit, modifiers: CTRL | SHIFT,
   });
 }
+const skillKeyDefaults = { sleep: "Backslash", ranged: "KeyC" };
 for (const [id, skill] of Object.entries(SKILLS)) {
   const base = "skill-" + id;
   const group = id === "spear" || id === "ranged" ? "Attacks" : Number.isInteger(skill.spellLevel) ? "Spells" : "Other";
-  add(base, skill.name, keyCodes.get(skill.key), { group, skill: id });
+  add(base, skill.name, skillKeyDefaults[id] ?? keyCodes.get(skill.key), { group, skill: id });
   if (skill.upcast) add("upcast-" + id, "Upcast " + skill.name, null, {
     group, skill: id, upcast: true, base, modifiers: SHIFT,
   });

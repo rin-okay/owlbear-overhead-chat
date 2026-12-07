@@ -530,6 +530,14 @@ test("the vertical Hotbar resizes to the edited row count and the Quickbar stays
   assert.equal(opened.at(-1).height, 368);
 });
 
+test("Sleep, ranged attack and queued chat rolls have defaults without an avatar loadout", t => {
+  const { obr } = client(t, "default-roll-keys");
+  const { bindings } = keyboardProfile(obr, { id: "avatar", metadata: {} });
+  assert.equal(actionForEvent(bindings, event("Backslash", String.fromCharCode(92))).id, "skill-sleep");
+  assert.equal(actionForEvent(bindings, event("KeyC", "c")).id, "skill-ranged");
+  assert.equal(actionForEvent(bindings, event("KeyV", "v")).id, "roll-next");
+});
+
 test("assigned melee and ranged weapons start unbound and resolve to an explicit weapon", (t) => {
   const { obr } = client(t, "weapon-player");
   const bow = "custom-34651b6a-4ac5-4ded-86f3-550875798b8b";
@@ -554,7 +562,7 @@ test("assigned melee and ranged weapons start unbound and resolve to an explicit
   const shot = actionForEvent(settings.bindings, event("KeyV", "v"));
   assert.deepEqual([shot.skill, shot.weapon, shot.label], ["ranged", bow, "Longbow of Lightning (ranged)"]);
   assert.equal(actionForEvent(settings.bindings, event("KeyF", "f")).weapon, undefined);
-  assert.equal(actionForEvent(settings.bindings, event("KeyN", "n")).weapon, undefined);
+  assert.equal(actionForEvent(settings.bindings, event("KeyC", "c")).weapon, undefined);
   assert.equal(canBindAvatarAction(shot, avatarActionGrants(player, token, permissions, {})), true);
   token.metadata[TOKEN_PROFILE].grants.rangedWeapons = [];
   assert.equal(canBindAvatarAction(shot, avatarActionGrants(player, token, permissions, {})), false);
@@ -621,9 +629,9 @@ test("automatic shortcuts use spare keys and skip old grants and individual weap
   rememberCustomSkills(obr, config.catalog);
   syncWeaponActions(obr, ["bite"], ["arrow.green"]);
   const settings = keyboardProfile(obr, avatar);
-  assert.equal(settings.bindings["skill-" + id].code, "KeyC");
+  assert.equal(settings.bindings["skill-" + id].code, "KeyM");
   assert.equal(settings.bindings["skill-" + old], null);
   assert.equal(settings.bindings["weapon:bite"], null);
   assert.equal(settings.bindings["ranged-weapon:arrow.green"], null);
-  assert.equal(keyboardProfile(obr).overrides["skill-" + id].code, "KeyC");
+  assert.equal(keyboardProfile(obr).overrides["skill-" + id].code, "KeyM");
 });

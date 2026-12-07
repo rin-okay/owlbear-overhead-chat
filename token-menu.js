@@ -4,7 +4,8 @@ import { mayControlConditions } from "./conditions.js?v=4.5.3";
 import { toggleGenericActions } from "./generic-window.js?v=4.5.3";
 import { openSavingThrow } from "./saving-throw-window.js?v=4.5.14";
 import { AVATAR, canSpeak } from "./rules.js?v=4.5.0";
-import { savedAvatar, saveAvatar } from "./session.js?v=4.5.3";
+import { sendHotbarCommand } from "./hotbar.js?v=4.5.20";
+import { savedAvatar, saveAvatar, saveAvatarMode } from "./session.js?v=4.5.3";
 
 export const CONDITION_PICKER = "chat.overhead.condition-picker";
 const TOKEN_MENU = "chat.overhead.token-menu";
@@ -74,6 +75,13 @@ export async function runTokenAction(obr, { action, tokenId } = {}, focus) {
     case "avatar":
       await obr.player.setMetadata({ [AVATAR]: { tokenId: state.avatar ? "" : tokenId } });
       saveAvatar(state.avatar ? null : tokenId);
+      if (!state.avatar) {
+        if (state.role === "GM") saveAvatarMode("change");
+        await sendHotbarCommand(obr, "open-quickbar").catch(error => {
+          console.error("Couldn’t open the assigned avatar’s Quickbar", error);
+          return obr.notification.show("Avatar assigned. Couldn’t open the Quickbar.").catch(console.error);
+        });
+      }
       break;
     case "conditions":
       await openConditions(obr, tokenId);

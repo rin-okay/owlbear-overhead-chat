@@ -8,7 +8,7 @@ import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profil
 import {
   KEY_ACTIONS, actionForChord, assignBinding, bindingLabel, bindingStorageKey,
   eventChord, keyboardProfile, keyIdentity, syncConditionActions, syncWeaponActions, weaponActionId, writeKeyboard,
-} from "./key-bindings.js?v=4.5.3";
+} from "./key-bindings.js?v=4.5.20";
 import { isProjectileToken } from "./projectile-collision.js?v=4.5.0";
 import { eldritchBeamCount } from "./spell-damage.js?v=4.5.3";
 import { readTokenStats } from "./stats.js?v=4.5.0";

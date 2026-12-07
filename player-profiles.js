@@ -2,8 +2,8 @@ import { DEFAULT_TOKEN_STYLE, TOKEN_STYLES, previousTokenStyle, tokenStyleFromMi
 import { cleanHotbarPlacement, HOTBAR_PLACEMENT_FIELDS, sendHotbarCommand } from "./hotbar.js?v=4.5.3";
 import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=4.5.0";
 import { skillConnections } from "./skills.js?v=4.5.0";
-import { KEYBOARD_LAYOUTS } from "./key-bindings.js?v=4.5.3";
-import { cleanHotbarSlotKeys, hotbarSlotKeysStorageKey } from "./hotbar-slot-layout.js?v=4.5.3";
+import { KEYBOARD_LAYOUTS } from "./key-bindings.js?v=4.5.20";
+import { cleanHotbarSlotKeys, hotbarSlotKeysStorageKey } from "./hotbar-slot-layout.js?v=4.5.20";
 import { normalizeChatWindowSize } from "./chat-window-size.js?v=4.3.3";
 
 export const PROFILE_CHANNEL = "chat.overhead.player-profile.v1";

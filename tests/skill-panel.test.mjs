@@ -9,10 +9,12 @@ const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(([, id]) => id);
 
 test("every skill is available to the shared editor, including Sleep", () => {
+  const defaultCodes = { sleep: "Backslash", ranged: "KeyC" };
   for (const [id, skill] of Object.entries(SKILLS)) {
     const actionId = "skill-" + id;
     assert.equal(KEY_ACTIONS[actionId].skill, id);
-    assert.equal(resolveBindings()[actionId]?.code, skill.key ? "Key" + skill.key.toUpperCase() : undefined);
+    const defaultCode = defaultCodes[id] ?? (skill.key ? "Key" + skill.key.toUpperCase() : undefined);
+    assert.equal(resolveBindings()[actionId]?.code, defaultCode);
   }
   assert.ok(KEY_ACTIONS["generic-panel"]);
 });

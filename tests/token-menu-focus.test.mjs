@@ -20,16 +20,18 @@ hook.deregister();
 globalThis.document = oldDocument;
 globalThis.window = oldWindow;
 
-function fixture() {
+function fixture(avatarId = "avatar") {
   const token = { id: "chosen", visible: true, type: "IMAGE", layer: "CHARACTER", createdUserId: "owner" };
   let selection = [token.id];
   const events = [];
   const obr = {
     player: {
       id: "owner", getSelection: async () => selection, getRole: async () => "PLAYER",
-      getMetadata: async () => ({ "chat.overhead.avatar.v1": { tokenId: "avatar" } }),
+      getMetadata: async () => ({ "chat.overhead.avatar.v1": { tokenId: avatarId } }),
+      async setMetadata(metadata) { events.push(["avatar", metadata["chat.overhead.avatar.v1"].tokenId]); },
       async deselect(ids) { events.push(["deselect", ...ids]); selection = []; },
     },
+    broadcast: { async sendMessage(_channel, { command }) { events.push(["bar", command]); } },
     room: { id: "room", getPermissions: async () => ["CHARACTER_UPDATE", "CHARACTER_OWNER_ONLY"] },
     scene: { isReady: async () => true, items: { getItems: async ids => ids.includes(token.id) ? [token] : [] } },
     viewport: { getWidth: async () => 1000, getHeight: async () => 700 },
@@ -52,6 +54,18 @@ test("a modal can take focus after the token menu briefly returns to move mode",
   const { obr, events, focus } = fixture();
   await runTokenAction(obr, { action: "conditions", tokenId: "chosen" }, focus);
   assert.deepEqual(events, [["deselect", "chosen"], ["focus", "move"], ["conditions", "chosen"]]);
+});
+
+test("assigning an avatar opens its Quickbar after saving and removing an avatar leaves the bar alone", async () => {
+  const assigning = fixture();
+  const removing = fixture("chosen");
+  const action = { action: "avatar", tokenId: "chosen" };
+  await runTokenAction(assigning.obr, action, assigning.focus);
+  assert.deepEqual(assigning.events, [
+    ["deselect", "chosen"], ["avatar", "chosen"], ["bar", "open-quickbar"], ["focus", "move"],
+  ]);
+  await runTokenAction(removing.obr, action, removing.focus);
+  assert.deepEqual(removing.events, [["deselect", "chosen"], ["avatar", ""], ["focus", "move"]]);
 });
 
 test("when a picker closes the background requests move mode", async t => {
