@@ -30,7 +30,13 @@
 .roll-inbox>:nth-child(6){z-index:3}
 .roll-inbox>:nth-child(7){z-index:2}
 .roll-inbox>:nth-child(8){z-index:1}
-.roll-inbox-tab.roll-inbox-next{height:24px}
+.roll-inbox-tab.roll-inbox-controls,
+.roll-inbox-tab.roll-inbox-next {
+  height: 24px;
+}
+.roll-inbox-tab.roll-inbox-next {
+  border-bottom-left-radius: 0;
+}
 .roll-inbox>.roll-inbox-tab:hover,.roll-inbox>.roll-inbox-tab:focus-visible,.roll-inbox>.roll-inbox-overflow:hover,.roll-inbox>.roll-inbox-overflow:focus-within{z-index:9}
 .roll-inbox-tab:enabled:hover,.roll-inbox-tab:focus-visible{background:#ded1ff;color:#271c3a}
 .roll-inbox-overflow{position:relative;display:flex;align-items:flex-start}
@@ -57,6 +63,7 @@
 .roll-inbox-tab.roll-inbox-controls {
   min-width: 24px;
   margin-right: 2px;
+  border-bottom-right-radius: 0;
   padding: 0 4px;
   font-size: 16px;
 }
