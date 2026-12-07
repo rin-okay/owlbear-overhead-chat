@@ -52,8 +52,8 @@ test("preview preserves the combat roll and a failed claim can be retried", asyn
   inbox.attach({ postMessage: packet => messages.push(packet) });
   await new Promise(setImmediate);
   const state = () => messages.findLast(({ type }) => type === "roll-inbox-state").items;
-  const take = () => {
-    inbox.handle({ type: "roll-inbox-take", client: "view" });
+  const take = (fields = {}) => {
+    inbox.handle({ type: "roll-inbox-take", client: "view", ...fields });
     return messages.findLast(({ type }) => type === "roll-inbox-start");
   };
   const finish = (claimId, completed) => inbox.handle({ type: "roll-inbox-finish", client: "view", key, claimId, completed });
@@ -64,17 +64,34 @@ test("preview preserves the combat roll and a failed claim can be retried", asyn
   assert.equal(preview.request, "preview");
   assert.equal(preview.job.kind, "attack");
   assert.equal(state()[0].key, key);
-  const first = take();
+  const first = take({ mode: "advantage", request: "batch-1" });
   assert.deepEqual(first.job, preview.job);
+  assert.equal(first.mode, "advantage");
+  assert.equal(first.request, "batch-1");
   assert.equal(state().length, 0);
   finish(first.claimId, false);
   assert.equal(state()[0].key, key);
-  const second = take();
+  const second = take({ mode: "disadvantage" });
+  assert.equal(second.mode, "disadvantage");
   finish(first.claimId, false);
   assert.equal(state().length, 0);
   finish(second.claimId, true);
   inbox.handle({ type: "roll-inbox-history" });
   assert.equal(state().length, 0);
+
+  const pending = { id: "another-strike", casterId: token.id, hitBonus: 5, hits: [{ id: "target" }] };
+  inbox.update([pending]);
+  const dismissedKey = state()[0].key;
+  inbox.handle({ type: "roll-inbox-dismiss-all" });
+  inbox.update([pending]);
+  assert.equal(state().length, 0);
+  take({ key: dismissedKey, request: "batch-2" });
+  assert.deepEqual(messages.at(-1), { type: "roll-inbox-skipped", client: "view", request: "batch-2" });
+
+  // Dismissing a tab keeps the combat action intact, so a fresh action can still enqueue.
+  inbox.update([pending, { ...pending, id: "new-strike" }]);
+  assert.equal(state().length, 1);
+  assert.notEqual(state()[0].key, dismissedKey);
 });
 
 test("F3 publishes checks and saves immediately, with the chosen roll mode", async () => {

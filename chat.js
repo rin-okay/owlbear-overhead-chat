@@ -1,4 +1,4 @@
-import { setupRollInboxView } from "./roll-inbox-view.js?v=4.5.10";
+import { setupRollInboxView } from "./roll-inbox-view.js?v=4.5.11";
 import { DEFAULT_TOKEN_STYLE, TOKEN_STYLES, previousTokenStyle } from "./token-style.js?v=4.5.3";
 import { namedChatCheck, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.5.0";
 import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.5.3";
@@ -32,7 +32,7 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.5.0";
 import { setupGMTab } from "./discord-panel.js?v=4.5.3";
-import { attackD20Face, hasCriticalDamage, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.10";
+import { attackD20Face, hasCriticalDamage, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.11";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, skillsStorageKey, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.5.0";
 import { ABILITIES, checkLabel } from "./stats.js?v=4.5.0";
 import { setupSkillPanel } from "./skill-panel.js?v=4.5.3";
@@ -92,7 +92,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.10";
+const RUNNING_VERSION = "4.5.11";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -1432,11 +1432,11 @@ function rollFromCombatLog(entryId, tokenId, kind, prepare, forceHidden, beforeR
   }, { forceHidden, beforeRoll });
 }
 
-function executeInboxRoll(job, beforeRoll) {
+function executeInboxRoll(job, beforeRoll, mode = "normal") {
   const { entry, tokenId, kind, ability, concentrationIndex } = job;
-  if (kind === "attack") return rollCombatAttack(entry, "normal", beforeRoll);
+  if (kind === "attack") return rollCombatAttack(entry, mode, beforeRoll);
   if (kind === "damage") return rollCombatDamage(entry, hasCriticalDamage(entry.attackRoll) ? "critical" : "normal", beforeRoll);
-  return rollCombatSave(entry.id, tokenId, ability, "normal", kind === "concentration", concentrationIndex, undefined, beforeRoll);
+  return rollCombatSave(entry.id, tokenId, ability, mode, kind === "concentration", concentrationIndex, undefined, beforeRoll);
 }
 
 async function previewInboxRoll({ entry, tokenId, kind, ability }) {

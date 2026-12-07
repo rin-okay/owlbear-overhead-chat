@@ -52,6 +52,10 @@ export function createInbox(limit = 10) {
       return candidates.get(key);
     },
     release(key) { suppressed.delete(key); },
+    dismissAll() {
+      for (const key of keys) suppressed.add(key);
+      keys = [];
+    },
     clear() { keys=[]; candidates.clear(); suppressed.clear(); },
   };
 }
@@ -147,12 +151,19 @@ export function setupRollInbox(obr, combat) {
       if(data?.type==="roll-inbox-history")publish(true);
       if (data?.type === "roll-inbox-take" && typeof data.client === "string") {
         const job = inbox.take(data.key);
-        if (!job) return;
+        if (!job) {
+          if (data.request) post({ type: "roll-inbox-skipped", client: data.client, request: data.request });
+          return;
+        }
+        const mode = data.mode === "advantage" || data.mode === "disadvantage" ? data.mode : "normal";
         const claim = { id: crypto.randomUUID(), client: data.client, job };
         // A closed panel or an interrupted roll must not take the job out of the inbox forever.
         claim.timer = setTimeout(() => release(job.key, claim), 90_000);
         claims.set(job.key, claim);
-        post({ type: "roll-inbox-start", client: claim.client, claimId: claim.id, job });
+        post({
+          type: "roll-inbox-start", client: claim.client, claimId: claim.id, job, request: data.request,
+          mode: job.kind === "damage" ? "normal" : mode,
+        });
         sync();
       }
       if (data?.type === "roll-inbox-check" || data?.type === "roll-inbox-finish") {
@@ -166,6 +177,10 @@ export function setupRollInbox(obr, combat) {
         } else if (ownsClaim && !data.completed) {
           release(data.key, claim);
         }
+      }
+      if (data?.type === "roll-inbox-dismiss-all") {
+        inbox.dismissAll();
+        publish();
       }
       if (data?.type === "roll-inbox-preview") {
         post({ type: "roll-inbox-preview-result", request: data.request, job: inbox.candidate(data.key) });

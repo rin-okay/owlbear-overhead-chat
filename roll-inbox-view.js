@@ -1,5 +1,5 @@
-import { openCombatChannel } from "./combat-log.js?v=4.5.10";
-import { rollLabel, visibleTabs } from "./roll-inbox.js?v=4.5.10";
+import { openCombatChannel } from "./combat-log.js?v=4.5.11";
+import { rollLabel, visibleTabs } from "./roll-inbox.js?v=4.5.11";
 
 export function setupRollInboxView(obr,root,execute,preview,restoreFocus,report){
   const client=crypto.randomUUID();
@@ -7,6 +7,12 @@ export function setupRollInboxView(obr,root,execute,preview,restoreFocus,report)
   const waiting=new Map();
   const tooltip = root && document.createElement("span");
   let activePreview;
+  let batch;
+  const options = root && document.createElement("div");
+  if (options) {
+    options.className = "roll-inbox-options";
+    options.setAttribute("popover", "auto");
+  }
   if (tooltip) {
     tooltip.id = "roll-inbox-tooltip";
     tooltip.className = "roll-inbox-tooltip";
@@ -35,7 +41,73 @@ export function setupRollInboxView(obr,root,execute,preview,restoreFocus,report)
     tooltip.hidden = false;
     current.button.setAttribute("aria-describedby", tooltip.id);
   }
-  const take=key=>channel?.postMessage({type:"roll-inbox-take",client,key});
+  function take(key, mode = "normal", request) {
+    channel?.postMessage({ type: "roll-inbox-take", client, key, mode, request });
+  }
+  function advanceBatch() {
+    const key = batch.keys.shift();
+    if (!key) {
+      batch = undefined;
+      return;
+    }
+    batch.request = crypto.randomUUID();
+    take(key, "normal", batch.request);
+  }
+  function rollAll() {
+    if (batch || !channel) return;
+    batch = { keys: items.map(item => item.key) };
+    advanceBatch();
+  }
+  function clearAll() {
+    batch = undefined;
+    channel?.postMessage({ type: "roll-inbox-dismiss-all" });
+  }
+  function bindOptions(button, getChoices) {
+    const open = event => {
+      event.preventDefault();
+      event.stopPropagation();
+      hidePreview();
+      options.replaceChildren(...getChoices().map(({ label, action, hint }) => {
+        const choice = document.createElement("button");
+        choice.type = "button";
+        choice.textContent = label;
+        choice.disabled = !action;
+        if (hint) choice.title = hint;
+        choice.onclick = () => {
+          options.hidePopover();
+          action();
+          restoreFocus?.();
+        };
+        return choice;
+      }));
+      if (!options.matches(":popover-open")) options.showPopover();
+      const { left, bottom, top } = button.getBoundingClientRect();
+      options.style.left = Math.max(4, Math.min(left, window.innerWidth - options.offsetWidth - 4)) + "px";
+      options.style.top = (bottom + options.offsetHeight + 4 <= window.innerHeight
+        ? bottom + 4 : Math.max(4, top - options.offsetHeight - 4)) + "px";
+      options.querySelector("button:enabled")?.focus({ preventScroll: true });
+    };
+    button.setAttribute("aria-haspopup", "true");
+    button.addEventListener("contextmenu", open);
+    button.addEventListener("keydown", event => {
+      if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey) || event.key === "ArrowDown") open(event);
+    });
+    return open;
+  }
+  function diceTab() {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "roll-inbox-tab roll-inbox-controls";
+    button.textContent = "⚄";
+    button.title = "Pending roll options";
+    button.setAttribute("aria-label", button.title);
+    button.addEventListener("mousedown", event => event.preventDefault());
+    button.onclick = bindOptions(button, () => [
+      { label: "Roll all", action: batch ? undefined : rollAll },
+      { label: "Clear all", action: clearAll },
+    ]);
+    return button;
+  }
   function validate(key, claimId){
     return new Promise((resolve,reject)=>{
       if(!channel)return reject(Error("Roll queue disconnected."));
@@ -59,6 +131,17 @@ export function setupRollInboxView(obr,root,execute,preview,restoreFocus,report)
     b.addEventListener("blur", () => hidePreview(b));
     b.addEventListener("mousedown",e=>e.preventDefault());
     b.onclick=()=>{take(item.key);restoreFocus?.();};
+    bindOptions(b, () => {
+      if (item.kind === "damage") {
+        const hint = "Advantage and disadvantage apply to d20 rolls.";
+        return [{ label: "Roll damage", action: () => take(item.key) },
+          { label: "Advantage", hint }, { label: "Disadvantage", hint }];
+      }
+      return [
+        { label: "Advantage", action: () => take(item.key, "advantage") },
+        { label: "Disadvantage", action: () => take(item.key, "disadvantage") },
+      ];
+    });
     return b;
   }
   function render(){
@@ -68,7 +151,8 @@ export function setupRollInboxView(obr,root,execute,preview,restoreFocus,report)
     if(next===signature)return;
     signature=next;
     hidePreview();
-    root.replaceChildren(...visibleTabs(items).map((item,index)=>{
+    if (options.matches(":popover-open")) options.hidePopover();
+    root.replaceChildren(...(items.length ? [diceTab()] : []), ...visibleTabs(items).map((item,index)=>{
       if(!item.overflow)return tab(item,index);
       const wrapper=document.createElement("div");
       wrapper.className="roll-inbox-overflow";
@@ -80,9 +164,14 @@ export function setupRollInboxView(obr,root,execute,preview,restoreFocus,report)
       menu.className="roll-inbox-menu";
       menu.append(...items.slice(-item.overflow).map(item=>tab(item,-1)));
       b.onclick=()=>{const open=wrapper.classList.toggle("expanded");b.setAttribute("aria-expanded",String(open));};
+      b.addEventListener("contextmenu", event => {
+        event.preventDefault();
+        wrapper.classList.add("expanded");
+        b.setAttribute("aria-expanded", "true");
+      });
       wrapper.addEventListener("mouseleave",()=>{wrapper.classList.remove("expanded");b.setAttribute("aria-expanded","false");});
       wrapper.append(b,menu);return wrapper;
-    }), tooltip);
+    }), tooltip, options);
   }
   void openCombatChannel(obr).then(value=>{
     channel=value;
@@ -90,13 +179,16 @@ export function setupRollInboxView(obr,root,execute,preview,restoreFocus,report)
       if (data?.type === "roll-inbox-preview-result") void renderPreview(data).catch(() => {});
       if(data?.type==="roll-inbox-state"){items=data.items;render();}
       if(data?.type==="roll-inbox-checked"){const resolve=waiting.get(data.request);waiting.delete(data.request);resolve?.(data.valid);}
+      if (data?.type === "roll-inbox-skipped" && data.client === client && batch && batch.request === data.request) advanceBatch();
       if(data?.type==="roll-inbox-start"&&data.client===client){
-        const { job, claimId } = data;
+        const { job, claimId, mode, request } = data;
         const finish = completed => channel?.postMessage({ type: "roll-inbox-finish", key: job.key, client, claimId, completed });
-        void Promise.resolve().then(() => execute(job, () => validate(job.key, claimId)))
+        void Promise.resolve().then(() => execute(job, () => validate(job.key, claimId), mode))
           .then(() => finish(true)).catch(error => {
             finish(false);
             report?.(error);
+          }).finally(() => {
+            if (batch && batch.request === request) advanceBatch();
           });
       }
     };

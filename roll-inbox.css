@@ -29,6 +29,7 @@
 .roll-inbox>:nth-child(5){z-index:4}
 .roll-inbox>:nth-child(6){z-index:3}
 .roll-inbox>:nth-child(7){z-index:2}
+.roll-inbox>:nth-child(8){z-index:1}
 .roll-inbox-tab.roll-inbox-next{height:24px;background:#c7b6f8;color:#271c3a;border-color:#c7b6f8}
 .roll-inbox>.roll-inbox-tab:hover,.roll-inbox>.roll-inbox-tab:focus-visible,.roll-inbox>.roll-inbox-overflow:hover,.roll-inbox>.roll-inbox-overflow:focus-within{z-index:9}
 .roll-inbox-tab:enabled:hover,.roll-inbox-tab:focus-visible{background:#ded1ff;color:#271c3a}
@@ -51,4 +52,42 @@
   font-size: 11px;
   overflow-wrap: anywhere;
   pointer-events: none;
+}
+
+.roll-inbox-tab.roll-inbox-controls {
+  min-width: 24px;
+  margin-right: 2px;
+  padding: 0 4px;
+  font-size: 16px;
+}
+.roll-inbox-options {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid #645775;
+  border-radius: 5px;
+  background: #211c2b;
+  box-shadow: 0 4px 10px #0008;
+}
+.roll-inbox-options:popover-open {
+  display: grid;
+  gap: 3px;
+}
+.roll-inbox-options button {
+  padding: 3px 8px;
+  border: 1px solid #645775;
+  border-radius: 4px;
+  background: #3a304a;
+  color: #e2d4f6;
+  font-size: 11px;
+  text-align: left;
+}
+.roll-inbox-options button:enabled:hover,
+.roll-inbox-options button:focus-visible {
+  background: #ded1ff;
+  color: #271c3a;
+}
+.roll-inbox-options button:disabled {
+  opacity: .5;
 }
