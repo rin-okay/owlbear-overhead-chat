@@ -1,12 +1,12 @@
 import { isShieldGraphic, SHIELD_AC_BONUS } from "./shield.js?v=4.5.31";
 import { adjustmentHeading } from "./gm-combat-commands.js?v=4.5.26";
 import { normalizeAppearance } from "./appearance.js?v=4.5.0";
-import { ABILITIES, readTokenStats, TOKEN_STATS } from "./stats.js?v=4.5.0";
+import { ABILITIES, armorClassText, armorClassTotal, readTokenStats, TOKEN_STATS } from "./stats.js?v=4.5.32";
 import { GENERIC_ID } from "./generic-actions.js?v=4.5.0";
 import { canSpeak, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.5.19";
 import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.5.20";
 import OBR from "./obr.js";
-import { attackD20Face, attackOutcomeText, mayReadTargetAC, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, damageFormulaForRoll, damageNotation, formatCombatDamage, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.5.31";
+import { attackD20Face, attackOutcomeText, mayReadTargetAC, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, damageFormulaForRoll, damageNotation, formatCombatDamage, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.5.32";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.5.0";
 import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.5.0";
@@ -659,11 +659,15 @@ function createEntry(entry, inline) {
       const target = tokens.get(targetId);
       const canSeeAC = targetId && (role === "GM" ||
         hideMonsterRolls !== undefined && mayReadTargetAC(role, OBR.player.id, target, hideMonsterRolls));
-      const armorClass = canSeeAC ? entry.attackRoll.targetAC ??
-        (target ? readTokenStats(target).details.ac + (shieldTargets.has(targetId) ? SHIELD_AC_BONUS : 0) : undefined) : undefined;
+      const breakdown = canSeeAC ? entry.attackRoll.targetACBreakdown ?? (target ? {
+        ...readTokenStats(target).armorClass, effects: shieldTargets.has(targetId) ? SHIELD_AC_BONUS : 0,
+      } : undefined) : undefined;
+      const breakdownTotal = breakdown && armorClassTotal(breakdown);
+      const armorClass = canSeeAC ? entry.attackRoll.targetAC ?? breakdownTotal : undefined;
       const text = attackOutcomeText(entry, armorClass);
       outcome.textContent = text;
       outcome.hidden = !text;
+      outcome.title = text && breakdown && breakdownTotal === armorClass ? armorClassText(breakdown) : "";
     };
     updateOutcome();
     controls.push(updateOutcome);
@@ -863,7 +867,8 @@ function updateItems(items) {
   tokens = new Map(items.map((item) => [item.id, item]));
   const checked = new Map();
   const tokenState = token => token && JSON.stringify([token.type, token.layer, token.visible, token.locked,
-    token.createdUserId, token.metadata?.[TOKEN_STATS]?.details?.ac, token.metadata?.[hpKey], token.metadata?.[COMBAT_APPLICATIONS], token.metadata?.[TOKEN_CONDITIONS]]);
+    token.createdUserId, token.metadata?.[TOKEN_STATS]?.details?.ac,
+    token.metadata?.[TOKEN_STATS]?.armorClass, token.metadata?.[TOKEN_STATS]?.scores?.dex, token.metadata?.[hpKey], token.metadata?.[COMBAT_APPLICATIONS], token.metadata?.[TOKEN_CONDITIONS]]);
   for (const { controls, targets } of displayed.values()) {
     if (!controls.length) continue;
     let changed = false;

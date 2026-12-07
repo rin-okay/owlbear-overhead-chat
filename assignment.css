@@ -135,7 +135,6 @@ aside summary { cursor: pointer; }
   display: grid; grid-template-columns: minmax(0, 1fr) 4em; align-items: center;
   padding: 3px 5px 3px 8px; border-radius: 5px; background: #2c233a; font-size: 13px; text-transform: capitalize;
 }
-.stats-form .stats-details label:first-child span { text-transform: uppercase; }
 .stats-form .stats-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .stats-form .stats-actions button { margin-inline-start: auto; }
 @media (max-width: 535px) {
@@ -249,7 +248,19 @@ nav { flex-wrap: wrap; }
 #condition-menu button { display: block; width: 100%; }
 .save-bonus { display: block; }
 .save-bonus [data-tone="bonus"] { color: #8fdfad; }
-.stats-details .armor-bonus { grid-column: 1 / -1; color: #8fdfad; }
+.stats-details .armor-class-components {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: max-content repeat(5, minmax(0, 1fr));
+  align-items: center;
+  gap: 3px 4px;
+  text-align: center;
+  font-size: 11px;
+}
+.armor-class-components :is(input, output) { min-width: 0; text-align: center; }
+.armor-class-components input { width: 100%; box-sizing: border-box; padding-inline: 0; }
+.armor-class-components output:first-of-type { font-weight: 600; }
+.armor-class-components output[data-active="true"] { color: #8fdfad; }
 .save-bonus [data-tone="penalty"] { color: #ff929d; }
 
 .active-effects [data-effect-controls]:not([hidden]) { display: flex; flex-wrap: wrap; align-items: stretch; gap: .5rem; }

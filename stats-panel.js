@@ -1,5 +1,5 @@
 import { readShieldArmorBonus, shieldArmorBonus } from "./shield.js?v=4.5.31";
-import { TOKEN_STATS, ABILITIES, COMBAT_STATS, SKILL_ABILITIES, abilityModifier, readTokenStats, signedBonus, validAbilityScore, writeTokenStats } from "./stats.js?v=4.5.0";
+import { TOKEN_STATS, ABILITIES, ARMOR_COMPONENTS, COMBAT_STATS, SKILL_ABILITIES, abilityModifier, armorClassText, armorClassTotal, readTokenStats, signedBonus, validAbilityScore, writeTokenStats } from "./stats.js?v=4.5.32";
 import { TOKEN_CONDITIONS, conditionAdjustment, formatConditionDice } from "./conditions.js?v=4.5.3";
 
 function statCard(heading, fields) {
@@ -140,15 +140,48 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     return [key, { input, bonus }];
   }));
 
-  const armorBonus = document.createElement("small");
-  armorBonus.className = "armor-bonus";
-  armorBonus.hidden = true;
+  const armorFields = document.createElement("div");
+  armorFields.className = "armor-class-components";
+  armorFields.append(document.createElement("span"));
+  for (const name of [...Object.values(ARMOR_COMPONENTS), "Effects"]) {
+    const heading = document.createElement("span");
+    heading.textContent = name;
+    armorFields.append(heading);
+  }
+  const armorTotal = document.createElement("output");
+  armorTotal.setAttribute("aria-label", "Total armor class");
+  armorFields.append(armorTotal);
+  const armorControls = Object.fromEntries(Object.entries(ARMOR_COMPONENTS).map(([key, name]) => {
+    const input = document.createElement("input");
+    Object.assign(input, { type: "text", name: "ac-" + key, inputMode: "numeric", value: "", required: true });
+    input.setAttribute("aria-label", name + " armor class");
+    input.addEventListener("input", updateArmorDisplay);
+    armorFields.append(input);
+    return [key, input];
+  }));
+  const armorEffects = document.createElement("output");
+  armorEffects.setAttribute("aria-label", "Armor class bonus from active effects");
+  armorFields.append(armorEffects);
+  details.append(armorFields);
   let armorRevision = 0;
+  let effects = 0;
+
+  const readArmorFields = () => Object.fromEntries(Object.entries(armorControls).map(([key, { value }]) =>
+    [key, /^[+-]?[0-9]+$/.test(value.trim()) ? Number(value) : NaN]));
+
+  function updateArmorDisplay() {
+    const breakdown = { ...readArmorFields(), effects };
+    const total = armorClassTotal(breakdown);
+    armorTotal.value = Number.isSafeInteger(total) ? "AC " + total : "AC";
+    armorTotal.title = Number.isSafeInteger(total) ? armorClassText(breakdown) : "";
+    armorEffects.value = effects ? signedBonus(effects) : "0";
+    armorEffects.title = effects ? signedBonus(effects) + " from Shield" : "";
+    armorEffects.dataset.active = String(effects !== 0);
+  }
 
   function showArmorBonus(bonus) {
-    const text = bonus ? signedBonus(bonus) + " from Shield" : "";
-    if (armorBonus.textContent !== text) armorBonus.textContent = text;
-    armorBonus.hidden = !bonus;
+    effects = bonus;
+    updateArmorDisplay();
   }
 
   function refreshArmorBonus() {
@@ -166,10 +199,10 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     showArmorBonus(shieldArmorBonus(items, displayed.id));
   });
 
-  const combatControls = Object.fromEntries(Object.entries(COMBAT_STATS).map(([key, { label: name, minimum, maximum }]) => {
+  const combatControls = Object.fromEntries(Object.entries(COMBAT_STATS).filter(([key]) => key !== "ac").map(([key, { label: name, minimum, maximum }]) => {
     const label = document.createElement("label");
     const caption = document.createElement("span");
-    caption.textContent = key === "ac" ? "ac" : name;
+    caption.textContent = name;
     const input = document.createElement("input");
     input.type = "number";
     input.name = key;
@@ -179,7 +212,6 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     input.required = true;
     input.setAttribute("aria-label", name);
     label.append(caption, input);
-    if (key === "ac") label.append(armorBonus);
     details.append(label);
     return [key, input];
   }));
@@ -211,7 +243,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
   function updateControls() {
     const locked = busy || !permission;
     for (const { input } of Object.values(controls)) input.readOnly = locked;
-    for (const input of Object.values(combatControls)) input.readOnly = locked;
+    for (const input of [...Object.values(combatControls), ...Object.values(armorControls)]) input.readOnly = locked;
     for (const { input } of Object.values(saveControls)) input.readOnly = locked;
     for (const input of Object.values(skillControls)) input.readOnly = locked;
     if (editable) editable.disabled = locked;
@@ -242,6 +274,11 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
         showModifier(input, modifier);
       }
       for (const [key, input] of Object.entries(combatControls)) input.value = id ? stats.details[key] : "";
+      for (const [key, input] of Object.entries(armorControls)) {
+        const value = stats.armorClass[key];
+        input.value = id ? (key === "base" || !value ? String(value) : signedBonus(value)) : "";
+      }
+      updateArmorDisplay();
       for (const [key, { input }] of Object.entries(saveControls)) {
         input.value = stats.saves[key] ?? "";
         input.placeholder = signedBonus(stats.modifiers[key]);
@@ -291,7 +328,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     busy = true;
     updateControls();
     try {
-      await save(id, scores, { gm, editable: editable?.checked, expected, current, details: values, saves: saveValues, skillBonuses });
+      await save(id, scores, { gm, editable: editable?.checked, expected, current, details: values, armorClass: readArmorFields(), saves: saveValues, skillBonuses });
       if (current()) status.textContent = "Stats saved.";
     } catch (error) {
       if (current()) status.textContent = error.message || "Couldn’t save stats.";

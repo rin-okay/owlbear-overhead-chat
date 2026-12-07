@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { TOKEN_STATS } from "../stats.js";
 import { setupStatsEditor } from "../stats-panel.js";
 
 function statsEditorFixture(context) {
@@ -85,4 +86,34 @@ test("GM stats pair editable scores and saves and keep a separate field for ever
   const [skills] = section[".stats-details"].afterNodes;
   assert.equal(skills.children.length, 18);
   assert.ok(skills.children.every(label => label.children[1].readOnly === false));
+});
+
+test("the stats editor updates effective AC from Shield without resetting Armor edits", async context => {
+  const { section, form } = statsEditorFixture(context);
+  let updateItems;
+  const obr = { scene: { items: {
+    getItems: async () => [],
+    onChange: listener => { updateItems = listener; },
+  } } };
+  const render = setupStatsEditor(obr, form, { gm: true });
+  const token = { id: "avatar", metadata: { [TOKEN_STATS]: { armorClass: { base: 10, armor: 3, dex: 2, other: 1 } } } };
+  render(token);
+  const [armorClass] = section[".stats-details"].children;
+  const [total, base, armor, dex, other, effects] = armorClass.children.slice(6);
+  assert.deepEqual([base, armor, dex, other].map(input => input.value), ["10", "+3", "+2", "+1"]);
+  assert.equal(total.value, "AC 16");
+  assert.equal(effects.value, "0");
+  assert.ok([base, armor, dex, other].every(input => !input.readOnly));
+  armor.value = "+4";
+  const shield = { type: "IMAGE", layer: "ATTACHMENT", attachedTo: "avatar",
+    metadata: { "chat.overhead.shield.v1": true },
+    image: { url: "https://jb2a-free.s3.eu-west-3.amazonaws.com/1st_Level/Shield/Shield_01_Regular_Blue_Loop_400x400.webm" } };
+  updateItems([token, shield]);
+  assert.equal(effects.tag, "output");
+  assert.equal(effects.value, "+2");
+  assert.equal(total.value, "AC 19");
+  updateItems([token]);
+  assert.equal(effects.value, "0");
+  assert.equal(armor.value, "+4");
+  await Promise.resolve();
 });

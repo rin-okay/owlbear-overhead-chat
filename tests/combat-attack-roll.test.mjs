@@ -34,7 +34,9 @@ test("automatic attacks use base AC plus two while Shield is attached and clones
   }, () => (face - 0.5) / 20);
   assert.equal((await attack(17)).defense, "hit");
   graphics.push(shieldGraphic("target", "shield", "Intro"));
-  assert.equal((await attack(18)).defense, "blocked");
+  const blocked = await attack(18);
+  assert.equal(blocked.defense, "blocked");
+  assert.deepEqual(blocked.attackRoll.targetACBreakdown, { base: 10, armor: 0, dex: 0, other: 7, effects: 2 });
   graphics.push(shieldGraphic("target", "clone"));
   assert.equal((await attack(19)).defense, "hit");
   graphics = [other];
@@ -59,6 +61,9 @@ test("silent attacks classify failed attack totals against armor and Dexterity",
   const target = { id: "target", metadata: { [TOKEN_STATS]: { scores: { dex: 16 }, details: { ac: 17 } } } };
   assert.deepEqual([9, 10, 14, 15, 16, 17].map(n => armorOutcome(n, readTokenStats(target))),
     ["miss", "blocked", "blocked", "dodged", "dodged", "hit"]);
+  target.metadata[TOKEN_STATS].armorClass = { base: 10, armor: 6, dex: 0, other: 1 };
+  assert.equal(armorOutcome(16, readTokenStats(target)), "blocked");
+  delete target.metadata[TOKEN_STATS].armorClass;
   let damageCalls = 0;
   const resolved = await resolveAutomaticCombat({}, {
     caster: {}, target, hitBonus: 0, compareArmor: true, damageFormula: () => { damageCalls++; },
@@ -383,6 +388,7 @@ test("the host confirms hits, authorizes resets, and reports concentration saves
   assert.equal(find(automatic).attackRoll.total, 17);
   assert.equal(combatOutcomesReady(find(automatic)), true);
   assert.equal(broadcasts.at(-1).attackRoll.targetAC, 17);
+  assert.deepEqual(broadcasts.at(-1).attackRoll.targetACBreakdown, { base: 10, armor: 0, dex: 0, other: 7, effects: 0 });
   hideArmor = true;
 
   const activeShield = shieldGraphic(defender.id);
@@ -393,6 +399,8 @@ test("the host confirms hits, authorizes resets, and reports concentration saves
   assert.equal(find(automatic).attackRoll.targetAC, 19);
   assert.equal(find(automatic).hitConfirmed, false);
   assert.equal(broadcasts.at(-1).attackRoll.targetAC, undefined);
+  assert.equal(broadcasts.at(-1).attackRoll.targetACBreakdown, undefined);
+  assert.equal(find(automatic).attackRoll.targetACBreakdown.effects, 2);
   await control(automatic, "reset", "gm");
   await attack(automatic, 14);
   assert.equal(find(automatic).hitConfirmed, true);

@@ -5,7 +5,7 @@ import {
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons, canCloneSpell,
   friendlyFireMode, tokenTeams, validSpellParameter,
 } from "./skills.js?v=4.5.0";
-import { ABILITIES, COMBAT_STATS, readTokenStats, validAbilityScore, validAbilitySaves, validSkillBonuses } from "./stats.js?v=4.5.0";
+import { ABILITIES, ARMOR_COMPONENTS, COMBAT_STATS, TOKEN_STATS, armorClassTotal, validArmorClass, readTokenStats, validAbilityScore, validAbilitySaves, validSkillBonuses } from "./stats.js?v=4.5.32";
 import { weaponDefinition } from "./melee-damage.js?v=4.5.5";
 import { skillAnimationSource } from "./skill-animation.js?v=4.5.0";
 import { validWeaponDelay } from "./weapon-timing.js?v=4.5.0";
@@ -123,7 +123,8 @@ export function tokenSnapshot(config, token) {
     const granted = new Set([...grants.spellsByToken, ...grants.customSkillsByToken]);
     grants.autoHotkeySkillsByToken = autoHotkeys.filter(id => granted.has(id));
   }
-  const { scores, details, editable, saves, skillBonuses } = readTokenStats(token);
+  const { scores, details, editable, saves, skillBonuses, armorClass } = readTokenStats(token);
+  const hasArmorClass = validArmorClass(token.metadata?.[TOKEN_STATS]?.armorClass);
   const equipment = tokenEquipment(token);
   const profile = tokenProfile(token);
   const movement = tokenMovement(token);
@@ -136,7 +137,7 @@ export function tokenSnapshot(config, token) {
     ...setupReferences({ equipment, quickbar }).flatMap(id => Object.hasOwn(config.catalog ?? {}, id) ? [[id, config.catalog[id]]] : []),
   ]);
   for (const id of Object.keys(profile.combatDefinitions ?? {})) delete catalog[id];
-  return { name: token.name || "Character", stats: { scores, details, editable, ...(Object.keys(saves).length ? { saves } : {}),
+  return { name: token.name || "Character", stats: { scores, details, editable, ...(hasArmorClass ? { armorClass } : {}), ...(Object.keys(saves).length ? { saves } : {}),
     ...(Object.keys(skillBonuses).length ? { skillBonuses } : {}) }, grants, catalog: completeStockWeapons(catalog),
     spellParameters: spellParameters(config.spellParametersByToken?.[id] ?? {}, grants.spellsByToken), setup: {
       equipment, quickbar, ...(movement ? { movement } : {}),
@@ -202,6 +203,7 @@ export function importToken(config, tokenId, data) {
   requireValid(record(stats?.scores) && record(stats?.details) && typeof stats.editable === "boolean" &&
     Object.keys(ABILITIES).every(key => validAbilityScore(stats.scores[key])) &&
     (stats.saves === undefined || validAbilitySaves(stats.saves)) &&
+    (stats.armorClass === undefined || validArmorClass(stats.armorClass) && armorClassTotal(stats.armorClass) === stats.details.ac) &&
     (stats.skillBonuses === undefined || validSkillBonuses(stats.skillBonuses)) &&
     Object.entries(COMBAT_STATS).every(([key, { minimum, maximum }]) =>
       bounded(stats.details[key], minimum, maximum ?? Number.MAX_SAFE_INTEGER)), "This token backup has invalid stats.");
@@ -268,6 +270,7 @@ export function importToken(config, tokenId, data) {
   const restoredStats = {
     scores: Object.fromEntries(Object.keys(ABILITIES).map(key => [key, stats.scores[key]])),
     details: Object.fromEntries(Object.keys(COMBAT_STATS).map(key => [key, stats.details[key]])),
+    ...(stats.armorClass ? { armorClass: Object.fromEntries(Object.keys(ARMOR_COMPONENTS).map(key => [key, stats.armorClass[key]])) } : {}),
     ...(stats.saves && Object.keys(stats.saves).length ? { saves: stats.saves } : {}),
     ...(stats.skillBonuses && Object.keys(stats.skillBonuses).length ? { skillBonuses: stats.skillBonuses } : {}),
     editable: stats.editable,

@@ -1,6 +1,6 @@
 import { readShieldArmorBonus } from "./shield.js?v=4.5.31";
 import { adjustmentFormula } from "./gm-combat-commands.js?v=4.5.26";
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.5.3";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.5.32";
 import { GENERIC_ID } from "./generic-actions.js?v=4.5.0";
 import { normalizeAppearance } from "./appearance.js?v=4.5.0";
 import { parseDice, scoreDice } from "./dice.js?v=4.4.12";
@@ -9,7 +9,7 @@ import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAd
 import { MAX_CAST_LEVEL, SKILLS, skillConnections } from "./skills.js?v=4.5.0";
 import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.5.0";
 import { HIDE_MONSTER_ROLLS, hitConfirmMode, isPublicToken } from "./rules.js?v=4.5.19";
-import { ABILITIES, readTokenStats } from "./stats.js?v=4.5.0";
+import { ABILITIES, armorClassTotal, readTokenStats } from "./stats.js?v=4.5.32";
 import { savingThrowNotation } from "./saving-throws.js?v=4.5.3";
 
 import { setupRollInbox } from "./roll-inbox.js?v=4.5.21";
@@ -53,8 +53,8 @@ export function attackOutcomeText(entry, armorClass) {
 }
 
 function shareTargetAC(attackRoll, hideArmor) {
-  if (!attackRoll || !hideArmor || attackRoll.targetAC === undefined) return attackRoll;
-  const { targetAC, ...visible } = attackRoll;
+  if (!attackRoll || !hideArmor) return attackRoll;
+  const { targetAC, targetACBreakdown, ...visible } = attackRoll;
   return visible;
 }
 
@@ -141,7 +141,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.5.31&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.5.32&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -364,11 +364,11 @@ export async function attackTargetContext(obr, entry, token, target) {
   return { target, ability, ...(Number.isFinite(cells) ? { withinFiveFeet: cells * feetPerCell <= 5 + 1e-7 } : {}) };
 }
 
-export function armorOutcome(total, { details: { ac }, modifiers: { dex } }, bonus = 0) {
-  const effectiveAC = ac + bonus;
+export function armorOutcome(total, { armorClass }, bonus = 0) {
+  const effectiveAC = armorClassTotal({ ...armorClass, effects: bonus });
   if (total >= effectiveAC) return "hit";
   if (total < 10) return "miss";
-  return total <= effectiveAC - dex ? "blocked" : "dodged";
+  return total <= effectiveAC - armorClass.dex ? "blocked" : "dodged";
 }
 
 function halfCombatDamage(damage) {
@@ -394,7 +394,8 @@ export async function resolveAutomaticCombat(obr, {
   if (target && compareArmor && attackRoll) {
     const stats = readTokenStats(target);
     const bonus = shieldBonus ?? await readShieldArmorBonus(obr, target.id);
-    attackRoll.targetAC = stats.details.ac + bonus;
+    attackRoll.targetACBreakdown = { ...stats.armorClass, effects: bonus };
+    attackRoll.targetAC = armorClassTotal(attackRoll.targetACBreakdown);
     defense = armorOutcome(attackRoll.total, stats, bonus);
   }
   if (defense !== "hit") return { attackRoll, defense };
@@ -833,19 +834,20 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
         attackClaims.delete(id);
         return;
       }
-      let targetAC;
+      let targetACBreakdown;
       if (entry.hits.length === 1) {
         const targetId = entry.hits[0].id;
         const [[target], shieldBonus] = await Promise.all([
           obr.scene.items.getItems([targetId]), readShieldArmorBonus(obr, targetId),
         ]);
         if (version !== sceneVersion || attackClaims.get(id) !== claim) return;
-        if (target) targetAC = readTokenStats(target).details.ac + shieldBonus;
+        if (target) targetACBreakdown = { ...readTokenStats(target).armorClass, effects: shieldBonus };
       }
+      const targetAC = targetACBreakdown && armorClassTotal(targetACBreakdown);
       if (entry.hitConfirm === "automatic") result.hitConfirmed = targetAC !== undefined && roll.total >= targetAC;
       attackClaims.delete(id);
       result.attackRoll = { total: roll.total, notation: claim.notation, detail: roll.detail, effects: claim.effects,
-        palette: claim.palette, ...(targetAC === undefined ? {} : { targetAC }),
+        palette: claim.palette, ...(targetAC === undefined ? {} : { targetAC, targetACBreakdown }),
         ...(roll.breakdown ? { breakdown: roll.breakdown } : {}),
         ...(isCriticalAttack(roll) ? { critical: true } : {}),
         ...(claim.criticalOnHit ? { criticalOnHit: true } : {}) };
