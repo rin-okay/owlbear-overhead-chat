@@ -6,8 +6,8 @@
   <title>overhead chat</title>
   <link rel="stylesheet" href="./chat.css?v=4.4.23">
   <link rel="stylesheet" href="./combat-log.css?v=4.3.5">
-  <script type="module" src="./chat.js?v=4.5.8"></script>
-  <link rel="stylesheet" href="./roll-inbox.css?v=4.5.7">
+  <script type="module" src="./chat.js?v=4.5.9"></script>
+  <link rel="stylesheet" href="./roll-inbox.css?v=4.5.9">
   <link rel="stylesheet" href="./action-groups.css">
   <link rel="stylesheet" href="./generic-buttons.css?v=4.4.5">
 </head>
@@ -39,12 +39,14 @@
       <option value="kim">kim's room</option>
       <option value="combat-log" hidden disabled>Combat log</option>
     </select>
-    <div id="roll-inbox" class="roll-inbox" role="group" aria-label="Pending dice rolls" hidden></div>
-    <section id="transcript" aria-label="session chat" role="log" tabindex="0">
-      <button type="button" id="older-messages" hidden>load older messages</button>
-      <p id="empty">No messages yet.</p>
-      <ol id="entries"></ol>
-    </section>
+    <div class="chat-transcript-frame">
+      <div id="roll-inbox" class="roll-inbox" role="group" aria-label="Pending dice rolls" hidden></div>
+      <section id="transcript" aria-label="session chat" role="log" tabindex="0">
+        <button type="button" id="older-messages" hidden>load older messages</button>
+        <p id="empty">No messages yet.</p>
+        <ol id="entries"></ol>
+      </section>
+    </div>
     <form>
       <label for="message" id="speaker">Pick an avatar</label>
       <div id="character-placement" hidden>

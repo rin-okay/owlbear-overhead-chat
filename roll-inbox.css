@@ -1,10 +1,32 @@
-.roll-inbox{display:flex;flex:none;align-items:flex-end;isolation:isolate;height:24px;margin:-5px 0 -10px 2px;padding-left:1px;position:relative;z-index:2;width:fit-content}
-.roll-inbox-tab{position:relative;min-height:19px;height:19px;min-width:42px;padding:0 9px;margin:0 -7px 0 0;border:1px solid #645775;border-bottom:0;border-radius:6px 6px 0 0;background:#3a304a;color:#e2d4f6;font-size:11px;font-weight:650;line-height:1;white-space:nowrap}
+.chat-transcript-frame {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.roll-inbox {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  isolation: isolate;
+  animation: roll-inbox-enter 140ms ease-out;
+}
+@keyframes roll-inbox-enter {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .roll-inbox { animation: none; }
+}
+.roll-inbox-tab{position:relative;min-height:19px;height:19px;min-width:42px;padding:0 9px;margin:0 -7px 0 0;border:1px solid #645775;border-top:0;border-radius:0 0 6px 6px;background:#3a304a;color:#e2d4f6;font-size:11px;font-weight:650;line-height:1;white-space:nowrap}
 .roll-inbox>:nth-child(1){z-index:5}.roll-inbox>:nth-child(2){z-index:4}.roll-inbox>:nth-child(3){z-index:3}.roll-inbox>:nth-child(4){z-index:2}
 .roll-inbox-tab.roll-inbox-next{height:24px;background:#c7b6f8;color:#271c3a;border-color:#c7b6f8}
 .roll-inbox>.roll-inbox-tab:hover,.roll-inbox>.roll-inbox-tab:focus-visible,.roll-inbox>.roll-inbox-overflow:hover,.roll-inbox>.roll-inbox-overflow:focus-within{z-index:8}
 .roll-inbox-tab:enabled:hover,.roll-inbox-tab:focus-visible{background:#ded1ff;color:#271c3a}
-.roll-inbox-overflow{position:relative;display:flex;align-items:flex-end}
+.roll-inbox-overflow{position:relative;display:flex;align-items:flex-start}
 .roll-inbox-menu{display:none;position:absolute;top:100%;left:0;min-width:82px;padding:4px;background:#211c2b;border:1px solid #645775;border-radius:0 6px 6px 6px;box-shadow:0 4px 10px #0008}
 .roll-inbox-overflow:hover .roll-inbox-menu,.roll-inbox-overflow:focus-within .roll-inbox-menu,.roll-inbox-overflow.expanded .roll-inbox-menu{display:grid;gap:3px}
 .roll-inbox-menu .roll-inbox-tab{margin:0;height:23px;border:1px solid #645775;border-radius:4px}
