@@ -1,3 +1,4 @@
+import { readShieldArmorBonus } from "./shield.js?v=4.5.30";
 import { adjustmentFormula } from "./gm-combat-commands.js?v=4.5.26";
 import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.5.3";
 import { GENERIC_ID } from "./generic-actions.js?v=4.5.0";
@@ -115,7 +116,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.5.29&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.5.30&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -338,10 +339,11 @@ export async function attackTargetContext(obr, entry, token, target) {
   return { target, ability, ...(Number.isFinite(cells) ? { withinFiveFeet: cells * feetPerCell <= 5 + 1e-7 } : {}) };
 }
 
-export function armorOutcome(total, { details: { ac }, modifiers: { dex } }) {
-  if (total >= ac) return "hit";
+export function armorOutcome(total, { details: { ac }, modifiers: { dex } }, bonus = 0) {
+  const effectiveAC = ac + bonus;
+  if (total >= effectiveAC) return "hit";
   if (total < 10) return "miss";
-  return total <= ac - dex ? "blocked" : "dodged";
+  return total <= effectiveAC - dex ? "blocked" : "dodged";
 }
 
 function halfCombatDamage(damage) {
@@ -354,7 +356,7 @@ function halfCombatDamage(damage) {
 }
 
 export async function resolveAutomaticCombat(obr, {
-  caster, target, hitBonus, attackAbility, saveAbility, compareArmor, damageFormula, sharedDamage, isAttack = true,
+  caster, target, hitBonus, attackAbility, saveAbility, compareArmor, damageFormula, sharedDamage, shieldBonus, isAttack = true,
 }, random = Math.random) {
   const roll = notation => ({ notation, ...scoreDice(parseDice(notation), sides => 1 + Math.floor(random() * sides)) });
   let attackRoll;
@@ -363,7 +365,8 @@ export async function resolveAutomaticCombat(obr, {
     const { notation, effects, criticalOnHit } = attackCheck(hitBonus, caster, "normal", context);
     attackRoll = { ...roll(notation), effects, criticalOnHit };
   }
-  const defense = target && compareArmor && attackRoll ? armorOutcome(attackRoll.total, readTokenStats(target)) : "hit";
+  const defense = target && compareArmor && attackRoll
+    ? armorOutcome(attackRoll.total, readTokenStats(target), shieldBonus ?? await readShieldArmorBonus(obr, target.id)) : "hit";
   if (defense !== "hit") return { attackRoll, defense };
   const save = target && compareArmor && saveAbility ? roll(savingThrowNotation(target, saveAbility, "normal")).total : undefined;
   const concentration = target && compareArmor && isAttack && activeConditions(target).some(({ id }) => id === "concentrating")
@@ -796,9 +799,12 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
         return;
       }
       if (entry.hitConfirm === "automatic") {
-        const [target] = await obr.scene.items.getItems([entry.hits[0].id]);
+        const targetId = entry.hits[0].id;
+        const [[target], shieldBonus] = await Promise.all([
+          obr.scene.items.getItems([targetId]), readShieldArmorBonus(obr, targetId),
+        ]);
         if (version !== sceneVersion || attackClaims.get(id) !== claim) return;
-        result.hitConfirmed = Boolean(target && roll.total >= readTokenStats(target).details.ac);
+        result.hitConfirmed = Boolean(target && roll.total >= readTokenStats(target).details.ac + shieldBonus);
       }
       attackClaims.delete(id);
       result.attackRoll = { total: roll.total, notation: claim.notation, detail: roll.detail, effects: claim.effects,

@@ -1,3 +1,4 @@
+import { readShieldArmorBonus, shieldArmorBonus } from "./shield.js?v=4.5.30";
 import { TOKEN_STATS, ABILITIES, COMBAT_STATS, SKILL_ABILITIES, abilityModifier, readTokenStats, signedBonus, validAbilityScore, writeTokenStats } from "./stats.js?v=4.5.0";
 import { TOKEN_CONDITIONS, conditionAdjustment, formatConditionDice } from "./conditions.js?v=4.5.3";
 
@@ -139,6 +140,32 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     return [key, { input, bonus }];
   }));
 
+  const armorBonus = document.createElement("small");
+  armorBonus.className = "armor-bonus";
+  armorBonus.hidden = true;
+  let armorRevision = 0;
+
+  function showArmorBonus(bonus) {
+    const text = bonus ? signedBonus(bonus) + " from Shield" : "";
+    if (armorBonus.textContent !== text) armorBonus.textContent = text;
+    armorBonus.hidden = !bonus;
+  }
+
+  function refreshArmorBonus() {
+    const revision = ++armorRevision;
+    showArmorBonus(0);
+    if (!displayed || !obr.scene?.items) return;
+    void readShieldArmorBonus(obr, displayed.id).then(bonus => {
+      if (revision === armorRevision) showArmorBonus(bonus);
+    }).catch(console.error);
+  }
+
+  obr.scene?.items?.onChange?.(items => {
+    if (!displayed) return;
+    armorRevision++;
+    showArmorBonus(shieldArmorBonus(items, displayed.id));
+  });
+
   const combatControls = Object.fromEntries(Object.entries(COMBAT_STATS).map(([key, { label: name, minimum, maximum }]) => {
     const label = document.createElement("label");
     const caption = document.createElement("span");
@@ -152,6 +179,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     input.required = true;
     input.setAttribute("aria-label", name);
     label.append(caption, input);
+    if (key === "ac") label.append(armorBonus);
     details.append(label);
     return [key, input];
   }));
@@ -191,8 +219,10 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
   }
 
   function show(token, allowed = true) {
-    if (token?.id !== displayed?.id && rollMenu?.matches(":popover-open")) rollMenu.hidePopover();
+    const changed = token?.id !== displayed?.id;
+    if (changed && rollMenu?.matches(":popover-open")) rollMenu.hidePopover();
     displayed = token;
+    if (changed) refreshArmorBonus();
     const view = JSON.stringify([token?.id, allowed, token?.metadata?.[TOKEN_STATS], token?.metadata?.[TOKEN_CONDITIONS]?.active]);
     if (lastView === view) return;
     lastView = view;

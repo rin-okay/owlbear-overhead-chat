@@ -1,5 +1,5 @@
 import OBR from "./obr.js";
-import { openAssignment } from "./assignment-window.js?v=4.5.29";
+import { openAssignment } from "./assignment-window.js?v=4.5.30";
 import { mayControlConditions } from "./conditions.js?v=4.5.3";
 import { toggleGenericActions } from "./generic-window.js?v=4.5.3";
 import { openSavingThrow } from "./saving-throw-window.js?v=4.5.29";

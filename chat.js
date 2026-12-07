@@ -1,7 +1,7 @@
 import { isGMCombatCommand, parseGMCombatCommand } from "./gm-combat-commands.js?v=4.5.28";
 import { setupChatCommandHistory } from "./chat-command-history.js?v=4.5.22";
 import { ROLL_OFFER, isOfferTarget, isRollOfferCommand, offerLabel, parseRollOffer } from "./roll-offers.js?v=4.5.21";
-import { setupRollInboxView } from "./roll-inbox-view.js?v=4.5.29";
+import { setupRollInboxView } from "./roll-inbox-view.js?v=4.5.30";
 import { DEFAULT_TOKEN_STYLE, TOKEN_STYLES, previousTokenStyle } from "./token-style.js?v=4.5.3";
 import { namedChatCheck, namedChatSave, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.5.28";
 import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.5.3";
@@ -20,7 +20,7 @@ import { callHost } from "./hosting-rpc.js?v=4.5.0";
 import { CHARACTER_CHANNEL } from "./player-characters.js?v=4.5.3";
 import { preferenceKeys } from "./player-profiles.js?v=4.5.20";
 import { setupChatWindowSize } from "./chat-window-size.js?v=4.5.29";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.29";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.30";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -35,7 +35,7 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.5.0";
 import { setupGMTab } from "./discord-panel.js?v=4.5.3";
-import { attackD20Face, hasCriticalDamage, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.29";
+import { attackD20Face, hasCriticalDamage, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.30";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, skillsStorageKey, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.5.0";
 import { ABILITIES, checkLabel } from "./stats.js?v=4.5.0";
 import { setupSkillPanel } from "./skill-panel.js?v=4.5.20";
@@ -101,7 +101,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.29";
+const RUNNING_VERSION = "4.5.30";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -296,7 +296,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.5.26");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.5.30");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -2083,7 +2083,7 @@ function setupSettings() {
   editorButton.addEventListener("click", () => { if (avatar && !avatar.locked) openEditor(avatar.id); });
   let statsView;
   function loadStatsView() {
-    statsView ??= import("./stats-panel.js?v=4.5.3")
+    statsView ??= import("./stats-panel.js?v=4.5.30")
       .then(({ setupStatsEditor }) => {
         showPlayerStats = setupStatsEditor(OBR, stats.querySelector("form"), { rollSave: rollStatSave });
         showPlayerStats(avatar);

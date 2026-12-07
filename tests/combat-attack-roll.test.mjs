@@ -15,6 +15,33 @@ const disadvantage = {
 };
 const bless = { id: "bless", instance: "b", source: "cleric", remaining: 2, definition: conditionCatalog().bless };
 
+const shieldGraphic = (targetId, spell = "shield", phase = "Loop") => ({
+  id: "shield-" + spell,
+  type: "IMAGE",
+  layer: "ATTACHMENT",
+  attachedTo: targetId,
+  metadata: { "chat.overhead.shield.v1": true, "chat.overhead.shield.v1/spell": spell },
+  image: { url: "https://jb2a-free.s3.eu-west-3.amazonaws.com/1st_Level/Shield/Shield_01_Regular_Blue_" + phase + "_400x400.webm" },
+});
+
+test("automatic attacks use base AC plus two while Shield is attached and clones do not stack", async () => {
+  const target = { id: "target", metadata: { [TOKEN_STATS]: { details: { ac: 17 } } } };
+  const other = shieldGraphic("other");
+  let graphics = [other];
+  const obr = { scene: { items: { getItems: async filter => graphics.filter(filter) } } };
+  const attack = face => resolveAutomaticCombat(obr, {
+    caster: { id: "caster" }, target, hitBonus: 0, compareArmor: true,
+  }, () => (face - 0.5) / 20);
+  assert.equal((await attack(17)).defense, "hit");
+  graphics.push(shieldGraphic("target", "shield", "Intro"));
+  assert.equal((await attack(18)).defense, "blocked");
+  graphics.push(shieldGraphic("target", "clone"));
+  assert.equal((await attack(19)).defense, "hit");
+  graphics = [other];
+  assert.equal((await attack(17)).defense, "hit");
+  assert.equal(readTokenStats(target).details.ac, 17);
+});
+
 test("silent attacks classify failed attack totals against armor and Dexterity", async () => {
   const target = { id: "target", metadata: { [TOKEN_STATS]: { scores: { dex: 16 }, details: { ac: 17 } } } };
   assert.deepEqual([9, 10, 14, 15, 16, 17].map(n => armorOutcome(n, readTokenStats(target))),
@@ -243,7 +270,8 @@ test("the host confirms hits, authorizes resets, and reports concentration saves
     player: { id: "gm", getRole: async () => "GM", getConnectionId: async () => "gm" },
     party: { getPlayers: async () => ["owner", "other"].map(id => ({ id, role: "PLAYER", connectionId: id })) },
     scene: { onReadyChange() {}, isReady: async () => true, items: {
-      getItems: async ids => ids ? ids.map(id => tokens.get(id)) : [...tokens.values()],
+      getItems: async ids => typeof ids === "function" ? [...tokens.values()].filter(ids)
+        : ids ? ids.map(id => tokens.get(id)) : [...tokens.values()],
       updateItems: async (ids, update) => update(ids.map(id => tokens.get(id))),
     } },
     broadcast: { onMessage(_topic, fn) { receive = fn; }, sendMessage: async (_topic, data) => broadcasts.push(data) },
@@ -341,6 +369,20 @@ test("the host confirms hits, authorizes resets, and reports concentration saves
   await attack(automatic, 12);
   assert.equal(find(automatic).attackRoll.total, 17);
   assert.equal(combatOutcomesReady(find(automatic)), true);
+
+  const activeShield = shieldGraphic(defender.id);
+  tokens.set(activeShield.id, activeShield);
+  await control(automatic, "reset", "gm");
+  await attack(automatic, 13);
+  assert.equal(find(automatic).attackRoll.total, 18);
+  assert.equal(find(automatic).hitConfirmed, false);
+  await control(automatic, "reset", "gm");
+  await attack(automatic, 14);
+  assert.equal(find(automatic).hitConfirmed, true);
+  tokens.delete(activeShield.id);
+  await control(automatic, "reset", "gm");
+  await attack(automatic, 12);
+  assert.equal(find(automatic).hitConfirmed, true);
   await endConcentration(obr, defender.id);
   assert.deepEqual(activeConditions(defender).map(({ id }) => id), ["bless"]);
 });

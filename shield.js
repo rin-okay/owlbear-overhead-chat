@@ -19,8 +19,21 @@ export function isShieldGraphic(item) {
     (item.image?.url === SHIELD_IMAGE.url || item.image?.url === SHIELD_INTRO.url);
 }
 
+const SHIELD_AC_BONUS = 2;
+const shieldsToken = (item, tokenId) => item.attachedTo === tokenId && isShieldGraphic(item);
+
+export function shieldArmorBonus(items, tokenId) {
+  return items.some(item => shieldsToken(item, tokenId)) ? SHIELD_AC_BONUS : 0;
+}
+
+export async function readShieldArmorBonus(obr, tokenId) {
+  if (!tokenId || !obr.scene?.items?.getItems) return 0;
+  const shields = await obr.scene.items.getItems(item => shieldsToken(item, tokenId));
+  return shieldArmorBonus(shields, tokenId);
+}
+
 export function readShieldGraphics(obr, tokenId, spellId = "shield") {
-  return obr.scene.items.getItems((item) => isShieldGraphic(item) && item.attachedTo === tokenId &&
+  return obr.scene.items.getItems((item) => shieldsToken(item, tokenId) &&
     (item.metadata[SHIELD_SPELL] ?? "shield") === spellId);
 }
 

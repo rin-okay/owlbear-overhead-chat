@@ -7,8 +7,8 @@ import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.5.0";
 import { reachableTargets, resolveGenericDestination, targetGeometry } from "./target-cycle.js?v=4.5.3";
 import { addHeartEffects } from "./heart-spells.js?v=4.0.0";
 import { setupBless } from "./bless.js?v=4.5.3";
-import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.5.19";
-import { isShieldGraphic, readShieldGraphics, setupShield } from "./shield.js?v=4.5.0";
+import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.5.30";
+import { isShieldGraphic, readShieldGraphics, setupShield, shieldArmorBonus } from "./shield.js?v=4.5.30";
 import { setupSleep } from "./sleep.js?v=3.2.3";
 import { canSpeak, hitConfirmMode, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.5.19";
 import {
@@ -844,6 +844,8 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       const action = !skill.custom && equipped && (ranged || weapon !== DEFAULT_WEAPON || latest.catalog?.[weapon]) ? equipped.name : skill.name;
       if (automaticAttack && hitTokens.length) {
         const byId = new Map(hitTokens.map(hit => [hit.id, hit]));
+        const shields = compareArmor && Number.isSafeInteger(hitBonus)
+          ? await obr.scene.items.getItems(item => byId.has(item.attachedTo) && isShieldGraphic(item)) : [];
         const shots = eldritch
           ? (beamOutcomes ?? [{ hitId: hitTokenIds[0], count: beamFormula.count }]).flatMap(({ hitId, count }) =>
             Array.from({ length: count }, () => byId.get(hitId)))
@@ -858,6 +860,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           const requestId = index ? crypto.randomUUID() : data.requestId;
           const resolved = await resolveAutomaticCombat(obr, {
             caster: latestToken, target, hitBonus, attackAbility, compareArmor, saveAbility: skill.saveAbility,
+            shieldBonus: shieldArmorBonus(shields, target.id),
             sharedDamage, damageFormula: baseline && (async () => applyConditionDamage(baseline, await nextDamageEffect())),
           });
           if (!current()) return;
