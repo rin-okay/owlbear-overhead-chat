@@ -1,3 +1,4 @@
+import { setupRollInboxView } from "./roll-inbox-view.js?v=4.5.7";
 import { DEFAULT_TOKEN_STYLE, TOKEN_STYLES, previousTokenStyle } from "./token-style.js?v=4.5.3";
 import { namedChatCheck, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.5.0";
 import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.5.3";
@@ -11,7 +12,7 @@ import { effectiveTokenMovement, tokenProfile } from "./token-profile.js?v=4.5.3
 import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.5.2";
 import { checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.5.3";
 import { resolveRoll } from "./roll-resolution.js?v=4.4.12";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.5.3";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.5.7";
 import { callHost } from "./hosting-rpc.js?v=4.5.0";
 import { CHARACTER_CHANNEL } from "./player-characters.js?v=4.5.3";
 import { preferenceKeys } from "./player-profiles.js?v=4.5.3";
@@ -31,7 +32,7 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.5.0";
 import { setupGMTab } from "./discord-panel.js?v=4.5.3";
-import { attackD20Face, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.3";
+import { attackD20Face, hasCriticalDamage, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.7";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, skillsStorageKey, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.5.0";
 import { ABILITIES, checkLabel } from "./stats.js?v=4.5.0";
 import { setupSkillPanel } from "./skill-panel.js?v=4.5.3";
@@ -45,8 +46,8 @@ import { concentrationBatchSize, rollSpans, validateRollSpans } from "./dice.js?
 import { dieFaceClass } from "./roll-display.js?v=4.4.12";
 import { rollDetailsButton } from "./roll-details.js?v=4.4.12";
 import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.5.3";
-import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.5.3";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.5.3";
+import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.5.7";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.5.7";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -91,7 +92,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.6";
+const RUNNING_VERSION = "4.5.7";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -101,6 +102,7 @@ let avatarState = "";
 let playerRole;
 let sending = false;
 const enqueueRoll = createRollQueue();
+let rollInboxView;
 let rollSceneVersion = 0;
 let refreshVersion = 0;
 let tokenControl;
@@ -1146,6 +1148,11 @@ function handleControlKeyDown(event, fromBar) {
   }
   const action = fromBar ?? controlAction(event);
   const mode = tokenControl;
+  if (mode && action?.id === "roll-next") {
+    event.preventDefault();
+    if (!event.repeat) rollInboxView?.next();
+    return;
+  }
   if (mode && (action?.id === "look-mode" || mode.looking && (physicalKey === "Escape" || action?.id === "cancel"))) {
     event.preventDefault();
     if (!event.repeat && !mode.switching) {
@@ -1379,27 +1386,27 @@ function queueChatRoll(tokenId, prepare, { forceHidden, beforeRoll } = {}) {
   });
 }
 
-async function rollCombatSave(entryId, tokenId, ability, mode, concentration = false, concentrationIndex, concentrationCount) {
+async function rollCombatSave(entryId, tokenId, ability, mode, concentration = false, concentrationIndex, concentrationCount, beforeRoll) {
   if (!Object.hasOwn(ABILITIES, ability)) throw Error("Unknown saving throw.");
   return rollFromCombatLog(entryId, tokenId, concentration ? "concentration" : "save", (token) => ({
     notation: savingThrowNotation(token, ability, mode),
     fields: { saveAbility: ability, saveMode: mode }, concentrationIndex, concentrationCount,
-  }));
+  }), undefined, beforeRoll);
 }
 
-async function rollCombatDamage(entry, mode) {
+async function rollCombatDamage(entry, mode, beforeRoll) {
   const formula = damageFormulaForRoll(entry, mode);
   if (!formula) throw Error("This damage roll is no longer available.");
   return rollFromCombatLog(entry.id, entry.casterId, "damage", () => ({
     notation: damageNotation(formula), mode, action: entry.action,
-  }), entry.hiddenRoll);
+  }), entry.hiddenRoll, beforeRoll);
 }
 
-async function rollCombatAttack(entry, mode) {
+async function rollCombatAttack(entry, mode, beforeRoll) {
   return rollFromCombatLog(entry.id, entry.casterId, "attack", async token => {
     const { notation } = await prepareCombatAttack(OBR, entry, token, mode);
     return { notation, mode, action: entry.action };
-  }, entry.hiddenRoll);
+  }, entry.hiddenRoll, beforeRoll);
 }
 
 async function rollStatSave(tokenId, ability, mode = "normal") {
@@ -1409,7 +1416,7 @@ async function rollStatSave(tokenId, ability, mode = "normal") {
   }));
 }
 
-function rollFromCombatLog(entryId, tokenId, kind, prepare, forceHidden) {
+function rollFromCombatLog(entryId, tokenId, kind, prepare, forceHidden, beforeRoll) {
   const roomId = combatRoomSelected() ? GENERAL_CHAT_ROOM : chatRoom.value;
   return queueChatRoll(tokenId, async (token, role) => {
     const { notation, fields, mode, action, concentrationIndex, concentrationCount } = await prepare(token);
@@ -1422,7 +1429,21 @@ function rollFromCombatLog(entryId, tokenId, kind, prepare, forceHidden) {
         ...(concentrationCount !== undefined ? { concentrationCount } : {}) } } : {}),
     };
     return { message, spans: rollSpans(speech.text, concentrationBatchSize(message.combatRoll)) };
-  }, { forceHidden });
+  }, { forceHidden, beforeRoll });
+}
+
+function executeInboxRoll(job, beforeRoll) {
+  const { entry, tokenId, kind, ability, concentrationIndex } = job;
+  if (job.standalone) {
+    const mode = job.mode ?? "normal";
+    return rollFromCombatLog(null, tokenId, null, token => ({
+      notation: kind === "check" ? checkNotation(token, ability, mode) : savingThrowNotation(token, ability, mode),
+      fields: kind === "check" ? { abilityCheck: ability } : { standaloneSave: true, saveAbility: ability, saveMode: mode },
+    }));
+  }
+  if (kind === "attack") return rollCombatAttack(entry, "normal", beforeRoll);
+  if (kind === "damage") return rollCombatDamage(entry, hasCriticalDamage(entry.attackRoll) ? "critical" : "normal", beforeRoll);
+  return rollCombatSave(entry.id, tokenId, ability, "normal", kind === "concentration", concentrationIndex, undefined, beforeRoll);
 }
 
 function setupRoomSetting(id, key, onSync, read = (metadata) => metadata[key] === true) {
@@ -1694,6 +1715,7 @@ function setupPanelKeys(cameraFollow, openFromShortcut) {
       ? (tokenControl ? focusChatFromCombat() : resumeCombatControls({ combatKey: true }))
       : openFromShortcut("toggle-move"),
     "combat-log": () => { if (!combatWindow) combatOpenButton.click(); },
+    "roll-next": () => rollInboxView?.next(),
   };
   document.getElementById("center-chat-avatar")?.addEventListener("click", () => void centerAvatar(OBR).catch(console.error));
   window.addEventListener("storage", updateMoveModeLabel);
@@ -2187,6 +2209,9 @@ OBR.onReady(() => {
     });
     updateControls();
   }
+  rollInboxView = setupRollInboxView(OBR, document.querySelector("#roll-inbox"), executeInboxRoll,
+    () => { if (tokenControl && !combatWindow) focusTokenControls(); },
+    error => { status.textContent = error.message || "Couldn’t roll."; void OBR.notification.show(status.textContent).catch(console.error); });
   targeting = setupTargeting(OBR, updateMoveModeLabel);
   const updateFontRole = setupSettings();
   if (combatWindow) {

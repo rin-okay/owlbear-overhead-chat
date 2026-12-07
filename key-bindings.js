@@ -112,6 +112,7 @@ add("hotbar-mode", "Show / hide quickbar", "Minus", room);
 add("keyboard", "Open keyboard settings", null, room);
 add("move-mode", "Toggle move mode", null, room);
 add("combat-log", "Open combat log", null, room);
+add("roll-next", "Roll next pending dice", "KeyV", room);
 add("saving-throw", "Saves and checks", null, room);
 
 add("look-mode", "Toggle look mode", null, { group: "Other" });

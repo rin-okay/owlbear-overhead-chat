@@ -10,6 +10,8 @@ import { hitConfirmMode } from "./rules.js?v=4.5.0";
 import { readTokenStats } from "./stats.js?v=4.5.0";
 import { savingThrowNotation } from "./saving-throws.js?v=4.5.3";
 
+import { setupRollInbox } from "./roll-inbox.js?v=4.5.7";
+
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
 const COMBAT_EVENT = "chat.overhead.combat-event.v1";
 const LOG_LIMIT = 100;
@@ -390,7 +392,15 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
   let historyRole;
   let historyGeneration = 0;
   let incoming = Promise.resolve();
-  const publish = () => channel?.postMessage({ type: "entries", entries: [...log.values()] });
+  const liveInboxEntries = new Set();
+  const inbox = setupRollInbox(obr, { outcomesReady: combatOutcomesReady,
+    needsConfirmation: needsHitConfirmation, concentrationCount: concentrationSaveCount });
+  const publish = () => {
+    const entries = [...log.values()];
+    for (const id of liveInboxEntries) if (!log.has(id)) liveInboxEntries.delete(id);
+    inbox.update(entries.filter(entry => liveInboxEntries.has(entry.id)));
+    channel?.postMessage({ type: "entries", entries });
+  };
 
   function readHistory(raw) {
     try {
@@ -429,6 +439,8 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
     historyGeneration++;
     historyScene = undefined;
     log.clear();
+    liveInboxEntries.clear();
+    inbox.reset();
     damageClaims.clear();
     attackClaims.clear();
     attackReveals.clear();
@@ -493,6 +505,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
     if (rolled) entry = { ...entry, attackRoll: rolled.attackRoll, attackRollId: rolled.attackRollId,
       hitConfirmed: rolled.hitConfirmed };
     log.set(entry.id, entry);
+    liveInboxEntries.add(entry.id);
     if (log.size > LOG_LIMIT) {
       const oldest = log.keys().next().value;
       log.delete(oldest);
@@ -592,7 +605,8 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
   void loadHistory().catch(console.error);
   void openCombatChannel(obr).then((result) => {
     channel = result;
-    channel.onmessage = ({ data }) => { if (data?.type === "history") publish(); };
+    channel.onmessage = ({ data }) => { if (data?.type === "history") publish(); else inbox.handle(data); };
+    inbox.attach(channel);
     publish();
   }).catch(console.error);
 
