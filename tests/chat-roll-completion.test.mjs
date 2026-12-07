@@ -103,9 +103,9 @@ test("GM roll offers complete the roll, then cycle matching player-character nam
   assert.deepEqual(rollOfferCompletions("/o ath", names), ["/o athletics "]);
   assert.deepEqual(rollOfferCompletions("/o athletics ", names), ["/o athletics Kim", "/o athletics Rin"]);
   assert.deepEqual(rollOfferCompletions("/o athletics k", names), ["/o athletics Kim"]);
-  assert.deepEqual(rollOfferCompletions("/o s", names).slice(0, 2), ["/o sleight of hand", "/o stealth"]);
-  assert.deepEqual(rollOfferCompletions("/o p", names).slice(0, 2), ["/o perception", "/o persuasion"]);
-  assert.deepEqual(rollOfferCompletions("/o dex", names), ["/o dexterity save", "/o dexterity check"]);
+  assert.deepEqual(rollOfferCompletions("/o s", names).slice(0, 2), ["/o sleight of hand ", "/o stealth "]);
+  assert.deepEqual(rollOfferCompletions("/o p", names).slice(0, 2), ["/o perception ", "/o persuasion "]);
+  assert.deepEqual(rollOfferCompletions("/o dex", names), ["/o dexterity save ", "/o dexterity check "]);
   assert.deepEqual(parseRollOffer("/o stealth Kim"), { kind: "check", key: "stealth", recipient: "Kim" });
   assert.deepEqual(parseRollOffer("/o dex save Kim Rye"), { kind: "save", key: "dex", recipient: "Kim Rye" });
   assert.equal(parseRollOffer("/o dexterity save "), undefined);
@@ -122,27 +122,29 @@ test("GM roll offers complete the roll, then cycle matching player-character nam
     input.setSelectionRange(value.length, value.length);
     listeners.input();
   }
-  function tab() {
+  function press(key = "Tab") {
     let stopped = false;
-    listeners.keydown({ key: "Tab", preventDefault() { stopped = true; } });
+    listeners.keydown({ key, preventDefault() { stopped = true; } });
     return stopped;
   }
 
   type("/o ath");
-  assert.ok(tab());
+  assert.ok(press());
   assert.equal(input.value, "/o athletics ");
   for (const name of ["Kim", "Rin", "Kim"]) {
-    assert.ok(tab());
+    assert.ok(press());
     assert.equal(input.value, "/o athletics " + name);
   }
   type("/o s");
-  assert.ok(tab());
-  assert.ok(tab());
-  assert.equal(input.value, "/o stealth");
-  type(input.value + " k");
-  assert.ok(tab());
+  assert.ok(press());
+  assert.ok(press());
+  assert.equal(input.value, "/o stealth ");
+  assert.ok(press(" "));
+  assert.equal(input.value, "/o stealth ");
+  type(input.value + "k");
+  assert.ok(press());
   assert.equal(input.value, "/o stealth Kim");
   gm = false;
   type("/o ath");
-  assert.equal(tab(), false);
+  assert.equal(press(), false);
 });
