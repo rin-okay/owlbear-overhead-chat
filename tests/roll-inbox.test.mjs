@@ -155,3 +155,44 @@ test("F3 publishes checks and saves immediately, with the chosen roll mode", asy
   assert.equal(calls[0].text, "/r 2d20kl1+3");
   assert.deepEqual(calls.slice(1), ["published", "closed"]);
 });
+
+
+test("offers queue only for eligible player characters and a dismissed tab can still be rolled from chat", async context => {
+  const marker = "chat.overhead.player-character.v1";
+  let updateItems;
+  const token = { id: "pc", name: "Kim", type: "IMAGE", layer: "CHARACTER", visible: true, createdUserId: "player",
+    metadata: { [marker]: { id: "registration" } } };
+  const npc = { ...token, id: "npc", metadata: { [marker]: { id: "npc-registration", kind: "npc" } } };
+  const other = { ...token, id: "other", createdUserId: "someone" };
+  const messages = [];
+  const obr = {
+    player: { id: "player", getRole: async () => "PLAYER", getMetadata: async () => ({}) },
+    room: { getPermissions: async () => ["CHARACTER_UPDATE", "CHARACTER_OWNER_ONLY"] },
+    scene: { isReady: async () => true, items: { getItems: async () => [token, npc, other], onChange: fn => { updateItems = fn; } } },
+  };
+  const inbox = setupRollInbox(obr, {});
+  context.after(() => inbox.reset());
+  inbox.attach({ postMessage: packet => messages.push(packet) });
+  await new Promise(setImmediate);
+  const state = () => messages.findLast(({ type }) => type === "roll-inbox-state");
+  const offers = [
+    { id: "offer:1", kind: "check", key: "perception", tokenId: "pc" },
+    { id: "offer:2", kind: "save", key: "dex", tokenId: "other" },
+    { id: "offer:3", kind: "save", key: "dex", tokenId: "npc" },
+  ];
+  inbox.updateOffers(offers);
+  assert.deepEqual(state().items.map(item => item.kind), ["offer-check"]);
+  assert.deepEqual(state().availableOffers, ["offer:1"]);
+  updateItems([{ ...token, metadata: {} }, npc, other]);
+  assert.deepEqual(state().availableOffers, []);
+  updateItems([token, npc, other]);
+  inbox.handle({ type: "roll-inbox-dismiss-all" });
+  assert.deepEqual(state().items, []);
+  assert.deepEqual(state().availableOffers, ["offer:1"]);
+  inbox.handle({ type: "roll-inbox-take", key: "offer:1", client: "chat", mode: "disadvantage", fromChat: true });
+  const accepted = messages.findLast(packet => packet.type === "roll-inbox-start");
+  assert.equal(accepted.job.ability, "perception");
+  assert.equal(accepted.mode, "disadvantage");
+  inbox.updateOffers(offers.slice(1));
+  assert.deepEqual(state().availableOffers, []);
+});

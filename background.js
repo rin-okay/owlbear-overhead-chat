@@ -1,3 +1,4 @@
+import { ROLL_OFFER, isOfferTarget, offerLabel, validOfferedRoll } from "./roll-offers.js?v=4.5.21";
 import { resetGenericActionWindows, setupActionPanelPlacement } from "./generic-window.js?v=4.5.3";
 import { setupTokenMenu } from "./token-menu.js?v=4.5.20";
 import { rollBubbleText, combatRollAction, rollNotationLabel, savingThrowBubbleText } from "./roll-presentation.js?v=4.5.0";
@@ -6,7 +7,7 @@ import { setupGameplayHosting } from "./gameplay.js?v=4.5.19";
 import { setupFallbackAudio } from "./gameplay-audio.js?v=4.5.3";
 import { setupCloudBackup } from "./cloud-backup.js?v=4.5.19";
 import { CONDITION_MODES, conditionChatChanges } from "./conditions.js?v=4.5.3";
-import { savingThrowNotation } from "./saving-throws.js?v=4.5.3";
+import { checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.5.3";
 import { registerRoomTools } from "./room-tools.js?v=4.5.20";
 import { setupConditionVisuals } from "./condition-visuals.js?v=4.5.3";
 import { setupGMActions } from "./gm-actions.js?v=4.5.19";
@@ -33,7 +34,7 @@ import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=4.5.0";
 import { setupSkillHost } from "./skill-host.js?v=4.5.19";
 import { setupProjectilePlayback } from "./projectile-playback.js?v=4.5.3";
 import { setupHotbar } from "./hotbar.js?v=4.5.20";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.5.19";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.5.21";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=4.5.0";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=4.0.0";
 import { setupHeartProjectiles } from "./heart-spells.js?v=4.0.0";
@@ -87,6 +88,7 @@ function syncChatClear(metadata, initial = false) {
   chatClearedAt = Date.now();
   // Keep pending rolls until combat has consumed their results.
   for (const [id, entry] of transcript) if (!entry.rolling) transcript.delete(id);
+  syncRollOffers();
   saveChatHistory();
   transcriptChannel?.postMessage({ type: "chat-cleared" });
 }
@@ -261,12 +263,43 @@ function storeEntry(entry, type) {
     clearTimeout(rollingEntries.get(oldest));
     rollingEntries.delete(oldest);
     releaseRollBarrier(oldest);
+    const removed = transcript.get(oldest);
     transcript.delete(oldest);
+    if (removed?.rollOffer) syncRollOffers();
   }
   if (!entry.rolling && visibleChatEntry(entry)) saveChatHistory(entry);
   if (visibleChatEntry(entry)) transcriptChannel?.postMessage({
     type, entry, oldestSequence: transcript.values().next().value.sequence,
   });
+}
+
+function syncRollOffers() {
+  const offers = [...transcript.values()].filter(entry => entry.rollOffer && !entry.rollOffer.status);
+  combatLog?.updateOffers(offers.slice(-30).map(entry => entry.rollOffer));
+}
+
+async function acceptRollOffer(event, version, receivedAt) {
+  await initialState;
+  const sender = event.connectionId === connectionId ? { id: OBR.player.id, role } : party?.get(event.connectionId);
+  const { requestId, tokenId, kind, key } = event.data ?? {};
+  if (version !== sceneVersion || !sceneReady || sender?.role !== "GM" ||
+      typeof requestId !== "string" || !/^[a-f0-9-]{36}$/i.test(requestId) ||
+      typeof tokenId !== "string" || !tokenId || tokenId.length > 128 || !validOfferedRoll(kind, key)) return;
+  const [token] = await OBR.scene.items.getItems([tokenId]);
+  const id = "offer:" + requestId;
+  if (version !== sceneVersion || !isOfferTarget(token) || transcript.has(id)) return;
+  const label = offerLabel(kind, key);
+  const text = (token.name || "Character") + " must roll " + (/^[aeiou]/i.test(label) ? "an " : "a ") + label + ".";
+  storeEntry({ id, text, parts: [text], sequence: ++sequence, receivedAt, roomId: GENERAL_CHAT_ROOM,
+    senderId: sender.id, name: "GM", rollOffer: { id, tokenId, kind, key, name: token.name || "Character" } }, "line");
+  syncRollOffers();
+}
+
+function endRollOffer(id, result) {
+  const entry = transcript.get(id);
+  if (!entry?.rollOffer || entry.rollOffer.status) return;
+  storeEntry({ ...entry, rollOffer: { ...entry.rollOffer, ...result } }, "replace");
+  syncRollOffers();
 }
 
 function publishHistory({ requestId, roomId = GENERAL_CHAT_ROOM, before = Infinity }) {
@@ -284,8 +317,9 @@ function publishHistory({ requestId, roomId = GENERAL_CHAT_ROOM, before = Infini
 
 function mergeRecoveredEntries(entries) {
   let changed = false;
-  for (const entry of entries) {
+  for (let entry of entries) {
     if (!visibleChatEntry(entry)) continue;
+    if (entry.rollOffer && !entry.rollOffer.status) entry = { ...entry, rollOffer: { ...entry.rollOffer, status: "expired" } };
     const previous = transcript.get(entry.id);
     if (animatingRolls.has(entry.id) || previous && !previous.rolling) continue;
     clearTimeout(rollingEntries.get(entry.id));
@@ -353,7 +387,18 @@ async function acceptSpeech(event, speech, version, receivedAt, masked = false) 
     ? event.data.saveAbility : undefined);
   const abilityCheck = previousRoll?.abilityCheck ?? (phase === "pending" && isCheck(event.data.abilityCheck)
     ? event.data.abilityCheck : undefined);
+  const requestedOfferId = phase === "pending" ? event.data.offerId : previousRoll?.offerId;
+  const offer = typeof requestedOfferId === "string" && transcript.get(requestedOfferId)?.rollOffer;
   const saveMode = phase === "pending" ? event.data.saveMode : previousRoll?.saveMode;
+  let offerId;
+  if (offer && !offer.status && offer.tokenId === tokenId && isOfferTarget(token)) {
+    const mode = event.data.offerMode;
+    const matches = offer.kind === "save" ? saveAbility === offer.key : abilityCheck === offer.key;
+    if (matches && phase === "pending" && !combatRoll && roomId === GENERAL_CHAT_ROOM && CONDITION_MODES.includes(mode)) {
+      const expected = offer.kind === "save" ? savingThrowNotation(token, offer.key, mode) : checkNotation(token, offer.key, mode);
+      if (speech.text === "/r " + expected) offerId = requestedOfferId;
+    } else if (matches && previousRoll?.offerId) offerId = previousRoll.offerId;
+  }
   const standaloneSave = phase === "pending" ? event.data.standaloneSave === true && !combatRoll : previousRoll?.standaloneSave;
   const saveNotation = previousRoll?.saveNotation ?? (phase === "pending" &&
     (combatRoll?.kind === "save" || combatRoll?.kind === "concentration" || standaloneSave) &&
@@ -380,6 +425,7 @@ async function acceptSpeech(event, speech, version, receivedAt, masked = false) 
     saveNotation,
     saveMode,
     standaloneSave,
+    offerId,
     privateRoll,
     rollError: phase === "failed" ? String(event.data.rollError || "Roll failed.").slice(0, 200) : undefined,
     standaloneRoll: isRollCommand(speech.text) && typeof parts[0] === "object",
@@ -407,6 +453,9 @@ async function acceptSpeech(event, speech, version, receivedAt, masked = false) 
       releaseRollBarrier(id);
       settledRolls.set(id, receivedAt + ROLL_TIMEOUT_MS);
       if (settledRolls.size > HISTORY_LIMIT) settledRolls.delete(settledRolls.keys().next().value);
+    }
+    if (offerId && phase === "resolved" && Number.isFinite(parts[0]?.total)) {
+      endRollOffer(offerId, { status: "rolled", total: parts[0].total });
     }
     if (standaloneSave && phase === "resolved") {
       combatLog?.recordSave({ id, token, ability: saveAbility, expectedNotation: saveNotation, roll: parts[0] });
@@ -639,6 +688,9 @@ OBR.onReady(() => {
     sceneReady = ready;
     if (ready) { seedSceneItems(); return; }
     ++sceneVersion;
+    for (const entry of transcript.values()) {
+      if (entry.rollOffer && !entry.rollOffer.status) endRollOffer(entry.id, { status: "expired" });
+    }
     animatingRolls.clear();
     for (const id of rollBarriers.keys()) releaseRollBarrier(id);
     resetDicePopups();
@@ -730,6 +782,7 @@ OBR.onReady(() => {
       }
     }, mergeRecoveredEntries, () => clearRevision);
   }).catch(report);
+  OBR.broadcast.onMessage(ROLL_OFFER, event => { void acceptRollOffer(event, sceneVersion, Date.now()).catch(report); });
   OBR.broadcast.onMessage(SPEECH, queueSpeech);
   OBR.broadcast.onMessage(MONSTER_ROLL, queueHiddenRoll);
   OBR.broadcast.onMessage(SKILL_CHANGED, async ({ connectionId: sender, data }) => {

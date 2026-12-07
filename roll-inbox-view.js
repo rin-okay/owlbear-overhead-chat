@@ -1,9 +1,10 @@
-import { openCombatChannel } from "./combat-log.js?v=4.5.19";
-import { rollLabel, visibleTabs } from "./roll-inbox.js?v=4.5.19";
+import { openCombatChannel } from "./combat-log.js?v=4.5.21";
+import { rollLabel, visibleTabs } from "./roll-inbox.js?v=4.5.21";
 
-export function setupRollInboxView(obr,root,execute,preview,restoreFocus,report){
+export function setupRollInboxView(obr,root,execute,preview,restoreFocus,report,onOffers){
   const client=crypto.randomUUID();
   let channel,items=[],signature;
+  let availableOffers = new Set();
   const waiting=new Map();
   const tooltip = root && document.createElement("span");
   let activePreview;
@@ -178,7 +179,12 @@ export function setupRollInboxView(obr,root,execute,preview,restoreFocus,report)
     channel=value;
     channel.onmessage=({data})=>{
       if (data?.type === "roll-inbox-preview-result") void renderPreview(data).catch(() => {});
-      if(data?.type==="roll-inbox-state"){items=data.items;render();}
+      if (data?.type === "roll-inbox-state") {
+        items = data.items;
+        availableOffers = new Set(data.availableOffers);
+        render();
+        onOffers?.();
+      }
       if(data?.type==="roll-inbox-checked"){const resolve=waiting.get(data.request);waiting.delete(data.request);resolve?.(data.valid);}
       if (data?.type === "roll-inbox-skipped" && data.client === client && batch && batch.request === data.request) advanceBatch();
       if(data?.type==="roll-inbox-start"&&data.client===client){
@@ -196,5 +202,13 @@ export function setupRollInboxView(obr,root,execute,preview,restoreFocus,report)
     channel.postMessage({type:"roll-inbox-history"});
     window.addEventListener("pagehide",()=>{channel?.close();channel=undefined;},{once:true});
   }).catch(report);
-  return {next:()=>take()};
+  return {
+    next: () => take(),
+    canTakeOffer: key => availableOffers.has(key),
+    takeOffer: (key, mode) => {
+      if (!availableOffers.has(key)) return;
+      channel?.postMessage({ type: "roll-inbox-take", client, key, mode, fromChat: true });
+      restoreFocus?.();
+    },
+  };
 }

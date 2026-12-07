@@ -1,3 +1,4 @@
+import { isRollOfferCommand, rollOfferCompletions } from "./roll-offers.js?v=4.5.21";
 import { ABILITIES, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.5.0";
 
 const abilitiesByName = new Map(Object.entries(ABILITIES).map(([key, name]) => [name, key]));
@@ -41,7 +42,7 @@ export function chatRollCompletions(text) {
     .map(name => text + name.slice(query.length));
 }
 
-export function setupChatRollCompletion(input, preview) {
+export function setupChatRollCompletion(input, preview, offerNames = () => undefined) {
   const [prefix, suffix] = preview.children;
   let focused = false;
   let dismissed = false;
@@ -49,10 +50,16 @@ export function setupChatRollCompletion(input, preview) {
   const available = () => focused && !input.disabled && !input.readOnly &&
     input.selectionStart === input.value.length && input.selectionEnd === input.value.length;
 
+  function completions(value) {
+    if (!isRollOfferCommand(value)) return chatRollCompletions(value);
+    const names = offerNames();
+    return names ? rollOfferCompletions(value, names) : [];
+  }
+
   function refresh() {
     const value = input.value;
     if (cycle?.value !== value || !available()) cycle = undefined;
-    const next = available() && !dismissed && !cycle ? chatRollCompletions(value)[0] : undefined;
+    const next = available() && !dismissed && !cycle ? completions(value)[0] : undefined;
     preview.hidden = !next || next === value;
     if (preview.hidden) return;
     prefix.textContent = value;
@@ -75,7 +82,7 @@ export function setupChatRollCompletion(input, preview) {
     }
     if (event.key !== "Tab" || dismissed) return;
     if (cycle?.value !== input.value) cycle = undefined;
-    const choices = cycle?.choices ?? chatRollCompletions(input.value);
+    const choices = cycle?.choices ?? completions(input.value);
     if (!choices.length || choices.length === 1 && choices[0] === input.value) return;
     event.preventDefault();
     if (event.repeat) return;

@@ -1,6 +1,8 @@
 import { AVATAR, PLAYER_CHARACTER_MARKER, ROLL_DAMAGE_FROM_COMBAT_LOG, canSpeak, roomToggle } from "./rules.js?v=4.5.19";
 
-export const rollLabel = kind => ({attack:"hit", damage:"dmg", save:"save", concentration:"save"})[kind];
+import { isOfferTarget, offerLabel } from "./roll-offers.js?v=4.5.21";
+
+export const rollLabel = kind => ({attack:"hit", damage:"dmg", save:"save", concentration:"save", "offer-save":"save", "offer-check":"check"})[kind];
 
 export function pendingRolls(entries, {eligible, rollFromLog, outcomesReady, needsConfirmation, concentrationCount}) {
   const jobs = new Map();
@@ -44,9 +46,9 @@ export function createInbox(limit = 10) {
     },
     items: () => keys.map(key => candidates.get(key)),
     candidate: key => candidates.get(key),
-    take(key = keys[0]) {
+    take(key = keys[0], includeDismissed = false) {
       const index = keys.indexOf(key);
-      if (index < 0) return;
+      if (index < 0) return includeDismissed ? candidates.get(key) : undefined;
       keys.splice(index,1);
       suppressed.add(key);
       return candidates.get(key);
@@ -65,10 +67,10 @@ export function visibleTabs(items) {
 }
 
 export function setupRollInbox(obr, combat) {
-  if (!obr.scene.items) return { attach() {}, update() {}, reset() {}, handle() {} };
+  if (!obr.scene.items) return { attach() {}, update() {}, updateOffers() {}, reset() {}, handle() {} };
   const inbox = createInbox();
   const claims = new Map();
-  let entries=[], tokens=new Map(), role, permissions, avatarId, rollFromLog=false, channel, signature;
+  let entries=[], offers=[], tokens=new Map(), role, permissions, avatarId, rollFromLog=false, channel, signature;
   let itemRevision=0, roleRevision=0, permissionRevision=0, roomRevision=0;
   const id=obr.player.id;
   const eligible = tokenId => {
@@ -84,13 +86,20 @@ export function setupRollInbox(obr, combat) {
       action:entry?.action,ability,concentrationIndex,
       ...(kind === "damage" && combat.hasCriticalDamage?.(entry.attackRoll) ? { critical: true } : {}),
     }));
-    const next=JSON.stringify(items);
+    const availableOffers = offers.filter(offer => inbox.candidate(offer.id) && !claims.has(offer.id)).map(offer => offer.id);
+    const next=JSON.stringify([items, availableOffers]);
     if (!force && next===signature) return;
     signature=next;
-    post({type:"roll-inbox-state",items});
+    post({type:"roll-inbox-state",items,availableOffers});
   }
   function sync(force=false) {
-    inbox.reconcile(pendingRolls(entries, { ...combat, eligible, rollFromLog }));
+    const jobs = pendingRolls(entries, { ...combat, eligible, rollFromLog });
+    for (const offer of offers) {
+      if (!eligible(offer.tokenId) || !isOfferTarget(tokens.get(offer.tokenId))) continue;
+      jobs.push({ key: offer.id, entry: { ...offer, action: offerLabel(offer.kind, offer.key) },
+        tokenId: offer.tokenId, kind: "offer-" + offer.kind, ability: offer.key });
+    }
+    inbox.reconcile(jobs);
     for (const [key, claim] of claims) if (!inbox.candidate(key)) {
       clearTimeout(claim.timer);
       claims.delete(key);
@@ -107,8 +116,9 @@ export function setupRollInbox(obr, combat) {
   function updateItems(items) {
     const next=new Map(items.map(item=>[item.id,item]));
     const state=token=>token && JSON.stringify([token.type,token.layer,token.visible,token.locked,token.createdUserId,
-      token.metadata?.[PLAYER_CHARACTER_MARKER]?.kind,token.name]);
+      token.metadata?.[PLAYER_CHARACTER_MARKER]?.id,token.metadata?.[PLAYER_CHARACTER_MARKER]?.kind,token.name]);
     const relevant = new Set(entries.flatMap(entry => [entry.casterId, ...(entry.hits ?? []).map(hit => hit.id)]));
+    for (const offer of offers) relevant.add(offer.tokenId);
     const changed=[...relevant].some(key=>state(tokens.get(key))!==state(next.get(key)));
     tokens=next;
     if (changed) sync();
@@ -141,17 +151,20 @@ export function setupRollInbox(obr, combat) {
   return {
     attach(value){channel=value;publish(true);},
     update(value){entries=value;sync();},
+    updateOffers(value){offers=value;sync();},
     reset() {
       for (const claim of claims.values()) clearTimeout(claim.timer);
       claims.clear();
       entries = [];
+      offers = [];
       inbox.clear();
       publish(true);
     },
     handle(data){
       if(data?.type==="roll-inbox-history")publish(true);
       if (data?.type === "roll-inbox-take" && typeof data.client === "string") {
-        const job = inbox.take(data.key);
+        const fromChat = data.fromChat === true && typeof data.key === "string" && data.key.startsWith("offer:");
+        const job = !claims.has(data.key) && inbox.take(data.key, fromChat);
         if (!job) {
           if (data.request) post({ type: "roll-inbox-skipped", client: data.client, request: data.request });
           return;

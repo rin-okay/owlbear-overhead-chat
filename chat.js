@@ -1,6 +1,7 @@
-import { setupRollInboxView } from "./roll-inbox-view.js?v=4.5.19";
+import { ROLL_OFFER, isOfferTarget, isRollOfferCommand, offerLabel, parseRollOffer } from "./roll-offers.js?v=4.5.21";
+import { setupRollInboxView } from "./roll-inbox-view.js?v=4.5.21";
 import { DEFAULT_TOKEN_STYLE, TOKEN_STYLES, previousTokenStyle } from "./token-style.js?v=4.5.3";
-import { namedChatCheck, namedChatSave, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.5.17";
+import { namedChatCheck, namedChatSave, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.5.21";
 import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.5.3";
 import { applyAvatarStep } from "./avatar-mirroring.js?v=4.5.3";
 import { beginRoll, createRollQueue, publishRollResult, rollNotationLabel } from "./roll-presentation.js?v=4.5.0";
@@ -10,7 +11,7 @@ import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.5.0";
 import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.5.3";
 import { effectiveTokenMovement, tokenProfile } from "./token-profile.js?v=4.5.3";
 import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.5.2";
-import { checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.5.3";
+import { bindSaveOptions, checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.5.3";
 import { resolveRoll } from "./roll-resolution.js?v=4.4.12";
 import { openSavingThrow } from "./saving-throw-window.js?v=4.5.14";
 import { callHost } from "./hosting-rpc.js?v=4.5.0";
@@ -32,7 +33,7 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.5.0";
 import { setupGMTab } from "./discord-panel.js?v=4.5.3";
-import { attackD20Face, hasCriticalDamage, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.19";
+import { attackD20Face, hasCriticalDamage, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.21";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, skillsStorageKey, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.5.0";
 import { ABILITIES, checkLabel } from "./stats.js?v=4.5.0";
 import { setupSkillPanel } from "./skill-panel.js?v=4.5.20";
@@ -58,7 +59,9 @@ const empty = document.querySelector("#empty");
 const form = document.querySelector("form");
 const speaker = document.querySelector("#speaker");
 const input = document.querySelector("#message");
-const refreshRollCompletion = setupChatRollCompletion(input, document.querySelector("#roll-completion"));
+let offerNames = [];
+const refreshRollCompletion = setupChatRollCompletion(input, document.querySelector("#roll-completion"),
+  () => playerRole === "GM" ? offerNames : undefined);
 const send = form.querySelector("[type=submit]");
 const moveButton = form.querySelector("#move-avatar");
 const combatOpenButton = document.querySelector("#combat-log-open");
@@ -92,7 +95,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.20";
+const RUNNING_VERSION = "4.5.21";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -128,11 +131,71 @@ let moveWarningTimer;
 let moveWarningFade;
 const SLOT_DOUBLE_TAP_MS = 500;
 
+const offerOptions = document.createElement("div");
+offerOptions.className = "save-menu";
+offerOptions.popover = "auto";
+for (const mode of ["advantage", "disadvantage"]) {
+  const choice = document.createElement("button");
+  choice.type = "button";
+  choice.dataset.mode = mode;
+  choice.textContent = "Roll with " + mode;
+  offerOptions.append(choice);
+}
+document.body.append(offerOptions);
+
+function updateOfferButtons() {
+  for (const button of entries.querySelectorAll("[data-roll-offer]")) {
+    button.disabled = !rollInboxView?.canTakeOffer(button.dataset.rollOffer);
+  }
+}
+
+function appendOffer(line, entry) {
+  const offer = entry.rollOffer;
+  line.className = "combat-log-entry roll-offer-message";
+  const title = document.createElement("div");
+  title.textContent = entry.text;
+  line.append(title);
+  if (offer.status === "expired") return;
+  const label = offer.kind === "save" ? offer.key.toUpperCase() + " save" : offerLabel(offer.kind, offer.key);
+  const details = document.createElement("div");
+  details.className = "combat-entry-details";
+  const row = document.createElement("div");
+  row.className = "combat-control-row";
+  const name = document.createElement("span");
+  name.className = "combat-token-name";
+  name.textContent = name.title = offer.name;
+  const controls = document.createElement("div");
+  controls.className = "combat-row-controls";
+  if (offer.status === "rolled") {
+    controls.textContent = label + ": " + offer.total;
+  } else {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "compact-button";
+    button.dataset.rollOffer = offer.id;
+    button.textContent = label;
+    button.setAttribute("aria-haspopup", "true");
+    button.disabled = !rollInboxView?.canTakeOffer(offer.id);
+    const roll = mode => rollInboxView?.takeOffer(offer.id, mode);
+    button.onclick = () => roll("normal");
+    bindSaveOptions(button, offerOptions, roll, { available: () => button.isConnected && !button.disabled });
+    controls.append(button);
+  }
+  row.append(name, controls);
+  details.append(row);
+  line.append(details);
+}
+
 function appendLine(entry, target) {
   const line = document.createElement("li");
   if (entry.id) line.dataset.entryId = entry.id;
   line.dataset.sequence = entry.sequence;
   line.dataset.activityAt = entry.receivedAt ?? 0;
+  if (entry.rollOffer) {
+    appendOffer(line, entry);
+    target?.append(line);
+    return line;
+  }
   if (entry.localNotice || entry.grantNotice || entry.conditionNotice) {
     line.className = "roll-status";
     line.textContent = entry.text;
@@ -388,14 +451,15 @@ function connectTranscript() {
 
 function updateControls() {
   const labelled = Boolean(tokenControl) || controlsInactive;
-  input.disabled = !avatar;
+  const canWrite = Boolean(avatar) || playerRole === "GM";
+  input.disabled = !canWrite;
   input.readOnly = labelled || combatRoomSelected();
   input.placeholder = combatRoomSelected() ? "Combat log is read-only" : "message";
   input.toggleAttribute("data-controls-inactive", controlsInactive);
   input.setAttribute("aria-describedby", labelled ? "move-mode-label status" : "status");
   moveModeLabel.hidden = !labelled;
   if (labelled || combatWindow) updateMoveModeLabel();
-  send.disabled = !avatar || sending || controlsInactive || combatRoomSelected();
+  send.disabled = !canWrite || sending || controlsInactive || combatRoomSelected();
   refreshRollCompletion();
   moveButton.disabled = !tokenControl && (!avatar || avatar.locked || sending);
 }
@@ -1298,11 +1362,52 @@ if (combatWindow) {
   });
 }
 
+async function sendRollOffer(text) {
+  const offer = parseRollOffer(text);
+  if (await OBR.player.getRole() !== "GM") throw Error("Only the GM can offer a roll.");
+  if (!offer) throw Error("Use /o followed by a save or check and a character name.");
+  const items = await OBR.scene.items.getItems();
+  const matches = items.filter(token => isOfferTarget(token) && token.name?.toLowerCase() === offer.recipient.toLowerCase());
+  if (matches.length !== 1) throw Error(matches.length
+    ? "More than one player character has that name."
+    : "Choose a visible token marked as a player character.");
+  return OBR.broadcast.sendMessage(ROLL_OFFER, {
+    requestId: crypto.randomUUID(), tokenId: matches[0].id, kind: offer.kind, key: offer.key,
+  }, { destination: "ALL" });
+}
+
+function setOfferTargets(items) {
+  const names = [...new Set(items.filter(isOfferTarget).map(token => token.name).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  if (JSON.stringify(names) === JSON.stringify(offerNames)) return;
+  offerNames = names;
+  if (isRollOfferCommand(input.value)) refreshRollCompletion();
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (sending || !avatar || tokenControl || controlsInactive || combatRoomSelected()) return;
+  if (sending || tokenControl || controlsInactive || combatRoomSelected()) return;
 
   const draft = input.value;
+  if (isRollOfferCommand(draft.trimStart())) {
+    sending = true;
+    updateControls();
+    try {
+      await sendRollOffer(draft.trim());
+      if (input.value === draft) input.value = "";
+      if (chatRoom.value !== GENERAL_CHAT_ROOM) {
+        chatRoom.value = GENERAL_CHAT_ROOM;
+        chatRoom.dispatchEvent(new Event("change"));
+      }
+      status.textContent = "";
+    } catch (error) {
+      status.textContent = error.message || "Couldn’t offer the roll.";
+    } finally {
+      sending = false;
+      updateControls();
+    }
+    return;
+  }
+  if (!avatar) return;
   const intendedToken = avatar.id;
   const speech = parseSpeech({ tokenId: intendedToken, text: draft, roomId: chatRoom.value });
   if (!speech) return;
@@ -1418,8 +1523,8 @@ async function rollStatSave(tokenId, ability, mode = "normal") {
   }));
 }
 
-function rollFromCombatLog(entryId, tokenId, kind, prepare, forceHidden, beforeRoll) {
-  const roomId = combatRoomSelected() ? GENERAL_CHAT_ROOM : chatRoom.value;
+function rollFromCombatLog(entryId, tokenId, kind, prepare, forceHidden, beforeRoll,
+  roomId = combatRoomSelected() ? GENERAL_CHAT_ROOM : chatRoom.value) {
   return queueChatRoll(tokenId, async (token, role) => {
     const { notation, fields, mode, action, concentrationIndex, concentrationCount } = await prepare(token);
     const speech = parseSpeech({ tokenId, text: "/r " + notation, roomId });
@@ -1436,6 +1541,14 @@ function rollFromCombatLog(entryId, tokenId, kind, prepare, forceHidden, beforeR
 
 function executeInboxRoll(job, beforeRoll, mode = "normal") {
   const { entry, tokenId, kind, ability, concentrationIndex } = job;
+  if (kind === "offer-save" || kind === "offer-check") {
+    const save = kind === "offer-save";
+    return rollFromCombatLog(null, tokenId, null, token => ({
+      notation: save ? savingThrowNotation(token, ability, mode) : checkNotation(token, ability, mode),
+      fields: { offerId: entry.id, offerMode: mode, ...(save ? { standaloneSave: true, saveAbility: ability, saveMode: mode }
+        : { abilityCheck: ability }) },
+    }), undefined, beforeRoll, GENERAL_CHAT_ROOM);
+  }
   if (kind === "attack") return rollCombatAttack(entry, mode, beforeRoll);
   if (kind === "damage") return rollCombatDamage(entry, hasCriticalDamage(entry.attackRoll) ? "critical" : "normal", beforeRoll);
   return rollCombatSave(entry.id, tokenId, ability, mode, kind === "concentration", concentrationIndex, undefined, beforeRoll);
@@ -1449,6 +1562,7 @@ async function previewInboxRoll({ entry, tokenId, kind, ability }) {
   const [token] = await OBR.scene.items.getItems([tokenId]);
   if (!token) return;
   if (kind === "attack") return (await prepareCombatAttack(OBR, entry, token, "normal")).notation;
+  if (kind === "offer-check") return checkNotation(token, ability);
   return savingThrowNotation(token, ability, "normal");
 }
 
@@ -2217,7 +2331,8 @@ OBR.onReady(() => {
   }
   rollInboxView = setupRollInboxView(OBR, document.querySelector("#roll-inbox"), executeInboxRoll, previewInboxRoll,
     () => { if (tokenControl && !combatWindow) focusTokenControls(); },
-    error => { status.textContent = error.message || "Couldn’t roll."; void OBR.notification.show(status.textContent).catch(console.error); });
+    error => { status.textContent = error.message || "Couldn’t roll."; void OBR.notification.show(status.textContent).catch(console.error); },
+    updateOfferButtons);
   targeting = setupTargeting(OBR, updateMoveModeLabel);
   const updateFontRole = setupSettings();
   if (combatWindow) {
@@ -2288,6 +2403,7 @@ OBR.onReady(() => {
   OBR.player.onChange(({ metadata, role, selection }) => {
     updateMapSelection(selection ?? []);
     playerRole = role;
+    updateControls();
     updateFontRole(role);
     const state = JSON.stringify([metadata[AVATAR]?.tokenId, role]);
     if (state === avatarState) return;
@@ -2298,14 +2414,23 @@ OBR.onReady(() => {
   void OBR.player.getRole().then((role) => {
     if (playerRole !== undefined) return;
     playerRole = role;
+    updateControls();
     updateFontRole(role);
     return refreshAvatarPanel();
   }).catch(console.error);
   OBR.scene.grid.onChange(() => {
     if (tokenControl) tokenControl.movementGrid = undefined;
   });
+  const loadOfferTargets = () => {
+    const version = rollSceneVersion;
+    void OBR.scene.items.getItems().then(items => {
+      if (version === rollSceneVersion) setOfferTargets(items);
+    }).catch(console.error);
+  };
   OBR.scene.onReadyChange((ready) => {
-    if (!ready) {
+    if (ready) loadOfferTargets();
+    else {
+      setOfferTargets([]);
       rollSceneVersion++;
       combatAvatarId = undefined;
       tokenFocusHandoff = undefined;
@@ -2317,6 +2442,7 @@ OBR.onReady(() => {
     void refreshAvatarPanel();
   });
   OBR.scene.items.onChange((items) => {
+    setOfferTargets(items);
     void refreshAvatarPanel(items);
     if (!selectedAvatarId) return;
     const next = items.find((item) => item.id === selectedAvatarId) ?? null;
@@ -2339,5 +2465,6 @@ OBR.onReady(() => {
     void refresh();
     void refreshAvatarPanel();
   });
+  void OBR.scene.isReady().then(ready => { if (ready) loadOfferTargets(); }).catch(console.error);
   void refresh();
 });

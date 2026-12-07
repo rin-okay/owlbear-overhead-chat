@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chatRollCompletions, namedChatCheck, namedChatSave, setupChatRollCompletion } from "../chat-roll-completion.js";
+import { parseRollOffer, rollOfferCompletions } from "../roll-offers.js";
 import { rollBubbleText } from "../roll-presentation.js";
 import { checkNotation, savingThrowNotation } from "../saving-throws.js";
 import { ABILITIES, SKILL_ABILITIES, TOKEN_STATS } from "../stats.js";
@@ -94,4 +95,54 @@ test("check bubbles show the check name and its rolled bonus", () => {
   assert.equal(checkBubbleText("stealth", { notation: "2d20kh1+1d4+3", total: 21 }), "stealth (+1d4+3): 21");
   assert.equal(checkBubbleText("perception", { notation: "1d20+0", total: 12 }), "perception (+0): 12");
   assert.equal(checkBubbleText(undefined, { notation: "1d20+0", total: 12 }), undefined);
+});
+
+
+test("GM roll offers complete the roll, then cycle matching player-character names", () => {
+  const names = ["Kim", "Rin"];
+  assert.deepEqual(rollOfferCompletions("/o ath", names), ["/o athletics "]);
+  assert.deepEqual(rollOfferCompletions("/o athletics ", names), ["/o athletics Kim", "/o athletics Rin"]);
+  assert.deepEqual(rollOfferCompletions("/o athletics k", names), ["/o athletics Kim"]);
+  assert.deepEqual(rollOfferCompletions("/o s", names).slice(0, 2), ["/o sleight of hand", "/o stealth"]);
+  assert.deepEqual(rollOfferCompletions("/o p", names).slice(0, 2), ["/o perception", "/o persuasion"]);
+  assert.deepEqual(rollOfferCompletions("/o dex", names), ["/o dexterity save", "/o dexterity check"]);
+  assert.deepEqual(parseRollOffer("/o stealth Kim"), { kind: "check", key: "stealth", recipient: "Kim" });
+  assert.deepEqual(parseRollOffer("/o dex save Kim Rye"), { kind: "save", key: "dex", recipient: "Kim Rye" });
+  assert.equal(parseRollOffer("/o dexterity save "), undefined);
+
+  const listeners = {};
+  const preview = { children: [{}, {}] };
+  const input = { value: "", addEventListener(event, handler) { listeners[event] = handler; },
+    setSelectionRange(start, end) { this.selectionStart = start; this.selectionEnd = end; } };
+  let gm = true;
+  setupChatRollCompletion(input, preview, () => gm ? names : undefined);
+  listeners.focus();
+  function type(value) {
+    input.value = value;
+    input.setSelectionRange(value.length, value.length);
+    listeners.input();
+  }
+  function tab() {
+    let stopped = false;
+    listeners.keydown({ key: "Tab", preventDefault() { stopped = true; } });
+    return stopped;
+  }
+
+  type("/o ath");
+  assert.ok(tab());
+  assert.equal(input.value, "/o athletics ");
+  for (const name of ["Kim", "Rin", "Kim"]) {
+    assert.ok(tab());
+    assert.equal(input.value, "/o athletics " + name);
+  }
+  type("/o s");
+  assert.ok(tab());
+  assert.ok(tab());
+  assert.equal(input.value, "/o stealth");
+  type(input.value + " k");
+  assert.ok(tab());
+  assert.equal(input.value, "/o stealth Kim");
+  gm = false;
+  type("/o ath");
+  assert.equal(tab(), false);
 });
