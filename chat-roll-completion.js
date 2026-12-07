@@ -1,16 +1,30 @@
 import { ABILITIES, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.5.0";
 
-const checks = new Map([
-  ...Object.entries(ABILITIES).map(([key, name]) => [name, key]),
-  ...Object.keys(SKILL_ABILITIES).map(name => [name, name]),
-]);
-const checkNames = [...new Set(["perception", "persuasion", ...[...checks.keys()].sort()])];
+const abilitiesByName = new Map(Object.entries(ABILITIES).map(([key, name]) => [name, key]));
+const abilityRollNames = name => [name + " save", name + " check"];
+const rollNames = [...new Set([
+  "perception", "persuasion", ...[...abilitiesByName.keys(), ...Object.keys(SKILL_ABILITIES)].sort(),
+])].flatMap(name => abilitiesByName.has(name) ? abilityRollNames(name) : [name]);
 const rollDraft = /^\/r(?:[^\S\n]+([^\r\n]*))?$/i;
 const example = "1d20";
 
+function rollQuery(text) {
+  return rollDraft.exec(text)?.[1]?.trim().toLowerCase();
+}
+
+function abilityKey(name) {
+  return abilitiesByName.get(name) ?? (Object.hasOwn(ABILITIES, name) ? name : undefined);
+}
+
+export function namedChatSave(text) {
+  const query = rollQuery(text);
+  if (query?.endsWith(" save")) return abilityKey(query.slice(0, -5));
+}
+
 export function namedChatCheck(text) {
-  const query = rollDraft.exec(text)?.[1]?.trim().toLowerCase();
-  return checks.get(query) ?? (isCheck(query) ? query : undefined);
+  const query = rollQuery(text);
+  if (query?.endsWith(" check")) return abilityKey(query.slice(0, -6));
+  return abilityKey(query) ?? (isCheck(query) ? query : undefined);
 }
 
 export function chatRollCompletions(text) {
@@ -21,7 +35,10 @@ export function chatRollCompletions(text) {
   if (example.startsWith(query)) {
     return [text + (match[1] === undefined ? " " : "") + example.slice(query.length)];
   }
-  return checkNames.filter(name => name.startsWith(query)).map(name => text + name.slice(query.length));
+  const ability = abilityKey(query);
+  const names = ability ? abilityRollNames(ABILITIES[ability]) : rollNames;
+  return names.filter(name => name.startsWith(query) && name !== query)
+    .map(name => text + name.slice(query.length));
 }
 
 export function setupChatRollCompletion(input, preview) {

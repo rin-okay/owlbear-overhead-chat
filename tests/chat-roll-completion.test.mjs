@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chatRollCompletions, namedChatCheck, setupChatRollCompletion } from "../chat-roll-completion.js";
+import { chatRollCompletions, namedChatCheck, namedChatSave, setupChatRollCompletion } from "../chat-roll-completion.js";
 import { rollBubbleText } from "../roll-presentation.js";
-import { checkNotation } from "../saving-throws.js";
+import { checkNotation, savingThrowNotation } from "../saving-throws.js";
 import { ABILITIES, SKILL_ABILITIES, TOKEN_STATS } from "../stats.js";
 
 test("the dice example only completes an incomplete example prefix", () => {
@@ -18,7 +18,10 @@ test("every named skill and ability resolves to a check using the token's stats"
   for (const [key, name] of Object.entries(ABILITIES)) {
     assert.equal(namedChatCheck("/r " + name.toUpperCase()), key);
     assert.equal(namedChatCheck("/r " + key), key);
-    assert.ok(chatRollCompletions("/r " + name[0]).includes("/r " + name));
+    assert.equal(namedChatCheck("/r " + name + " check"), key);
+    assert.equal(namedChatSave("/r " + name.toUpperCase() + " SAVE"), key);
+    assert.equal(namedChatSave("/r " + key + " save"), key);
+    assert.deepEqual(chatRollCompletions("/r " + key), ["/r " + name + " save", "/r " + name + " check"]);
   }
   for (const name of Object.keys(SKILL_ABILITIES)) {
     assert.equal(namedChatCheck("/r " + name), name);
@@ -30,6 +33,9 @@ test("every named skill and ability resolves to a check using the token's stats"
   const token = { metadata: { [TOKEN_STATS]: { scores: { wis: 16 }, skillBonuses: { perception: 7 } } } };
   assert.equal(checkNotation(token, namedChatCheck("/r perception")), "1d20+7");
   assert.equal(checkNotation(token, namedChatCheck("/r wisdom")), "1d20+3");
+  const trained = { metadata: { [TOKEN_STATS]: { scores: { wis: 16 }, saves: { wis: 7 } } } };
+  assert.equal(savingThrowNotation(trained, namedChatSave("/r wisdom save"), "normal"), "1d20+7");
+  assert.equal(checkNotation(trained, namedChatCheck("/r wisdom check")), "1d20+3");
 });
 
 test("Tab accepts and cycles the original prefix while normal typing can replace the ghost", () => {
@@ -71,6 +77,14 @@ test("Tab accepts and cycles the original prefix while normal typing can replace
   assert.ok(press("Tab"));
   assert.equal(input.value, "/r animal handling");
   assert.equal(press("Tab"), false);
+  for (const [key, name] of Object.entries(ABILITIES)) {
+    type("/r " + key);
+    assert.equal(preview.children[1].textContent, name.slice(key.length) + " save");
+    for (const kind of ["save", "check", "save"]) {
+      assert.ok(press("Tab"));
+      assert.equal(input.value, "/r " + name + " " + kind);
+    }
+  }
 });
 
 test("check bubbles show the check name and its rolled bonus", () => {

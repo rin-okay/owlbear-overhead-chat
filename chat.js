@@ -1,6 +1,6 @@
 import { setupRollInboxView } from "./roll-inbox-view.js?v=4.5.11";
 import { DEFAULT_TOKEN_STYLE, TOKEN_STYLES, previousTokenStyle } from "./token-style.js?v=4.5.3";
-import { namedChatCheck, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.5.0";
+import { namedChatCheck, namedChatSave, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.5.17";
 import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.5.3";
 import { applyAvatarStep } from "./avatar-mirroring.js?v=4.5.3";
 import { beginRoll, createRollQueue, publishRollResult, rollNotationLabel } from "./roll-presentation.js?v=4.5.0";
@@ -92,7 +92,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.16";
+const RUNNING_VERSION = "4.5.17";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -1317,8 +1317,9 @@ form.addEventListener("submit", async (event) => {
       return;
     }
 
+    const save = namedChatSave(speech.text);
     const check = namedChatCheck(speech.text);
-    const spans = check ? [] : rollSpans(speech.text);
+    const spans = save || check ? [] : rollSpans(speech.text);
     try {
       validateRollSpans(spans);
     } catch (error) {
@@ -1327,11 +1328,12 @@ form.addEventListener("submit", async (event) => {
     }
 
     const message = { ...speech, appearance: normalizeAppearance(savedAppearance(), role ?? null), messageId: crypto.randomUUID() };
-    if (check || spans.length) {
+    if (save || check || spans.length) {
       const version = rollSceneVersion;
-      const roll = check ? queueChatRoll(intendedToken, current => {
-        const notation = checkNotation(current, check);
-        return { message: { ...message, text: "/r " + notation, abilityCheck: check }, spans: [{ notation }] };
+      const roll = save || check ? queueChatRoll(intendedToken, current => {
+        const notation = save ? savingThrowNotation(current, save, "normal") : checkNotation(current, check);
+        const fields = save ? { standaloneSave: true, saveAbility: save, saveMode: "normal" } : { abilityCheck: check };
+        return { message: { ...message, ...fields, text: "/r " + notation }, spans: [{ notation }] };
       }) : sendChatRoll(message, spans);
       void roll.catch(error => {
         console.error("Overhead Chat roll failed", error);
