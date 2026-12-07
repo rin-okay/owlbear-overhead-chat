@@ -142,22 +142,28 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
 
   const armorFields = document.createElement("div");
   armorFields.className = "armor-class-components";
-  armorFields.append(document.createElement("span"));
-  for (const name of [...Object.values(ARMOR_COMPONENTS), "Effects", "Total"]) {
-    const heading = document.createElement("span");
-    heading.textContent = name;
-    armorFields.append(heading);
-  }
   const armorLabel = document.createElement("span");
-  armorLabel.className = "armor-class-label";
+  armorLabel.className = "stats-ability-label";
   armorLabel.textContent = "AC";
-  armorFields.append(armorLabel);
+  const armorGrid = document.createElement("div");
+  armorGrid.className = "armor-class-grid";
+  armorFields.append(armorLabel, armorGrid);
+
+  function addArmorBox(name, value) {
+    const column = document.createElement("div");
+    const label = document.createElement("span");
+    label.className = "stats-ability-label";
+    label.textContent = name;
+    column.append(label, value);
+    armorGrid.append(column);
+  }
+
   const armorControls = Object.fromEntries(Object.entries(ARMOR_COMPONENTS).filter(([key]) => key !== "dex").map(([key, name]) => {
     const input = document.createElement("input");
     Object.assign(input, { type: "text", name: "ac-" + key, inputMode: "numeric", value: "", required: true });
     input.setAttribute("aria-label", name + " armor class");
     input.addEventListener("input", updateArmorDisplay);
-    armorFields.append(input);
+    addArmorBox(name, input);
     return [key, input];
   }));
   const armorDex = document.createElement("output");
@@ -165,9 +171,10 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
   const armorEffects = document.createElement("output");
   armorEffects.setAttribute("aria-label", "Armor class bonus from active effects");
   const armorTotal = document.createElement("output");
-  armorTotal.className = "armor-class-total";
   armorTotal.setAttribute("aria-label", "Total armor class");
-  armorFields.append(armorDex, armorEffects, armorTotal);
+  addArmorBox(ARMOR_COMPONENTS.dex, armorDex);
+  addArmorBox("Effects", armorEffects);
+  addArmorBox("Total", armorTotal);
   details.append(armorFields);
   controls.dex.input.addEventListener("input", updateArmorDisplay);
   let armorRevision = 0;

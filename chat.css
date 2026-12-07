@@ -301,9 +301,9 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 }
 #player-stats .stats-card h2 { margin: 0 0 8px; font-size: 13px; }
 #player-stats .stats-card fieldset { margin-bottom: 0; }
-#player-stats .stats-ability-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 4px; }
+#player-stats :is(.stats-ability-grid, .armor-class-grid) { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 4px; }
 @media (max-width: 315px) {
-  #player-stats .stats-ability-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #player-stats :is(.stats-ability-grid, .armor-class-grid) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 #player-stats .stats-score-pair, #player-stats .stats-save-value {
   display: grid; grid-template-columns: minmax(0, 1fr) 1.8em; align-items: stretch; gap: 0;
@@ -331,34 +331,31 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 #player-stats .stats-card :is(.stats-details,.stats-skill-bonuses) label span { white-space: normal; font-size: 12px; }
 .save-bonus { display: block; }
 .save-bonus [data-tone="bonus"] { color: #8fdfad; }
-.stats-details .armor-class-components {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: max-content repeat(6, minmax(0, 1fr));
-  width: min(100%, max(195px, 60%));
-  align-items: center;
-  gap: 3px 4px;
-  text-align: center;
-  font-size: 11px;
-}
-.armor-class-components > span { justify-self: center; }
-.stats-form .armor-class-components > :is(input, output) {
-  box-sizing: border-box;
+.stats-details .armor-class-components { grid-column: 1 / -1; }
+.armor-class-components > .stats-ability-label { text-align: left; }
+.armor-class-grid { display: grid; }
+.stats-form .armor-class-grid :is(input, output) {
   width: 100%;
   min-width: 0;
   min-height: 0;
-  height: 21px;
+  height: 32px;
   padding: 0;
-  border: 1px solid #645775;
-  border-radius: 4px;
-  font: inherit;
+  border: 1px solid #6e627c;
+  border-radius: 6px;
+  background: #211a31;
   font-variant-numeric: tabular-nums;
   text-align: center;
+  font-size: 12px;
 }
-.armor-class-components output { display: grid; place-items: center; }
-.armor-class-components :is(.armor-class-label, .armor-class-total) { font-weight: 600; }
-.armor-class-components .armor-class-label { text-transform: uppercase; }
-.armor-class-components output[data-active="true"] { color: #8fdfad; }
+.stats-form .armor-class-grid output {
+  display: grid;
+  place-items: center;
+  background: #645487;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+}
+.stats-form .armor-class-grid output[data-active="true"] { color: #8fdfad; }
 .save-bonus [data-tone="penalty"] { color: #ff929d; }
 
 .stats-save-menu { position: fixed; inset: auto; margin: 0; padding: 3px; color: inherit; background: #211c2b; border: 1px solid #645775; border-radius: 6px; }

@@ -99,9 +99,9 @@ test("the stats editor updates effective AC from Shield without resetting Armor 
   const token = { id: "avatar", metadata: { [TOKEN_STATS]: { scores: { dex: 14 }, armorClass: { base: 10, armor: 3, other: 1 } } } };
   render(token);
   const [armorClass] = section[".stats-details"].children;
-  const [, ...headings] = armorClass.children.slice(0, 7);
-  assert.deepEqual(headings.map(heading => heading.textContent), ["Base", "Armor", "Other", "Dex", "Effects", "Total"]);
-  const [label, base, armor, other, dex, effects, total] = armorClass.children.slice(7);
+  const [label, grid] = armorClass.children;
+  assert.deepEqual(grid.children.map(column => column.children[0].textContent), ["Base", "Armor", "Other", "Dex", "Effects", "Total"]);
+  const [base, armor, other, dex, effects, total] = grid.children.map(column => column.children[1]);
   assert.equal(label.textContent, "AC");
   assert.equal(total.tag, "output");
   assert.equal(dex.tag, "output");

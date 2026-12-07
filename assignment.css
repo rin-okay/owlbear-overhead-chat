@@ -109,7 +109,7 @@ aside summary { cursor: pointer; }
   padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--card);
 }
 .stats-form .stats-card h2 { margin: 0 0 8px; font-size: 14px; }
-.stats-form .stats-ability-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.stats-form :is(.stats-ability-grid, .armor-class-grid) { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 .stats-form .stats-ability-column { min-width: 0; }
 .stats-form :is(.stats-score-pair, .stats-save-value label) {
   display: grid; grid-template-columns: minmax(0, 1fr) 2.7em; align-items: stretch; gap: 0;
@@ -138,7 +138,7 @@ aside summary { cursor: pointer; }
 .stats-form .stats-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .stats-form .stats-actions button { margin-inline-start: auto; }
 @media (max-width: 535px) {
-  .stats-form .stats-ability-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stats-form :is(.stats-ability-grid, .armor-class-grid) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 420px) {
   .stats-form :is(.stats-details, .stats-skill-bonuses) { grid-template-columns: minmax(0, 1fr); }
@@ -248,34 +248,29 @@ nav { flex-wrap: wrap; }
 #condition-menu button { display: block; width: 100%; }
 .save-bonus { display: block; }
 .save-bonus [data-tone="bonus"] { color: #8fdfad; }
-.stats-details .armor-class-components {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: max-content repeat(6, minmax(0, 1fr));
-  width: min(100%, max(195px, 60%));
-  align-items: center;
-  gap: 3px 4px;
-  text-align: center;
-  font-size: 11px;
-}
-.armor-class-components > span { justify-self: center; }
-.stats-form .armor-class-components > :is(input, output) {
-  box-sizing: border-box;
+.stats-details .armor-class-components { grid-column: 1 / -1; }
+.armor-class-components > .stats-ability-label { text-align: left; }
+.stats-form .armor-class-grid :is(input, output) {
   width: 100%;
   min-width: 0;
   min-height: 0;
-  height: 16px;
+  height: 32px;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  font: inherit;
+  border: 1px solid #6e627c;
+  border-radius: 6px;
+  background: #211a31;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
-.armor-class-components output { display: grid; place-items: center; }
-.armor-class-components :is(.armor-class-label, .armor-class-total) { font-weight: 600; }
-.armor-class-components .armor-class-label { text-transform: uppercase; }
-.armor-class-components output[data-active="true"] { color: #8fdfad; }
+.stats-form .armor-class-grid output {
+  display: grid;
+  place-items: center;
+  background: #645487;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+}
+.stats-form .armor-class-grid output[data-active="true"] { color: #8fdfad; }
 .save-bonus [data-tone="penalty"] { color: #ff929d; }
 
 .active-effects [data-effect-controls]:not([hidden]) { display: flex; flex-wrap: wrap; align-items: stretch; gap: .5rem; }
