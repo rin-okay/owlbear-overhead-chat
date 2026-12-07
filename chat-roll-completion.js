@@ -1,4 +1,4 @@
-import { gmCombatCompletions, isGMCombatCommand } from "./gm-combat-commands.js?v=4.5.27";
+import { gmCombatCompletions, isGMCombatCommand } from "./gm-combat-commands.js?v=4.5.28";
 import { isRollOfferCommand, rollOfferCompletions } from "./roll-offers.js?v=4.5.21";
 import { ABILITIES, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.5.0";
 

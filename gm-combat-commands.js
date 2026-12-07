@@ -10,6 +10,7 @@ export const isGMCombatCommand = text => commandPattern.test(text);
 
 const draftPattern = /^\/(dmg|heal)([ \t]*)([^\r\n]*)$/i;
 const amountDraft = /^([\dD+−-][-\dD+− \t]*?)([ \t]+)([a-z][a-z \t]*|)$/i;
+const amountExample = "1d8";
 const saveLabels = Object.values(ABILITIES).map(name => name + " save");
 
 function tabChoices(prefix, values, query, separator = "") {
@@ -31,8 +32,13 @@ export function gmCombatCompletions(text, names) {
     const separator = /^[ \t]+/.exec(body.slice(completedName.length))[0];
     const start = completedName.length + separator.length;
     const tail = body.slice(start);
-    if (!tail || /^(?:[+−\d-]|d\d)/i.test(tail)) {
-      if (command.toLowerCase() === "heal") return [];
+    const healing = command.toLowerCase() === "heal";
+    if (amountExample.startsWith(tail.toLowerCase())) {
+      const example = text + amountExample.slice(tail.length) + (healing ? "" : " ");
+      if (example !== text) return [example];
+    }
+    if (/^(?:[+−\d-]|d\d)/i.test(tail)) {
+      if (healing) return [];
       const amount = amountDraft.exec(tail);
       if (!amount) return [];
       const [, expression, afterAmount, next] = amount;

@@ -177,7 +177,12 @@ test("damage and healing autocomplete cycle visible token names and advance to d
     assert.ok(tab());
     assert.equal(input.value, "/dmg " + name);
   }
-  type(input.value + " 4d6 + 2 f");
+  type("/dmg City Guard ");
+  assert.equal(preview.children[1].textContent, "1d8 ");
+  assert.equal(input.value, "/dmg City Guard ");
+  assert.ok(tab());
+  assert.equal(input.value, "/dmg City Guard 1d8 ");
+  type("/dmg City Guard 4d6 + 2 f");
   for (const damage of ["fire", "force", "fire"]) {
     assert.ok(tab());
     assert.equal(input.value, "/dmg City Guard 4d6 + 2 " + damage);
@@ -195,7 +200,11 @@ test("damage and healing autocomplete cycle visible token names and advance to d
   type('/heal "k');
   assert.ok(tab());
   assert.equal(input.value, '/heal "Kim" ');
-  type(input.value + "3d6 ");
+  assert.equal(preview.children[1].textContent, "1d8");
+  assert.ok(tab());
+  assert.equal(input.value, '/heal "Kim" 1d8');
+  type('/heal "Kim" 3d6');
+  assert.equal(preview.hidden, true);
   assert.equal(tab(), false);
   gm = false;
   type("/dmg k");
