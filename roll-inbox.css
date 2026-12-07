@@ -62,7 +62,7 @@
 
 .roll-inbox-tab.roll-inbox-controls {
   min-width: 24px;
-  margin-right: 2px;
+  margin-right: 0;
   border-bottom-right-radius: 0;
   padding: 0 4px;
   font-size: 16px;
