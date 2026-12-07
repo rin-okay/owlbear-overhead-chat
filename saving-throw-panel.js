@@ -8,7 +8,7 @@ import { savedAppearance, savedAvatar } from "./session.js?v=4.5.3";
 import { TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
 import { TOKEN_STATS } from "./stats.js?v=4.5.0";
 import { bindSaveOptions, matchingRollChoices, rollChoices, savingThrowCharacter, checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.5.3";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.5.10";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.5.14";
 
 OBR.onReady(() => {
   resumeMoveWhenClosed(OBR);
@@ -131,7 +131,14 @@ OBR.onReady(() => {
     if (next < 0) search.focus();
     else options[next]?.focus();
   };
-  document.querySelector("#close-save").onclick = () => void close().catch(console.error);
+  const dismiss = () => void close().catch(console.error);
+  document.querySelector("#close-save").onclick = dismiss;
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" && event.key !== "F3") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) dismiss();
+  }, { capture: true });
   OBR.player.onChange(() => void refresh());
   OBR.room.onPermissionsChange(() => void refresh());
   OBR.scene.onReadyChange(() => void refresh());

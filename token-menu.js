@@ -2,7 +2,7 @@ import OBR from "./obr.js";
 import { openAssignment } from "./assignment-window.js?v=4.5.3";
 import { mayControlConditions } from "./conditions.js?v=4.5.3";
 import { toggleGenericActions } from "./generic-window.js?v=4.5.3";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.5.10";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.5.14";
 import { AVATAR, canSpeak } from "./rules.js?v=4.5.0";
 import { savedAvatar, saveAvatar } from "./session.js?v=4.5.3";
 

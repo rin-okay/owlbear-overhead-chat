@@ -12,7 +12,7 @@ import { effectiveTokenMovement, tokenProfile } from "./token-profile.js?v=4.5.3
 import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.5.2";
 import { checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.5.3";
 import { resolveRoll } from "./roll-resolution.js?v=4.4.12";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.5.10";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.5.14";
 import { callHost } from "./hosting-rpc.js?v=4.5.0";
 import { CHARACTER_CHANNEL } from "./player-characters.js?v=4.5.3";
 import { preferenceKeys } from "./player-profiles.js?v=4.5.3";
@@ -92,7 +92,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.13";
+const RUNNING_VERSION = "4.5.14";
 
 let avatar = null;
 let selectedAvatarId = null;

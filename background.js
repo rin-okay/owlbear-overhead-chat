@@ -1,5 +1,5 @@
 import { resetGenericActionWindows, setupActionPanelPlacement } from "./generic-window.js?v=4.5.3";
-import { setupTokenMenu } from "./token-menu.js?v=4.5.10";
+import { setupTokenMenu } from "./token-menu.js?v=4.5.14";
 import { rollBubbleText, combatRollAction, rollNotationLabel, savingThrowBubbleText } from "./roll-presentation.js?v=4.5.0";
 import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.5.3";
 import { setupGameplayHosting } from "./gameplay.js?v=4.5.3";
@@ -7,7 +7,7 @@ import { setupFallbackAudio } from "./gameplay-audio.js?v=4.5.3";
 import { setupCloudBackup } from "./cloud-backup.js?v=4.5.6";
 import { CONDITION_MODES, conditionChatChanges } from "./conditions.js?v=4.5.3";
 import { savingThrowNotation } from "./saving-throws.js?v=4.5.3";
-import { registerRoomTools } from "./room-tools.js?v=4.5.10";
+import { registerRoomTools } from "./room-tools.js?v=4.5.14";
 import { setupConditionVisuals } from "./condition-visuals.js?v=4.5.3";
 import { setupGMActions } from "./gm-actions.js?v=4.5.3";
 import { setupHosting } from "./hosting.js?v=4.5.3";
