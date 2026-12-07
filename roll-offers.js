@@ -55,5 +55,5 @@ export function rollOfferCompletions(text, names) {
   }
   const ability = Object.hasOwn(ABILITIES, draft.query) ? ABILITIES[draft.query] : undefined;
   const matches = options.filter(name => name.startsWith(ability ? ability + " " : draft.query));
-  return matches.map(name => draft.start + name + " ");
+  return matches.map(name => draft.start + name + (matches.length === 1 ? " " : ""));
 }

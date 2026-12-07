@@ -1,4 +1,4 @@
-import { isRollOfferCommand, rollOfferCompletions } from "./roll-offers.js?v=4.5.23";
+import { isRollOfferCommand, rollOfferCompletions } from "./roll-offers.js?v=4.5.21";
 import { ABILITIES, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.5.0";
 
 const abilitiesByName = new Map(Object.entries(ABILITIES).map(([key, name]) => [name, key]));
@@ -76,12 +76,6 @@ export function setupChatRollCompletion(input, preview, offerNames = () => undef
         event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.key === "Escape") {
       dismissed = true;
-      cycle = undefined;
-      refresh();
-      return;
-    }
-    if (event.key === " " && cycle?.value === input.value && isRollOfferCommand(input.value) && input.value.endsWith(" ")) {
-      event.preventDefault();
       cycle = undefined;
       refresh();
       return;
