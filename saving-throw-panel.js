@@ -1,11 +1,14 @@
 import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.5.2";
-import { addStandaloneRoll } from "./roll-inbox-view.js?v=4.5.8";
+import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.5.0";
+import { resolveRoll } from "./roll-resolution.js?v=4.4.12";
+import { GENERAL_CHAT_ROOM, SPEECH } from "./rules.js?v=4.5.0";
+import { normalizeAppearance } from "./appearance.js?v=4.5.0";
 import OBR from "./obr.js";
-import { savedAvatar } from "./session.js?v=4.5.3";
+import { savedAppearance, savedAvatar } from "./session.js?v=4.5.3";
 import { TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
 import { TOKEN_STATS } from "./stats.js?v=4.5.0";
-import { bindSaveOptions, matchingRollChoices, rollChoices, savingThrowCharacter } from "./saving-throws.js?v=4.5.3";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.5.8";
+import { bindSaveOptions, matchingRollChoices, rollChoices, savingThrowCharacter, checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.5.3";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.5.10";
 
 OBR.onReady(() => {
   resumeMoveWhenClosed(OBR);
@@ -79,17 +82,26 @@ OBR.onReady(() => {
     const tokenId = token.id;
     busy = true;
     for (const button of buttons()) button.disabled = true;
-    status.textContent = "Queuing…";
+    status.textContent = "Rolling…";
     let sent = false;
     try {
-      const { token: current } = await currentToken();
+      const { token: current, role } = await currentToken();
       if (current?.id !== tokenId) throw Error("The selected character changed. Choose the roll again.");
-      await addStandaloneRoll(OBR, { tokenId: current.id, kind, ability: key, mode });
+      const isSave = kind === "save";
+      const notation = isSave ? savingThrowNotation(current, key, mode) : checkNotation(current, key, mode);
+      const message = await beginRoll(OBR, SPEECH, {
+        tokenId: current.id, text: "/r " + notation, roomId: GENERAL_CHAT_ROOM,
+        rollId: crypto.randomUUID(), appearance: normalizeAppearance(savedAppearance(), role),
+        ...(isSave ? { standaloneSave: true, saveAbility: key, saveMode: mode } : { abilityCheck: key }),
+      }, current, role);
+      const result = await resolveRoll(message, [{ notation }]);
+      await publishRollResult(OBR, SPEECH, message, result);
+      if (result.rollPhase !== "resolved") throw Error(result.rollError || "Couldn’t roll.");
       sent = true;
-      status.textContent = "Roll queued.";
+      status.textContent = "Roll sent.";
       await close();
     } catch (error) {
-      status.textContent = sent ? "Roll queued. Use Close to return to move mode." : error.message || "Couldn’t roll.";
+      status.textContent = sent ? "Roll sent. Use Close to return to move mode." : error.message || "Couldn’t roll.";
     } finally {
       busy = sent;
       if (!sent) {

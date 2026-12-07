@@ -1,8 +1,6 @@
 import { AVATAR, PLAYER_CHARACTER_MARKER, ROLL_DAMAGE_FROM_COMBAT_LOG, canSpeak } from "./rules.js?v=4.5.0";
-import { ABILITIES, isCheck } from "./stats.js?v=4.5.0";
-import { CONDITION_MODES } from "./conditions.js?v=4.5.3";
 
-export const rollLabel = kind => ({attack:"hit", damage:"dmg", save:"save", concentration:"save", check:"chk"})[kind];
+export const rollLabel = kind => ({attack:"hit", damage:"dmg", save:"save", concentration:"save"})[kind];
 
 export function pendingRolls(entries, {eligible, rollFromLog, outcomesReady, needsConfirmation, concentrationCount}) {
   const jobs = new Map();
@@ -58,13 +56,13 @@ export function createInbox(limit = 10) {
   };
 }
 export function visibleTabs(items) {
-  return items.length <= 4 ? items : [...items.slice(0,3), {overflow:items.length-3}];
+  const directTabs = 6;
+  return items.length <= directTabs ? items : [...items.slice(0, directTabs), { overflow: items.length - directTabs }];
 }
 
 export function setupRollInbox(obr, combat) {
   if (!obr.scene.items) return { attach() {}, update() {}, reset() {}, handle() {} };
   const inbox = createInbox();
-  const standalone = new Map();
   const claims = new Map();
   let entries=[], tokens=new Map(), role, permissions, avatarId, rollFromLog=false, channel, signature;
   let itemRevision=0, roleRevision=0, permissionRevision=0, roomRevision=0;
@@ -77,9 +75,9 @@ export function setupRollInbox(obr, combat) {
   };
   const post = data => channel?.postMessage(data);
   function publish(force=false) {
-    const items=inbox.items().map(({key,kind,tokenId,entry,ability,concentrationIndex,mode}) => ({
+    const items=inbox.items().map(({key,kind,tokenId,entry,ability,concentrationIndex}) => ({
       key,kind,tokenId,tokenName:tokens.get(tokenId)?.name || entry?.actor || "character",
-      action:entry?.action,ability,concentrationIndex,mode,
+      action:entry?.action,ability,concentrationIndex,
     }));
     const next=JSON.stringify(items);
     if (!force && next===signature) return;
@@ -87,20 +85,17 @@ export function setupRollInbox(obr, combat) {
     post({type:"roll-inbox-state",items});
   }
   function sync(force=false) {
-    const jobs=pendingRolls(entries,{...combat,eligible,rollFromLog});
-    for (const job of standalone.values()) if (permissions && canSpeak({id,role},tokens.get(job.tokenId),permissions)) jobs.push(job);
-    for (const key of inbox.reconcile(jobs)) standalone.delete(key);
+    inbox.reconcile(pendingRolls(entries, { ...combat, eligible, rollFromLog }));
     for (const [key, claim] of claims) if (!inbox.candidate(key)) {
       clearTimeout(claim.timer);
       claims.delete(key);
     }
     publish(force);
   }
-  function release(key, claim, completed = false) {
+  function release(key, claim) {
     if (claims.get(key) !== claim) return;
     clearTimeout(claim.timer);
     claims.delete(key);
-    if (completed) standalone.delete(key);
     inbox.release(key);
     sync();
   }
@@ -108,8 +103,7 @@ export function setupRollInbox(obr, combat) {
     const next=new Map(items.map(item=>[item.id,item]));
     const state=token=>token && JSON.stringify([token.type,token.layer,token.visible,token.locked,token.createdUserId,
       token.metadata?.[PLAYER_CHARACTER_MARKER]?.kind,token.name]);
-    const relevant=new Set([...entries.flatMap(e=>[e.casterId,...(e.hits??[]).map(h=>h.id)]),
-      ...Array.from(standalone.values(),job=>job.tokenId)]);
+    const relevant = new Set(entries.flatMap(entry => [entry.casterId, ...(entry.hits ?? []).map(hit => hit.id)]));
     const changed=[...relevant].some(key=>state(tokens.get(key))!==state(next.get(key)));
     tokens=next;
     if (changed) sync();
@@ -146,7 +140,6 @@ export function setupRollInbox(obr, combat) {
       for (const claim of claims.values()) clearTimeout(claim.timer);
       claims.clear();
       entries = [];
-      standalone.clear();
       inbox.clear();
       publish(true);
     },
@@ -170,22 +163,12 @@ export function setupRollInbox(obr, combat) {
           const valid = Boolean(ownsClaim && current &&
             (current.kind !== "damage" || current.entry.attackRollId === claim.job.entry.attackRollId));
           post({ type: "roll-inbox-checked", request: data.request, valid });
-        } else if (ownsClaim && (!data.completed || claim.job.standalone)) {
-          release(data.key, claim, data.completed === true);
+        } else if (ownsClaim && !data.completed) {
+          release(data.key, claim);
         }
       }
-      if(data?.type==="roll-inbox-add"){
-        const {request,tokenId,kind,ability,mode}=data;
-        // Explicitly initiated rolls may use any token the actor can control.
-        const allowed=permissions && canSpeak({id,role},tokens.get(tokenId),permissions) &&
-          ["save","check"].includes(kind) && (kind==="save"?Object.hasOwn(ABILITIES,ability):isCheck(ability)) &&
-          CONDITION_MODES.includes(mode) && typeof request==="string";
-        if(allowed){
-          const key="standalone:"+request;
-          standalone.set(key,{key,tokenId,kind,ability,mode,standalone:true});
-          sync();
-        }
-        post({type:"roll-inbox-added",request,allowed:!!allowed});
+      if (data?.type === "roll-inbox-preview") {
+        post({ type: "roll-inbox-preview-result", request: data.request, job: inbox.candidate(data.key) });
       }
     }
   };

@@ -20,10 +20,11 @@ test("roll inbox caps at ten, discards oldest and does not reinsert discarded ro
   assert.equal(inbox.items().length, 0);
 });
 
-test("compact display uses three roll tabs and an overflow tab for the rest", () => {
-  const items = Array.from({ length: 7 }, (_, i) => ({ key: String(i) }));
-  assert.deepEqual(visibleTabs(items), [...items.slice(0, 3), { overflow: 4 }]);
-  assert.deepEqual(visibleTabs(items.slice(0, 4)), items.slice(0, 4));
+test("compact display shows six roll tabs and counts the rest in a seventh tab", () => {
+  const items = Array.from({ length: 10 }, (_, i) => ({ key: String(i) }));
+  assert.deepEqual(visibleTabs(items), [...items.slice(0, 6), { overflow: 4 }]);
+  assert.deepEqual(visibleTabs(items.slice(0, 7)), [...items.slice(0, 6), { overflow: 1 }]);
+  assert.deepEqual(visibleTabs(items.slice(0, 6)), items.slice(0, 6));
 });
 
 test("pending combat jobs belong to the appropriate token and omit completed rolls", () => {
@@ -38,7 +39,7 @@ test("pending combat jobs belong to the appropriate token and omit completed rol
   assert.deepEqual(pendingRolls([entry], { ...options, eligible: id => id === "target" }).map(j => j.kind), ["save"]);
 });
 
-test("failed standalone rolls return to the inbox, while stale replies cannot clear a new claim", async context => {
+test("preview preserves the combat roll and a failed claim can be retried", async context => {
   const token = { id: "caster", type: "IMAGE", layer: "CHARACTER", visible: true, createdUserId: "player" };
   const messages = [];
   const obr = {
@@ -46,7 +47,7 @@ test("failed standalone rolls return to the inbox, while stale replies cannot cl
     room: { getPermissions: async () => ["CHARACTER_UPDATE", "CHARACTER_OWNER_ONLY"] },
     scene: { isReady: async () => true, items: { getItems: async () => [token] } },
   };
-  const inbox = setupRollInbox(obr, { outcomesReady: () => true, needsConfirmation: () => false, concentrationCount: () => 0 });
+  const inbox = setupRollInbox(obr, { outcomesReady: () => true, needsConfirmation: () => true, concentrationCount: () => 0 });
   context.after(() => inbox.reset());
   inbox.attach({ postMessage: packet => messages.push(packet) });
   await new Promise(setImmediate);
@@ -56,10 +57,15 @@ test("failed standalone rolls return to the inbox, while stale replies cannot cl
     return messages.findLast(({ type }) => type === "roll-inbox-start");
   };
   const finish = (claimId, completed) => inbox.handle({ type: "roll-inbox-finish", client: "view", key, claimId, completed });
-  inbox.handle({ type: "roll-inbox-add", tokenId: token.id, request: "save", kind: "save", ability: "str", mode: "advantage" });
+  inbox.update([{ id: "strike", casterId: token.id, hitBonus: 5, hits: [{ id: "target" }] }]);
   const [{ key }] = state();
+  inbox.handle({ type: "roll-inbox-preview", key, request: "preview" });
+  const preview = messages.findLast(({ type }) => type === "roll-inbox-preview-result");
+  assert.equal(preview.request, "preview");
+  assert.equal(preview.job.kind, "attack");
+  assert.equal(state()[0].key, key);
   const first = take();
-  assert.equal(first.job.mode, "advantage");
+  assert.deepEqual(first.job, preview.job);
   assert.equal(state().length, 0);
   finish(first.claimId, false);
   assert.equal(state()[0].key, key);
@@ -71,21 +77,55 @@ test("failed standalone rolls return to the inbox, while stale replies cannot cl
   assert.equal(state().length, 0);
 });
 
-test("the queued standalone save sends its mode and preserves the General chat destination", () => {
-  const source = readFileSync(new URL("../chat.js", import.meta.url), "utf8");
-  const executor = source.slice(source.indexOf("function executeInboxRoll("), source.indexOf("function setupRoomSetting("));
+test("F3 publishes checks and saves immediately, with the chosen roll mode", async () => {
+  const source = readFileSync(new URL("../saving-throw-panel.js", import.meta.url), "utf8");
+  const roll = source.slice(source.indexOf("async function roll("), source.indexOf('document.querySelector("#roll-search-form")'));
+  const token = { id: "caster" };
   const calls = [];
-  const check = () => {};
-  const fields = runInNewContext(executor + '\nexecuteInboxRoll({tokenId: "caster", standalone: true, kind: "save", ability: "con", mode: "advantage"}, check);', {
-    check,
+  const runRoll = () => runInNewContext(roll + "\nroll;", {
+    busy: false,
+    token,
+    buttons: () => [],
+    status: {},
+    currentToken: async () => ({ token, role: "PLAYER" }),
+    OBR: {},
+    SPEECH: "speech",
     GENERAL_CHAT_ROOM: "general",
-    savingThrowNotation: (_token, ability, mode) => { assert.equal(ability, "con"); assert.equal(mode, "advantage"); return "2d20kh1+2"; },
-    rollFromCombatLog(_id, _token, _kind, prepare, _hidden, validate, room) {
-      calls.push({ validate, room });
-      return prepare({}).fields;
+    crypto: { randomUUID: () => "roll" },
+    normalizeAppearance: () => ({}),
+    savedAppearance: () => ({}),
+    savingThrowNotation: (_token, key, mode) => {
+      assert.equal(key, "con");
+      assert.equal(mode, "advantage");
+      return "2d20kh1+2";
     },
+    checkNotation: (_token, key, mode) => {
+      assert.equal(key, "perception");
+      assert.equal(mode, "disadvantage");
+      return "2d20kl1+3";
+    },
+    beginRoll: async (_obr, _channel, fields) => {
+      calls.push(fields);
+      return fields;
+    },
+    resolveRoll: async (message, [{ notation }]) => {
+      assert.equal(message.text, "/r " + notation);
+      return { rollPhase: "resolved" };
+    },
+    publishRollResult: async () => { calls.push("published"); },
+    close: async () => { calls.push("closed"); },
   });
-  assert.equal(fields.saveMode, "advantage");
-  assert.equal(fields.standaloneSave, true);
-  assert.deepEqual(calls, [{ validate: check, room: "general" }]);
+
+  await runRoll()({ kind: "save", key: "con" }, "advantage");
+  assert.equal(calls[0].roomId, "general");
+  assert.equal(calls[0].saveMode, "advantage");
+  assert.equal(calls[0].standaloneSave, true);
+  assert.deepEqual(calls.slice(1), ["published", "closed"]);
+
+  calls.length = 0;
+  await runRoll()({ kind: "check", key: "perception" }, "disadvantage");
+  assert.equal(calls[0].roomId, "general");
+  assert.equal(calls[0].abilityCheck, "perception");
+  assert.equal(calls[0].text, "/r 2d20kl1+3");
+  assert.deepEqual(calls.slice(1), ["published", "closed"]);
 });

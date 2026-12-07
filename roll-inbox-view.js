@@ -1,26 +1,40 @@
-import { openCombatChannel } from "./combat-log.js?v=4.5.8";
-import { rollLabel, visibleTabs } from "./roll-inbox.js?v=4.5.8";
+import { openCombatChannel } from "./combat-log.js?v=4.5.10";
+import { rollLabel, visibleTabs } from "./roll-inbox.js?v=4.5.10";
 
-export async function addStandaloneRoll(obr,{tokenId,kind,ability,mode="normal"}){
-  const channel=await openCombatChannel(obr);
-  const request=crypto.randomUUID();
-  let timeout;
-  try{
-    await new Promise((resolve,reject)=>{
-      timeout=setTimeout(()=>reject(Error("Roll queue unavailable. Try again.")),3000);
-      channel.onmessage=({data})=>{
-        if(data?.type!=="roll-inbox-added" || data.request!==request)return;
-        if(data.allowed)resolve();else reject(Error("You can only queue rolls for a character you control."));
-      };
-      channel.postMessage({type:"roll-inbox-add",request,tokenId,kind,ability,mode});
-    });
-  }finally{clearTimeout(timeout);channel.close();}
-}
-
-export function setupRollInboxView(obr,root,execute,restoreFocus,report){
+export function setupRollInboxView(obr,root,execute,preview,restoreFocus,report){
   const client=crypto.randomUUID();
   let channel,items=[],signature;
   const waiting=new Map();
+  const tooltip = root && document.createElement("span");
+  let activePreview;
+  if (tooltip) {
+    tooltip.id = "roll-inbox-tooltip";
+    tooltip.className = "roll-inbox-tooltip";
+    tooltip.setAttribute("role", "tooltip");
+    tooltip.hidden = true;
+  }
+  function hidePreview(button) {
+    if (!activePreview || (button && activePreview.button !== button)) return;
+    activePreview.button.removeAttribute("aria-describedby");
+    activePreview = undefined;
+    tooltip.hidden = true;
+  }
+  function showPreview(button, key) {
+    if (activePreview?.button === button) return;
+    hidePreview();
+    activePreview = { button, request: crypto.randomUUID() };
+    channel?.postMessage({ type: "roll-inbox-preview", key, request: activePreview.request });
+  }
+  async function renderPreview({ request, job }) {
+    const current = activePreview;
+    if (!current || current.request !== request || !job) return;
+    const notation = await preview(job);
+    if (!notation || current !== activePreview || !current.button.isConnected) return;
+    tooltip.textContent = current.button.getAttribute("aria-label") + " · " + notation;
+    tooltip.style.top = (current.button.getBoundingClientRect().bottom - root.getBoundingClientRect().top + 4) + "px";
+    tooltip.hidden = false;
+    current.button.setAttribute("aria-describedby", tooltip.id);
+  }
   const take=key=>channel?.postMessage({type:"roll-inbox-take",client,key});
   function validate(key, claimId){
     return new Promise((resolve,reject)=>{
@@ -36,9 +50,13 @@ export function setupRollInboxView(obr,root,execute,restoreFocus,report){
     b.type="button";
     b.className="roll-inbox-tab"+(index===0?" roll-inbox-next":"");
     b.textContent=rollLabel(item.kind);
-    b.title=[item.tokenName,item.action,item.ability?.toUpperCase(),rollLabel(item.kind),
+    const label=[item.tokenName,item.action,item.ability?.toUpperCase(),rollLabel(item.kind),
       item.concentrationIndex===undefined?"":"concentration "+(item.concentrationIndex+1)].filter(Boolean).join(" · ");
-    b.setAttribute("aria-label",b.title);
+    b.setAttribute("aria-label",label);
+    b.addEventListener("mouseenter", () => showPreview(b, item.key));
+    b.addEventListener("mouseleave", () => hidePreview(b));
+    b.addEventListener("focus", () => showPreview(b, item.key));
+    b.addEventListener("blur", () => hidePreview(b));
     b.addEventListener("mousedown",e=>e.preventDefault());
     b.onclick=()=>{take(item.key);restoreFocus?.();};
     return b;
@@ -49,6 +67,7 @@ export function setupRollInboxView(obr,root,execute,restoreFocus,report){
     const next=JSON.stringify(items);
     if(next===signature)return;
     signature=next;
+    hidePreview();
     root.replaceChildren(...visibleTabs(items).map((item,index)=>{
       if(!item.overflow)return tab(item,index);
       const wrapper=document.createElement("div");
@@ -59,15 +78,16 @@ export function setupRollInboxView(obr,root,execute,restoreFocus,report){
       b.setAttribute("aria-label",b.title);b.setAttribute("aria-expanded","false");
       const menu=document.createElement("div");
       menu.className="roll-inbox-menu";
-      menu.append(...items.slice(3).map(item=>tab(item,-1)));
+      menu.append(...items.slice(-item.overflow).map(item=>tab(item,-1)));
       b.onclick=()=>{const open=wrapper.classList.toggle("expanded");b.setAttribute("aria-expanded",String(open));};
       wrapper.addEventListener("mouseleave",()=>{wrapper.classList.remove("expanded");b.setAttribute("aria-expanded","false");});
       wrapper.append(b,menu);return wrapper;
-    }));
+    }), tooltip);
   }
   void openCombatChannel(obr).then(value=>{
     channel=value;
     channel.onmessage=({data})=>{
+      if (data?.type === "roll-inbox-preview-result") void renderPreview(data).catch(() => {});
       if(data?.type==="roll-inbox-state"){items=data.items;render();}
       if(data?.type==="roll-inbox-checked"){const resolve=waiting.get(data.request);waiting.delete(data.request);resolve?.(data.valid);}
       if(data?.type==="roll-inbox-start"&&data.client===client){
