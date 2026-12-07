@@ -1,11 +1,11 @@
 import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.5.2";
-import { addStandaloneRoll } from "./roll-inbox-view.js?v=4.5.7";
+import { addStandaloneRoll } from "./roll-inbox-view.js?v=4.5.8";
 import OBR from "./obr.js";
 import { savedAvatar } from "./session.js?v=4.5.3";
 import { TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
 import { TOKEN_STATS } from "./stats.js?v=4.5.0";
 import { bindSaveOptions, matchingRollChoices, rollChoices, savingThrowCharacter } from "./saving-throws.js?v=4.5.3";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.5.7";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.5.8";
 
 OBR.onReady(() => {
   resumeMoveWhenClosed(OBR);

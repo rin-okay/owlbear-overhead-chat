@@ -77,6 +77,10 @@ test("the main chat ready callback reaches the transcript and history controls",
     setHudMoveActive: noop,
     updateControls: noop,
     setupTargeting: noop,
+    setupRollInboxView() { calls.push("roll inbox"); },
+    executeInboxRoll: noop,
+    rollInboxView: undefined,
+    document: { querySelector: noop },
     targeting: undefined,
     updateMoveModeLabel: noop,
     setupSettings() { calls.push("settings"); return noop; },
@@ -98,7 +102,7 @@ test("the main chat ready callback reaches the transcript and history controls",
     hitConfirmMode: noop,
     configureCombinedCombat: noop,
   });
-  assert.deepEqual(calls, ["settings", "gm-clear-chat", "gm-clear-combat", "transcript"]);
+  assert.deepEqual(calls, ["roll inbox", "settings", "gm-clear-chat", "gm-clear-combat", "transcript"]);
 });
 
 test("the Host panel loads and updates the existing GM mirroring settings", async context => {

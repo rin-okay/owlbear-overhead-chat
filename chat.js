@@ -1,4 +1,4 @@
-import { setupRollInboxView } from "./roll-inbox-view.js?v=4.5.7";
+import { setupRollInboxView } from "./roll-inbox-view.js?v=4.5.8";
 import { DEFAULT_TOKEN_STYLE, TOKEN_STYLES, previousTokenStyle } from "./token-style.js?v=4.5.3";
 import { namedChatCheck, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.5.0";
 import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.5.3";
@@ -12,7 +12,7 @@ import { effectiveTokenMovement, tokenProfile } from "./token-profile.js?v=4.5.3
 import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.5.2";
 import { checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.5.3";
 import { resolveRoll } from "./roll-resolution.js?v=4.4.12";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.5.7";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.5.8";
 import { callHost } from "./hosting-rpc.js?v=4.5.0";
 import { CHARACTER_CHANNEL } from "./player-characters.js?v=4.5.3";
 import { preferenceKeys } from "./player-profiles.js?v=4.5.3";
@@ -32,7 +32,7 @@ import {
 
 import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.5.0";
 import { setupGMTab } from "./discord-panel.js?v=4.5.3";
-import { attackD20Face, hasCriticalDamage, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.7";
+import { attackD20Face, hasCriticalDamage, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.8";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, skillsStorageKey, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.5.0";
 import { ABILITIES, checkLabel } from "./stats.js?v=4.5.0";
 import { setupSkillPanel } from "./skill-panel.js?v=4.5.3";
@@ -92,7 +92,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.7";
+const RUNNING_VERSION = "4.5.8";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -1416,8 +1416,8 @@ async function rollStatSave(tokenId, ability, mode = "normal") {
   }));
 }
 
-function rollFromCombatLog(entryId, tokenId, kind, prepare, forceHidden, beforeRoll) {
-  const roomId = combatRoomSelected() ? GENERAL_CHAT_ROOM : chatRoom.value;
+function rollFromCombatLog(entryId, tokenId, kind, prepare, forceHidden, beforeRoll,
+  roomId = combatRoomSelected() ? GENERAL_CHAT_ROOM : chatRoom.value) {
   return queueChatRoll(tokenId, async (token, role) => {
     const { notation, fields, mode, action, concentrationIndex, concentrationCount } = await prepare(token);
     const speech = parseSpeech({ tokenId, text: "/r " + notation, roomId });
@@ -1439,7 +1439,7 @@ function executeInboxRoll(job, beforeRoll) {
     return rollFromCombatLog(null, tokenId, null, token => ({
       notation: kind === "check" ? checkNotation(token, ability, mode) : savingThrowNotation(token, ability, mode),
       fields: kind === "check" ? { abilityCheck: ability } : { standaloneSave: true, saveAbility: ability, saveMode: mode },
-    }));
+    }), undefined, beforeRoll, GENERAL_CHAT_ROOM);
   }
   if (kind === "attack") return rollCombatAttack(entry, "normal", beforeRoll);
   if (kind === "damage") return rollCombatDamage(entry, hasCriticalDamage(entry.attackRoll) ? "critical" : "normal", beforeRoll);

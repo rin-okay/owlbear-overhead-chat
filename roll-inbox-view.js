@@ -1,5 +1,5 @@
-import { openCombatChannel } from "./combat-log.js?v=4.5.7";
-import { rollLabel, visibleTabs } from "./roll-inbox.js?v=4.5.7";
+import { openCombatChannel } from "./combat-log.js?v=4.5.8";
+import { rollLabel, visibleTabs } from "./roll-inbox.js?v=4.5.8";
 
 export async function addStandaloneRoll(obr,{tokenId,kind,ability,mode="normal"}){
   const channel=await openCombatChannel(obr);
@@ -22,13 +22,13 @@ export function setupRollInboxView(obr,root,execute,restoreFocus,report){
   let channel,items=[],signature;
   const waiting=new Map();
   const take=key=>channel?.postMessage({type:"roll-inbox-take",client,key});
-  function validate(key){
+  function validate(key, claimId){
     return new Promise((resolve,reject)=>{
       if(!channel)return reject(Error("Roll queue disconnected."));
       const request=crypto.randomUUID();
       const timer=setTimeout(()=>{waiting.delete(request);reject(Error("Roll queue unavailable."));},3000);
       waiting.set(request,valid=>{clearTimeout(timer);if(valid)resolve();else reject(Error("This roll is no longer pending."));});
-      channel.postMessage({type:"roll-inbox-check",request,key});
+      channel.postMessage({ type: "roll-inbox-check", request, key, claimId, client });
     });
   }
   function tab(item,index){
@@ -71,11 +71,13 @@ export function setupRollInboxView(obr,root,execute,restoreFocus,report){
       if(data?.type==="roll-inbox-state"){items=data.items;render();}
       if(data?.type==="roll-inbox-checked"){const resolve=waiting.get(data.request);waiting.delete(data.request);resolve?.(data.valid);}
       if(data?.type==="roll-inbox-start"&&data.client===client){
-        const job=data.job;
-        void Promise.resolve().then(()=>execute(job,job.standalone?undefined:()=>validate(job.key))).catch(error=>{
-          if(!job.standalone)channel?.postMessage({type:"roll-inbox-release",key:job.key});
-          report?.(error);
-        });
+        const { job, claimId } = data;
+        const finish = completed => channel?.postMessage({ type: "roll-inbox-finish", key: job.key, client, claimId, completed });
+        void Promise.resolve().then(() => execute(job, () => validate(job.key, claimId)))
+          .then(() => finish(true)).catch(error => {
+            finish(false);
+            report?.(error);
+          });
       }
     };
     channel.postMessage({type:"roll-inbox-history"});

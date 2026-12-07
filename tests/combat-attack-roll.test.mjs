@@ -136,6 +136,7 @@ test("natural 20 uses the kept attack die and applies critical or normal damage 
     party: { getPlayers: async () => [] },
     scene: {
       onReadyChange() {},
+      isReady: async () => true,
       items: {
         getItems: async () => [defender],
         getItemBounds: async ([id]) => ({ center: { x: id === defender.id ? 100 : 0, y: 0 } }),
@@ -242,7 +243,7 @@ test("the host confirms hits, authorizes resets, and reports concentration saves
     player: { id: "gm", getRole: async () => "GM", getConnectionId: async () => "gm" },
     party: { getPlayers: async () => ["owner", "other"].map(id => ({ id, role: "PLAYER", connectionId: id })) },
     scene: { onReadyChange() {}, isReady: async () => true, items: {
-      getItems: async ids => ids.map(id => tokens.get(id)),
+      getItems: async ids => ids ? ids.map(id => tokens.get(id)) : [...tokens.values()],
       updateItems: async (ids, update) => update(ids.map(id => tokens.get(id))),
     } },
     broadcast: { onMessage(_topic, fn) { receive = fn; }, sendMessage: async (_topic, data) => broadcasts.push(data) },

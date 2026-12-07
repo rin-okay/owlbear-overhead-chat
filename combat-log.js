@@ -10,7 +10,7 @@ import { hitConfirmMode } from "./rules.js?v=4.5.0";
 import { readTokenStats } from "./stats.js?v=4.5.0";
 import { savingThrowNotation } from "./saving-throws.js?v=4.5.3";
 
-import { setupRollInbox } from "./roll-inbox.js?v=4.5.7";
+import { setupRollInbox } from "./roll-inbox.js?v=4.5.8";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
 const COMBAT_EVENT = "chat.overhead.combat-event.v1";
@@ -114,7 +114,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.5.3&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.5.8&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
