@@ -248,8 +248,19 @@ nav { flex-wrap: wrap; }
 #condition-menu button { display: block; width: 100%; }
 .save-bonus { display: block; }
 .save-bonus [data-tone="bonus"] { color: #8fdfad; }
-.stats-details .armor-class-components { grid-column: 1 / -1; }
-.armor-class-components > .stats-ability-label { text-align: left; }
+.stats-details .armor-class-components {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+}
+.armor-class-components > .stats-ability-label {
+  align-self: start;
+  display: grid;
+  place-items: center;
+  height: 32px;
+  margin: calc(1lh + 6px) 0 0;
+}
 .stats-form .armor-class-grid :is(input, output) {
   width: 100%;
   min-width: 0;

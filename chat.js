@@ -20,7 +20,7 @@ import { callHost } from "./hosting-rpc.js?v=4.5.0";
 import { CHARACTER_CHANNEL } from "./player-characters.js?v=4.5.34";
 import { preferenceKeys } from "./player-profiles.js?v=4.5.20";
 import { setupChatWindowSize } from "./chat-window-size.js?v=4.5.29";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.35";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.36";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -48,7 +48,7 @@ import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } f
 import { concentrationBatchSize, rollSpans, validateRollSpans } from "./dice.js?v=4.4.12";
 import { dieFaceClass } from "./roll-display.js?v=4.4.12";
 import { rollDetailsButton } from "./roll-details.js?v=4.4.12";
-import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.5.35";
+import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.5.36";
 import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.5.20";
 import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.5.20";
 
@@ -101,7 +101,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.35";
+const RUNNING_VERSION = "4.5.36";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -159,6 +159,7 @@ function appendOffer(line, entry) {
   const offer = entry.rollOffer;
   line.className = "combat-log-entry combat-log-entry--inline";
   const title = document.createElement("div");
+  title.className = "combat-entry-heading";
   title.textContent = entry.text;
   line.append(title);
   if (offer.status === "expired") return;
@@ -166,7 +167,7 @@ function appendOffer(line, entry) {
   const details = document.createElement("div");
   details.className = "combat-entry-details";
   const row = document.createElement("div");
-  row.className = "combat-control-row";
+  row.className = "outcome combat-control-row";
   const name = document.createElement("span");
   name.className = "combat-token-name";
   name.textContent = name.title = offer.name;

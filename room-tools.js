@@ -1,4 +1,4 @@
-import { setupAssignmentTool } from "./assignment-window.js?v=4.5.35";
+import { setupAssignmentTool } from "./assignment-window.js?v=4.5.36";
 import { toggleGenericActionPanel } from "./generic-window.js?v=4.5.3";
 import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.5.20";
 import { registerSavingThrowTool } from "./saving-throw-window.js?v=4.5.29";

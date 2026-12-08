@@ -22,7 +22,7 @@ import { setupPlayerRoster } from "./profile-roster.js?v=4.5.3";
 import OBR from "./obr.js";
 import { importToken, readTokenBackup, restoredConditions, saveTokenBackup, tokenSnapshot } from "./assignment-backup.js?v=4.5.34";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.5.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.5.35";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.5.36";
 import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.5.0";
 import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.5.5";
 import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.5.0";

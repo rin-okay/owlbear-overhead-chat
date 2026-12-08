@@ -1,10 +1,10 @@
 import OBR from "./obr.js";
-import { openAssignment } from "./assignment-window.js?v=4.5.35";
+import { openAssignment } from "./assignment-window.js?v=4.5.36";
 import { mayControlConditions } from "./conditions.js?v=4.5.3";
 import { toggleGenericActions } from "./generic-window.js?v=4.5.3";
 import { openSavingThrow } from "./saving-throw-window.js?v=4.5.29";
 import { AVATAR, canSpeak } from "./rules.js?v=4.5.0";
-import { sendHotbarCommand } from "./hotbar.js?v=4.5.35";
+import { sendHotbarCommand } from "./hotbar.js?v=4.5.36";
 import { savedAvatar, saveAvatar, saveAvatarMode } from "./session.js?v=4.5.3";
 
 export const CONDITION_PICKER = "chat.overhead.condition-picker";
@@ -26,7 +26,7 @@ export function setupTokenMenu(obr, focus) {
       label: "Overhead Chat",
       filter: { min: 1, max: 1, every: [{ key: "type", value: "IMAGE" }, { key: "layer", value: "CHARACTER" }] },
     }],
-    embed: { url: new URL("./token-menu.html?v=4.5.35", import.meta.url).href, height: 210 },
+    embed: { url: new URL("./token-menu.html?v=4.5.36", import.meta.url).href, height: 210 },
   });
 }
 

@@ -257,6 +257,7 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 
 .roll-status { color: #ab9dbb; font-style: italic; }
 .roll-heading .message-text { display: inline; }
+#entries .combat-entry-heading:has(+ .combat-entry-details) { min-height: 24px; }
 
 #skill-key-summary button {
   border-radius: 6px;
@@ -331,8 +332,19 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 #player-stats .stats-card :is(.stats-details,.stats-skill-bonuses) label span { white-space: normal; font-size: 12px; }
 .save-bonus { display: block; }
 .save-bonus [data-tone="bonus"] { color: #8fdfad; }
-.stats-details .armor-class-components { grid-column: 1 / -1; }
-.armor-class-components > .stats-ability-label { text-align: left; }
+.stats-details .armor-class-components {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 4px;
+}
+#player-stats .armor-class-components > .stats-ability-label {
+  align-self: start;
+  display: grid;
+  place-items: center;
+  height: 32px;
+  margin: calc(1lh + 6px) 0 0;
+}
 .armor-class-grid { display: grid; }
 .stats-form .armor-class-grid :is(input, output) {
   width: 100%;
