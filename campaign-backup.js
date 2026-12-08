@@ -1,9 +1,9 @@
-import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.5.34";
-import { catalogSnapshot, importCatalog, importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.5.34";
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.5.37";
+import { catalogSnapshot, importCatalog, importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.5.37";
 import { TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
 import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.5.3";
 import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.5.0";
-import { TOKEN_STATS } from "./stats.js?v=4.5.34";
+import { TOKEN_STATS } from "./stats.js?v=4.5.37";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile } from "./token-profile.js?v=4.5.3";
 
 const TYPE = "owlbear-campaign-backup";
@@ -224,6 +224,11 @@ function chatPlan(obr, incoming, snapshot, sourceRoom, parts) {
     label: "Player character library", incoming: incoming.characters.characters.length, live: current.characters.characters.length,
     ...characters.names, keep: current.characters.characters.length - characters.names.replace.length,
   });
+  if (characters && (incoming.characters.tokens || current.characters.tokens)) {
+    const records = library => Object.fromEntries((library.tokens ?? []).map(entry => [entry.id,
+      { ...entry, name: entry.art.token.name }]));
+    rows.push(compareRecords("Token library", records(incoming.characters), records(current.characters)));
+  }
   return { next: roomCombatSettings(next), beforeRoom: snapshot.room, beforeRoster: current.roster, roster, updates,
     characters: characters?.library, beforeCharacters: current.characters,
     writeRoom: take("catalog") || take("tokens") && !equal(next.catalog ?? {}, snapshot.room.catalog ?? {}), rows };

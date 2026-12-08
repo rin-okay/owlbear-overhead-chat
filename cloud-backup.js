@@ -1,7 +1,7 @@
-import { catalogSnapshot } from "./assignment-backup.js?v=4.5.34";
-import { hostedSoundStorageKeys, readHostedSounds } from "./hosting-data.js?v=4.5.34";
+import { catalogSnapshot } from "./assignment-backup.js?v=4.5.37";
+import { hostedSoundStorageKeys, readHostedSounds } from "./hosting-data.js?v=4.5.37";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
-import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.5.34";
+import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.5.37";
 import { playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.5.3";
 import { readSkills, skillConnections, skillsStorageKey } from "./skills.js?v=4.5.0";
 import { BACKUP_PARTS, backupDecision, CLOUD_INTERVAL, fingerprint, sectionCounts } from "./cloud-backup-format.js?v=3.6.7";
@@ -28,7 +28,8 @@ function readPart(obr, part) {
   const data = readers[part](obr);
   if (part === "roster") return { ...data, profiles: [...data.profiles].sort(sortId) };
   if (part === "characters") return { ...data, characters: [...data.characters].sort(sortId),
-    excludedArrivals: [...data.excludedArrivals].sort() };
+    excludedArrivals: [...data.excludedArrivals].sort(),
+    ...(data.tokens ? { tokens: [...data.tokens].sort(sortId), folders: [...(data.folders ?? [])].sort() } : {}) };
   return data;
 }
 

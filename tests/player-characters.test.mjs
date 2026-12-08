@@ -6,6 +6,7 @@ import {
   CHARACTER_CHANNEL, CHARACTER_ENTRY, CHARACTER_ID, characterEntry, planCharacterLibrary, readCharacterLibrary, requestGMCharacterPlacement,
   setPlayerCharacter, setSavedCharacterOwner, setupCharacterPlacement,
 } from "../player-characters.js";
+import { LIBRARY_LINK, libraryView, placeLibraryToken, saveLibrarySelection, setupTokenLibrarySync } from "../token-library.js";
 import { ARRIVAL, linkKey } from "../discord-arrivals/model.mjs";
 import { TOKEN_PROFILE } from "../token-profile.js";
 import { TOKEN_STATS } from "../stats.js";
@@ -108,7 +109,7 @@ function harness(t) {
     return c;
   }
   return {
-    client, spawnCount: () => spawnCount,
+    client, buildImage, spawnCount: () => spawnCount,
     open(next) { scene = undefined; emit("ready", false); scene = next; emit("ready", true); },
     link(owner, link) { room = { ...room, [linkKey(owner)]: link }; emit("room", room); },
     async settle() { for (let i = 0; i < 8; i++) await setImmediate(); },
@@ -315,3 +316,44 @@ test("recurring NPCs use the character library while keeping hidden rolls and GM
   assert.equal(hideMonsterRoll(hideRolls, placed), false);
 });
 
+
+test("the token library syncs linked setup across scenes and preserves each copy's current HP", async t => {
+  const h = harness(t);
+  const gm = h.client("gm", "GM");
+  const source = item(crypto.randomUUID(), { metadata: { [TOKEN_STATS]: { details: { maxHP: 20, currentHP: 7 } } } });
+  const first = { items: [source], metadata: {} };
+  const second = { items: [], metadata: {} };
+  h.open(first);
+  gm.obr.player.getSelection = async () => [source.id];
+  const current = () => true;
+  const entry = await gm.run(() => saveLibrarySelection(gm.obr, ["monsters", "woods"], current));
+  assert.deepEqual(gm.run(() => libraryView(readCharacterLibrary(gm.obr), [], "owl", "monsters").entries.map(x => x.id)), [entry.id]);
+  assert.deepEqual(gm.run(() => libraryView(readCharacterLibrary(gm.obr), ["npcs"], "owl", "").entries), []);
+  const linked = await gm.run(() => placeLibraryToken(gm.obr, h.buildImage, entry.id, { x: 32, y: 12 }, true, current));
+  const independent = await gm.run(() => placeLibraryToken(gm.obr, h.buildImage, entry.id, { x: 100, y: 12 }, false, current));
+  assert.equal(first.items.find(({ id }) => id === linked).metadata[TOKEN_STATS].details.currentHP, 20);
+  assert.equal(first.items.find(({ id }) => id === independent).metadata[LIBRARY_LINK], undefined);
+  gm.run(() => setupTokenLibrarySync(gm.obr, {
+    read: () => ({ self: gm, gm }), subscribe(fn) { fn(); },
+  }));
+  h.open(second);
+  const remote = await gm.run(() => placeLibraryToken(gm.obr, h.buildImage, entry.id, { x: 5, y: 6 }, true, current));
+  await gm.run(() => gm.obr.scene.items.updateItems([remote], ([token]) => {
+    token.metadata[TOKEN_STATS].details.maxHP = 30;
+    token.metadata[TOKEN_STATS].details.currentHP = 3;
+  }));
+  await setTimeout(200);
+  assert.equal(gm.run(() => readCharacterLibrary(gm.obr).tokens[0].art.token.stats.details.maxHP), 30);
+  h.open(first);
+  await setTimeout(200);
+  const copied = first.items.find(({ id }) => id === linked);
+  assert.deepEqual(copied.position, { x: 32, y: 12 });
+  assert.equal(copied.metadata[TOKEN_STATS].details.maxHP, 30);
+  assert.equal(copied.metadata[TOKEN_STATS].details.currentHP, 20);
+  assert.equal(first.items.find(({ id }) => id === source.id).metadata[TOKEN_STATS].details.currentHP, 7);
+  assert.equal(first.items.find(({ id }) => id === independent).metadata[TOKEN_STATS].details.maxHP, 20);
+  const stored = gm.run(() => readCharacterLibrary(gm.obr));
+  const restored = planCharacterLibrary(stored, { characters: [], excludedArrivals: [] }, false).library;
+  assert.deepEqual(restored.tokens[0].path, ["monsters", "woods"]);
+  assert.equal(restored.tokens[0].art.token.stats.details.currentHP, undefined);
+});

@@ -1,8 +1,8 @@
-import { importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.5.34";
+import { importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.5.37";
 import { TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
 import { canSpeak, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.5.0";
 import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.5.0";
-import { TOKEN_STATS } from "./stats.js?v=4.5.34";
+import { TOKEN_STATS } from "./stats.js?v=4.5.37";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.5.3";
 import { ARRIVAL, linkKey } from "./discord-arrivals/model.mjs";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
@@ -43,7 +43,7 @@ function imageSetup(item) {
   };
 }
 
-function capture(obr, item, config = readSkills(obr, "gm")) {
+export function capture(obr, item, config = readSkills(obr, "gm")) {
   return { ...imageSetup(item), token: tokenSnapshot(config, item) };
 }
 
@@ -57,8 +57,47 @@ export function readCharacterLibrary(obr) {
   return data;
 }
 
-function writeLibrary(obr, data) {
+export function writeLibrary(obr, data) {
   localStorage.setItem(characterLibraryKey(obr), JSON.stringify(data));
+}
+
+export function validLibraryPath(path) {
+  return Array.isArray(path) && path.length <= 12 && path.every(part =>
+    typeof part === "string" && part.length > 0 && part.length <= 64 && part === part.trim() && !part.includes("/"));
+}
+
+function mergedTokenLibrary(incoming, current) {
+  if (incoming.tokens === undefined && incoming.folders === undefined) {
+    return { ...(current.tokens ? { tokens: current.tokens } : {}), ...(current.folders ? { folders: current.folders } : {}) };
+  }
+  const tokens = new Map((current.tokens ?? []).map(entry => [entry.id, entry]));
+  const folders = new Map((current.folders ?? []).map(path => [JSON.stringify(path), path]));
+  if (!Array.isArray(incoming.tokens) || incoming.tokens.length > 1000 ||
+      !Array.isArray(incoming.folders) || incoming.folders.length > 1000 || !incoming.folders.every(validLibraryPath)) {
+    throw Error("The token library is invalid.");
+  }
+  const seen = new Set();
+  for (const entry of incoming.tokens) {
+    if (!uuid(entry?.id) || seen.has(entry.id) || !uuid(entry.revision) ||
+        !Number.isFinite(entry.updatedAt) || !validLibraryPath(entry.path) || typeof entry.art?.token?.name !== "string") {
+      throw Error("A token library entry is invalid.");
+    }
+    seen.add(entry.id);
+    importToken({}, entry.id, entry.art.token);
+    const effectGrants = entry.art.effectGrants;
+    if (effectGrants !== undefined && (!effectGrants || typeof effectGrants !== "object" || Array.isArray(effectGrants) ||
+        Object.entries(effectGrants).length > 100 || Object.entries(effectGrants).some(([id, settings]) =>
+          !/^[a-z0-9._-]{1,128}$/i.test(id) || !settings || typeof settings !== "object" || Array.isArray(settings)))) {
+      throw Error("A token library effect grant is invalid.");
+    }
+    if ((tokens.get(entry.id)?.updatedAt ?? -1) < entry.updatedAt) {
+      tokens.set(entry.id, { id: entry.id, revision: entry.revision, updatedAt: entry.updatedAt,
+        path: entry.path, art: { ...imageSetup(entry.art), token: entry.art.token, ...(effectGrants ? { effectGrants } : {}) } });
+    }
+  }
+  for (const path of incoming.folders) folders.set(JSON.stringify(path), path);
+  if (tokens.size > 1000 || folders.size > 1000) throw Error("The token library is full.");
+  return { tokens: [...tokens.values()], folders: [...folders.values()] };
 }
 
 export function planCharacterLibrary(incoming, current, sameRoom) {
@@ -94,7 +133,7 @@ export function planCharacterLibrary(incoming, current, sameRoom) {
     names[old ? "replace" : "add"].push(next.art.token.name + (ownerTaken ? " (owner already assigned)" : ""));
   }
   const excluded = sameRoom ? [...new Set([...current.excludedArrivals, ...incoming.excludedArrivals])] : current.excludedArrivals;
-  return { library: { version: 1, characters: [...characters.values()], excludedArrivals: excluded }, names };
+  return { library: { version: 1, characters: [...characters.values()], excludedArrivals: excluded, ...mergedTokenLibrary(incoming, current) }, names };
 }
 
 export function characterForItem(library, item) {

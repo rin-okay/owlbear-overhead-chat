@@ -15,6 +15,8 @@ export const SKILL_ABILITIES = {
 
 export const COMBAT_STATS = {
   ac: { label: "armor class", minimum: 0, initial: 10 },
+  maxHP: { label: "max HP", minimum: 0, optional: true },
+  currentHP: { label: "current HP", minimum: 0, optional: true },
   spellDC: { label: "spell DC", minimum: 0, initial: 10 },
   level: { label: "level", minimum: 1, maximum: 20, initial: 1 },
   proficiency: { label: "proficiency bonus", minimum: 0, initial: 2 },
@@ -79,8 +81,10 @@ export function readTokenStats(token) {
     return [key, validAbilityScore(score) ? score : 10];
   }));
   const modifiers = Object.fromEntries(keys.map(key => [key, abilityModifier(scores[key])]));
-  const details = Object.fromEntries(Object.entries(COMBAT_STATS).map(([key, { initial }]) =>
-    [key, validDetail(key, data?.details?.[key]) ? data.details[key] : initial]));
+  const details = Object.fromEntries(Object.entries(COMBAT_STATS).flatMap(([key, { initial }]) => {
+    const value = data?.details?.[key];
+    return validDetail(key, value) ? [[key, value]] : initial === undefined ? [] : [[key, initial]];
+  }));
   const armorClass = readArmorClass(data?.armorClass, details.ac, modifiers.dex);
   details.ac = armorClassTotal(armorClass);
   return {
@@ -102,8 +106,12 @@ export async function writeTokenStats(obr, tokenId, scores, { gm, editable, expe
   }
   if (saves !== undefined && !validAbilitySaves(saves)) throw Error("Enter saving throw bonuses from −99 to 99.");
   if (skillBonuses !== undefined && !validSkillBonuses(skillBonuses)) throw Error("Enter skill bonuses from −99 to 99.");
-  if (details && !Object.keys(COMBAT_STATS).every(key =>
-    (key === "spellDC" || key === "ac" && armorClass !== undefined) && details[key] === undefined || validDetail(key, details[key]))) {
+  if (details && !Object.entries(COMBAT_STATS).every(([key, { optional }]) => {
+    const value = details[key];
+    if (optional && value == null) return true;
+    if (value === undefined && (key === "spellDC" || key === "ac" && armorClass !== undefined)) return true;
+    return validDetail(key, value);
+  })) {
     throw Error("Enter valid whole numbers for the combat stats. Spell level must be 0 to 9.");
   }
   const [role, permissions, ready] = await Promise.all([
@@ -119,7 +127,11 @@ export async function writeTokenStats(obr, tokenId, scores, { gm, editable, expe
     if (JSON.stringify(previous) !== expected) throw Error("The stats changed. Review the latest scores and try again.");
     const saveValues = saves ?? previous.saves;
     const skillValues = skillBonuses ?? previous.skillBonuses;
-    const values = Object.fromEntries(Object.keys(COMBAT_STATS).map(key => [key, details?.[key] ?? previous.details[key]]));
+    const values = Object.fromEntries(Object.keys(COMBAT_STATS).flatMap(key => {
+      const value = COMBAT_STATS[key].optional && details && Object.hasOwn(details, key)
+        ? details[key] : details?.[key] ?? previous.details[key];
+      return value == null ? [] : [[key, value]];
+    }));
     const components = armorFields(armorClass ?? (details?.ac === undefined || details.ac === previous.details.ac
       ? previous.armorClass : readArmorClass(undefined, values.ac, dex)));
     if (!validArmorClass(components, dex)) throw Error("Total AC must be zero or higher.");

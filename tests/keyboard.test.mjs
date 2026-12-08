@@ -253,7 +253,7 @@ test("global tools are registered in function-key order with plain labels", asyn
   await registerRoomTools(sdk, async mode => { calls.push(mode); }, async () => { calls.push("follow"); }, assert.fail);
   assert.deepEqual(tools.map(tool => [tool.shortcut, tool.icons[0].label]), [
     ["F1", "Overhead Chat"], ["F2", "Move Token"], ["F3", "Saves and Checks"], ["F4", "Generic Actions"],
-    ["F6", "Camera Follow"], ["F8", "GM Assign"], ["F10", "Keyboard Controls"],
+    ["F5", "Token Library"], ["F6", "Camera Follow"], ["F8", "GM Assign"], ["F10", "Keyboard Controls"],
   ]);
   for (const key of ["F1", "F2", "F3", "F4", "F4", "F6"]) {
     assert.equal(tools.find(tool => tool.shortcut === key).onClick(), false);

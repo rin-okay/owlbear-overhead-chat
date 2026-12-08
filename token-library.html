@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Token Library · Overhead Chat</title>
+  <link rel="stylesheet" href="./token-library.css?v=4.5.37">
+  <script type="module" src="./token-library-panel.js?v=4.5.37"></script>
+</head>
+<body>
+  <header><h1>Token Library</h1><button id="close" type="button" aria-label="Close">×</button></header>
+  <nav id="path" aria-label="Current folder"></nav>
+  <div class="filters">
+    <input id="search" type="search" placeholder="Search this folder" aria-label="Search this folder and its contents">
+    <select id="filter" aria-label="Filter by token category"><option value="">All types</option>
+      <option value="monsters">Monsters</option><option value="player characters">Player characters</option><option value="npcs">NPCs</option>
+    </select>
+  </div>
+  <div id="entries" aria-label="Folders and tokens"></div>
+  <section id="preview" aria-label="Token preview" hidden></section>
+  <form id="organize" hidden>
+    <label for="folder" id="folder-label"></label>
+    <input id="folder" autocomplete="off" required>
+    <button type="submit">Save</button><button type="button" id="cancel">Cancel</button>
+  </form>
+  <footer><button type="button" id="create">New folder</button><button type="button" id="save-token">Save selected token</button></footer>
+  <button type="button" id="import-roster" hidden>Import saved characters</button>
+  <div id="status" role="status"></div>
+  <div id="options" popover>
+    <button type="button" id="place-copy">Create non-persistent copy</button>
+    <button type="button" id="move-token">Move to folder…</button>
+  </div>
+</body>
+</html>

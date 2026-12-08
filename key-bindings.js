@@ -280,7 +280,7 @@ function refreshCustomActions(obr, token) {
 }
 export const FIXED_KEYS = [
   ["F1", "Chat"], ["F2", "Move token"], ["F3", "Saves and checks"], ["F4", "Generic Actions"],
-  ["F6", "Camera follow"], ["F8", "GM Assign"], ["F10", "Keyboard settings"], ["Slash", "Begin chat command"],
+  ["F5", "Token Library"], ["F6", "Camera follow"], ["F8", "GM Assign"], ["F10", "Keyboard settings"], ["Slash", "Begin chat command"],
 ];
 
 export function editableTarget(target) {

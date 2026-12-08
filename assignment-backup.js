@@ -5,7 +5,7 @@ import {
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons, canCloneSpell,
   friendlyFireMode, tokenTeams, validSpellParameter,
 } from "./skills.js?v=4.5.0";
-import { ABILITIES, COMBAT_STATS, TOKEN_STATS, abilityModifier, armorClassTotal, armorFields, validArmorClass, readTokenStats, validAbilityScore, validAbilitySaves, validSkillBonuses } from "./stats.js?v=4.5.34";
+import { ABILITIES, COMBAT_STATS, TOKEN_STATS, abilityModifier, armorClassTotal, armorFields, validArmorClass, readTokenStats, validAbilityScore, validAbilitySaves, validSkillBonuses } from "./stats.js?v=4.5.37";
 import { weaponDefinition } from "./melee-damage.js?v=4.5.5";
 import { skillAnimationSource } from "./skill-animation.js?v=4.5.0";
 import { validWeaponDelay } from "./weapon-timing.js?v=4.5.0";
@@ -206,8 +206,8 @@ export function importToken(config, tokenId, data) {
     (stats.saves === undefined || validAbilitySaves(stats.saves)) &&
     (stats.armorClass === undefined || validArmorClass(stats.armorClass) && armorClassTotal(stats.armorClass) === stats.details.ac) &&
     (stats.skillBonuses === undefined || validSkillBonuses(stats.skillBonuses)) &&
-    Object.entries(COMBAT_STATS).every(([key, { minimum, maximum }]) =>
-      bounded(stats.details[key], minimum, maximum ?? Number.MAX_SAFE_INTEGER)), "This token backup has invalid stats.");
+    Object.entries(COMBAT_STATS).every(([key, { minimum, maximum, optional }]) =>
+      optional && stats.details[key] === undefined || bounded(stats.details[key], minimum, maximum ?? Number.MAX_SAFE_INTEGER)), "This token backup has invalid stats.");
   requireValid(record(grants) && grantFields.every(key => Array.isArray(grants[key]) &&
     grants[key].length <= 1000 && grants[key].every(id => typeof id === "string")), "This token backup has invalid assignments.");
 
@@ -270,7 +270,7 @@ export function importToken(config, tokenId, data) {
   }
   const restoredStats = {
     scores: Object.fromEntries(Object.keys(ABILITIES).map(key => [key, stats.scores[key]])),
-    details: Object.fromEntries(Object.keys(COMBAT_STATS).map(key => [key, stats.details[key]])),
+    details: Object.fromEntries(Object.keys(COMBAT_STATS).flatMap(key => stats.details[key] === undefined ? [] : [[key, stats.details[key]]])),
     ...(stats.armorClass ? { armorClass: {
       ...armorFields(stats.armorClass),
       other: stats.details.ac - stats.armorClass.base - stats.armorClass.armor - abilityModifier(stats.scores.dex),

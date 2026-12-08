@@ -1,6 +1,6 @@
 import { readShieldArmorBonus } from "./shield.js?v=4.5.31";
 import { adjustmentFormula } from "./gm-combat-commands.js?v=4.5.26";
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.5.34";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.5.37";
 import { GENERIC_ID } from "./generic-actions.js?v=4.5.0";
 import { normalizeAppearance } from "./appearance.js?v=4.5.0";
 import { parseDice, scoreDice } from "./dice.js?v=4.4.12";
@@ -9,7 +9,7 @@ import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAd
 import { MAX_CAST_LEVEL, SKILLS, skillConnections } from "./skills.js?v=4.5.0";
 import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.5.0";
 import { HIDE_MONSTER_ROLLS, hitConfirmMode, isPublicToken } from "./rules.js?v=4.5.19";
-import { ABILITIES, armorClassTotal, readTokenStats } from "./stats.js?v=4.5.34";
+import { ABILITIES, armorClassTotal, readTokenStats } from "./stats.js?v=4.5.37";
 import { savingThrowNotation } from "./saving-throws.js?v=4.5.3";
 
 import { setupRollInbox } from "./roll-inbox.js?v=4.5.21";
@@ -141,7 +141,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.5.34&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.5.37&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

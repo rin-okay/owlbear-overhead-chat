@@ -119,6 +119,14 @@ For each damaging hit, the GM can choose **full**, **half** (rounded down), or *
 
 In targeting mode, press Tab or Shift+Tab to snap to reachable tokens. The cycle starts nearest your marker, skips blocked targets, and checks the active spell’s range and targeting rules when one is ready. Use the movement keys to aim beside a snapped token, then confirm the marker’s final position.
 
+## Token Library
+
+The active GM can press **F5** or select **Token Library** in the Owlbear toolbar. Browse folders on the left, use the breadcrumbs to go back, and search the current folder and its subfolders. From the root, search covers the whole library. Use **Save selected token** to capture a configured scene token into the current folder. **Import saved characters** brings in existing saved PCs and NPCs. Right-click an entry to move it to another folder.
+
+Click a token to preview its game stats and assignments. Drag it onto the map to place a linked copy, or use **Place linked at center**. Right-click and choose **Create non-persistent copy** for an independent token placed at the center of the view. Edit a linked scene token to propagate its setup to other copies. A scene catches up when the active GM opens it. Simultaneously edited copies wait for the GM to select a copy and explicitly save it to the library.
+
+**Max HP** and **Current HP** are optional Overhead Chat stats and are included in token backups. Linked copies share max HP and track current HP separately. New placements start at max HP if set. Damage application still uses Forge! HP. The library and its folders are included with the saved character library in backups and host transfers.
+
 ## Skill hotkeys with Embers
 
 **Melee weapon attack** and **Ranged weapon attack** use the weapons selected in Loadout. Under **Attacks**, assign a shortcut to any other granted weapon to attack with it directly. This does not change the equipped weapon. Individual weapon actions and newly granted spells start unassigned. Legacy spell defaults and saved player bindings are kept.

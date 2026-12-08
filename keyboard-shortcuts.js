@@ -1,4 +1,4 @@
-import { actionForEvent, editableTarget, keyboardProfile } from "./key-bindings.js?v=4.5.20";
+import { actionForEvent, editableTarget, keyboardProfile } from "./key-bindings.js?v=4.5.37";
 
 export const KEYBOARD_MODAL = "chat.overhead.keyboard";
 
@@ -54,7 +54,7 @@ export async function openKeyboard(obr, onClose) {
   };
   try {
     const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
-    const url = new URL("./keyboard.html?v=4.5.20", import.meta.url);
+    const url = new URL("./keyboard.html?v=4.5.37", import.meta.url);
     url.searchParams.set(KEYBOARD_SESSION, session);
     await obr.modal.open({
       id: KEYBOARD_MODAL, url: url.href,
@@ -88,6 +88,7 @@ export function isFixedKeyboardShortcut(event) {
 const fixedRoomActions = {
   F3: "saving-throw",
   F4: "generic-panel",
+  F5: "token-library",
   F6: "camera-follow",
   F10: "keyboard",
 };

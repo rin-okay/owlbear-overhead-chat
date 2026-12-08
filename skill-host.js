@@ -1,5 +1,5 @@
 import { genericAnimationSources } from "./generic-animation.js?v=4.5.19";
-import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.5.34";
+import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.5.37";
 import { activeConditions, attackBlockingCondition, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions } from "./conditions.js?v=4.5.3";
 import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.5.3";
 import { tokenProfile, withTokenGrants } from "./token-profile.js?v=4.5.3";
@@ -7,7 +7,7 @@ import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.5.0";
 import { reachableTargets, resolveGenericDestination, targetGeometry } from "./target-cycle.js?v=4.5.3";
 import { addHeartEffects } from "./heart-spells.js?v=4.0.0";
 import { setupBless } from "./bless.js?v=4.5.3";
-import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.5.34";
+import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.5.37";
 import { isShieldGraphic, readShieldGraphics, setupShield, shieldArmorBonus } from "./shield.js?v=4.5.31";
 import { setupSleep } from "./sleep.js?v=3.2.3";
 import { canSpeak, hitConfirmMode, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.5.19";
@@ -21,7 +21,7 @@ import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoo
 import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=4.5.0";
 import { cloneSkillAnimation } from "./skill-animation.js?v=4.5.0";
 import { BLANK_ROLL_DURATION, hideMonsterRoll, publicDamage } from "./monster-rolls.js?v=4.5.0";
-import { readTokenStats } from "./stats.js?v=4.5.34";
+import { readTokenStats } from "./stats.js?v=4.5.37";
 import {
   BLOCKED_MAGIC_MISSILE, eldritchBeamCount, MAGIC_MISSILE_INTERVAL, rollAdjustedMagicMissile, rollMagicMissileDart, spellDamageFormula,
 } from "./spell-damage.js?v=4.5.3";

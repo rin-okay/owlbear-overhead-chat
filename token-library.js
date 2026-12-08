@@ -1,0 +1,306 @@
+import { importToken, restoredConditions } from "./assignment-backup.js?v=4.5.37";
+import { CHARACTER_ID, capture, characterLibraryKey, readCharacterLibrary, validLibraryPath, writeLibrary } from "./player-characters.js?v=4.5.37";
+import { TOKEN_STATS } from "./stats.js?v=4.5.37";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
+import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.5.3";
+import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.5.0";
+
+export const TOKEN_LIBRARY = "chat.overhead.token-library";
+export const LIBRARY_LINK = TOKEN_LIBRARY + "/link";
+export const DEFAULT_FOLDERS = [["monsters"], ["player characters"], ["npcs"]];
+
+const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const keyFor = obr => JSON.stringify([TOKEN_LIBRARY, obr.room.id, obr.player.id]);
+
+export async function toggleTokenLibrary(obr) {
+  if (await obr.player.getRole() !== "GM") throw Error("The token library is for GMs.");
+  const key = keyFor(obr);
+  if (sessionStorage.getItem(key)) {
+    await obr.popover.close(TOKEN_LIBRARY);
+    sessionStorage.removeItem(key);
+    return;
+  }
+  const [w, h] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
+  const width = Math.max(1, Math.min(322, w - 24));
+  const height = Math.max(1, Math.min(390, h - 24));
+  const left = 12;
+  const top = Math.max(0, Math.round((h - height) / 2));
+  const url = new URL("./token-library.html?v=4.5.37", import.meta.url);
+  url.searchParams.set("left", left);
+  url.searchParams.set("top", top);
+  const instance = crypto.randomUUID();
+  url.searchParams.set("window", instance);
+  sessionStorage.setItem(key, instance);
+  try {
+    await obr.popover.open({ id: TOKEN_LIBRARY, url: url.href, width, height,
+      anchorPosition: { left, top }, anchorReference: "POSITION",
+      anchorOrigin: { horizontal: "LEFT", vertical: "TOP" }, transformOrigin: { horizontal: "LEFT", vertical: "TOP" },
+      marginThreshold: 0, disableClickAway: true, hidePaper: true });
+  } catch (error) {
+    if (sessionStorage.getItem(key) === instance) sessionStorage.removeItem(key);
+    throw error;
+  }
+}
+
+export function watchTokenLibrary(obr, instance) {
+  window.addEventListener("pagehide", () => {
+    if (sessionStorage.getItem(keyFor(obr)) === instance) sessionStorage.removeItem(keyFor(obr));
+  }, { once: true });
+}
+
+export function libraryView(library, path, query, filter) {
+  const tokens = library.tokens ?? [];
+  const descends = candidate => path.every((part, index) => candidate[index] === part);
+  const folders = [...DEFAULT_FOLDERS, ...(library.folders ?? []), ...tokens.map(entry => entry.path)];
+  const children = [...new Set(folders.filter(descends).map(candidate => candidate[path.length]).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+  const needle = query.trim().toLowerCase();
+  const entries = tokens.filter(entry => descends(entry.path) &&
+    (needle ? (entry.art.token.name + " " + entry.path.join(" ")).toLowerCase().includes(needle) : entry.path.length === path.length) &&
+    (!filter || entry.path[0] === filter)).sort((a, b) => a.art.token.name.localeCompare(b.art.token.name));
+  return { children: needle ? [] : children, entries };
+}
+
+async function assertHost(obr, current) {
+  const { self, gm } = await skillConnections(obr);
+  if (!current() || self.role !== "GM" || self.connectionId !== gm?.connectionId) {
+    throw Error("Only the active GM can change the token library.");
+  }
+  return self;
+}
+
+function templateArt(obr, item, config) {
+  const art = capture(obr, item, config);
+  delete art.token.stats.details.currentHP;
+  const grants = item.metadata[TOKEN_CONDITIONS]?.grants;
+  if (grants && Object.keys(grants).length) art.effectGrants = grants;
+  return art;
+}
+
+function fingerprint(art) {
+  const serialized = JSON.stringify(art, (_, value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
+  });
+  let hash = 2166136261;
+  for (let i = 0; i < serialized.length; i++) hash = Math.imul(hash ^ serialized.charCodeAt(i), 16777619);
+  return serialized.length + ":" + (hash >>> 0);
+}
+
+function updateEntry(obr, entry, previous) {
+  const library = readCharacterLibrary(obr);
+  const tokens = library.tokens ?? [];
+  if (!equal(tokens.find(candidate => candidate.id === entry.id), previous)) throw Error("The library entry changed. Try again.");
+  if (!previous && tokens.length >= 1000) throw Error("The token library is full.");
+  writeLibrary(obr, { ...library, tokens: [...tokens.filter(candidate => candidate.id !== entry.id), entry],
+    folders: library.folders ?? [] });
+}
+
+export async function addLibraryFolder(obr, path, current) {
+  await assertHost(obr, current);
+  if (!path.length || !validLibraryPath(path)) throw Error("Enter a folder name without a slash.");
+  const library = readCharacterLibrary(obr);
+  const folders = library.folders ?? [];
+  if (folders.some(candidate => equal(candidate, path))) return;
+  if (folders.length >= 1000) throw Error("The folder list is full.");
+  writeLibrary(obr, { ...library, folders: [...folders, path], tokens: library.tokens ?? [] });
+}
+
+export async function moveLibraryEntry(obr, id, path, current) {
+  await assertHost(obr, current);
+  if (!validLibraryPath(path)) throw Error("Enter a valid folder path.");
+  const previous = readCharacterLibrary(obr).tokens?.find(entry => entry.id === id);
+  if (!previous) throw Error("This token is unavailable.");
+  updateEntry(obr, { ...previous, path, updatedAt: Date.now() }, previous);
+}
+
+export async function importSavedLibraryCharacters(obr, current) {
+  await assertHost(obr, current);
+  const library = readCharacterLibrary(obr);
+  const tokens = library.tokens ?? [];
+  const existing = new Set(tokens.map(entry => entry.id));
+  const imported = library.characters.filter(entry => !existing.has(entry.id)).map(entry => {
+    const art = structuredClone(entry.art);
+    delete art.token.stats.details.currentHP;
+    return { id: entry.id, path: [entry.kind === "npc" ? "npcs" : "player characters"],
+      revision: crypto.randomUUID(), updatedAt: Date.now(), art };
+  });
+  if (tokens.length + imported.length > 1000) throw Error("The token library is full.");
+  if (imported.length) writeLibrary(obr, { ...library, tokens: [...tokens, ...imported], folders: library.folders ?? [] });
+  return imported.length;
+}
+
+export async function saveLibrarySelection(obr, path, current) {
+  await assertHost(obr, current);
+  if (!validLibraryPath(path)) throw Error("Choose a valid folder.");
+  const selected = await obr.player.getSelection();
+  if (selected?.length !== 1) throw Error("Select one character token on the map.");
+  const [item] = await obr.scene.items.getItems(selected);
+  if (!current() || !isCharacter(item)) throw Error("Select one character token on the map.");
+  const prior = item.metadata[LIBRARY_LINK];
+  const previous = readCharacterLibrary(obr).tokens?.find(entry => entry.id === (prior?.id ?? item.metadata[CHARACTER_ID]?.id));
+  if (previous && prior && prior.revision !== previous.revision) throw Error("This copy is syncing. Try again in a moment.");
+  const art = templateArt(obr, item);
+  const entry = { id: previous?.id ?? item.metadata[CHARACTER_ID]?.id ?? crypto.randomUUID(), path, art,
+    revision: crypto.randomUUID(), updatedAt: Date.now() };
+  await obr.scene.items.updateItems(selected, ([latest]) => {
+    if (!current() || !isCharacter(latest) || !equal(latest.metadata[LIBRARY_LINK], prior) ||
+        fingerprint(templateArt(obr, latest)) !== fingerprint(art)) throw Error("The scene or token changed. Try again.");
+    latest.metadata[LIBRARY_LINK] = { id: entry.id, revision: entry.revision, baseline: fingerprint(art) };
+  });
+  try { updateEntry(obr, entry, previous); }
+  catch (error) {
+    await obr.scene.items.updateItems(selected, ([latest]) => {
+      if (latest?.metadata[LIBRARY_LINK]?.revision !== entry.revision) return;
+      if (prior) latest.metadata[LIBRARY_LINK] = prior;
+      else delete latest.metadata[LIBRARY_LINK];
+    }).catch(console.error);
+    throw error;
+  }
+  return entry;
+}
+
+function restoreFields(obr, entry, id) {
+  const previous = roomCombatSettings(readSkills(obr, "gm"));
+  const next = { ...previous };
+  const { stats, setup, conditionGrants } = importToken(next, id, entry.art.token);
+  const metadata = { [TOKEN_STATS]: stats, [TOKEN_PROFILE]: { grants: tokenGrants(next, id), ...setup } };
+  return { previous, next: roomCombatSettings(next), metadata, conditionGrants };
+}
+
+async function applyEntry(obr, entry, { item, buildImage, position, linked, owner, current }) {
+  const id = item?.id ?? crypto.randomUUID();
+  const state = restoreFields(obr, entry, id);
+  const before = item?.metadata[LIBRARY_LINK];
+  const beforeFingerprint = item && fingerprint(templateArt(obr, item));
+  const { image, grid, scale, token } = entry.art;
+  const decorate = (target) => {
+    const currentHP = item ? target.metadata[TOKEN_STATS]?.details?.currentHP : state.metadata[TOKEN_STATS].details.maxHP;
+    if (currentHP !== undefined) state.metadata[TOKEN_STATS].details.currentHP = currentHP;
+    const conditions = restoredConditions(target, state.conditionGrants) ?? target.metadata[TOKEN_CONDITIONS];
+    const grants = { ...entry.art.effectGrants, ...state.conditionGrants };
+    Object.assign(target.metadata, state.metadata);
+    if (conditions || Object.keys(grants).length) target.metadata[TOKEN_CONDITIONS] = { ...conditions, grants };
+    if (linked) target.metadata[LIBRARY_LINK] = {
+      id: entry.id, revision: entry.revision, baseline: fingerprint(templateArt(obr, target, state.next)),
+    };
+  };
+  const catalogChanged = !equal(state.previous.catalog ?? {}, state.next.catalog ?? {});
+  if (!current()) throw Error("The scene changed.");
+  if (catalogChanged) writeSkills(obr, "gm", state.next);
+  try {
+    if (!item) {
+      const created = buildImage(image, grid).id(id).name(token.name).layer("CHARACTER").position(position).scale(scale)
+        .createdUserId(owner).metadata({}).build();
+      decorate(created);
+      await obr.scene.items.addItems([created]);
+    } else {
+      await obr.scene.items.updateItems([id], ([latest]) => {
+        if (!current() || !isCharacter(latest) || !equal(latest.metadata[LIBRARY_LINK], before) ||
+            fingerprint(templateArt(obr, latest, state.previous)) !== beforeFingerprint) throw Error("The linked copy changed. Try again.");
+        latest.name = token.name;
+        latest.image = image;
+        latest.grid = grid;
+        latest.scale = { x: Math.sign(latest.scale.x) * scale.x, y: Math.sign(latest.scale.y) * scale.y };
+        decorate(latest);
+      });
+    }
+  } catch (error) {
+    if (catalogChanged && equal(roomCombatSettings(readSkills(obr, "gm")), state.next)) writeSkills(obr, "gm", state.previous);
+    throw error;
+  }
+  if (catalogChanged) await obr.broadcast.sendMessage(SKILL_CHANGED, {}, { destination: "ALL" }).catch(console.error);
+  return id;
+}
+
+export async function placeLibraryToken(obr, buildImage, id, position, linked, current) {
+  const self = await assertHost(obr, current);
+  if (!Number.isFinite(position?.x) || !Number.isFinite(position?.y) || !await obr.scene.isReady() || !current()) {
+    throw Error("Drop the token on the open scene.");
+  }
+  const library = readCharacterLibrary(obr);
+  const entry = library.tokens?.find(item => item.id === id);
+  if (!entry) throw Error("This token is unavailable.");
+  const savedOwner = linked && library.characters.find(item => item.id === id)?.owner;
+  return applyEntry(obr, entry, { buildImage, position, linked, owner: savedOwner || self.id, current });
+}
+
+export function setupTokenLibrarySync(obr, activity) {
+  let epoch = 0;
+  let timer;
+  let busy = false;
+  let queued = false;
+  let signature;
+  const isHost = () => {
+    const state = activity.read();
+    return state?.self?.role === "GM" && state.self.connectionId === state.gm?.connectionId;
+  };
+  async function sync() {
+    if (!isHost() || !readCharacterLibrary(obr).tokens?.length || !await obr.scene.isReady()) return;
+    const at = epoch;
+    const current = () => at === epoch && isHost();
+    const items = await obr.scene.items.getItems(item => isCharacter(item) && !!item.metadata[LIBRARY_LINK]);
+    if (!current()) return;
+    const byId = new Map();
+    for (const item of items) {
+      const id = item.metadata[LIBRARY_LINK].id;
+      if (!byId.has(id)) byId.set(id, []);
+      byId.get(id).push(item);
+    }
+    const config = readSkills(obr, "gm");
+    for (let entry of readCharacterLibrary(obr).tokens ?? []) {
+      if (!current()) return;
+      const copies = byId.get(entry.id);
+      if (!copies) continue;
+      const changed = copies.flatMap(item => {
+        const mark = item.metadata[LIBRARY_LINK];
+        if (mark.revision !== entry.revision) return [];
+        const art = templateArt(obr, item, config);
+        const stamp = fingerprint(art);
+        return stamp === mark.baseline ? [] : [{ item, art, stamp }];
+      });
+      if (new Set(changed.map(({ stamp }) => stamp)).size > 1) continue;
+      if (changed.length) {
+        const previous = entry;
+        entry = { ...entry, art: changed[0].art, revision: crypto.randomUUID(), updatedAt: Date.now() };
+        updateEntry(obr, entry, previous);
+      }
+      for (const item of copies) {
+        if (!current()) return;
+        if (item.metadata[LIBRARY_LINK].revision !== entry.revision) {
+          await applyEntry(obr, entry, { item, linked: true, current }).catch(console.error);
+        }
+      }
+    }
+  }
+  function schedule() {
+    if (!isHost()) return;
+    if (busy) { queued = true; return; }
+    if (timer) return;
+    timer = setTimeout(async () => {
+      timer = undefined;
+      busy = true;
+      try { await sync(); } catch (error) { console.error(error); }
+      finally {
+        busy = false;
+        if (queued) { queued = false; schedule(); }
+      }
+    }, 150);
+  }
+  obr.scene.onReadyChange(ready => {
+    epoch++;
+    signature = undefined;
+    if (ready) schedule();
+  });
+  obr.scene.items.onChange(items => {
+    if (!isHost()) return;
+    const next = JSON.stringify(items.flatMap(item => item.metadata[LIBRARY_LINK] ? [[item.id, item.name, item.image, item.grid,
+      Math.abs(item.scale.x), Math.abs(item.scale.y), item.metadata[LIBRARY_LINK], item.metadata[TOKEN_PROFILE],
+      item.metadata[TOKEN_STATS], item.metadata[TOKEN_CONDITIONS]?.grants]] : []));
+    if (next !== signature) { signature = next; schedule(); }
+  });
+  activity.subscribe(() => schedule());
+  window.addEventListener("storage", event => {
+    if (event.key === characterLibraryKey(obr) || event.key === skillsStorageKey(obr, "gm")) schedule();
+  });
+}

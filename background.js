@@ -1,21 +1,22 @@
+import { setupTokenLibrarySync } from "./token-library.js?v=4.5.37";
 import { ROLL_OFFER, isOfferTarget, offerLabel, validOfferedRoll } from "./roll-offers.js?v=4.5.21";
 import { resetGenericActionWindows, setupActionPanelPlacement } from "./generic-window.js?v=4.5.3";
-import { setupTokenMenu } from "./token-menu.js?v=4.5.36";
+import { setupTokenMenu } from "./token-menu.js?v=4.5.37";
 import { rollBubbleText, combatRollAction, rollNotationLabel, savingThrowBubbleText } from "./roll-presentation.js?v=4.5.0";
 import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.5.3";
-import { setupGameplayHosting } from "./gameplay.js?v=4.5.34";
+import { setupGameplayHosting } from "./gameplay.js?v=4.5.37";
 import { setupFallbackAudio } from "./gameplay-audio.js?v=4.5.3";
-import { setupCloudBackup } from "./cloud-backup.js?v=4.5.34";
+import { setupCloudBackup } from "./cloud-backup.js?v=4.5.37";
 import { CONDITION_MODES, conditionChatChanges } from "./conditions.js?v=4.5.3";
 import { checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.5.3";
-import { registerRoomTools } from "./room-tools.js?v=4.5.36";
+import { registerRoomTools } from "./room-tools.js?v=4.5.37";
 import { setupConditionVisuals } from "./condition-visuals.js?v=4.5.3";
-import { setupGMActions } from "./gm-actions.js?v=4.5.34";
-import { setupHosting } from "./hosting.js?v=4.5.34";
+import { setupGMActions } from "./gm-actions.js?v=4.5.37";
+import { setupHosting } from "./hosting.js?v=4.5.37";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
-import { setupCharacterPlacement } from "./player-characters.js?v=4.5.34";
+import { setupCharacterPlacement } from "./player-characters.js?v=4.5.37";
 import { setupPlayerProfiles } from "./player-profiles.js?v=4.5.20";
-import { openAssignment } from "./assignment-window.js?v=4.5.36";
+import { openAssignment } from "./assignment-window.js?v=4.5.37";
 import OBR, { buildImage, buildLabel, buildPath, buildShape, Command } from "./obr.js?v=4.2.2";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
@@ -25,21 +26,21 @@ import {
 import { BUBBLE_LINE_HEIGHT, drawBubble, drawFloatingBubble, fonts, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.5.0";
 import { canvasPaths } from "./bubble-paths.js?v=2.5.1";
 import { FLOAT_LINE, placeFloatingBubbles } from "./floating-layout.js?v=2.5.1";
-import { ABILITIES, checkLabel, isCheck } from "./stats.js?v=4.5.34";
+import { ABILITIES, checkLabel, isCheck } from "./stats.js?v=4.5.37";
 import { openSessionChannel, saveAvatar } from "./session.js?v=4.5.3";
 import { chatParts, concentrationBatchSize, isRollCommand, rollSpans } from "./dice.js?v=4.4.12";
 import { queueDiscord } from "./discord.js?v=4.5.0";
 import { parseTray } from "./dice-replay.js?v=4.0.0";
 import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=4.5.0";
-import { setupSkillHost } from "./skill-host.js?v=4.5.34";
+import { setupSkillHost } from "./skill-host.js?v=4.5.37";
 import { setupProjectilePlayback } from "./projectile-playback.js?v=4.5.3";
-import { setupHotbar } from "./hotbar.js?v=4.5.36";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.5.34";
+import { setupHotbar } from "./hotbar.js?v=4.5.37";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.5.37";
 import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=4.5.0";
 import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=4.0.0";
 import { setupHeartProjectiles } from "./heart-spells.js?v=4.0.0";
 import { setupHitMarkers } from "./hit-markers.js?v=4.5.3";
-import { syncKeyboardLayout } from "./key-bindings.js?v=4.5.20";
+import { syncKeyboardLayout } from "./key-bindings.js?v=4.5.37";
 import { listenForMoveAfterClose, requestChatShortcut } from "./chat-shortcut.js?v=4.5.2";
 import { canSaveChat, chatClearRevision, readSavedChat, SAVED_CHAT_LIMIT, setupChatRecovery, writeSavedChat } from "./chat-recovery.js?v=4.5.0";
 import { setupCameraFollow } from "./avatar-viewport.js?v=4.5.3";
@@ -656,6 +657,7 @@ OBR.onReady(() => {
     await OBR.action.open();
     if (revision === shortcutRevision) requestChatShortcut(OBR, mode);
   }
+  setupTokenLibrarySync(OBR, activity);
   void registerRoomTools(OBR, openFromShortcut, cameraFollow.toggle, report);
   combatLog = setupCombatLog(OBR, waitForRollReveal, (entry) => role !== "GM" &&
     queueDicePopup({ name: entry.actor }, { hidden: true, totals: [entry.damage.amount], diceSizes: readDiceSizes(entry.diceSizes) }));
@@ -844,7 +846,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=4.5.36&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=4.5.37&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

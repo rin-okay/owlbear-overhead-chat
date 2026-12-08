@@ -1,12 +1,12 @@
 import { isShieldGraphic, SHIELD_AC_BONUS } from "./shield.js?v=4.5.31";
 import { adjustmentHeading } from "./gm-combat-commands.js?v=4.5.26";
 import { normalizeAppearance } from "./appearance.js?v=4.5.0";
-import { ABILITIES, armorClassText, armorClassTotal, readTokenStats, TOKEN_STATS } from "./stats.js?v=4.5.34";
+import { ABILITIES, armorClassText, armorClassTotal, readTokenStats, TOKEN_STATS } from "./stats.js?v=4.5.37";
 import { GENERIC_ID } from "./generic-actions.js?v=4.5.0";
 import { canSpeak, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.5.19";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.5.20";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.5.37";
 import OBR from "./obr.js";
-import { attackD20Face, attackOutcomeText, mayReadTargetAC, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, damageFormulaForRoll, damageNotation, formatCombatDamage, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.5.34";
+import { attackD20Face, attackOutcomeText, mayReadTargetAC, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, damageFormulaForRoll, damageNotation, formatCombatDamage, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.5.37";
 import { appliedCombatDamage, applyForgeDamage, COMBAT_APPLICATIONS, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.5.0";
 import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
 import { validAppliedEffect } from "./combat-catalog.js?v=4.5.0";

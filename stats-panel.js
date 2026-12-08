@@ -1,5 +1,5 @@
 import { readShieldArmorBonus, shieldArmorBonus } from "./shield.js?v=4.5.31";
-import { TOKEN_STATS, ABILITIES, ARMOR_COMPONENTS, COMBAT_STATS, SKILL_ABILITIES, abilityModifier, armorClassText, armorClassTotal, readTokenStats, signedBonus, validAbilityScore, writeTokenStats } from "./stats.js?v=4.5.34";
+import { TOKEN_STATS, ABILITIES, ARMOR_COMPONENTS, COMBAT_STATS, SKILL_ABILITIES, abilityModifier, armorClassText, armorClassTotal, readTokenStats, signedBonus, validAbilityScore, writeTokenStats } from "./stats.js?v=4.5.37";
 import { TOKEN_CONDITIONS, conditionAdjustment, formatConditionDice } from "./conditions.js?v=4.5.3";
 
 function statCard(heading, fields) {
@@ -216,7 +216,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     showArmorBonus(shieldArmorBonus(items, displayed.id));
   });
 
-  const combatControls = Object.fromEntries(Object.entries(COMBAT_STATS).filter(([key]) => key !== "ac").map(([key, { label: name, minimum, maximum }]) => {
+  const combatControls = Object.fromEntries(Object.entries(COMBAT_STATS).filter(([key]) => key !== "ac").map(([key, { label: name, minimum, maximum, optional }]) => {
     const label = document.createElement("label");
     const caption = document.createElement("span");
     caption.textContent = name;
@@ -226,7 +226,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     input.min = minimum;
     if (maximum !== undefined) input.max = maximum;
     input.step = 1;
-    input.required = true;
+    input.required = !optional;
     input.setAttribute("aria-label", name);
     label.append(caption, input);
     details.append(label);
@@ -290,7 +290,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
         input.value = id ? stats.scores[key] : "";
         showModifier(input, modifier);
       }
-      for (const [key, input] of Object.entries(combatControls)) input.value = id ? stats.details[key] : "";
+      for (const [key, input] of Object.entries(combatControls)) input.value = id ? stats.details[key] ?? "" : "";
       for (const [key, input] of Object.entries(armorControls)) {
         const value = stats.armorClass[key];
         input.value = id ? (key === "base" || !value ? String(value) : signedBonus(value)) : "";
@@ -337,7 +337,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
     const at = revision;
     const current = () => at === revision && id === tokenId;
     const scores = Object.fromEntries(Object.entries(controls).map(([key, { input }]) => [key, input.valueAsNumber]));
-    const values = Object.fromEntries(Object.entries(combatControls).map(([key, input]) => [key, input.valueAsNumber]));
+    const values = Object.fromEntries(Object.entries(combatControls).map(([key, input]) => [key, COMBAT_STATS[key].optional && input.value === "" ? null : input.valueAsNumber]));
     const saveValues = Object.fromEntries(Object.entries(saveControls).flatMap(([key, { input }]) =>
       input.value === "" ? [] : [[key, input.valueAsNumber]]));
     const skillBonuses = Object.fromEntries(Object.entries(skillControls).flatMap(([key, input]) =>

@@ -5,7 +5,7 @@ import { CUSTOM_ID, DAMAGE_TYPES, customSkill, isWeapon, validCombatFormulas, pa
 import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.5.0";
 import { weaponDefinition } from "./melee-damage.js?v=4.5.0";
 import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=4.5.0";
-import { ABILITIES, SKILL_ABILITIES, abilityModifier, armorClassTotal, armorFields, readTokenStats, TOKEN_STATS, validArmorClass, validAbilityScore, validAbilitySave } from "./stats.js?v=4.5.34";
+import { ABILITIES, SKILL_ABILITIES, abilityModifier, armorClassTotal, armorFields, readTokenStats, TOKEN_STATS, validArmorClass, validAbilityScore, validAbilitySave } from "./stats.js?v=4.5.37";
 
 const abilities = Object.keys(ABILITIES);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;

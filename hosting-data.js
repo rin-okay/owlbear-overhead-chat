@@ -1,5 +1,5 @@
-import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.5.34";
-import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.5.34";
+import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.5.37";
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.5.37";
 import { parseProfileBackup, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.5.3";
 import { readSkills, skillCacheKey, skillsStorageKey } from "./skills.js?v=4.5.0";
 
@@ -44,7 +44,7 @@ export function summarizeHostData(data) {
     catalog: Object.keys(data.catalog.catalog).length,
     spellSounds: Object.keys(data.catalog.spellSounds).length,
     profiles: data.roster.profiles.length,
-    characters: data.characters.characters.length,
+    characters: data.characters.characters.length + (data.characters.tokens?.length ?? 0),
     sounds: Object.keys(data.sounds).length,
     skills: data.catalog.enabled ? "on" : "off",
     friendlyFire: data.catalog.friendlyFire,
