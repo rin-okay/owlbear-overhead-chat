@@ -34,7 +34,7 @@ nav button { flex: none; border-color: transparent; }
 #entries .token:active { cursor: grabbing; }
 #entries .folder::before { content: "▸ "; color: #ceb8f8; }
 #entries .token img { width: 24px; height: 24px; object-fit: contain; vertical-align: middle; margin-right: 5px; pointer-events: none; }
-#preview { min-height: 0; max-height: 105px; padding: 5px; overflow: auto; background: #1a1523; border-radius: 4px; }
+#preview { min-height: 0; max-height: min(37dvh, 260px); padding: 5px; overflow: auto; background: #1a1523; border-radius: 4px; }
 #preview img { float: left; width: 40px; height: 40px; margin: 0 6px 3px 0; object-fit: contain; }
 #preview p { margin: 0 0 3px; }
 form { flex-wrap: wrap; }
@@ -43,3 +43,15 @@ form input { flex: 1; }
 #status:empty { display: none; }
 #options { position: fixed; inset: auto; margin: 0; padding: 4px; background: #211c2b; border: 1px solid #645775; }
 #options button { display: block; width: 100%; text-align: left; }
+
+#preview h2 { margin: 0 0 3px; font-size: 13px; }
+.preview-abilities {
+  clear: both; display: grid; grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
+  gap: 3px; margin: 6px 0;
+}
+.preview-abilities div { padding: 3px; text-align: center; background: #2e263c; border-radius: 4px; }
+.preview-abilities dt { font-weight: 650; }
+.preview-abilities dd { margin: 0; }
+#preview details { margin: 4px 0; }
+#destination { flex: 1; }
+#remove-message { flex-basis: 100%; }

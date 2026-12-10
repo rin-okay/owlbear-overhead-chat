@@ -8,7 +8,7 @@ import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditio
 import { setupGameplayPanel } from "./gameplay-panel.js?v=4.5.3";
 import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.5.3";
 import { setupChronicleImport } from "./chronicle-panel.js?v=4.5.37";
-import { gmScene } from "./gm-actions.js?v=4.5.37";
+import { gmScene } from "./gm-actions.js?v=4.5.38";
 import { setupHostingPanel } from "./hosting-panel.js?v=4.5.3";
 import { setupDiscordPanel } from "./discord-panel.js?v=4.5.3";
 import { callHost } from "./hosting-rpc.js?v=4.5.0";
@@ -16,13 +16,13 @@ import { hostingRecord } from "./hosting-state.js?v=3.5.0";
 import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.5.3";
 import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=4.5.0";
 import { setupCharacterAssignment } from "./character-assignment.js?v=4.5.3";
-import { CHARACTER_ID, characterLibraryKey } from "./player-characters.js?v=4.5.37";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.5.37";
+import { CHARACTER_ID, characterLibraryKey } from "./player-characters.js?v=4.5.38";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.5.38";
 import { setupPlayerRoster } from "./profile-roster.js?v=4.5.3";
 import OBR from "./obr.js";
 import { importToken, readTokenBackup, restoredConditions, saveTokenBackup, tokenSnapshot } from "./assignment-backup.js?v=4.5.37";
 import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.5.0";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.5.37";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.5.38";
 import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.5.0";
 import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.5.5";
 import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.5.0";
@@ -34,7 +34,7 @@ import {
 } from "./skills.js?v=4.5.0";
 import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=4.5.37";
 import { addedQuickbarGrants, fillQuickbar, isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenEquipment, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.5.3";
-import { setupStatsEditor } from "./stats-panel.js?v=4.5.37";
+import { setupStatsEditor } from "./stats-panel.js?v=4.5.38";
 
 const labels = { spell: "Spell", weapon: "Weapon", "ranged-weapon": "Ranged weapon", skill: "Skill", ability: "Special ability" };
 const byId = (id) => document.getElementById(id);

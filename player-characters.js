@@ -7,6 +7,8 @@ import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./t
 import { ARRIVAL, linkKey } from "./discord-arrivals/model.mjs";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
 
+export const DEFAULT_LIBRARY_FOLDERS = ["monsters", "player characters", "npcs"];
+
 export const CHARACTER_ID = PLAYER_CHARACTER_MARKER;
 export const CHARACTER_ENTRY = CHARACTER_ID + "/entry";
 export const CHARACTER_CHANNEL = CHARACTER_ID + "/placement";
@@ -67,8 +69,14 @@ export function validLibraryPath(path) {
 }
 
 function mergedTokenLibrary(incoming, current) {
+  const hidden = incoming.hiddenDefaultFolders ?? current.hiddenDefaultFolders;
+  if (hidden !== undefined && (!Array.isArray(hidden) || hidden.length > 3 ||
+      hidden.some(name => !DEFAULT_LIBRARY_FOLDERS.includes(name)))) {
+    throw Error("The token library's hidden folders are invalid.");
+  }
+  const visibility = hidden === undefined ? {} : { hiddenDefaultFolders: [...new Set(hidden)] };
   if (incoming.tokens === undefined && incoming.folders === undefined) {
-    return { ...(current.tokens ? { tokens: current.tokens } : {}), ...(current.folders ? { folders: current.folders } : {}) };
+    return { ...(current.tokens ? { tokens: current.tokens } : {}), ...(current.folders ? { folders: current.folders } : {}), ...visibility };
   }
   const tokens = new Map((current.tokens ?? []).map(entry => [entry.id, entry]));
   const folders = new Map((current.folders ?? []).map(path => [JSON.stringify(path), path]));
@@ -97,7 +105,7 @@ function mergedTokenLibrary(incoming, current) {
   }
   for (const path of incoming.folders) folders.set(JSON.stringify(path), path);
   if (tokens.size > 1000 || folders.size > 1000) throw Error("The token library is full.");
-  return { tokens: [...tokens.values()], folders: [...folders.values()] };
+  return { tokens: [...tokens.values()], folders: [...folders.values()], ...visibility };
 }
 
 export function planCharacterLibrary(incoming, current, sameRoom) {

@@ -7,7 +7,7 @@ import { ABOVE_FOG, COMBINE_COMBAT_CHAT, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_R
 import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.5.37";
 import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.5.0";
 import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.2.22";
-import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.5.37";
+import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.5.38";
 import { DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, friendlyFireMode, readSkills, skillConnections, SKILL_CHANGED, TEAMS, validSpellParameter,
   writeSkills } from "./skills.js?v=4.5.0";
 import { writeTokenStats } from "./stats.js?v=4.5.37";

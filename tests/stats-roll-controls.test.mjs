@@ -28,7 +28,11 @@ function statsEditorFixture(context) {
   globalThis.window = { innerWidth: 300, innerHeight: 300 };
   context.after(() => { globalThis.document = document; globalThis.window = window; });
   const section = { fieldset: node("fieldset"), ".stats-details": node("fieldset"), "[type=submit]": node("button"), "[role=status]": node("p") };
-  const form = { querySelector: selector => section[selector], elements: { namedItem: () => undefined }, addEventListener() {} };
+  const form = {
+    dataset: {}, listeners: {}, reportValidity: () => true,
+    querySelector: selector => section[selector], elements: { namedItem: () => undefined },
+    addEventListener(name, handler) { this.listeners[name] = handler; },
+  };
   return { section, form };
 }
 
@@ -126,4 +130,19 @@ test("the stats editor updates effective AC from Shield without resetting Armor 
   assert.equal(dex.value, "+3");
   assert.equal(total.value, "18");
   await Promise.resolve();
+});
+
+test("a pending stats save keeps the editor's editable appearance", async context => {
+  const { section, form } = statsEditorFixture(context);
+  let complete;
+  const render = setupStatsEditor({}, form, { gm: true, save: () => new Promise(resolve => { complete = resolve; }) });
+  render({ id: "token", metadata: {} });
+  const score = section.fieldset.children[0].children[0].children[0];
+  const saving = form.listeners.submit({ preventDefault() {} });
+  assert.equal(score.readOnly, true);
+  assert.equal(form.dataset.viewOnly, "false");
+  complete();
+  await saving;
+  assert.equal(score.readOnly, false);
+  assert.equal(form.dataset.viewOnly, "false");
 });

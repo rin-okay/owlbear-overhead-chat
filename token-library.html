@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Token Library · Overhead Chat</title>
-  <link rel="stylesheet" href="./token-library.css?v=4.5.37">
-  <script type="module" src="./token-library-panel.js?v=4.5.37"></script>
+  <link rel="stylesheet" href="./token-library.css?v=4.5.38">
+  <script type="module" src="./token-library-panel.js?v=4.5.38"></script>
 </head>
 <body>
   <header><h1>Token Library</h1><button id="close" type="button" aria-label="Close">×</button></header>
@@ -19,9 +19,16 @@
   <div id="entries" aria-label="Folders and tokens"></div>
   <section id="preview" aria-label="Token preview" hidden></section>
   <form id="organize" hidden>
-    <label for="folder" id="folder-label"></label>
+    <label for="folder" id="folder-label">Folder name</label>
+    <label for="destination" id="destination-label" hidden>Move to</label>
     <input id="folder" autocomplete="off" required>
+    <select id="destination" hidden></select>
     <button type="submit">Save</button><button type="button" id="cancel">Cancel</button>
+  </form>
+  <form id="remove-form" hidden>
+    <span id="remove-message"></span>
+    <button type="submit" id="confirm-remove">Remove</button>
+    <button type="button" id="cancel-remove">Cancel</button>
   </form>
   <footer><button type="button" id="create">New folder</button><button type="button" id="save-token">Save selected token</button></footer>
   <button type="button" id="import-roster" hidden>Import saved characters</button>
@@ -29,6 +36,8 @@
   <div id="options" popover>
     <button type="button" id="place-copy">Create non-persistent copy</button>
     <button type="button" id="move-token">Move to folder…</button>
+    <button type="button" id="remove-token">Remove from library…</button>
+    <button type="button" id="delete-folder">Delete folder…</button>
   </div>
 </body>
 </html>

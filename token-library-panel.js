@@ -1,9 +1,10 @@
 import OBR, { buildImage } from "./obr.js?v=4.2.2";
-import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.5.37";
-import { SKILLS } from "./skills.js?v=4.5.0";
+import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.5.38";
+import { ABILITIES, SKILL_ABILITIES, abilitySaveModifier, checkModifier, readTokenStats, signedBonus, TOKEN_STATS } from "./stats.js?v=4.5.37";
 import {
-  TOKEN_LIBRARY, addLibraryFolder, importSavedLibraryCharacters, libraryView, moveLibraryEntry, placeLibraryToken, saveLibrarySelection, watchTokenLibrary,
-} from "./token-library.js?v=4.5.37";
+  TOKEN_LIBRARY, addLibraryFolder, deleteLibraryFolder, importSavedLibraryCharacters, libraryFolders, libraryView,
+  moveLibraryEntry, placeLibraryToken, removeLibraryEntry, saveLibrarySelection, watchTokenLibrary,
+} from "./token-library.js?v=4.5.38";
 
 const params = new URL(location.href).searchParams;
 const anchor = { x: Number(params.get("left")), y: Number(params.get("top")) };
@@ -12,6 +13,8 @@ const options = $("options");
 let path = [];
 let selected;
 let organizing;
+let context;
+let removal;
 let epoch = 0;
 let busy = false;
 
@@ -49,20 +52,43 @@ function renderPreview(entry) {
   if (!entry) return;
   const image = artwork(entry);
   if (image) preview.append(image);
-  const { stats, grants, setup, catalog, name } = entry.art.token;
-  const paragraph = text => {
-    const p = document.createElement("p");
-    p.textContent = text;
-    preview.append(p);
-  };
-  paragraph(name + " · AC " + stats.details.ac +
-    (stats.details.maxHP === undefined ? "" : " · " + stats.details.maxHP + " max HP"));
-  const assignments = ["weaponsByToken", "rangedWeaponsByToken", "spellsByToken", "customSkillsByToken"].flatMap(key => grants[key] ?? []);
-  const labels = [...new Set(assignments)].map(id => catalog[id]?.name ?? setup.combatDefinitions?.[id]?.name ??
-    SKILLS[id]?.name ?? id);
-  labels.push(...Object.values(setup.genericActions ?? {}).map(action => action.name),
-    ...Object.values(setup.conditionDefinitions ?? {}).map(effect => effect.name));
-  if (labels.length) paragraph(labels.join(", "));
+  const { stats, name } = entry.art.token;
+  const details = readTokenStats({ metadata: { [TOKEN_STATS]: stats } });
+  const title = document.createElement("h2");
+  title.textContent = name + " · Level " + details.details.level;
+  preview.append(title);
+  const summary = document.createElement("p");
+  const { ac, maxHP, spellDC, proficiency } = details.details;
+  summary.textContent = [
+    "AC " + ac,
+    ...(maxHP === undefined ? [] : ["Max HP " + maxHP]),
+    "Spell DC " + spellDC,
+    "Spell level " + details.details.spellLevel,
+    "Proficiency " + signedBonus(proficiency),
+  ].join(" · ");
+  preview.append(summary);
+  const abilities = document.createElement("dl");
+  abilities.className = "preview-abilities";
+  for (const [key, fullName] of Object.entries(ABILITIES)) {
+    const stat = document.createElement("div");
+    const label = document.createElement("dt");
+    label.textContent = key.toUpperCase();
+    label.title = fullName;
+    const value = document.createElement("dd");
+    value.textContent = details.scores[key] + " (" + signedBonus(details.modifiers[key]) + ")";
+    const save = document.createElement("dd");
+    save.textContent = "Save " + signedBonus(abilitySaveModifier(details, key));
+    stat.append(label, value, save);
+    abilities.append(stat);
+  }
+  preview.append(abilities);
+  const skills = document.createElement("details");
+  const heading = document.createElement("summary");
+  heading.textContent = "Skill bonuses";
+  const list = document.createElement("p");
+  list.textContent = Object.keys(SKILL_ABILITIES).map(skill => skill + " " + signedBonus(checkModifier(details, skill))).join(" · ");
+  skills.append(heading, list);
+  preview.append(skills);
   preview.append(button("Place linked at center", () => placeAtCenter(entry.id, true)));
 }
 
@@ -108,15 +134,22 @@ function attachPlacement(tile, entry) {
       report("Linked token placed.");
     });
   };
-  tile.oncontextmenu = event => {
-    event.preventDefault();
-    selected = entry.id;
-    renderPreview(entry);
-    if (options.matches(":popover-open")) options.hidePopover();
-    options.style.left = Math.max(0, Math.min(event.clientX, innerWidth - 190)) + "px";
-    options.style.top = Math.max(0, Math.min(event.clientY, innerHeight - 68)) + "px";
-    options.showPopover();
-  };
+  tile.oncontextmenu = event => openOptions(event, { entry });
+}
+
+function openOptions(event, target) {
+  event.preventDefault();
+  context = target;
+  if (target.entry) {
+    selected = target.entry.id;
+    renderPreview(target.entry);
+  }
+  for (const id of ["place-copy", "move-token", "remove-token"]) $(id).hidden = !target.entry;
+  $("delete-folder").hidden = !target.folder;
+  if (options.matches(":popover-open")) options.hidePopover();
+  options.showPopover();
+  options.style.left = Math.max(0, Math.min(event.clientX, innerWidth - options.offsetWidth)) + "px";
+  options.style.top = Math.max(0, Math.min(event.clientY, innerHeight - options.offsetHeight)) + "px";
 }
 
 function render() {
@@ -131,6 +164,7 @@ function render() {
   for (const name of children) {
     const folder = button(name, () => browse([...path, name]));
     folder.className = "folder";
+    folder.oncontextmenu = event => openOptions(event, { folder: [...path, name] });
     list.append(folder);
   }
   for (const entry of entries) {
@@ -154,12 +188,34 @@ function render() {
 }
 
 function editFolder(entry) {
+  $("remove-form").hidden = true;
   $("organize").hidden = false;
   organizing = entry?.id;
-  $("folder-label").textContent = entry ? "Folder path" : "Folder name";
+  $("folder-label").hidden = $("folder").hidden = Boolean(entry);
   $("folder").required = !entry;
-  $("folder").value = entry?.path.join(" / ") ?? "";
-  $("folder").focus();
+  $("destination-label").hidden = $("destination").hidden = !entry;
+  if (!entry) {
+    $("folder").value = "";
+    $("folder").focus();
+    return;
+  }
+  const select = $("destination");
+  select.replaceChildren(...libraryFolders(readCharacterLibrary(OBR)).map(folder =>
+    new Option(["tokens", ...folder].join(" › "), JSON.stringify(folder))));
+  select.value = JSON.stringify(entry.path);
+  select.focus();
+}
+
+function confirmRemoval(target) {
+  options.hidePopover();
+  $("organize").hidden = true;
+  removal = target;
+  $("remove-message").textContent = target.entry
+    ? "Remove " + target.entry.art.token.name + " from the library? Placed copies stay on the map."
+    : "Delete " + target.folder.at(-1) + "? Tokens and subfolders move up one level.";
+  $("confirm-remove").textContent = target.entry ? "Remove token" : "Delete folder";
+  $("remove-form").hidden = false;
+  $("cancel-remove").focus();
 }
 
 OBR.onReady(async () => {
@@ -170,7 +226,7 @@ OBR.onReady(async () => {
     window.addEventListener("pagehide", () => { epoch++; }, { once: true });
     $("close").onclick = () => OBR.popover.close(TOKEN_LIBRARY);
     document.addEventListener("keydown", event => {
-      if (event.key === "F5" || event.key === "Escape" && !options.matches(":popover-open") && $("organize").hidden) {
+      if (event.key === "F5" || event.key === "Escape" && !options.matches(":popover-open") && $("organize").hidden && $("remove-form").hidden) {
         event.preventDefault();
         void OBR.popover.close(TOKEN_LIBRARY);
       }
@@ -178,6 +234,23 @@ OBR.onReady(async () => {
     $("search").oninput = $("filter").onchange = render;
     $("create").onclick = () => editFolder();
     $("cancel").onclick = () => { $("organize").hidden = true; };
+    $("cancel-remove").onclick = () => { $("remove-form").hidden = true; };
+    $("remove-form").onsubmit = event => {
+      event.preventDefault();
+      const target = removal;
+      void run(async current => {
+        if (target.entry) {
+          await removeLibraryEntry(OBR, target.entry.id, current);
+          selected = undefined;
+          report("Token removed from the library.");
+        } else {
+          await deleteLibraryFolder(OBR, target.folder, current);
+          report("Folder deleted. Its contents moved up.");
+        }
+        $("remove-form").hidden = true;
+        render();
+      });
+    };
     $("import-roster").onclick = () => run(async current => {
       const count = await importSavedLibraryCharacters(OBR, current);
       report(count + (count === 1 ? " saved character imported." : " saved characters imported."));
@@ -191,19 +264,20 @@ OBR.onReady(async () => {
     });
     $("place-copy").onclick = () => {
       options.hidePopover();
-      if (selected) void placeAtCenter(selected, false);
+      if (context?.entry) void placeAtCenter(context.entry.id, false);
     };
     $("move-token").onclick = () => {
       options.hidePopover();
-      const entry = readCharacterLibrary(OBR).tokens?.find(token => token.id === selected);
-      if (entry) editFolder(entry);
+      if (context?.entry) editFolder(context.entry);
     };
+    $("remove-token").onclick = () => confirmRemoval(context);
+    $("delete-folder").onclick = () => confirmRemoval(context);
     $("organize").onsubmit = event => {
       event.preventDefault();
       void run(async current => {
         const value = $("folder").value.trim();
         if (organizing) {
-          await moveLibraryEntry(OBR, organizing, value ? value.split("/").map(part => part.trim()) : [], current);
+          await moveLibraryEntry(OBR, organizing, JSON.parse($("destination").value), current);
         } else {
           await addLibraryFolder(OBR, [...path, value], current);
         }

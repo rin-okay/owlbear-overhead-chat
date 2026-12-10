@@ -1,5 +1,5 @@
 import { importToken, restoredConditions } from "./assignment-backup.js?v=4.5.37";
-import { CHARACTER_ID, capture, characterLibraryKey, readCharacterLibrary, validLibraryPath, writeLibrary } from "./player-characters.js?v=4.5.37";
+import { CHARACTER_ID, DEFAULT_LIBRARY_FOLDERS, capture, characterLibraryKey, readCharacterLibrary, validLibraryPath, writeLibrary } from "./player-characters.js?v=4.5.38";
 import { TOKEN_STATS } from "./stats.js?v=4.5.37";
 import { TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.5.3";
@@ -7,7 +7,7 @@ import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSki
 
 export const TOKEN_LIBRARY = "chat.overhead.token-library";
 export const LIBRARY_LINK = TOKEN_LIBRARY + "/link";
-export const DEFAULT_FOLDERS = [["monsters"], ["player characters"], ["npcs"]];
+const DEFAULT_FOLDERS = DEFAULT_LIBRARY_FOLDERS.map(name => [name]);
 
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const keyFor = obr => JSON.stringify([TOKEN_LIBRARY, obr.room.id, obr.player.id]);
@@ -21,11 +21,11 @@ export async function toggleTokenLibrary(obr) {
     return;
   }
   const [w, h] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
-  const width = Math.max(1, Math.min(322, w - 24));
-  const height = Math.max(1, Math.min(390, h - 24));
+  const width = Math.max(1, Math.min(483, w - 24));
   const left = 12;
-  const top = Math.max(0, Math.round((h - height) / 2));
-  const url = new URL("./token-library.html?v=4.5.37", import.meta.url);
+  const top = h >= 390 ? 84 : 12;
+  const height = Math.max(1, h - top - 12);
+  const url = new URL("./token-library.html?v=4.5.38", import.meta.url);
   url.searchParams.set("left", left);
   url.searchParams.set("top", top);
   const instance = crypto.randomUUID();
@@ -48,12 +48,25 @@ export function watchTokenLibrary(obr, instance) {
   }, { once: true });
 }
 
+const withinFolder = (candidate, folder) => folder.every((part, index) => candidate[index] === part);
+
+export function libraryFolders(library) {
+  const defaults = DEFAULT_FOLDERS.filter(([name]) => !library.hiddenDefaultFolders?.includes(name));
+  const folders = new Map([["[]", []]]);
+  for (const path of [...defaults, ...(library.folders ?? []), ...(library.tokens ?? []).map(entry => entry.path)]) {
+    for (let depth = 1; depth <= path.length; depth++) {
+      const prefix = path.slice(0, depth);
+      folders.set(JSON.stringify(prefix), prefix);
+    }
+  }
+  return [...folders.values()].sort((a, b) => a.join(" › ").localeCompare(b.join(" › ")));
+}
+
 export function libraryView(library, path, query, filter) {
   const tokens = library.tokens ?? [];
-  const descends = candidate => path.every((part, index) => candidate[index] === part);
-  const folders = [...DEFAULT_FOLDERS, ...(library.folders ?? []), ...tokens.map(entry => entry.path)];
-  const children = [...new Set(folders.filter(descends).map(candidate => candidate[path.length]).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b));
+  const descends = candidate => withinFolder(candidate, path);
+  const children = libraryFolders(library).filter(folder => folder.length === path.length + 1 && descends(folder))
+    .map(folder => folder.at(-1));
   const needle = query.trim().toLowerCase();
   const entries = tokens.filter(entry => descends(entry.path) &&
     (needle ? (entry.art.token.name + " " + entry.path.join(" ")).toLowerCase().includes(needle) : entry.path.length === path.length) &&
@@ -103,15 +116,49 @@ export async function addLibraryFolder(obr, path, current) {
   const folders = library.folders ?? [];
   if (folders.some(candidate => equal(candidate, path))) return;
   if (folders.length >= 1000) throw Error("The folder list is full.");
-  writeLibrary(obr, { ...library, folders: [...folders, path], tokens: library.tokens ?? [] });
+  const hidden = (library.hiddenDefaultFolders ?? []).filter(name => path.length !== 1 || name !== path[0]);
+  writeLibrary(obr, { ...library, folders: [...folders, path], tokens: library.tokens ?? [],
+    ...(library.hiddenDefaultFolders ? { hiddenDefaultFolders: hidden } : {}) });
 }
 
 export async function moveLibraryEntry(obr, id, path, current) {
   await assertHost(obr, current);
-  if (!validLibraryPath(path)) throw Error("Enter a valid folder path.");
-  const previous = readCharacterLibrary(obr).tokens?.find(entry => entry.id === id);
+  const library = readCharacterLibrary(obr);
+  if (!validLibraryPath(path) || !libraryFolders(library).some(folder => equal(folder, path))) {
+    throw Error("Choose a folder that still exists.");
+  }
+  const previous = library.tokens?.find(entry => entry.id === id);
   if (!previous) throw Error("This token is unavailable.");
-  updateEntry(obr, { ...previous, path, updatedAt: Date.now() }, previous);
+  if (!equal(previous.path, path)) updateEntry(obr, { ...previous, path, updatedAt: Math.max(Date.now(), previous.updatedAt + 1) }, previous);
+}
+
+export async function removeLibraryEntry(obr, id, current) {
+  await assertHost(obr, current);
+  const library = readCharacterLibrary(obr);
+  const tokens = (library.tokens ?? []).filter(entry => entry.id !== id);
+  if (tokens.length === (library.tokens ?? []).length) throw Error("This token is no longer in the library.");
+  writeLibrary(obr, { ...library, tokens });
+}
+
+export async function deleteLibraryFolder(obr, path, current) {
+  await assertHost(obr, current);
+  const library = readCharacterLibrary(obr);
+  const activeFolders = libraryFolders(library);
+  if (!path.length || !activeFolders.some(folder => equal(folder, path))) throw Error("This folder is unavailable.");
+  const parent = path.slice(0, -1);
+  const moveUp = folder => [...parent, ...folder.slice(path.length)];
+  const stored = new Map();
+  for (const folder of [...(library.folders ?? []), ...(parent.length ? [parent] : [])]) {
+    if (equal(folder, path)) continue;
+    const next = withinFolder(folder, path) ? moveUp(folder) : folder;
+    stored.set(JSON.stringify(next), next);
+  }
+  const tokens = (library.tokens ?? []).map(entry => withinFolder(entry.path, path)
+    ? { ...entry, path: moveUp(entry.path), updatedAt: Math.max(Date.now(), entry.updatedAt + 1) } : entry);
+  const hidden = new Set(library.hiddenDefaultFolders ?? []);
+  if (DEFAULT_FOLDERS.some(folder => equal(folder, path))) hidden.add(path[0]);
+  writeLibrary(obr, { ...library, tokens, folders: [...stored.values()],
+    ...(hidden.size ? { hiddenDefaultFolders: [...hidden] } : {}) });
 }
 
 export async function importSavedLibraryCharacters(obr, current) {

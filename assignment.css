@@ -127,7 +127,8 @@ aside summary { cursor: pointer; }
 }
 .stats-form .stats-ability-label { display: block; margin: 3px 0; text-align: center; text-transform: uppercase; font-size: 12px; }
 .stats-form .save-bonus { text-align: center; font-size: 11px; overflow-wrap: anywhere; }
-.stats-form .save-bonus:empty, .stats-form [role="status"]:empty { display: none; }
+.stats-form .save-bonus:empty { display: none; }
+.stats-form > [role="status"] { min-block-size: 1lh; }
 .stats-form :is(.stats-details, .stats-skill-bonuses) {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 10px;
 }

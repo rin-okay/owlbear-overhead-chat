@@ -259,6 +259,7 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
 
   function updateControls() {
     const locked = busy || !permission;
+    form.dataset.viewOnly = String(!permission);
     for (const { input } of Object.values(controls)) input.readOnly = locked;
     for (const input of [...Object.values(combatControls), ...Object.values(armorControls)]) input.readOnly = locked;
     for (const { input } of Object.values(saveControls)) input.readOnly = locked;

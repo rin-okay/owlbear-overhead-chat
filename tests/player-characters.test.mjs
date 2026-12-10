@@ -6,7 +6,7 @@ import {
   CHARACTER_CHANNEL, CHARACTER_ENTRY, CHARACTER_ID, characterEntry, planCharacterLibrary, readCharacterLibrary, requestGMCharacterPlacement,
   setPlayerCharacter, setSavedCharacterOwner, setupCharacterPlacement,
 } from "../player-characters.js";
-import { LIBRARY_LINK, libraryView, placeLibraryToken, saveLibrarySelection, setupTokenLibrarySync } from "../token-library.js";
+import { LIBRARY_LINK, addLibraryFolder, deleteLibraryFolder, libraryFolders, libraryView, moveLibraryEntry, placeLibraryToken, removeLibraryEntry, saveLibrarySelection, setupTokenLibrarySync } from "../token-library.js";
 import { ARRIVAL, linkKey } from "../discord-arrivals/model.mjs";
 import { TOKEN_PROFILE } from "../token-profile.js";
 import { TOKEN_STATS } from "../stats.js";
@@ -356,4 +356,31 @@ test("the token library syncs linked setup across scenes and preserves each copy
   const restored = planCharacterLibrary(stored, { characters: [], excludedArrivals: [] }, false).library;
   assert.deepEqual(restored.tokens[0].path, ["monsters", "woods"]);
   assert.equal(restored.tokens[0].art.token.stats.details.currentHP, undefined);
+});
+
+test("moving and removing library entries preserves placed copies, and folder deletion moves its contents up", async t => {
+  const h = harness(t);
+  const gm = h.client("gm", "GM");
+  const source = item(crypto.randomUUID());
+  const scene = { items: [source], metadata: {} };
+  h.open(scene);
+  gm.obr.player.getSelection = async () => [source.id];
+  const current = () => true;
+  await gm.run(() => addLibraryFolder(gm.obr, ["npcs", "tavern", "staff"], current));
+  const entry = await gm.run(() => saveLibrarySelection(gm.obr, ["monsters"], current));
+  await assert.rejects(gm.run(() => moveLibraryEntry(gm.obr, entry.id, ["missing"], current)), /still exists/);
+  await gm.run(() => moveLibraryEntry(gm.obr, entry.id, ["npcs", "tavern", "staff"], current));
+  await gm.run(() => deleteLibraryFolder(gm.obr, ["npcs", "tavern"], current));
+  let library = gm.run(() => readCharacterLibrary(gm.obr));
+  assert.deepEqual(library.tokens[0].path, ["npcs", "staff"]);
+  assert.equal(library.tokens[0].revision, entry.revision);
+  assert.ok(libraryFolders(library).some(path => JSON.stringify(path) === '["npcs","staff"]'));
+  await gm.run(() => deleteLibraryFolder(gm.obr, ["monsters"], current));
+  library = gm.run(() => readCharacterLibrary(gm.obr));
+  const restored = planCharacterLibrary(library, { characters: [], excludedArrivals: [] }, true).library;
+  assert.ok(!libraryFolders(restored).some(path => path[0] === "monsters"));
+  await gm.run(() => removeLibraryEntry(gm.obr, entry.id, current));
+  assert.deepEqual(gm.run(() => readCharacterLibrary(gm.obr).tokens), []);
+  assert.equal(scene.items[0].id, source.id);
+  assert.equal(scene.items[0].metadata[LIBRARY_LINK].id, entry.id);
 });
