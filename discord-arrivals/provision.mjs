@@ -1,5 +1,5 @@
-import { ARRIVAL, avatarTokenId, character, point, smokeFields } from "./model.mjs?v=0.1.11";
-import { linkedToken } from "./links.mjs?v=0.1.11";
+import { ARRIVAL, avatarTokenId, character, point, smokeFields } from "./model.mjs?v=0.1.12";
+import { linkedToken } from "./links.mjs?v=0.1.12";
 
 export async function planToken({ room, player, profile, config, items, party, link }) {
   if (!config?.enabled || !point(config.spawn)) throw Error("The GM needs to enable arrivals and set a spawn point.");
@@ -9,6 +9,9 @@ export async function planToken({ room, player, profile, config, items, party, l
     return { id: linked.id, existing: linked, managed: true, needsVision: linked.metadata?.[ARRIVAL]?.needsVision === true };
   }
   const id = await avatarTokenId(room, profile.profile);
+  if (link && link.tokenId !== id) {
+    throw Error("Your GM-linked token isn’t available in this scene. Ask the GM to check Player Links.");
+  }
   const existing = items.find((item) => item.id === id);
   if (existing) {
     if (!character(existing) || existing.metadata?.[ARRIVAL]?.profile !== profile.profile) {

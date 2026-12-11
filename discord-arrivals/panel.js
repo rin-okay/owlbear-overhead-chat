@@ -1,8 +1,8 @@
 import OBR from "./obr.js";
-import { ARRIVAL, AVATAR, CONFIG, MODAL, RESULT, character, defaults, httpsOrigin, linkKey, point, smokeFields, workerOrigin } from "./model.mjs?v=0.1.11";
+import { ARRIVAL, AVATAR, CONFIG, MODAL, RESULT, avatarTokenId, character, defaults, httpsOrigin, linkKey, point, smokeFields, workerOrigin } from "./model.mjs?v=0.1.12";
 import { CLAIM_KEY, CLAIM_KEY_REQUEST, PRIVATE_CLAIM, encryptClaim } from "./claim-privacy.mjs";
-import { setupLinkManager } from "./links-panel.js?v=0.1.11";
-import { linkedToken } from "./links.mjs?v=0.1.11";
+import { setupLinkManager } from "./links-panel.js?v=0.1.12";
+import { linkedToken } from "./links.mjs?v=0.1.12";
 
 const el = (id) => document.getElementById(id);
 const status = (message) => { el("status").textContent = message; };
@@ -231,7 +231,7 @@ async function setupPlayer() {
   async function findCurrentLink() {
     const link = (await OBR.room.getMetadata())[linkKey(player)];
     const token = linkedToken(link ? await OBR.scene.items.getItems([link.tokenId]) : [], link, player);
-    if (!token) throw Error("Your linked token isn’t in this scene. Reopen Discord Arrivals to connect again.");
+    if (!token) throw Error("Your linked token isn’t in this scene. Ask the GM to check Player Links.");
     await focusToken(token.id);
   }
   if (existing) {
@@ -240,6 +240,10 @@ async function setupPlayer() {
     setVisible("find-token", true);
     status("Discord is linked and your token is in this scene.");
     return true;
+  }
+  if (linked?.profile && linked.tokenId !== await avatarTokenId(OBR.room.id, linked.profile)) {
+    status("Your GM-linked token isn’t available in this scene. Ask the GM to check Player Links.");
+    return false;
   }
   const worker = workerOrigin(metadata[CONFIG], location.origin);
   if (!worker) { status("Ask the GM to set the Cloudflare Worker address in Discord Arrivals."); return false; }

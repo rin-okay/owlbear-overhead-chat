@@ -1,5 +1,5 @@
-import { ARRIVAL, character } from "./model.mjs?v=0.1.11";
-import { canLinkToken, linkedToken, savedLinks, updatePlayerLink } from "./links.mjs?v=0.1.11";
+import { ARRIVAL, character } from "./model.mjs?v=0.1.12";
+import { canLinkToken, linkedToken, savedLinks, updatePlayerLink } from "./links.mjs?v=0.1.12";
 
 const byId = id => document.getElementById(id);
 const shortId = id => id.slice(-8);
@@ -16,7 +16,7 @@ export function setupLinkManager(obr) {
   let subscriptions;
   let room;
   let party = [];
-  let tokens = [];
+  let tokens = new Map();
   let sceneReady = false;
   let tokenEvent = 0;
   let sceneEpoch = 0;
@@ -32,7 +32,7 @@ export function setupLinkManager(obr) {
     const claimed = new Set(links.map(({ link }) => link.tokenId));
     const profiles = new Set(links.map(({ link }) => link.profile));
     const records = links.map(({ playerId, link }) => {
-      const token = tokens.find(token => token.id === link.tokenId);
+      const token = tokens.get(link.tokenId);
       const player = playerLabel(playerId, token?.name);
       const description = token ? tokenLabel(token) : "Token outside this scene or missing · " + shortId(link.tokenId);
       const mismatch = token && !linkedToken([token], link, playerId);
@@ -69,7 +69,7 @@ export function setupLinkManager(obr) {
     if (row) {
       byId("edit-link-title").textContent = row.player;
       const prior = target.value;
-      const candidates = tokens.filter(token => canLinkToken(token, row.playerId, row.link.profile) &&
+      const candidates = [...tokens.values()].filter(token => canLinkToken(token, row.playerId, row.link.profile) &&
         (token.id === row.link.tokenId || !claimed.has(token.id)));
       target.replaceChildren(new Option(sceneReady ? "Choose an owned token" : "Open a scene to choose a token", ""),
         ...candidates.map(token => new Option(tokenLabel(token), token.id)));
@@ -82,7 +82,7 @@ export function setupLinkManager(obr) {
         "No eligible tokens for this player are in the scene." : "";
     }
     const restored = restore.value;
-    const orphans = tokens.filter(token => {
+    const orphans = [...tokens.values()].filter(token => {
       const profile = token.metadata?.[ARRIVAL]?.profile;
       return token.createdUserId && profile && !owners.has(token.createdUserId) && !claimed.has(token.id) && !profiles.has(profile);
     });
@@ -129,15 +129,21 @@ export function setupLinkManager(obr) {
   byId("unlink-player").onclick = () => { if (selected) void change(selected, null); };
   byId("restore-link").onsubmit = event => {
     event.preventDefault();
-    const token = tokens.find(item => item.id === restore.value);
+    const token = tokens.get(restore.value);
     if (token) void change(token.createdUserId, token.id);
   };
 
   function setTokens(items) {
-    const next = items.filter(character);
-    const details = tokens => tokens.map(item =>
-      [item.id, item.name, item.createdUserId, item.metadata?.[ARRIVAL]?.profile]);
-    if (JSON.stringify(details(tokens)) === JSON.stringify(details(next))) return;
+    const next = new Map();
+    let changed = false;
+    for (const item of items) {
+      if (!character(item)) continue;
+      next.set(item.id, item);
+      const previous = tokens.get(item.id);
+      if (!previous || item.name !== previous.name || item.createdUserId !== previous.createdUserId ||
+          item.metadata?.[ARRIVAL]?.profile !== previous.metadata?.[ARRIVAL]?.profile) changed = true;
+    }
+    if (!changed && tokens.size === next.size) return;
     tokens = next;
     render();
   }
@@ -149,7 +155,8 @@ export function setupLinkManager(obr) {
     previous?.forEach(stop => stop());
     ++sceneEpoch;
     selected = room = undefined;
-    party = tokens = [];
+    party = [];
+    tokens.clear();
     sceneReady = busy = false;
     target.replaceChildren();
   }
@@ -170,7 +177,7 @@ export function setupLinkManager(obr) {
       const epoch = ++sceneEpoch;
       const version = tokenEvent;
       sceneReady = ready;
-      tokens = [];
+      tokens.clear();
       target.replaceChildren();
       render();
       if (ready) void obr.scene.items.getItems().then(items => {
@@ -184,7 +191,13 @@ export function setupLinkManager(obr) {
         room = next;
         render();
       }),
-      obr.party.onChange(next => { partyEvent = true; party = next; render(); }),
+      obr.party.onChange(next => {
+        partyEvent = true;
+        if (party.length === next.length && next.every(player =>
+          party.some(previous => previous.id === player.id && previous.name === player.name))) return;
+        party = next;
+        render();
+      }),
       obr.scene.onReadyChange(ready => { readyEvent = true; readScene(ready); }),
       obr.scene.items.onChange(items => { if (sceneReady) { ++tokenEvent; setTokens(items); } }),
     );

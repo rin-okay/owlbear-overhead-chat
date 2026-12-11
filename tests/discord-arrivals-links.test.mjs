@@ -87,3 +87,14 @@ test("an original verified arrival can restore a link but a copy cannot", async 
   await updatePlayerLink(obr, { ...values, tokenId: original.id });
   assert.deepEqual(room[key], { profile, tokenId: original.id });
 });
+
+test("arriving in a different scene preserves the GM's replacement link", async () => {
+  const original = { ...replacement, id: await avatarTokenId(roomId, profile), metadata: { [ARRIVAL]: { profile } } };
+  const input = { room: roomId, player: playerId, profile: { profile }, config, party: [] };
+  const managed = { profile, tokenId: replacement.id };
+  await assert.rejects(planToken({ ...input, items: [], link: managed }), /GM-linked token/);
+  await assert.rejects(planToken({ ...input, items: [original], link: managed }), /GM-linked token/);
+  const missingOriginal = await planToken({ ...input, items: [], link: { profile, tokenId: original.id } });
+  assert.equal(missingOriginal.id, original.id);
+  assert.equal(missingOriginal.existing, undefined);
+});

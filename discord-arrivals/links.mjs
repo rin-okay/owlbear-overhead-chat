@@ -1,4 +1,4 @@
-import { ARRIVAL, LINK_PREFIX, avatarTokenId, character, linkKey } from "./model.mjs?v=0.1.11";
+import { ARRIVAL, LINK_PREFIX, avatarTokenId, character, linkKey } from "./model.mjs?v=0.1.12";
 
 const validId = value => typeof value === "string" && value.length > 0 && value.length <= 128;
 const validLink = value => validId(value?.profile) && validId(value?.tokenId);
