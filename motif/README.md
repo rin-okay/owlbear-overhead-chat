@@ -1,8 +1,8 @@
-# Motif v0.5.4
+# Motif v0.5.5
 
 **Settings** shows the version Motif is running. Opening Settings checks the published release and shows **Update available** when a newer version exists.
 
-Motif checks room metadata size before publishing active sounds. When the room is full, it gives existing music and continuous cues priority over short effects. Delayed cues are discarded when the scene changes. Streams that fail locally show their status in **Active**.
+Fallback and forced playback stay in room metadata to continue across maps. Other active cues use the current scene’s metadata. Motif retains their playback state for late joiners and refreshes and rebuilds scene cues when a map is opened again. If a scene queue reaches its size limit, ongoing music and continuous cues take priority over short effects. Delayed cues are discarded when the scene changes. Streams that fail locally show their status in **Active**.
 
 Fallback and Force play music go to everyone in the room. For sound effects, scene automations, and token-targeted sounds, assign an Overhead Chat avatar and use **Enable audio** on that token. Changing or removing your avatar updates token-specific playback immediately.
 Under **GM volume → Sound effects**, set the effects mix and positional defaults for player actions. Cast sounds originate at the caster, direct hit sounds at the target, and area sounds at the impact center. New rooms use a 12-square range, full volume within one square, 50% falloff strength, and 65% volume loss per wall. Soundproof walls block action sounds completely. Use the player’s directional audio setting to turn off stereo directionality while keeping distance and wall attenuation.
