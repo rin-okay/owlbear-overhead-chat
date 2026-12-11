@@ -1,4 +1,4 @@
-# Motif v0.5.0
+# Motif v0.5.1
 
 **Settings** shows the version Motif is running. Opening Settings checks the published release and shows **Update available** when a newer version exists.
 
@@ -57,7 +57,7 @@ In **Active**, expand a cue’s listener list to mute, unmute, or remove a token
 
 ## Broadcast API
 
-Motif keeps Embers’ instruction envelope and uses its own channel. Pass a Motif library ID in each instruction. Optional `delay` and `duration` use milliseconds. `loops: -1` loops until stopped. The optional source coordinates place a map ripple.
+Motif keeps Embers’ instruction envelope and uses its own channel. Pass a Motif library ID in each instruction. Optional `delay` and `duration` use milliseconds. `loops: -1` loops until stopped. The optional source coordinates place a map ripple. Overhead Chat skill cues set `actionSound: true` in `effectProperties` to use positional audio without a map ripple.
 
 ```js
 await OBR.broadcast.sendMessage("io.github.rin-okay.motif-v2/effects", {
