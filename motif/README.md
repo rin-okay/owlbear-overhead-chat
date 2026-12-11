@@ -1,4 +1,6 @@
-# Motif v0.4.19
+# Motif v0.5.0
+
+**Settings** shows the version Motif is running. Opening Settings checks the published release and shows **Update available** when a newer version exists.
 
 Room playback follows your Overhead Chat avatar. Assign an avatar and use **Enable audio** on that token to hear music, sound effects, or shared Suno tracks. Changing or removing your avatar updates playback immediately. Token-targeted sounds and mute controls apply to your current avatar.
 Under **GM volume → Sound effects**, set the effects mix and positional defaults for player actions. Cast sounds originate at the caster, direct hit sounds at the target, and area sounds at the impact center. New rooms use a 12-square range, full volume within one square, 50% falloff strength, and 65% volume loss per wall. Soundproof walls block action sounds completely. Use the player’s directional audio setting to turn off stereo directionality while keeping distance and wall attenuation.
