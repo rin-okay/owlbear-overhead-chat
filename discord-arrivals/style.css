@@ -18,4 +18,14 @@ button:disabled { opacity: .6; cursor: default; }
 textarea { width: 100%; resize: vertical; }
 summary { cursor: pointer; }
 details form { margin-top: 8px; }
+.arrivals-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 12px; }
+.arrivals-nav button[aria-pressed="true"] { background: #c9b2ff; color: #251538; border-color: transparent; }
+.link-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; max-height: 215px; overflow-y: auto; }
+.link-list:empty, #link-status:empty, #link-target-help:empty { display: none; }
+.link-list button { display: grid; gap: 2px; width: 100%; text-align: start; overflow-wrap: anywhere; }
+.link-list button[aria-pressed="true"] { border-color: #c9b2ff; background: #47375c; }
+.link-editor { padding: 10px; border: 1px solid #796686; border-radius: 6px; }
+.link-editor h2 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.link-editor select, #find-link { width: 100%; min-width: 0; }
+#link-status, #empty-links { margin: 0; color: #d2c2df; }
 [hidden] { display: none !important; }

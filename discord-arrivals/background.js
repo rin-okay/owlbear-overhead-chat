@@ -1,7 +1,8 @@
 import OBR, { buildImage, buildLight } from "./obr.js";
-import { ARRIVAL, CONFIG, MODAL, RESULT, character, linkKey, workerOrigin } from "./model.mjs";
-import { planToken } from "./provision.mjs";
+import { ARRIVAL, CONFIG, MODAL, RESULT, character, linkKey, workerOrigin } from "./model.mjs?v=0.1.11";
+import { planToken } from "./provision.mjs?v=0.1.11";
 import { CLAIM_KEY, CLAIM_KEY_REQUEST, PRIVATE_CLAIM, decryptClaim, makeClaimKey } from "./claim-privacy.mjs";
+import { canLinkToken, linkedToken, sameLink } from "./links.mjs?v=0.1.11";
 
 let offered = false;
 let sceneEpoch = 0;
@@ -25,12 +26,12 @@ async function offer() {
   const link = room[linkKey(player)];
   if (link?.tokenId) {
     const [token] = await OBR.scene.items.getItems([link.tokenId]);
-    if (character(token) && token.createdUserId === player) return;
+    if (linkedToken([token].filter(Boolean), link, player)) return;
   }
   if (offered || !sameScene(epoch)) return;
   offered = true;
   try {
-    await OBR.modal.open({id:MODAL, url:new URL("./panel.html?welcome=1", import.meta.url).href, width:350, height:370});
+    await OBR.modal.open({id:MODAL, url:new URL("./panel.html?v=0.1.11&welcome=1", import.meta.url).href, width:350, height:370});
   } catch (error) {
     offered = false;
     throw error;
@@ -71,11 +72,9 @@ async function provision({connectionId, data}, epoch) {
     if (!permissions.includes("CHARACTER_UPDATE")) throw Error("The GM needs to enable Character Update in Owlbear’s player permissions.");
     const config = meta[CONFIG];
     if (workerOrigin(config, location.origin) !== worker) return;
-    const previous = room[linkKey(player.id)];
-    if (previous && previous.profile !== profile.profile) {
-      throw Error("This Owlbear player is already linked to a different Discord profile.");
-    }
-    const plan = await planToken({room:OBR.room.id, player:player.id, profile, config, items, party});
+    const key = linkKey(player.id);
+    const previous = room[key];
+    const plan = await planToken({room:OBR.room.id, player:player.id, profile, config, items, party, link:previous});
     if (!sameScene(epoch)) return;
     if (!plan.existing) {
       const portrait = new URL(profile.tokenImage);
@@ -96,8 +95,10 @@ async function provision({connectionId, data}, epoch) {
     }
     if (!sameScene(epoch)) return;
     const [current] = await OBR.scene.items.getItems([plan.id]);
-    if (!current || current.metadata?.[ARRIVAL]?.profile !== profile.profile) throw Error("Owlbear could not create the token.");
-    if (current.createdUserId !== player.id) {
+    if (plan.managed ? !canLinkToken(current, player.id, profile.profile) : current?.metadata?.[ARRIVAL]?.profile !== profile.profile) {
+      throw Error("The linked token changed. Ask the GM to check the player link.");
+    }
+    if (!plan.managed && current.createdUserId !== player.id) {
       await OBR.scene.items.updateItems([plan.id], ([item]) => {
         if (sameScene(epoch) && item?.metadata?.[ARRIVAL]?.profile === profile.profile) item.createdUserId = player.id;
       });
@@ -107,8 +108,11 @@ async function provision({connectionId, data}, epoch) {
     if (saved?.createdUserId !== player.id) {
       throw Error("The token is placed. The GM needs to assign its owner in Owlbear, then retry.");
     }
-    if (!sameScene(epoch)) return;
-    await OBR.room.setMetadata({[linkKey(player.id)]:{profile:profile.profile, tokenId:plan.id}});
+    const [latest, latestRole] = await Promise.all([OBR.room.getMetadata(), OBR.player.getRole()]);
+    if (!sameScene(epoch) || latestRole !== "GM") return;
+    if (!sameLink(latest[key], previous)) throw Error("The GM updated your player link. Reopen Discord Arrivals and try again.");
+    const next = {profile:profile.profile, tokenId:plan.id};
+    if (!sameLink(previous, next)) await OBR.room.setMetadata({[key]:next});
     await answer(connectionId, data.request, { tokenId:plan.id, needsVision:plan.needsVision, created:!plan.existing });
     if (plan.needsVision && !plan.existing) {
       await OBR.notification.show("Discord Arrivals: use Enable Vision on " + profile.name + " to apply the Smoke & Spectre scene defaults.");
@@ -131,9 +135,10 @@ function updateLight(items) {
     const [role, room, metadata] = await Promise.all([OBR.player.getRole(), OBR.room.getMetadata(), OBR.scene.getMetadata()]);
     const config = metadata[CONFIG];
     if (!sameScene(epoch)) return;
-    nativeTokenId = role === "PLAYER" && config?.vision === "native" ? room[linkKey(OBR.player.id)]?.tokenId : undefined;
+    const link = role === "PLAYER" && config?.vision === "native" ? room[linkKey(OBR.player.id)] : undefined;
+    nativeTokenId = link?.tokenId;
     const [token] = nativeTokenId ? await OBR.scene.items.getItems([nativeTokenId]) : [];
-    const wanted = character(token) && token.visible && token.createdUserId === OBR.player.id;
+    const wanted = token?.visible && canLinkToken(token, OBR.player.id, link?.profile);
     const key = wanted ? token.id + ":" + config.radius : null;
     if (!sameScene(epoch) || key === light?.key) return;
     if (light) {

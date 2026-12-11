@@ -1,6 +1,8 @@
 import OBR from "./obr.js";
-import { ARRIVAL, AVATAR, CONFIG, MODAL, RESULT, character, defaults, httpsOrigin, linkKey, point, smokeFields, workerOrigin } from "./model.mjs";
+import { ARRIVAL, AVATAR, CONFIG, MODAL, RESULT, character, defaults, httpsOrigin, linkKey, point, smokeFields, workerOrigin } from "./model.mjs?v=0.1.11";
 import { CLAIM_KEY, CLAIM_KEY_REQUEST, PRIVATE_CLAIM, encryptClaim } from "./claim-privacy.mjs";
+import { setupLinkManager } from "./links-panel.js?v=0.1.11";
+import { linkedToken } from "./links.mjs?v=0.1.11";
 
 const el = (id) => document.getElementById(id);
 const status = (message) => { el("status").textContent = message; };
@@ -21,6 +23,25 @@ async function selectedItem() {
 async function setupGM() {
   let cfg;
   let generation = 0;
+  let managingLinks = false;
+  const manager = setupLinkManager(OBR);
+  setVisible("gm-views", true);
+  function showView(links) {
+    if (managingLinks === links) return;
+    managingLinks = links;
+    el("show-gm-links").setAttribute("aria-pressed", String(links));
+    el("show-gm-scene").setAttribute("aria-pressed", String(!links));
+    setVisible("status", !links);
+    setVisible("gm", !links && Boolean(cfg));
+    setVisible("check-scene", !links && !cfg);
+    if (links) manager.open();
+    else manager.close();
+  }
+  listen("show-gm-scene", () => showView(false));
+  listen("show-gm-links", async () => {
+    if (await OBR.player.getRole() !== "GM") throw Error("Only the GM can manage player links.");
+    showView(true);
+  });
   const select = el("vision");
   function render() {
     el("spawn-status").textContent = point(cfg.spawn)
@@ -143,12 +164,12 @@ async function setupGM() {
       select.value = cfg.vision;
       el("radius").value = cfg.radius;
       render();
-      setVisible("gm", true);
+      setVisible("gm", !managingLinks);
       status("");
     } catch (error) {
       if (request === generation) readableError(error);
     } finally {
-      if (request === generation && !cfg) setVisible("check-scene", true);
+      if (request === generation && !cfg && !managingLinks) setVisible("check-scene", true);
     }
   }
   listen("check-scene", () => loadScene());
@@ -206,10 +227,16 @@ async function setupPlayer() {
   if (!metadata[CONFIG]?.enabled) { status("The GM hasn’t enabled Discord Arrivals in this scene."); return false; }
   const player = OBR.player.id;
   const linked = room[linkKey(player)];
-  const [existing] = linked ? await OBR.scene.items.getItems([linked.tokenId]) : [];
-  if (existing?.createdUserId === player && character(existing)) {
+  const existing = linkedToken(linked ? await OBR.scene.items.getItems([linked.tokenId]) : [], linked, player);
+  async function findCurrentLink() {
+    const link = (await OBR.room.getMetadata())[linkKey(player)];
+    const token = linkedToken(link ? await OBR.scene.items.getItems([link.tokenId]) : [], link, player);
+    if (!token) throw Error("Your linked token isn’t in this scene. Reopen Discord Arrivals to connect again.");
+    await focusToken(token.id);
+  }
+  if (existing) {
     if (!(await OBR.player.getMetadata())[AVATAR]?.tokenId) await OBR.player.setMetadata({[AVATAR]:{tokenId:existing.id}});
-    listen("find-token", () => focusToken(existing.id));
+    listen("find-token", findCurrentLink);
     setVisible("find-token", true);
     status("Discord is linked and your token is in this scene.");
     return true;
@@ -292,9 +319,11 @@ async function setupPlayer() {
       connect.disabled = true;
       el("paste-details").hidden = true;
       status(data.needsVision ? "Your token is ready. The GM can enable Smoke & Spectre vision on it." : "Your token is ready.");
-      listen("continue-to-tutorial", () => continueToTutorial(token.id, connection));
-      setVisible("continue-to-tutorial", true);
-      listen("find-token", () => focusToken(token.id));
+      if (token.metadata?.[ARRIVAL]) {
+        listen("continue-to-tutorial", () => continueToTutorial(token.id, connection));
+        setVisible("continue-to-tutorial", true);
+      }
+      listen("find-token", findCurrentLink);
       setVisible("find-token", true);
       try {
         await focusToken(token.id);

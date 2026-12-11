@@ -1,7 +1,13 @@
-import { ARRIVAL, avatarTokenId, character, point, smokeFields } from "./model.mjs";
+import { ARRIVAL, avatarTokenId, character, point, smokeFields } from "./model.mjs?v=0.1.11";
+import { linkedToken } from "./links.mjs?v=0.1.11";
 
-export async function planToken({ room, player, profile, config, items, party }) {
+export async function planToken({ room, player, profile, config, items, party, link }) {
   if (!config?.enabled || !point(config.spawn)) throw Error("The GM needs to enable arrivals and set a spawn point.");
+  if (link && link.profile !== profile.profile) throw Error("This Owlbear player is already linked to a different Discord profile.");
+  const linked = linkedToken(items, link, player);
+  if (linked) {
+    return { id: linked.id, existing: linked, managed: true, needsVision: linked.metadata?.[ARRIVAL]?.needsVision === true };
+  }
   const id = await avatarTokenId(room, profile.profile);
   const existing = items.find((item) => item.id === id);
   if (existing) {

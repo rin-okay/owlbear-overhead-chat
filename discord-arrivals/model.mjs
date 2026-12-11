@@ -4,7 +4,8 @@ export const AVATAR = "chat.overhead.avatar.v1";
 export const CLAIM = "chat.overhead.discord-arrivals/claim";
 export const RESULT = "chat.overhead.discord-arrivals/result";
 export const MODAL = "chat.overhead.discord-arrivals/welcome";
-export const linkKey = (player) => "chat.overhead.discord-arrivals/link/" + player;
+export const LINK_PREFIX = "chat.overhead.discord-arrivals/link/";
+export const linkKey = (player) => LINK_PREFIX + player;
 export const dismissKey = (room, player) => CONFIG + "/" + room + "/" + player;
 export const defaults = { enabled: false, vision: "smoke-manual", radius: 12, templateId: "" };
 

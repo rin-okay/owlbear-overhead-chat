@@ -1,14 +1,14 @@
 {
   "name": "Discord Arrivals",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "manifest_version": 1,
   "description": "Offer Discord sign-in and spawn player-owned avatar tokens at a GM-defined point.",
   "icon": "/owlbear-overhead-chat/discord-arrivals/arrivals.svg",
-  "background_url": "/owlbear-overhead-chat/discord-arrivals/background.html",
+  "background_url": "/owlbear-overhead-chat/discord-arrivals/background.html?v=0.1.11",
   "action": {
     "title": "Discord Arrivals",
     "icon": "/owlbear-overhead-chat/discord-arrivals/arrivals.svg",
-    "popover": "/owlbear-overhead-chat/discord-arrivals/panel.html",
+    "popover": "/owlbear-overhead-chat/discord-arrivals/panel.html?v=0.1.11",
     "width": 360,
     "height": 510
   }

@@ -4,11 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Discord Arrivals</title>
-<link rel="stylesheet" href="./style.css?v=0.1.4">
-<script type="module" src="./panel.js?v=0.1.10"></script>
+<link rel="stylesheet" href="./style.css?v=0.1.11">
+<script type="module" src="./panel.js?v=0.1.11"></script>
 </head>
 <body class="arrivals-panel">
 <h1>discord arrivals</h1>
+<nav id="gm-views" class="arrivals-nav" aria-label="Discord Arrivals settings" hidden>
+  <button id="show-gm-scene" type="button" aria-controls="gm" aria-pressed="true">scene settings</button>
+  <button id="show-gm-links" type="button" aria-controls="gm-links" aria-pressed="false">player links</button>
+</nav>
 <section id="gm" hidden>
   <label class="check"><input id="enabled" type="checkbox"> offer discord sign-in in this scene</label>
   <label>cloudflare worker address<input id="worker" type="url" placeholder="https://your-worker.workers.dev"></label>
@@ -30,6 +34,25 @@
   <div class="actions"><button id="save" type="button" class="primary">save scene settings</button></div>
   <div class="actions"><button id="migrate-portraits" type="button">update legacy avatar links in this scene</button></div>
 </section>
+<section id="gm-links" aria-label="Player token links" hidden>
+  <label>Find a link <input id="find-link" type="search" placeholder="Player or token name"></label>
+  <ul id="link-list" class="link-list" aria-label="Saved links"></ul>
+  <p id="empty-links" hidden></p>
+  <form id="edit-link" class="link-editor" hidden>
+    <h2 id="edit-link-title"></h2>
+    <label>Linked character <select id="link-target"></select></label>
+    <small id="link-target-help"></small>
+    <div class="actions">
+      <button id="save-player-link" type="submit" class="primary">save link</button>
+      <button id="unlink-player" type="button">unlink player</button>
+    </div>
+  </form>
+  <form id="restore-link" class="link-editor" hidden>
+    <label>Restore a link from this scene <select id="restore-link-token"></select></label>
+    <div><button id="restore-player-link" type="submit">restore link</button></div>
+  </form>
+  <p id="link-status" role="status" aria-live="polite"></p>
+</section>
 <section id="player" hidden>
   <p>Use your Discord profile picture to create a character token you can control.</p>
   <div class="actions">
@@ -48,6 +71,6 @@
 <button id="check-scene" type="button" hidden>check scene again</button>
 <button id="continue-to-tutorial" type="button" class="primary" hidden>continue</button>
 <button id="find-token" type="button" hidden>find my token</button>
-<footer class="arrivals-version"><small>v0.1.10</small></footer>
+<footer class="arrivals-version"><small>v0.1.11</small></footer>
 </body>
 </html>
