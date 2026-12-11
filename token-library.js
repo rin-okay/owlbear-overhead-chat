@@ -1,5 +1,5 @@
 import { importToken, restoredConditions } from "./assignment-backup.js?v=4.5.37";
-import { CHARACTER_ID, DEFAULT_LIBRARY_FOLDERS, capture, characterLibraryKey, readCharacterLibrary, validLibraryPath, writeLibrary } from "./player-characters.js?v=4.5.38";
+import { CHARACTER_ID, DEFAULT_LIBRARY_FOLDERS, capture, characterLibraryKey, placementMetadata, readCharacterLibrary, validLibraryPath, writeLibrary } from "./player-characters.js?v=4.5.39";
 import { TOKEN_STATS } from "./stats.js?v=4.5.37";
 import { TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.5.3";
@@ -25,7 +25,7 @@ export async function toggleTokenLibrary(obr) {
   const left = 12;
   const top = h >= 390 ? 84 : 12;
   const height = Math.max(1, h - top - 12);
-  const url = new URL("./token-library.html?v=4.5.38", import.meta.url);
+  const url = new URL("./token-library.html?v=4.5.39", import.meta.url);
   url.searchParams.set("left", left);
   url.searchParams.set("top", top);
   const instance = crypto.randomUUID();
@@ -90,8 +90,8 @@ function templateArt(obr, item, config) {
   return art;
 }
 
-function fingerprint(art) {
-  const serialized = JSON.stringify(art, (_, value) => {
+function fingerprint({ placement, ...setup }) {
+  const serialized = JSON.stringify(setup, (_, value) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return value;
     return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
   });
@@ -192,7 +192,8 @@ export async function saveLibrarySelection(obr, path, current) {
     revision: crypto.randomUUID(), updatedAt: Date.now() };
   await obr.scene.items.updateItems(selected, ([latest]) => {
     if (!current() || !isCharacter(latest) || !equal(latest.metadata[LIBRARY_LINK], prior) ||
-        fingerprint(templateArt(obr, latest)) !== fingerprint(art)) throw Error("The scene or token changed. Try again.");
+        (!equal(placementMetadata(latest.metadata), art.placement) ||
+          fingerprint(templateArt(obr, latest)) !== fingerprint(art))) throw Error("The scene or token changed. Try again.");
     latest.metadata[LIBRARY_LINK] = { id: entry.id, revision: entry.revision, baseline: fingerprint(art) };
   });
   try { updateEntry(obr, entry, previous); }
@@ -238,7 +239,7 @@ async function applyEntry(obr, entry, { item, buildImage, position, linked, owne
   try {
     if (!item) {
       const created = buildImage(image, grid).id(id).name(token.name).layer("CHARACTER").position(position).scale(scale)
-        .createdUserId(owner).metadata({}).build();
+        .createdUserId(owner).metadata(placementMetadata(entry.art.placement)).build();
       decorate(created);
       await obr.scene.items.addItems([created]);
     } else {
@@ -283,9 +284,9 @@ export function setupTokenLibrarySync(obr, activity) {
     return state?.self?.role === "GM" && state.self.connectionId === state.gm?.connectionId;
   };
   async function sync() {
-    if (!isHost() || !readCharacterLibrary(obr).tokens?.length || !await obr.scene.isReady()) return;
     const at = epoch;
     const current = () => at === epoch && isHost();
+    if (!current() || !await obr.scene.isReady() || !current() || !readCharacterLibrary(obr).tokens?.length) return;
     const items = await obr.scene.items.getItems(item => isCharacter(item) && !!item.metadata[LIBRARY_LINK]);
     if (!current()) return;
     const byId = new Map();
@@ -307,9 +308,18 @@ export function setupTokenLibrarySync(obr, activity) {
         return stamp === mark.baseline ? [] : [{ item, art, stamp }];
       });
       if (new Set(changed.map(({ stamp }) => stamp)).size > 1) continue;
-      if (changed.length) {
+      let placement = entry.art.placement;
+      if (placement === undefined) {
+        const sources = copies.map(item => placementMetadata(item.metadata)).filter(settings => Object.keys(settings).length);
+        if (sources.length && sources.every(source => equal(source, sources[0]))) placement = sources[0];
+      }
+      if (changed.length || placement !== entry.art.placement) {
         const previous = entry;
-        entry = { ...entry, art: changed[0].art, revision: crypto.randomUUID(), updatedAt: Date.now() };
+        const art = changed.length ? { ...changed[0].art } : { ...entry.art };
+        if (placement === undefined) delete art.placement;
+        else art.placement = placement;
+        entry = { ...entry, art, updatedAt: Math.max(Date.now(), entry.updatedAt + 1),
+          revision: changed.length ? crypto.randomUUID() : entry.revision };
         updateEntry(obr, entry, previous);
       }
       for (const item of copies) {
@@ -343,7 +353,7 @@ export function setupTokenLibrarySync(obr, activity) {
     if (!isHost()) return;
     const next = JSON.stringify(items.flatMap(item => item.metadata[LIBRARY_LINK] ? [[item.id, item.name, item.image, item.grid,
       Math.abs(item.scale.x), Math.abs(item.scale.y), item.metadata[LIBRARY_LINK], item.metadata[TOKEN_PROFILE],
-      item.metadata[TOKEN_STATS], item.metadata[TOKEN_CONDITIONS]?.grants]] : []));
+      item.metadata[TOKEN_STATS], item.metadata[TOKEN_CONDITIONS]?.grants, placementMetadata(item.metadata)]] : []));
     if (next !== signature) { signature = next; schedule(); }
   });
   activity.subscribe(() => schedule());

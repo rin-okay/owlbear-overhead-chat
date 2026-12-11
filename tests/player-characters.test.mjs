@@ -4,7 +4,7 @@ import test from "node:test";
 import { setImmediate, setTimeout } from "node:timers/promises";
 import {
   CHARACTER_CHANNEL, CHARACTER_ENTRY, CHARACTER_ID, characterEntry, planCharacterLibrary, readCharacterLibrary, requestGMCharacterPlacement,
-  setPlayerCharacter, setSavedCharacterOwner, setupCharacterPlacement,
+  setPlayerCharacter, setSavedCharacterOwner, setupCharacterPlacement, writeLibrary,
 } from "../player-characters.js";
 import { LIBRARY_LINK, addLibraryFolder, deleteLibraryFolder, libraryFolders, libraryView, moveLibraryEntry, placeLibraryToken, removeLibraryEntry, saveLibrarySelection, setupTokenLibrarySync } from "../token-library.js";
 import { ARRIVAL, linkKey } from "../discord-arrivals/model.mjs";
@@ -383,4 +383,42 @@ test("moving and removing library entries preserves placed copies, and folder de
   assert.deepEqual(gm.run(() => readCharacterLibrary(gm.obr).tokens), []);
   assert.equal(scene.items[0].id, source.id);
   assert.equal(scene.items[0].metadata[LIBRARY_LINK].id, entry.id);
+});
+
+test("fresh linked and independent placements inherit legacy source audio and vision", async t => {
+  const h = harness(t);
+  const gm = h.client("gm", "GM");
+  const audio = "io.github.rin-okay.motif-v2/audio-token";
+  const vision = "com.battle-system.smoke/hasVision";
+  const range = "com.battle-system.smoke/visionSourceRange";
+  const transient = "com.battle-system.smoke/isVisionLight";
+  const metadata = { [audio]: { userId: "listener" }, [vision]: true, [range]: "60", [transient]: true };
+  const source = item(crypto.randomUUID(), { metadata });
+  const scene = { items: [source], metadata: {} };
+  h.open(scene);
+  gm.obr.player.getSelection = async () => [source.id];
+  const current = () => true;
+  const entry = await gm.run(() => saveLibrarySelection(gm.obr, ["player characters"], current));
+  const saved = gm.run(() => readCharacterLibrary(gm.obr));
+  const restored = planCharacterLibrary(saved, { characters: [], excludedArrivals: [] }, true).library;
+  assert.deepEqual(restored.tokens[0].art.placement, { [audio]: { userId: "listener" }, [vision]: true, [range]: "60" });
+
+  delete saved.tokens[0].art.placement;
+  gm.run(() => writeLibrary(gm.obr, saved));
+  gm.run(() => setupTokenLibrarySync(gm.obr, {
+    read: () => ({ self: gm, gm }), subscribe(fn) { fn(); },
+  }));
+  await setTimeout(200);
+  const repaired = gm.run(() => readCharacterLibrary(gm.obr).tokens[0]);
+  assert.equal(repaired.revision, entry.revision);
+  assert.deepEqual(repaired.art.placement, restored.tokens[0].art.placement);
+
+  for (const linked of [true, false]) {
+    const id = await gm.run(() => placeLibraryToken(gm.obr, h.buildImage, entry.id, { x: 32, y: 12 }, linked, current));
+    const placed = scene.items.find(token => token.id === id);
+    assert.deepEqual(placed.metadata[audio], { userId: "listener" });
+    assert.equal(placed.metadata[vision], true);
+    assert.equal(placed.metadata[range], "60");
+    assert.equal(placed.metadata[transient], undefined);
+  }
 });

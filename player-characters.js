@@ -45,8 +45,32 @@ function imageSetup(item) {
   };
 }
 
+const MOTIF_AUDIO = "io.github.rin-okay.motif-v2/audio-token";
+const SMOKE_PREFIX = "com.battle-system.smoke/";
+const SMOKE_VISION = [
+  "hasVision", "visionRange", "visionSourceRange", "visionFallOff", "visionInAngle",
+  "visionOutAngle", "visionDark", "visionBlind",
+];
+
+export function placementMetadata(metadata) {
+  const settings = {};
+  const listener = metadata?.[MOTIF_AUDIO]?.userId;
+  if (signedIn(listener)) settings[MOTIF_AUDIO] = { userId: listener };
+  for (const field of SMOKE_VISION) {
+    const key = SMOKE_PREFIX + field;
+    const value = metadata?.[key];
+    if (typeof value === "boolean" || Number.isFinite(value) ||
+        typeof value === "string" && value.length <= 64) settings[key] = value;
+  }
+  return settings;
+}
+
+function savedPlacement(art) {
+  return art.placement === undefined ? {} : { placement: placementMetadata(art.placement) };
+}
+
 export function capture(obr, item, config = readSkills(obr, "gm")) {
-  return { ...imageSetup(item), token: tokenSnapshot(config, item) };
+  return { ...imageSetup(item), token: tokenSnapshot(config, item), placement: placementMetadata(item.metadata) };
 }
 
 export function readCharacterLibrary(obr) {
@@ -100,7 +124,7 @@ function mergedTokenLibrary(incoming, current) {
     }
     if ((tokens.get(entry.id)?.updatedAt ?? -1) < entry.updatedAt) {
       tokens.set(entry.id, { id: entry.id, revision: entry.revision, updatedAt: entry.updatedAt,
-        path: entry.path, art: { ...imageSetup(entry.art), token: entry.art.token, ...(effectGrants ? { effectGrants } : {}) } });
+        path: entry.path, art: { ...imageSetup(entry.art), token: entry.art.token, ...savedPlacement(entry.art), ...(effectGrants ? { effectGrants } : {}) } });
     }
   }
   for (const path of incoming.folders) folders.set(JSON.stringify(path), path);
@@ -135,7 +159,7 @@ export function planCharacterLibrary(incoming, current, sameRoom) {
       ...(npc ? { kind: "npc" } : {}),
       discord: !npc && sameRoom && entry.discord === true,
       ...(!npc && sameRoom && signedIn(entry.arrivalProfile) ? { arrivalProfile: entry.arrivalProfile } : {}),
-      art: { ...imageSetup(entry.art), token: entry.art.token },
+      art: { ...imageSetup(entry.art), token: entry.art.token, ...savedPlacement(entry.art) },
     };
     characters.set(entry.id, next);
     names[old ? "replace" : "add"].push(next.art.token.name + (ownerTaken ? " (owner already assigned)" : ""));
@@ -324,7 +348,11 @@ async function applyCharacter(obr, buildImage, character, token, spawn, current)
   try {
     if (!token) {
       const { image, grid, scale } = character.art;
-      if (character.arrivalProfile) state.metadata[ARRIVAL] = { profile: character.arrivalProfile, needsVision: true };
+      const placement = placementMetadata(character.art.placement);
+      Object.assign(state.metadata, placement);
+      if (character.arrivalProfile) state.metadata[ARRIVAL] = {
+        profile: character.arrivalProfile, needsVision: placement[SMOKE_PREFIX + "hasVision"] !== true,
+      };
       const item = buildImage(image, grid).id(id).name(character.art.token.name).layer("CHARACTER")
         .position(spawn).scale(scale).createdUserId(character.owner).metadata(state.metadata).build();
       await obr.scene.items.addItems([item]);
@@ -604,7 +632,7 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar, activity 
         if (!meta[CHARACTER_ID] && !meta[ARRIVAL]) return [];
         return [[item.id, item.name, item.createdUserId, item.type, item.layer, item.image, item.grid,
           Math.abs(item.scale?.x ?? 1), Math.abs(item.scale?.y ?? 1),
-          meta[CHARACTER_ID], meta[ARRIVAL], meta[TOKEN_PROFILE], meta[TOKEN_STATS], meta[TOKEN_CONDITIONS]?.grants]];
+          meta[CHARACTER_ID], meta[ARRIVAL], meta[TOKEN_PROFILE], meta[TOKEN_STATS], meta[TOKEN_CONDITIONS]?.grants, placementMetadata(meta)]];
       }));
       if (next !== itemSignature) { itemSignature = next; scheduleSync(); }
     }

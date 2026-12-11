@@ -125,7 +125,7 @@ The active GM can press **F5** or select **Token Library** in the Owlbear toolba
 
 Click a token to preview its level, ability scores, saving throws, and combat stats. Drag it onto the map to place a linked copy, or use **Place linked at center**. Right-click and choose **Create non-persistent copy** for an independent token placed at the center of the view. Edit a linked scene token to propagate its setup to other copies. A scene catches up when the active GM opens it. Simultaneously edited copies wait for the GM to select a copy and explicitly save it to the library.
 
-**Max HP** and **Current HP** are optional Overhead Chat stats and are included in token backups. Linked copies share max HP and track current HP separately. New placements start at max HP if set. Damage application still uses Forge! HP. The library and its folders are included with the saved character library in backups and host transfers.
+**Max HP** and **Current HP** are optional Overhead Chat stats and are included in token backups. Linked copies share max HP and track current HP separately. New placements start at max HP if set and carry the saved Motif listener and Smoke & Spectre vision settings. To update those placement defaults, select the configured token and save it again. Damage application still uses Forge! HP. The library and its folders are included with the saved character library in backups and host transfers.
 
 ## Skill hotkeys with Embers
 

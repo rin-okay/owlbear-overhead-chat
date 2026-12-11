@@ -1,10 +1,10 @@
 import OBR, { buildImage } from "./obr.js?v=4.2.2";
-import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.5.38";
+import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.5.39";
 import { ABILITIES, SKILL_ABILITIES, abilitySaveModifier, checkModifier, readTokenStats, signedBonus, TOKEN_STATS } from "./stats.js?v=4.5.37";
 import {
   TOKEN_LIBRARY, addLibraryFolder, deleteLibraryFolder, importSavedLibraryCharacters, libraryFolders, libraryView,
   moveLibraryEntry, placeLibraryToken, removeLibraryEntry, saveLibrarySelection, watchTokenLibrary,
-} from "./token-library.js?v=4.5.38";
+} from "./token-library.js?v=4.5.39";
 
 const params = new URL(location.href).searchParams;
 const anchor = { x: Number(params.get("left")), y: Number(params.get("top")) };
