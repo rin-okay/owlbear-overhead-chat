@@ -11,7 +11,7 @@ export const MAX_BACKUP_BYTES = 16 * 1024 * 1024;
 export const SECTIONS = { chat: "Overhead Chat", motif: "Motif" };
 export const RESTORE_PARTS = {
   chat: { catalog: "Combat catalog and settings", tokens: "Character tokens and quickbars", roster: "Saved player profiles", characters: "Player character library" },
-  motif: { sounds: "Custom sound library", mix: "Personal audio mix", scene: "Scene automations and token listeners" },
+  motif: { sounds: "Custom sound library", mix: "Audio settings", scene: "Scene automations and token listeners" },
 };
 const record = (value) => value && typeof value === "object" && !Array.isArray(value);
 const text = (value, max) => typeof value === "string" && value.length > 0 && value.length <= max;
@@ -239,6 +239,8 @@ function motifPlan(incoming, snapshot, motif, parts) {
   const take = part => parts.includes(part);
   const { backup, matches, skipped } = motif.planMotifConfiguration({
     ...incoming, sounds: take("sounds") ? incoming.sounds : {}, mix: take("mix") ? incoming.mix : live.mix,
+    roomAudio: take("mix") ? incoming.roomAudio : undefined,
+    directionalAudioDisabled: take("mix") ? incoming.directionalAudioDisabled : undefined,
     scene: take("scene") ? incoming.scene : null,
   }, snapshot.items);
   const rows = [
@@ -249,6 +251,24 @@ function motifPlan(incoming, snapshot, motif, parts) {
         backup.mix[field] !== live.mix[field]);
     }),
   ];
+  if (backup.roomAudio) {
+    const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 6 });
+    rows.push(
+      ...["music", "effect"].map(key => setting(key === "music" ? "GM music volume" : "GM effects volume",
+        percent.format(backup.roomAudio.mix[key]), live.roomAudio ? percent.format(live.roomAudio.mix[key]) : "Unavailable")),
+      ...[
+        ["range", "Sound effect hearing range", " squares"],
+        ["fullDistance", "Sound effect full-volume distance", " squares"],
+        ["falloff", "Sound effect falloff", "%"],
+        ["wallLoss", "Sound effect volume lost per wall", "%"],
+      ].map(([key, label, unit]) => setting(label, backup.roomAudio.action[key] + unit,
+        live.roomAudio ? live.roomAudio.action[key] + unit : "Unavailable")),
+    );
+  }
+  if (typeof backup.directionalAudioDisabled === "boolean") {
+    rows.push(setting("Personal directional audio", backup.directionalAudioDisabled ? "Disabled" : "Enabled",
+      live.directionalAudioDisabled ? "Disabled" : "Enabled"));
+  }
   if (backup.scene) {
     fail(live.scene, "Open the destination scene to preview this Motif backup.");
     const target = byId(snapshot.items);

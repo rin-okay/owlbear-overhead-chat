@@ -34,9 +34,10 @@ const token = (id, name = id, ac = 10) => ({
 const customSound = (name) => ({ name, audio: { url: "https://example.test/cue.ogg", category: "effect",
   tags: "", volume: .5, start: 0, end: null, loop: false } });
 const room = (id, items, role = "GM") => {
-  const state = { items, metadata: {}, calls: [], failUpdates: false, role };
+  const state = { items, metadata: {}, roomMetadata: {}, calls: [], failUpdates: false, role };
   const sdk = {
-    room: { id, getMetadata: async () => ({}) }, player: { id: "gm", getId: async () => "gm", getRole: async () => state.role, getConnectionId: async () => "gm-client" },
+    room: { id, getMetadata: async () => structuredClone(state.roomMetadata), async setMetadata(patch) { Object.assign(state.roomMetadata, patch); } },
+    player: { id: "gm", getId: async () => "gm", getRole: async () => state.role, getConnectionId: async () => "gm-client" },
     party: { getPlayers: async () => [] },
     broadcast: { async sendMessage(...args) { state.calls.push(args); } },
     scene: {
@@ -269,16 +270,28 @@ test("the campaign picker rejects retired standalone catalogs", async () => {
 
 test("Motif mix-only restore changes neither the sound library nor scene metadata", async () => {
   populateMotif(initial, "Backup cue", a.id);
+  initial.state.roomMetadata[APP + "/gm-volume/music"] = .3;
+  initial.state.roomMetadata[APP + "/action-audio/range"] = 30;
+  const directionalKey = JSON.stringify([APP + "/disable-directional-audio", "gm"]);
+  localStorage.setItem(directionalKey, "true");
   const { backup } = await snapshot(initial.sdk, ["motif"]);
   const destination = room("motif-mix", [token("fresh-aria", "Aria")]);
   populateMotif(destination, "Keep this cue", "fresh-aria");
   destination.state.metadata.unrelated = 1;
   localStorage.setItem(APP + "/audio-settings", JSON.stringify({ music: .9, effect: .9 }));
+  localStorage.setItem(directionalKey, "false");
   const current = await snapshot(destination.sdk, ["motif"]);
   const { motif: plan } = makeRestorePlan(destination.sdk, backup, current, motif, ["motif"], { motif: ["mix"] });
-  assert.deepEqual(plan.rows.map(({ label }) => label), ["Music volume", "Effects volume"]);
+  assert.ok(plan.rows.some(({ label, incoming }) => label === "GM music volume" && incoming === "30%"));
+  assert.ok(plan.rows.some(({ label, incoming }) => label === "Sound effect hearing range" && incoming === "30 squares"));
   await motif.applyMotifConfiguration(plan.backup, ready, plan.current, plan.parts);
   assert.deepEqual(JSON.parse(localStorage.getItem(APP + "/audio-settings")), { music: .4, effect: .6 });
+  assert.equal(localStorage.getItem(directionalKey), "true");
+  assert.equal(destination.state.roomMetadata[APP + "/gm-volume/music"], .3);
+  assert.equal(destination.state.roomMetadata[APP + "/action-audio/range"], 30);
+  delete initial.state.roomMetadata[APP + "/gm-volume/music"];
+  delete initial.state.roomMetadata[APP + "/action-audio/range"];
+  localStorage.removeItem(directionalKey);
   assert.equal(JSON.parse(localStorage.getItem(APP + "/spells/cue")).name, "Keep this cue");
   assert.deepEqual(destination.state.metadata, { unrelated: 1 });
   assert.equal(destination.state.items[0].metadata[APP + "/audio-token"].userId, "player");

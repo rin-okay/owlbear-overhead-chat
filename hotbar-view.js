@@ -20,7 +20,7 @@ import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.5.3";
 import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
 
 import { bindingLabel, keyboardProfile, KEY_ACTIONS, syncConditionActions } from "./key-bindings.js?v=4.5.42";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.39";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.43";
 import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.5.42";
 
 const list = document.querySelector("#hotbar");

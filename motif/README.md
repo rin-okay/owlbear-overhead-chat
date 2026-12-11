@@ -1,6 +1,8 @@
-# Motif v0.5.1
+# Motif v0.5.2
 
 **Settings** shows the version Motif is running. Opening Settings checks the published release and shows **Update available** when a newer version exists.
+
+Motif checks room metadata size before publishing active sounds. When the room is full, it gives existing music and continuous cues priority over short effects. Delayed cues are discarded when the scene changes. Streams that fail locally show their status in **Active**.
 
 Room playback follows your Overhead Chat avatar. Assign an avatar and use **Enable audio** on that token to hear music, sound effects, or shared Suno tracks. Changing or removing your avatar updates playback immediately. Token-targeted sounds and mute controls apply to your current avatar.
 Under **GM volume → Sound effects**, set the effects mix and positional defaults for player actions. Cast sounds originate at the caster, direct hit sounds at the target, and area sounds at the impact center. New rooms use a 12-square range, full volume within one square, 50% falloff strength, and 65% volume loss per wall. Soundproof walls block action sounds completely. Use the player’s directional audio setting to turn off stereo directionality while keeping distance and wall attenuation.
@@ -24,7 +26,7 @@ The GM can set room-wide Music and Effects levels in **Active → GM volume** or
 
 After a refresh, Motif resumes room audio at the shared playback position. If the browser blocks autoplay, open Motif and click **Resume audio**.
 
-In **Settings → Configuration backup**, the GM can export or import the custom sound library, personal mix, and the current scene’s trigger lines, regions, markers, drawn soundproof walls, automation rules, player-casting setting, and token listeners. Imports merge by ID. Listener assignments match by token ID or an exact, unique name. Backups store audio URLs and settings. Active playback is session state.
+In **Settings → Configuration backup**, the GM can export or import the custom sound library, personal mix and directional-audio preference, GM volume and positional sound settings, and the current scene’s trigger lines, regions, markers, drawn soundproof walls, automation rules, player-casting setting, and token listeners. Imports merge by ID. Listener assignments match by token ID or an exact, unique name. Older backups restore the audio settings they contain. Backups store audio URLs and settings. Active playback is session state.
 
 ## Map triggers
 
@@ -54,6 +56,8 @@ To make a rat squeak every 12 seconds, draw a region, add a rule for the squeak,
 A room-wide region rule starts on the first entry and stops on the last exit when configured that way. A rule with no start event can be started from Auto. Automatic cues stop when the scene closes. Suno embeds use the manual share flow.
 
 In **Active**, expand a cue’s listener list to mute, unmute, or remove a token. The cue’s edit and stop controls apply to the whole entry.
+
+Stopping a timed rule keeps it stopped until the trigger area empties. Removing a listener from a timed rule keeps that token out of the cue until it leaves and re-enters the trigger area.
 
 ## Broadcast API
 

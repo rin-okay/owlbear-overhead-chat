@@ -1,7 +1,7 @@
 import { setupCloudBackupPanel } from "./cloud-backup-panel.js?v=4.5.39";
 import { BACKUP_PARTS } from "./cloud-backup-format.js?v=3.6.7";
 import { requestCloudCheck } from "./cloud-backup.js?v=4.5.37";
-import { applyChatPlan, availableRestoreParts, captureCampaign, makeRestorePlan, MAX_BACKUP_BYTES, readCampaignBackup, RESTORE_PARTS, samePreview, SECTIONS } from "./campaign-backup.js?v=4.5.39";
+import { applyChatPlan, availableRestoreParts, captureCampaign, makeRestorePlan, MAX_BACKUP_BYTES, readCampaignBackup, RESTORE_PARTS, samePreview, SECTIONS } from "./campaign-backup.js?v=4.5.43";
 
 const byId = (id) => document.getElementById(id);
 const checks = (id) => [...byId(id).querySelectorAll("input[type=checkbox]")];
@@ -12,7 +12,7 @@ const element = (tag, text) => {
   return node;
 };
 const motifModule = (sections) => sections.includes("motif")
-  ? import("./motif/configuration-backup.js?v=3.5.0").catch(() => undefined) : undefined;
+  ? import("./motif/configuration-backup.js?v=0.5.2").catch(() => undefined) : undefined;
 
 function download(backup, prefix) {
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
