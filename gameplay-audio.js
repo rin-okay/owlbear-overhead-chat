@@ -27,7 +27,7 @@ function clipFor(id, sounds) {
   if (url) return { url, volume: 0.65, start: 0, category: music.has(id) ? "music" : "effect" };
 }
 
-export function setupFallbackAudio(obr, loadSpatial = () => import("./motif/action-audio.js?v=0.4.18")) {
+export function setupFallbackAudio(obr, loadSpatial = () => import("./motif/action-audio.js?v=0.4.19")) {
   const sounds = new Map();
   const timers = new Set();
   let scene = 0;

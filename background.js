@@ -5,7 +5,7 @@ import { setupTokenMenu } from "./token-menu.js?v=4.5.39";
 import { rollBubbleText, combatRollAction, rollNotationLabel, savingThrowBubbleText } from "./roll-presentation.js?v=4.5.0";
 import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.5.3";
 import { setupGameplayHosting } from "./gameplay.js?v=4.5.39";
-import { setupFallbackAudio } from "./gameplay-audio.js?v=4.5.40";
+import { setupFallbackAudio } from "./gameplay-audio.js?v=4.5.41";
 import { setupCloudBackup } from "./cloud-backup.js?v=4.5.39";
 import { CONDITION_MODES, conditionChatChanges } from "./conditions.js?v=4.5.3";
 import { checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.5.3";
@@ -846,7 +846,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=4.5.40&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=4.5.41&welcome=1", import.meta.url).href,
         width: 380, height: 440,
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
