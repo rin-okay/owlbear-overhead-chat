@@ -1,12 +1,12 @@
 import { importToken, restoredConditions } from "./assignment-backup.js?v=4.5.37";
-import { CHARACTER_ID, DEFAULT_LIBRARY_FOLDERS, capture, characterLibraryKey, placementMetadata, readCharacterLibrary, validLibraryPath, writeLibrary } from "./player-characters.js?v=4.5.39";
+import { CHARACTER_ID, LIBRARY_LINK, DEFAULT_LIBRARY_FOLDERS, capture, characterForItem, characterLibraryKey, placeSavedCharacter, placementMetadata, playerCharacterForTemplate, readCharacterLibrary, validLibraryPath, writeLibrary } from "./player-characters.js?v=4.5.44";
 import { TOKEN_STATS } from "./stats.js?v=4.5.37";
 import { TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.5.3";
 import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.5.0";
 
 export const TOKEN_LIBRARY = "chat.overhead.token-library";
-export const LIBRARY_LINK = TOKEN_LIBRARY + "/link";
+export { LIBRARY_LINK };
 const DEFAULT_FOLDERS = DEFAULT_LIBRARY_FOLDERS.map(name => [name]);
 
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -25,7 +25,7 @@ export async function toggleTokenLibrary(obr) {
   const left = 12;
   const top = h >= 390 ? 84 : 12;
   const height = Math.max(1, h - top - 12);
-  const url = new URL("./token-library.html?v=4.5.39", import.meta.url);
+  const url = new URL("./token-library.html?v=4.5.44", import.meta.url);
   url.searchParams.set("left", left);
   url.searchParams.set("top", top);
   const instance = crypto.randomUUID();
@@ -166,7 +166,7 @@ export async function importSavedLibraryCharacters(obr, current) {
   const library = readCharacterLibrary(obr);
   const tokens = library.tokens ?? [];
   const existing = new Set(tokens.map(entry => entry.id));
-  const imported = library.characters.filter(entry => !existing.has(entry.id)).map(entry => {
+  const imported = library.characters.filter(entry => !existing.has(entry.id) && !existing.has(entry.templateId)).map(entry => {
     const art = structuredClone(entry.art);
     delete art.token.stats.details.currentHP;
     return { id: entry.id, path: [entry.kind === "npc" ? "npcs" : "player characters"],
@@ -185,7 +185,9 @@ export async function saveLibrarySelection(obr, path, current) {
   const [item] = await obr.scene.items.getItems(selected);
   if (!current() || !isCharacter(item)) throw Error("Select one character token on the map.");
   const prior = item.metadata[LIBRARY_LINK];
-  const previous = readCharacterLibrary(obr).tokens?.find(entry => entry.id === (prior?.id ?? item.metadata[CHARACTER_ID]?.id));
+  const library = readCharacterLibrary(obr);
+  const character = characterForItem(library, item);
+  const previous = library.tokens?.find(entry => entry.id === (prior?.id ?? character?.templateId ?? character?.id));
   if (previous && prior && prior.revision !== previous.revision) throw Error("This copy is syncing. Try again in a moment.");
   const art = templateArt(obr, item);
   const entry = { id: previous?.id ?? item.metadata[CHARACTER_ID]?.id ?? crypto.randomUUID(), path, art,
@@ -262,15 +264,19 @@ async function applyEntry(obr, entry, { item, buildImage, position, linked, owne
 }
 
 export async function placeLibraryToken(obr, buildImage, id, position, linked, current) {
-  const self = await assertHost(obr, current);
   if (!Number.isFinite(position?.x) || !Number.isFinite(position?.y) || !await obr.scene.isReady() || !current()) {
     throw Error("Drop the token on the open scene.");
   }
   const library = readCharacterLibrary(obr);
   const entry = library.tokens?.find(item => item.id === id);
   if (!entry) throw Error("This token is unavailable.");
-  const savedOwner = linked && library.characters.find(item => item.id === id)?.owner;
-  return applyEntry(obr, entry, { buildImage, position, linked, owner: savedOwner || self.id, current });
+  const character = linked && playerCharacterForTemplate(library, id);
+  if (character) {
+    const placed = await placeSavedCharacter(obr, buildImage, character.id, current, position);
+    return placed.tokenId;
+  }
+  const self = await assertHost(obr, current);
+  return applyEntry(obr, entry, { buildImage, position, linked, owner: self.id, current });
 }
 
 export function setupTokenLibrarySync(obr, activity) {

@@ -10,6 +10,7 @@ import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
 export const DEFAULT_LIBRARY_FOLDERS = ["monsters", "player characters", "npcs"];
 
 export const CHARACTER_ID = PLAYER_CHARACTER_MARKER;
+export const LIBRARY_LINK = "chat.overhead.token-library/link";
 export const CHARACTER_ENTRY = CHARACTER_ID + "/entry";
 export const CHARACTER_CHANNEL = CHARACTER_ID + "/placement";
 
@@ -142,6 +143,7 @@ export function planCharacterLibrary(incoming, current, sameRoom) {
   for (const entry of incoming.characters) {
     if (!uuid(entry?.id) || seen.has(entry.id) || (entry.owner !== "" && !signedIn(entry.owner)) ||
         (entry.kind !== undefined && entry.kind !== "npc") ||
+        (entry.templateId !== undefined && !uuid(entry.templateId)) ||
         !uuid(entry.revision) || !Number.isFinite(entry.updatedAt) ||
         typeof entry.art?.token?.name !== "string" || !entry.art.token.setup) throw Error("A saved character is invalid.");
     seen.add(entry.id);
@@ -157,6 +159,7 @@ export function planCharacterLibrary(incoming, current, sameRoom) {
     const next = {
       id: entry.id, owner: ownerTaken ? "" : owner, revision: entry.revision, updatedAt: entry.updatedAt,
       ...(npc ? { kind: "npc" } : {}),
+      ...(entry.templateId ? { templateId: entry.templateId } : {}),
       discord: !npc && sameRoom && entry.discord === true,
       ...(!npc && sameRoom && signedIn(entry.arrivalProfile) ? { arrivalProfile: entry.arrivalProfile } : {}),
       art: { ...imageSetup(entry.art), token: entry.art.token, ...savedPlacement(entry.art) },
@@ -171,6 +174,20 @@ export function planCharacterLibrary(incoming, current, sameRoom) {
 export function characterForItem(library, item) {
   const id = item?.metadata?.[CHARACTER_ID]?.id;
   return library.characters.find((entry) => entry.id === id);
+}
+
+export function playerCharacterForTemplate(library, templateId) {
+  const direct = library.characters.find(entry => entry.id === templateId);
+  if (direct) return direct.kind !== "npc" ? direct : undefined;
+  const linked = library.characters.filter(entry => entry.kind !== "npc" && entry.templateId === templateId);
+  return linked.length === 1 ? linked[0] : undefined;
+}
+
+function linkedTemplate(library, item, characterId) {
+  const id = item.metadata?.[LIBRARY_LINK]?.id;
+  if (!uuid(id) || id === characterId || !library.tokens?.some(entry => entry.id === id) ||
+      library.characters.some(entry => entry.id !== characterId && (entry.id === id || entry.templateId === id))) return;
+  return id;
 }
 
 function ownerAvailable(library, id, owner) {
@@ -240,8 +257,9 @@ export async function setPlayerCharacter(obr, itemId, { registered, owner, kind 
   const id = previous?.id ?? (uuid(item.metadata?.[CHARACTER_ID]?.id) ? item.metadata[CHARACTER_ID].id : arrivalId ?? crypto.randomUUID());
   if (previous) currentToken(items, previous);
   if (!ownerAvailable(library, id, owner)) throw Error("This player already has a registered character.");
+  const templateId = previous?.templateId ?? linkedTemplate(library, item, id);
   const next = {
-    id, owner, ...(npc ? { kind: "npc" } : {}), discord: !npc && !!previous?.discord && owner === previous.owner,
+    id, owner, ...(templateId ? { templateId } : {}), ...(npc ? { kind: "npc" } : {}), discord: !npc && !!previous?.discord && owner === previous.owner,
     ...(!npc && previous?.arrivalProfile ? { arrivalProfile: previous.arrivalProfile } : {}),
     revision: previous && (previous.kind === "npc") === npc ? previous.revision : crypto.randomUUID(), updatedAt: Date.now(),
     art: previous?.art ?? capture(obr, item),
@@ -387,18 +405,22 @@ async function applyCharacter(obr, buildImage, character, token, spawn, current)
   return saved;
 }
 
-export async function placeSavedCharacter(obr, buildImage, id, current) {
+export async function placeSavedCharacter(obr, buildImage, id, current, position) {
   const { self, gm } = await skillConnections(obr);
   if (self.role !== "GM" || self.connectionId !== gm?.connectionId || !current()) {
     throw Error("Only the active GM can place a saved character.");
   }
-  const [items, scene] = await Promise.all([obr.scene.items.getItems(), obr.scene.getMetadata()]);
+  if (position !== undefined && !point(position)) throw Error("Drop the token on the open scene.");
+  if (!await obr.scene.isReady() || !current()) throw Error("Open a scene to place this character.");
+  const [items, scene] = await Promise.all([
+    obr.scene.items.getItems(), position === undefined ? obr.scene.getMetadata() : undefined,
+  ]);
   if (!current()) throw Error("The scene changed. Try again.");
   const entry = readCharacterLibrary(obr).characters.find(entry => entry.id === id);
   if (!entry) throw Error("This saved character is unavailable.");
   const existing = currentToken(items, entry);
   if (existing) return { name: existing.name, tokenId: existing.id, existing: true };
-  const spawn = characterEntry(scene);
+  const spawn = position ?? characterEntry(scene);
   if (!spawn) throw Error("Set a map entry before placing a saved character in this scene.");
   if (items.some(({ id }) => id === entry.id)) throw Error("A token ID conflicts with this saved character.");
   const active = await skillConnections(obr);
@@ -490,7 +512,8 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar, activity 
       byCharacter.set(id, byCharacter.has(id) ? null : item);
     }
     const config = readSkills(obr, "gm");
-    for (const entry of readCharacterLibrary(obr).characters) {
+    const library = readCharacterLibrary(obr);
+    for (const entry of library.characters) {
       if (!current()) return;
       const item = byCharacter.get(entry.id);
       if (!item) continue;
@@ -503,8 +526,9 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar, activity 
       }
       if (item.metadata[CHARACTER_ID].revision !== entry.revision) continue;
       const art = capture(obr, item, config);
-      if (equal(art, entry.art)) continue;
-      const next = { ...entry, art, revision: crypto.randomUUID(), updatedAt: Date.now() };
+      const templateId = entry.templateId ?? linkedTemplate(library, item, entry.id);
+      if (equal(art, entry.art) && templateId === entry.templateId) continue;
+      const next = { ...entry, ...(templateId ? { templateId } : {}), art, revision: crypto.randomUUID(), updatedAt: Date.now() };
       await obr.scene.items.updateItems([item.id], ([latest]) => {
         if (!current() || !matches(latest, entry.id) || latest.metadata[CHARACTER_ID].revision !== entry.revision ||
             !equal(capture(obr, latest), art)) throw Error("The player character changed while saving.");
@@ -608,6 +632,15 @@ export function setupCharacterPlacement(obr, buildImage, selectAvatar, activity 
       }
     }
     await publish({ name: data.name, place: data.place === true, error: data.error });
+    // Placement can land between the host's read and this response.
+    if (data.place && !data.error && watched?.id === data.characterId && !watched.tokenId) {
+      const waiting = watched;
+      const copies = await obr.scene.items.getItems(item => matches(item, waiting.id));
+      if (version === epoch && watched === waiting && !waiting.tokenId && copies.length === 1) {
+        waiting.tokenId = copies[0].id;
+        await probe();
+      }
+    }
   }
 
   obr.broadcast.onMessage(CHARACTER_CHANNEL, (message) => void receive(message).catch(console.error));

@@ -1,4 +1,4 @@
-import { toggleTokenLibrary } from "./token-library.js?v=4.5.39";
+import { toggleTokenLibrary } from "./token-library.js?v=4.5.44";
 import { isGMCombatCommand, parseGMCombatCommand } from "./gm-combat-commands.js?v=4.5.28";
 import { setupChatCommandHistory } from "./chat-command-history.js?v=4.5.22";
 import { ROLL_OFFER, isOfferTarget, isRollOfferCommand, offerLabel, parseRollOffer } from "./roll-offers.js?v=4.5.21";
@@ -18,10 +18,10 @@ import { bindSaveOptions, checkNotation, savingThrowNotation } from "./saving-th
 import { resolveRoll } from "./roll-resolution.js?v=4.4.12";
 import { openSavingThrow } from "./saving-throw-window.js?v=4.5.29";
 import { callHost } from "./hosting-rpc.js?v=4.5.0";
-import { CHARACTER_CHANNEL } from "./player-characters.js?v=4.5.39";
+import { CHARACTER_CHANNEL } from "./player-characters.js?v=4.5.44";
 import { preferenceKeys } from "./player-profiles.js?v=4.5.20";
 import { setupChatWindowSize } from "./chat-window-size.js?v=4.5.29";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.43";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.44";
 import OBR from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, COMBINE_COMBAT_CHAT, GENERAL_CHAT_ROOM, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS,
@@ -102,7 +102,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.43";
+const RUNNING_VERSION = "4.5.44";
 
 let avatar = null;
 let selectedAvatarId = null;

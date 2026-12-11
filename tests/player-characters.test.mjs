@@ -422,3 +422,56 @@ test("fresh linked and independent placements inherit legacy source audio and vi
     assert.equal(placed.metadata[transient], undefined);
   }
 });
+
+test("F5 places the registered player character at the drop position and assigns the avatar", async t => {
+  const h = harness(t);
+  const gm = h.client("gm", "GM");
+  const player = h.client("player", "PLAYER");
+  const audio = "io.github.rin-okay.motif-v2/audio-token";
+  const vision = "com.battle-system.smoke/hasVision";
+  const original = item(crypto.randomUUID(), { createdUserId: gm.id, metadata: {
+    [audio]: { userId: player.id }, [vision]: true,
+  } });
+  const current = () => true;
+  h.open({ items: [original], metadata: {} });
+  gm.obr.player.getSelection = async () => [original.id];
+  // Saving to F5 before registration gives the old template its own ID.
+  const template = await gm.run(() => saveLibrarySelection(gm.obr, ["player characters"], current));
+  await gm.run(() => setPlayerCharacter(gm.obr, original.id, { registered: true, owner: player.id, current }));
+  const saved = gm.run(() => readCharacterLibrary(gm.obr));
+  const [character] = saved.characters;
+  assert.notEqual(character.id, template.id);
+  assert.equal(planCharacterLibrary(saved, { characters: [], excludedArrivals: [] }, true).library.characters[0].templateId, template.id);
+
+  const destination = { items: [], metadata: { [CHARACTER_ENTRY]: { x: 4, y: 7 } } };
+  h.open(destination);
+  gm.start();
+  player.start();
+  await h.settle();
+  const drop = { x: 350, y: 450 };
+  const place = (position, linked = true) => gm.run(() => placeLibraryToken(
+    gm.obr, h.buildImage, template.id, position, linked, current,
+  ));
+  assert.equal(await place(drop), character.id);
+  await h.settle();
+  const [placed] = destination.items;
+  assert.equal(placed.createdUserId, player.id);
+  assert.deepEqual(placed.position, drop);
+  assert.equal(placed.metadata[CHARACTER_ID].id, character.id);
+  assert.deepEqual(placed.metadata[audio], { userId: player.id });
+  assert.equal(placed.metadata[vision], true);
+  assert.equal(player.selected.at(-1), character.id);
+
+  const fromGmAssign = await gm.run(() => requestGMCharacterPlacement(gm.obr, character.id));
+  assert.equal(fromGmAssign.tokenId, placed.id);
+  assert.equal(fromGmAssign.existing, true);
+  assert.equal(await place({ x: 500, y: 600 }), placed.id);
+  assert.equal(destination.items.length, 1);
+  assert.deepEqual(placed.position, drop);
+
+  const copyId = await place(drop, false);
+  const copy = destination.items.find(item => item.id === copyId);
+  assert.notEqual(copyId, character.id);
+  assert.equal(copy.metadata[CHARACTER_ID], undefined);
+  assert.equal(copy.metadata[LIBRARY_LINK], undefined);
+});

@@ -1,5 +1,5 @@
-import { toggleTokenLibrary } from "./token-library.js?v=4.5.39";
-import { setupAssignmentTool } from "./assignment-window.js?v=4.5.43";
+import { toggleTokenLibrary } from "./token-library.js?v=4.5.44";
+import { setupAssignmentTool } from "./assignment-window.js?v=4.5.44";
 import { toggleGenericActionPanel } from "./generic-window.js?v=4.5.3";
 import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.5.42";
 import { registerSavingThrowTool } from "./saving-throw-window.js?v=4.5.29";

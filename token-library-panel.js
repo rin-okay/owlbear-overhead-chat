@@ -1,10 +1,10 @@
 import OBR, { buildImage } from "./obr.js?v=4.2.2";
-import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.5.39";
+import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.5.44";
 import { ABILITIES, SKILL_ABILITIES, abilitySaveModifier, checkModifier, readTokenStats, signedBonus, TOKEN_STATS } from "./stats.js?v=4.5.37";
 import {
   TOKEN_LIBRARY, addLibraryFolder, deleteLibraryFolder, importSavedLibraryCharacters, libraryFolders, libraryView,
   moveLibraryEntry, placeLibraryToken, removeLibraryEntry, saveLibrarySelection, watchTokenLibrary,
-} from "./token-library.js?v=4.5.39";
+} from "./token-library.js?v=4.5.44";
 
 const params = new URL(location.href).searchParams;
 const anchor = { x: Number(params.get("left")), y: Number(params.get("top")) };
@@ -97,7 +97,7 @@ async function placeAtCenter(id, linked) {
     const [w, h] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
     const position = await OBR.viewport.inverseTransformPoint({ x: w / 2, y: h / 2 });
     await placeLibraryToken(OBR, buildImage, id, position, linked, current);
-    report(linked ? "Linked token placed." : "Non-persistent copy placed.");
+    report(linked ? "Token ready." : "Non-persistent copy placed.");
   });
 }
 
@@ -131,7 +131,7 @@ function attachPlacement(tile, entry) {
       if (point.x < 0 || point.y < 0 || point.x >= w || point.y >= h) return;
       const position = await OBR.viewport.inverseTransformPoint(point);
       await placeLibraryToken(OBR, buildImage, entry.id, position, true, current);
-      report("Linked token placed.");
+      report("Token ready.");
     });
   };
   tile.oncontextmenu = event => openOptions(event, { entry });
@@ -154,7 +154,7 @@ function openOptions(event, target) {
 
 function render() {
   const library = readCharacterLibrary(OBR);
-  $("import-roster").hidden = library.characters.every(character => library.tokens?.some(entry => entry.id === character.id));
+  $("import-roster").hidden = library.characters.every(character => library.tokens?.some(entry => entry.id === character.id || entry.id === character.templateId));
   const breadcrumb = $("path");
   breadcrumb.replaceChildren(button("tokens", () => browse([])));
   path.forEach((part, index) => breadcrumb.append("›", button(part, () => browse(path.slice(0, index + 1)))));
