@@ -1,4 +1,4 @@
-import { actionForChord, bindingLabel, keyboardProfile } from "./key-bindings.js?v=4.5.20";
+import { actionForChord, bindingLabel, keyboardProfile } from "./key-bindings.js?v=4.5.42";
 import { hotbarSlotLayout } from "./hotbar-slot-layout.js?v=4.5.20";
 import { activeHotbarEffects } from "./hotbar-effects.js?v=4.5.3";
 import { SKILLS } from "./skills.js?v=4.5.0";
@@ -27,7 +27,7 @@ export function hudHotbarSlots(obr, token, actions) {
       : skill ? !grantedSkills.has(skill) : false;
     return {
       key, actionId: id, name: id === "target" ? "target" : plainSkill ? SHORT_NAMES[skill] ?? label : label,
-      icon: id === "target" ? "⊕" : condition ? "✧" : ICONS[skill] ?? "✦",
+      icon: id === "target" ? "⊕" : id === "interact" ? "🚪" : condition ? "✧" : ICONS[skill] ?? "✦",
       unavailable,
       activeEffect: condition && !unavailable ? active.get(condition) : undefined,
     };
@@ -38,6 +38,7 @@ export function hudHotbarSlots(obr, token, actions) {
     ...[...grantedSkills].sort((a, b) => order(a) - order(b)).map(id => bindings["skill-" + id]).filter(Boolean).map(slotFor),
     ...[...grantedEffects].map(id => bindings["effect-" + id]).filter(Boolean).map(slotFor),
     ...[...grantedGeneric].map(id => bindings[id]).filter(Boolean).map(slotFor),
+    ...(bindings.interact ? [slotFor(bindings.interact)] : []),
   ];
   return hotbarSlotLayout(obr, slots.length).map(entry =>
     Number.isInteger(entry) ? slots[entry] ?? {} : slotFor(entry));

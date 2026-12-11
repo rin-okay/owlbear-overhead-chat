@@ -13,7 +13,8 @@ import { setupSleep } from "./sleep.js?v=3.2.3";
 import { canSpeak, hitConfirmMode, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.5.19";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
-} from "./projectile-collision.js?v=4.5.0";
+  toggleNearbySmokeDoor,
+} from "./projectile-collision.js?v=4.5.42";
 import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.5.40";
 import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.5.5";
 import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage, validCombatFormulas } from "./combat-catalog.js?v=4.5.0";
@@ -87,6 +88,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
   const toggleSleep = setupSleep(obr, buildImage);
   const lastCast = new Map();
   const seenCasts = new Map();
+  let doorWork = Promise.resolve();
   let sceneVersion = 0;
   obr.scene.onReadyChange(() => {
     sceneVersion++;
@@ -101,7 +103,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
   obr.broadcast.onMessage(SKILL_REQUEST, async ({ connectionId, data }) => {
     if (typeof data?.requestId !== "string" || !/^[a-f0-9-]{36}$/i.test(data.requestId) ||
         typeof data.tokenId !== "string" || !data.tokenId || data.tokenId.length > 128 ||
-        (data.type !== "list" && (typeof data.skill !== "string" ||
+        (data.type !== "list" && data.type !== "interact" && (typeof data.skill !== "string" ||
           !(data.type === "generic" ? GENERIC_ID.test(data.skill) :
             ["cast", "targets"].includes(data.type) && (Object.hasOwn(SKILLS, data.skill) || CUSTOM_ID.test(data.skill)))))) return;
     const version = sceneVersion;
@@ -117,7 +119,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       const authority = await gameplayConnections(obr);
       const { gm, self, players, rules, metadata: roomSettings } = authority;
       const sender = players.find((p) => p.connectionId === connectionId);
-      const executor = skillExecutor(authority, sender, data.type);
+      const executor = data.type === "interact" ? gm : skillExecutor(authority, sender, data.type);
       const fallback = !gm;
       if (version !== sceneVersion || !sender || self.connectionId !== executor?.connectionId ||
           (data.executor && data.executor !== self.connectionId) ||
@@ -132,7 +134,24 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       ]);
       if (version !== sceneVersion) return;
       if (!canSpeak(sender, token, permissions) || token.locked) {
-        await answer({ enabled: false, skills: [], error: "You can’t use skills with that token." });
+        await answer(data.type === "interact" ? { error: "You can’t interact using that token." }
+          : { enabled: false, skills: [], error: "You can’t use skills with that token." });
+        return;
+      }
+      if (data.type === "interact") {
+        const request = "interact:" + connectionId + ":" + data.requestId;
+        const now = Date.now();
+        for (const [id, expires] of seenCasts) if (now >= expires) seenCasts.delete(id);
+        if (seenCasts.has(request)) return;
+        seenCasts.set(request, now + 60_000);
+        const current = () => version === sceneVersion;
+        const work = doorWork.then(async () => {
+          if (!current()) return;
+          const message = await toggleNearbySmokeDoor(obr, token, sender, permissions, current);
+          if (current()) await answer({ message });
+        });
+        doorWork = work.catch(() => {});
+        await work;
         return;
       }
       const hiddenRoll = hideMonsterRoll(roomSettings, token);
@@ -984,6 +1003,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       console.error("Overhead Chat skills", error);
       if (canReply && version === sceneVersion) {
         const message = data.type === "list" ? "The gameplay host couldn’t load this token’s skills."
+          : data.type === "interact" ? "Couldn’t toggle the nearby door."
           : "The gameplay host couldn’t finish this action. Check the combat log before retrying.";
         await answer({ error: message }).catch(console.error);
       }

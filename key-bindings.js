@@ -141,6 +141,7 @@ add("quarter-left", "Turn left 45° in Directional or 90° in Forward", null, { 
 add("quarter-right", "Turn right 45° in Directional or 90° in Forward", null, { group: "Other", rotation: 90, base: "rotate-right", modifiers: SHIFT });
 add("mirror", "Flip avatar", "KeyR", { group: "Other", mirror: true });
 add("target", "Open / clear targeting", "KeyZ", { group: "Other" });
+add("interact", "Interact", "KeyX", room);
 add("confirm", "Confirm aim / return to chat", "Space", { group: "Other" });
 add("cancel", "Cancel / exit move mode", "Escape", { group: "Other" });
 add("send", "Send chat / exit move mode", "Enter", { group: "Other" });

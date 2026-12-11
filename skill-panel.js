@@ -8,7 +8,7 @@ import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profil
 import {
   KEY_ACTIONS, actionForChord, assignBinding, bindingLabel, bindingStorageKey,
   eventChord, keyboardProfile, keyIdentity, syncConditionActions, syncWeaponActions, weaponActionId, writeKeyboard,
-} from "./key-bindings.js?v=4.5.20";
+} from "./key-bindings.js?v=4.5.42";
 import { isProjectileToken } from "./projectile-collision.js?v=4.5.0";
 import { eldritchBeamCount } from "./spell-damage.js?v=4.5.3";
 import { readTokenStats } from "./stats.js?v=4.5.0";
@@ -70,6 +70,12 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
     clearTimeout(castStatusTimer);
     castStatus.textContent = text;
     if (text) castStatusTimer = setTimeout(() => { castStatus.textContent = ""; }, 4200);
+  }
+
+  function setInteractStatus(text) {
+    if (text && castStatus.closest("[hidden]")) {
+      void obr.notification.show(text).catch(console.warn);
+    } else setCastStatus(text);
   }
 
   function render() {
@@ -237,7 +243,7 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
       gameplayConnections(obr), type === "cast" ? obr.player.getSelection().catch(() => undefined) : undefined,
     ]);
     const { self, state } = authority;
-    const gm = skillExecutor(authority, self, type);
+    const gm = type === "interact" ? authority.gm : skillExecutor(authority, self, type);
     const candidates = selection?.filter((itemId) => itemId !== token.id);
     const skill = SKILLS[id];
     const nativeSpell = skill?.custom ? skill.nativeSpell : id;
@@ -259,9 +265,10 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
     }
     const targetId = candidates?.length === 1 ? candidates[0] : undefined;
     if (type === "list" && revision !== listRevision) return;
-    const showStatus = type === "cast" ? setCastStatus : (text) => { playerStatus.textContent = text; };
+    const showStatus = type === "list" ? (text) => { playerStatus.textContent = text; }
+      : type === "interact" ? setInteractStatus : setCastStatus;
     if (!gm) {
-      showStatus("No gameplay host is available.");
+      showStatus(type === "interact" ? "A connected GM is needed to use doors." : "No gameplay host is available.");
       if (type === "list") finishLoadout?.(false);
       return;
     }
@@ -351,6 +358,10 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
       if (connectionId !== expected.gm || data?.requestId !== expected.requestId ||
           data.connectionId !== expected.target || data.tokenId !== expected.tokenId) continue;
       clearPending(type);
+      if (type === "interact") {
+        if (data.tokenId === avatar?.id) setInteractStatus(data.error || data.message || "");
+        return;
+      }
       const targetingRequested = type === "cast" && data.errorCode === "target-required" && expected.openTarget;
       if (type === "cast") {
         if (targetingRequested) {
@@ -404,6 +415,15 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
     }
   }
 
+  async function interact(token) {
+    if (pending.has("interact")) return;
+    try {
+      await request("interact", token);
+    } catch {
+      setInteractStatus("Couldn’t send the door interaction.");
+    }
+  }
+
   let gameplayVersion;
   const updateEffects = (metadata) => {
     const handoff = metadata?.[GAMEPLAY];
@@ -440,7 +460,7 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
   }
 
   return {
-    refresh, cast, toggleCondition, hasWeapon, hasSkill: (id) => available.includes(id),
+    refresh, cast, interact, toggleCondition, hasWeapon, hasSkill: (id) => available.includes(id),
     whenLoadoutReady: () => loadoutReady,
     facingFor: (token) => facingFor(token),
   };

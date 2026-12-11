@@ -1,3 +1,5 @@
+import { canSpeak } from "./rules.js?v=4.5.0";
+
 const SMOKE = "com.battle-system.smoke/";
 const EPSILON = 1e-7;
 const validPoint = (point) => Number.isFinite(point?.x) && Number.isFinite(point?.y);
@@ -29,22 +31,36 @@ export function isProjectileWall(item) {
     !Array.isArray(viewers);
 }
 
+function isSmokeDoor(item) {
+  const meta = item?.metadata;
+  return (item?.type === "CURVE" || item?.type === "LINE") &&
+    meta?.[SMOKE + "isVisionLine"] === true && meta[SMOKE + "isDoor"] === true &&
+    !meta[SMOKE + "isDoorLocked"] && !meta[SMOKE + "isWindow"] &&
+    (!meta[SMOKE + "disabled"] || meta[SMOKE + "doorOpen"] === true) &&
+    !Array.isArray(meta[SMOKE + "wallViewers"]);
+}
+
 function isClosedSmokeDoor(item) {
-  return item?.type === "CURVE" && isProjectileWall(item) &&
-    item.metadata[SMOKE + "isDoor"] === true && !item.metadata[SMOKE + "isDoorLocked"] &&
-    !item.metadata[SMOKE + "isWindow"];
+  return item?.type === "CURVE" && isSmokeDoor(item) && isProjectileWall(item);
+}
+
+async function canUseSmokeDoors(obr, role) {
+  return role === "GM" || (role === "PLAYER" &&
+    (await obr.scene.getMetadata())[SMOKE + "playerDoors"] === true);
+}
+
+function setSmokeDoor(door, open) {
+  door.metadata[SMOKE + "disabled"] = open;
+  door.metadata[SMOKE + "doorOpen"] = open;
 }
 
 export async function openMeleeDoor(obr, id, role, current) {
-  const allowed = role === "GM" || (role === "PLAYER" &&
-    (await obr.scene.getMetadata())[SMOKE + "playerDoors"] === true);
-  if (!allowed || !current()) return;
+  if (!await canUseSmokeDoors(obr, role) || !current()) return;
   await obr.scene.items.updateItems([id], (items) => {
     if (!current()) return;
     for (const door of items) {
       if (!isClosedSmokeDoor(door)) continue;
-      door.metadata[SMOKE + "disabled"] = true;
-      door.metadata[SMOKE + "doorOpen"] = true;
+      setSmokeDoor(door, true);
     }
   });
 }
@@ -103,10 +119,10 @@ function circleDistance(origin, direction, circle) {
   return Math.max(0, ahead - halfChord);
 }
 
-function collectWalls(items) {
+function collectWalls(items, include = isProjectileWall) {
   const walls = [];
   for (const item of items) {
-    if (!isProjectileWall(item) || !validPoint(item.position)) continue;
+    if (!include(item) || !validPoint(item.position)) continue;
     const points = item.type === "LINE" ? [item.startPosition, item.endPosition] : item.points;
     if (!Array.isArray(points) || points.length < 2) continue;
     const world = points.map((point) => validPoint(point) ? project(point, item) : undefined);
@@ -152,6 +168,41 @@ export function clearSpellPath(source, target, items) {
   return hasClearPath(source, target, collectWalls(items));
 }
 
+export function nearestSmokeDoor(source, reach, items) {
+  if (!validPoint(source) || !Number.isFinite(reach) || reach <= 0) return;
+  const walls = collectWalls(items);
+  let nearest;
+  let distance = reach + EPSILON;
+  for (const { a, b, item } of collectWalls(items, isSmokeDoor)) {
+    const point = nearestSegmentPoint(source, a, b);
+    const gap = Math.hypot(point.x - source.x, point.y - source.y);
+    if (gap > distance || (gap === distance && nearest && item.id >= nearest.id)) continue;
+    if (!hasClearPath(source, point, walls.filter(wall => wall.item.id !== item.id))) continue;
+    nearest = item;
+    distance = gap;
+  }
+  return nearest;
+}
+
+export async function toggleNearbySmokeDoor(obr, token, player, permissions, current) {
+  if (!await canUseSmokeDoors(obr, player.role)) return "The GM hasn’t enabled player door controls in Smoke & Spectre.";
+  const [items, dpi] = await Promise.all([obr.scene.items.getItems(), obr.scene.grid.getDpi()]);
+  if (!current()) return;
+  const liveToken = items.find(item => item.id === token.id);
+  if (!canSpeak(player, liveToken, permissions) || liveToken.locked) return "Your avatar is unavailable.";
+  const door = nearestSmokeDoor(tokenCircle(liveToken, dpi)?.center, dpi, items);
+  if (!door) return "No unlocked door is within reach.";
+  const open = door.metadata[SMOKE + "doorOpen"] !== true;
+  let updated = false;
+  await obr.scene.items.updateItems([door.id], ([item]) => {
+    if (!current() || !isSmokeDoor(item) ||
+        (item.metadata[SMOKE + "doorOpen"] === true) === open) return;
+    setSmokeDoor(item, open);
+    updated = true;
+  });
+  return updated ? (open ? "Door opened." : "Door closed.") : "The door changed. Try again.";
+}
+
 function blastHits(source, coverOrigin, radius, targets, walls) {
   return targets.filter((target) => {
     const offset = subtract(target.center, source);
@@ -179,9 +230,15 @@ export function teleportLandingClear(source, destination, caster, items, dpi) {
 }
 
 function distanceToSegment(point, start, end) {
+  const closest = nearestSegmentPoint(point, start, end);
+  return Math.hypot(point.x - closest.x, point.y - closest.y);
+}
+
+function nearestSegmentPoint(point, start, end) {
   const edge = subtract(end, start);
-  const fraction = Math.max(0, Math.min(1, dot(subtract(point, start), edge) / dot(edge, edge)));
-  return Math.hypot(point.x - start.x - edge.x * fraction, point.y - start.y - edge.y * fraction);
+  const lengthSquared = dot(edge, edge);
+  const fraction = lengthSquared > 0 ? Math.max(0, Math.min(1, dot(subtract(point, start), edge) / lengthSquared)) : 0;
+  return advance(start, edge, fraction);
 }
 
 export function coneHits(source, rotation, length, items, casterId, dpi) {

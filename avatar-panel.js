@@ -4,8 +4,8 @@ import { setupAvatarCreator } from "./avatar-creator.js?v=4.5.3";
 import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
 import { QUICKBAR_TYPES, quickbarActionKey, quickbarActionName, quickbarActionType } from "./quickbar-actions.js?v=4.5.3";
 import { isPublicToken } from "./rules.js?v=4.5.0";
-import { bindingStorageKey, eventChord } from "./key-bindings.js?v=4.5.20";
-import { hudHotbarSlots } from "./hud-hotbar-slots.js?v=4.5.20";
+import { bindingStorageKey, eventChord } from "./key-bindings.js?v=4.5.42";
+import { hudHotbarSlots } from "./hud-hotbar-slots.js?v=4.5.42";
 import { hotbarSlotKeysStorageKey, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, resizeHotbarSlotLayout, setHotbarSlotKey } from "./hotbar-slot-layout.js?v=4.5.20";
 import {
   savedAvatarSlots, saveAvatarSlot,

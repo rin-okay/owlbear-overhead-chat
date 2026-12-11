@@ -1,7 +1,7 @@
 import { toggleTokenLibrary } from "./token-library.js?v=4.5.39";
 import { setupAssignmentTool } from "./assignment-window.js?v=4.5.39";
 import { toggleGenericActionPanel } from "./generic-window.js?v=4.5.3";
-import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.5.37";
+import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.5.42";
 import { registerSavingThrowTool } from "./saving-throw-window.js?v=4.5.29";
 
 export async function registerRoomTools(obr, openChat, toggleCameraFollow, report) {

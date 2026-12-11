@@ -39,7 +39,7 @@ import { setupGMTab } from "./discord-panel.js?v=4.5.3";
 import { attackD20Face, hasCriticalDamage, COMBAT_HISTORY_SCENE, prepareCombatAttack, damageFormulaForRoll, damageNotation, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.5.37";
 import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, skillsStorageKey, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.5.0";
 import { ABILITIES, checkLabel } from "./stats.js?v=4.5.37";
-import { setupSkillPanel } from "./skill-panel.js?v=4.5.20";
+import { setupSkillPanel } from "./skill-panel.js?v=4.5.42";
 import { EMOTE } from "./emotes.js?v=4.0.0";
 import { setupTargeting } from "./targeting.js?v=4.5.3";
 import { clearHudInteraction, listenForChatShortcut, recentHudInteraction, requestChatShortcut, setHudMoveActive } from "./chat-shortcut.js?v=4.5.2";
@@ -49,9 +49,9 @@ import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } f
 import { concentrationBatchSize, rollSpans, validateRollSpans } from "./dice.js?v=4.4.12";
 import { dieFaceClass } from "./roll-display.js?v=4.4.12";
 import { rollDetailsButton } from "./roll-details.js?v=4.4.12";
-import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.5.39";
-import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.5.37";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.5.37";
+import { hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.5.42";
+import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.5.42";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.5.42";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -102,7 +102,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.41";
+const RUNNING_VERSION = "4.5.42";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -756,9 +756,13 @@ async function moveAvatar(mode) {
       const action = queued.movement ? avatarMovementAction(queued.movement, settings.mode) : queued;
       if (!action) continue;
       const { offset, forward, rotation, gridRotation, mirror, artwork, onApplied,
-        skill, targetLocation, spellLevel, weapon, emote } = action;
+        skill, targetLocation, spellLevel, weapon, emote, interact } = action;
       const step = offset || forward !== undefined;
       if (step && (!Number.isFinite(grid.dpi) || grid.dpi <= 0)) throw new Error("Scene grid size unavailable.");
+      if (interact) {
+        await skillPanel.interact(token);
+        continue;
+      }
       if (skill) {
         await skillPanel.cast(skill, token, targetLocation, spellLevel, {
           weapon,
@@ -1262,6 +1266,11 @@ function handleControlKeyDown(event, fromBar) {
       stopTokenControl();
       if (combatWindow) combatModePaused = true;
       else input.focus();
+    } else if (action?.id === "interact") {
+      event.preventDefault();
+      if (!event.repeat && !tokenControl.switching && !tokenControl.looking && tokenControl.actions.length < 4) {
+        queueAvatarAction(tokenControl, { interact: true });
+      }
     } else if (choiceDigit(action)) {
       event.preventDefault();
       if (!event.repeat) useAvatarSlot(tokenControl, action.digit);
@@ -2009,7 +2018,7 @@ function setupSettings() {
     return refreshTalkSlots?.(items, playerRole);
   };
   function loadAvatarView() {
-    avatarView ??= import("./avatar-panel.js?v=4.5.20").then(({ setupAvatarPanel }) => {
+    avatarView ??= import("./avatar-panel.js?v=4.5.42").then(({ setupAvatarPanel }) => {
       const controller = setupAvatarPanel({ quickbarPanel, hotbarPanel, creatorPanel, talkPanel }, openPanelDialog, playerMovement);
       updateQuickbarToken = controller.setQuickbarToken;
       refreshTalkSlots = controller.refresh;

@@ -31,6 +31,8 @@ test("Danish, AZERTY and US layouts resolve the same physical defaults", () => {
 
 test("targeting, half steps, rotation, quickbar and spell chords use the same resolver", () => {
   assert.equal(command("KeyZ", "w"), "target");
+  assert.equal(command("KeyX", "x"), "interact");
+  assert.equal(command("KeyX", "x", {}, { "skill-missile": { code: "KeyX", modifiers: 0 } }), "skill-missile");
   assert.equal(command("Space", " "), "confirm");
   assert.equal(command("KeyD", "D", { shiftKey: true }), "half-right");
   assert.equal(command("ArrowUp", "ArrowUp"), "camera-up");
@@ -466,6 +468,7 @@ test("Free placement previews the current bar, commits one move without snapping
 test("the HUD displays the action already on a selected key without rebinding it", (t) => {
   const { obr } = client(t, "hud-slots");
   assert.equal(hudHotbarSlots(obr, null, [])[0].name, "target");
+  assert.ok(hudHotbarSlots(obr, null, []).some(slot => slot.actionId === "interact" && slot.key === "X"));
   const w = event("KeyW", "w");
   setHotbarSlotKey(obr, 0, eventChord(w));
   assert.deepEqual(hudHotbarSlots(obr, null, []).slice(0, 1).map(({ key, name }) => [key, name]), [
@@ -623,15 +626,15 @@ test("automatic shortcuts use spare keys and skip old grants and individual weap
 
   const initial = keyboardProfile(obr, avatar);
   assert.equal(initial.bindings.target.code, "KeyG");
-  assert.equal(initial.bindings["skill-missile"].code, "KeyX");
+  assert.equal(initial.bindings["skill-missile"].code, "KeyM");
   assert.equal(initial.bindings["skill-" + id], undefined);
 
   rememberCustomSkills(obr, config.catalog);
   syncWeaponActions(obr, ["bite"], ["arrow.green"]);
   const settings = keyboardProfile(obr, avatar);
-  assert.equal(settings.bindings["skill-" + id].code, "KeyM");
+  assert.equal(settings.bindings["skill-" + id].code, "KeyT");
   assert.equal(settings.bindings["skill-" + old], null);
   assert.equal(settings.bindings["weapon:bite"], null);
   assert.equal(settings.bindings["ranged-weapon:arrow.green"], null);
-  assert.equal(keyboardProfile(obr).overrides["skill-" + id].code, "KeyM");
+  assert.equal(keyboardProfile(obr).overrides["skill-" + id].code, "KeyT");
 });

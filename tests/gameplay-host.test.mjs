@@ -54,6 +54,52 @@ async function shareFixture() {
   } };
 }
 
+test("Interact toggles the nearest door from the avatar’s live position and respects Smoke permissions", async () => {
+  const share = await shareFixture();
+  share.party.push(gm);
+  const { handlers, items, obr, sends, token } = harness(gm, share);
+  const smoke = "com.battle-system.smoke/";
+  let playerDoors = false;
+  obr.scene.getMetadata = async () => ({ [smoke + "playerDoors"]: playerDoors });
+  const door = (id, x, extra = {}) => ({
+    id, type: "CURVE", position: { x, y: 33 }, points: [{ x: 0, y: -70 }, { x: 0, y: 70 }],
+    metadata: { [smoke + "isVisionLine"]: true, [smoke + "isDoor"]: true, ...extra },
+  });
+  token.position = { x: 16, y: 24 };
+  const near = door("near", 74);
+  const far = door("far", 150);
+  const locked = door("locked", 3, { [smoke + "isDoorLocked"]: true });
+  items.push(far, locked, near);
+  setupSkillHost(obr);
+  const request = (tokenId = token.id, requestId = crypto.randomUUID()) => handlers.get(SKILL_REQUEST)({
+    connectionId: "b", data: { requestId, type: "interact", tokenId, executor: "gm" },
+  });
+  await request();
+  assert.match(sends.at(-1).data.message, /hasn’t enabled/);
+  playerDoors = true;
+  await request("protected");
+  assert.match(sends.at(-1).data.error, /can’t interact/);
+  const openRequest = crypto.randomUUID();
+  await request(token.id, openRequest);
+  assert.equal(sends.at(-1).data.message, "Door opened.");
+  assert.equal(near.metadata[smoke + "doorOpen"], true);
+  assert.equal(near.metadata[smoke + "disabled"], true);
+  await request(token.id, openRequest);
+  assert.equal(near.metadata[smoke + "doorOpen"], true);
+  await request();
+  assert.equal(sends.at(-1).data.message, "Door closed.");
+  assert.equal(near.metadata[smoke + "doorOpen"], false);
+  assert.equal(near.metadata[smoke + "disabled"], false);
+  assert.equal(far.metadata[smoke + "doorOpen"], undefined);
+  assert.equal(locked.metadata[smoke + "doorOpen"], undefined);
+  items.push({ ...door("wall", 42), metadata: { [smoke + "isVisionLine"]: true } });
+  await request();
+  assert.equal(sends.at(-1).data.message, "No unlocked door is within reach.");
+  token.position = { x: 300, y: 20 };
+  await request();
+  assert.equal(sends.at(-1).data.message, "No unlocked door is within reach.");
+});
+
 test("the compressed rules can be restored and the returning GM takes over immediately", async () => {
   const share = await shareFixture();
   assert.deepEqual(await decodeGameplay(share.metadata[GAMEPLAY].data), dataset);
