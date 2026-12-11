@@ -60,9 +60,20 @@ export function setupHitMarkers(obr, buildLabel, buildPath, command) {
   }
 
   async function show(tokenIds, current, damage, { x = 0, y = 0, splat = false, sound, soundOrigin, defense } = {}) {
-    const [targets, scale] = await Promise.all([
-      obr.scene.items.getItems(tokenIds), obr.viewport.getScale(),
-    ]);
+    const targets = (await obr.scene.items.getItems(tokenIds)).filter(isProjectileToken);
+    if (!targets.length || !current()) return;
+    // The sound is a gameplay cue. Floating markers can be unavailable on this client.
+    const scaleRequest = obr.viewport.getScale().catch(() => undefined);
+    const impacts = await Promise.all(targets.map(async (target) => ({
+      target, bounds: await obr.scene.items.getItemBounds([target.id]).catch(() => null),
+    })));
+    if (!current()) return;
+    if (sound) {
+      const origins = soundOrigin ? [soundOrigin] : impacts.map(({ target, bounds }) =>
+        validSoundOrigin(bounds?.center) ? bounds.center : target.position).filter(validSoundOrigin);
+      playCombatSounds(obr, hitSoundCues(sound, origins), "Hit", obr.player.id);
+    }
+    const scale = await scaleRequest;
     if (!Number.isFinite(scale) || scale <= 0 || !current()) return;
     const critical = damage?.critical === true;
     const maxRoll = critical || damage?.maxRoll === true;
@@ -70,10 +81,8 @@ export function setupHitMarkers(obr, buildLabel, buildPath, command) {
     const defended = defense || (damage?.blocked === true ? "blocked" : undefined);
     const text = defended ?? (amount > 0 ? `-${amount}` : "0");
     const step = (maxRoll ? 6 : 4) / scale;
-    const markers = (await Promise.all(targets.filter(isProjectileToken).map(async (target) => {
-      // A target may be deleted between fetching the items and getting its bounds.
-      const bounds = await obr.scene.items.getItemBounds([target.id]).catch(() => null);
-      if (!Number.isFinite(bounds?.center?.x) || !Number.isFinite(bounds?.min?.y)) return null;
+    const markers = impacts.flatMap(({ target, bounds }) => {
+      if (!validSoundOrigin(bounds?.center) || !Number.isFinite(bounds?.min?.y)) return [];
       const graphic = splat
         ? buildPath().commands(splatPath).fillColor("#f02f49").strokeColor("#78142b").strokeWidth(1.5)
           .scale({ x: 0.5 / scale, y: 0.5 / scale })
@@ -87,15 +96,12 @@ export function setupHitMarkers(obr, buildLabel, buildPath, command) {
         .layer("ATTACHMENT").locked(true).attachedTo(target.id).build();
       label.disableHit = true;
       label.disableAttachmentBehavior = ["COPY", "LOCKED", "ROTATION", "SCALE"];
-      return { label, origin: bounds.center };
-    }))).filter(Boolean);
+      return [label];
+    });
     if (!markers.length || !current()) return;
-    const ids = markers.map(({ label }) => label.id);
+    const ids = markers.map((label) => label.id);
     try {
-      await obr.scene.local.addItems(markers.map(({ label }) => label));
-      if (sound && current()) {
-        playCombatSounds(obr, hitSoundCues(sound, soundOrigin ? [soundOrigin] : markers.map(({ origin }) => origin)), "Hit", obr.player.id);
-      }
+      await obr.scene.local.addItems(markers);
       for (let frame = 1; frame <= 6; frame++) {
         await wait(maxRoll && frame === 1 ? 65 : 130);
         if (!current()) return;

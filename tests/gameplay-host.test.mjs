@@ -8,7 +8,8 @@ import { TOKEN_STATS } from "../stats.js?v=3.6.25";
 import { activeConditions, conditionCatalog, TOKEN_CONDITIONS } from "../conditions.js";
 import { HIDE_MONSTER_ROLLS, REQUIRE_HIT_CONFIRM, ROLL_DAMAGE_FROM_COMBAT_LOG } from "../rules.js";
 import { damageNotation } from "../combat-log.js";
-import { HIT_MARKERS } from "../hit-markers.js";
+import { HIT_MARKERS, setupHitMarkers } from "../hit-markers.js";
+import { MOTIF_EFFECTS } from "../motif-cues.js";
 import { spellTemplate } from "../spell-template.js";
 import { HOSTING } from "../hosting-state.js?v=3.5.0";
 import { EMBERS_EFFECTS, SKILL_REQUEST, SKILL_RESULT } from "../skills.js?v=3.6.28";
@@ -251,6 +252,26 @@ test("a melee hit records damage and acknowledges the cast while its visuals are
   assert.deepEqual(records[0].hits.map(token => token.id), ["protected"]);
   assert.equal(damageNotation(records[0].damageFormula), "2d6");
   assert.ok(caster.sends.some(({ type, data }) => type === SKILL_RESULT && data.requestId === requestId && !data.error));
+});
+
+test("the hit cue reaches Motif when the listener overlaps the target and the marker cannot render", async () => {
+  const share = await shareFixture();
+  share.party.push(gm);
+  const { obr, sends, handlers, token, other } = harness(gm, share);
+  token.position = other.position = { x: 120, y: 40 };
+  obr.viewport = { async getScale() { throw Error("Viewport unavailable"); } };
+  obr.scene.items.getItemBounds = async () => { throw Error("Marker bounds unavailable"); };
+  const unexpected = () => assert.fail("The hit marker should not draw without bounds");
+  setupHitMarkers(obr, unexpected, unexpected, { MOVE: 0, LINE: 1, CLOSE: 2 });
+  const impact = { requestId: crypto.randomUUID(), tokenIds: [other.id], delay: 0, splat: true, hitSound: "low-knock" };
+  await handlers.get(HIT_MARKERS)({ connectionId: gm.connectionId, data: impact });
+  await handlers.get(HIT_MARKERS)({ connectionId: gm.connectionId, data: impact });
+  const cues = sends.filter(message => message.type === MOTIF_EFFECTS);
+  assert.equal(cues.length, 1);
+  assert.deepEqual(cues[0].data.instructions, [{
+    type: "effect", id: "low-knock", loops: 1, delay: 0,
+    effectProperties: { source: other.position, actionSound: true },
+  }]);
 });
 
 test("a GM's saved Maul override can land a hit when it has no stored damage rows", async context => {
