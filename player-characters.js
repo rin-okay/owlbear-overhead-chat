@@ -4,7 +4,7 @@ import { canSpeak, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.5.0";
 import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.5.0";
 import { TOKEN_STATS } from "./stats.js?v=4.5.37";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.5.3";
-import { ARRIVAL, linkKey } from "./discord-arrivals/model.mjs";
+import { ARRIVAL, CONFIG, linkKey } from "./discord-arrivals/model.mjs";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
 
 export const DEFAULT_LIBRARY_FOLDERS = ["monsters", "player characters", "npcs"];
@@ -221,6 +221,21 @@ function tag(entry) {
   return { id: entry.id, revision: entry.revision, ...(entry.kind === "npc" ? { kind: "npc" } : {}) };
 }
 
+export function captureRegisteredCharacter(obr, library, item, templateId) {
+  const mark = item.metadata?.[CHARACTER_ID];
+  if (mark?.kind === "npc" || !uuid(mark?.id)) return;
+  const previous = characterForItem(library, item);
+  if (previous?.kind === "npc") return;
+  const owner = previous?.owner || (signedIn(item.createdUserId) ? item.createdUserId : obr.player.id);
+  if (!ownerAvailable(library, mark.id, owner)) throw Error("This player already has a different registered character.");
+  if (!previous && library.characters.length >= 1000) throw Error("The player-character library is full.");
+  const entry = {
+    ...previous, id: mark.id, owner, templateId, art: capture(obr, item), revision: crypto.randomUUID(),
+    updatedAt: Math.max(Date.now(), (previous?.updatedAt ?? 0) + 1),
+  };
+  return { previous, entry, marker: tag(entry) };
+}
+
 export async function setPlayerCharacter(obr, itemId, { registered, owner, kind = "pc", current }) {
   const { self, gm } = await skillConnections(obr);
   if (self.role !== "GM" || self.connectionId !== gm?.connectionId || !current()) {
@@ -345,41 +360,57 @@ function restoredState(obr, entry, itemId, token) {
 
 let placementQueue = Promise.resolve();
 
-function applySavedCharacter(obr, buildImage, character, token, spawn, current) {
+function applySavedCharacter(obr, buildImage, character, token, spawn, current, sceneSettings) {
   const task = placementQueue.then(async () => {
     if (!current()) throw Error("The scene changed. Try again.");
     const existing = currentToken(await obr.scene.items.getItems(), character);
-    if (!token && existing) return existing;
-    return applyCharacter(obr, buildImage, character, existing ?? token, spawn, current);
+    return applyCharacter(obr, buildImage, character, existing ?? token, spawn, current, sceneSettings);
   });
   placementQueue = task.catch(() => {});
   return task;
 }
 
-async function applyCharacter(obr, buildImage, character, token, spawn, current) {
+async function applyCharacter(obr, buildImage, character, token, spawn, current, sceneSettings) {
   const id = token?.id ?? character.id;
   const restore = !token || token.metadata[CHARACTER_ID].revision !== character.revision;
   const state = restore ? restoredState(obr, character, id, token) : null;
+  const placement = state ? placementMetadata(character.art.placement) : {};
+  const visionKey = SMOKE_PREFIX + "hasVision";
+  if (sceneSettings && character.kind !== "npc" && character.owner) {
+    if ((placement[MOTIF_AUDIO] ?? token?.metadata?.[MOTIF_AUDIO])?.userId !== character.owner) {
+      placement[MOTIF_AUDIO] = { userId: character.owner };
+    }
+    const vision = sceneSettings[CONFIG];
+    if (placement[visionKey] === undefined && token?.metadata?.[visionKey] === undefined &&
+        vision?.vision === "smoke-template" && typeof vision.templateId === "string" && vision.templateId) {
+      const [template] = await obr.scene.items.getItems([vision.templateId]);
+      const settings = placementMetadata(template?.metadata);
+      if (settings[visionKey] === true) {
+        delete settings[MOTIF_AUDIO];
+        Object.assign(placement, settings);
+      }
+    }
+  }
+  if (state) Object.assign(state.metadata, placement);
   const catalogChanged = state && !equal(state.room.catalog ?? {}, state.next.catalog ?? {});
   if (!current()) throw Error("The scene changed. Try again.");
   if (catalogChanged) writeSkills(obr, "gm", state.next);
   try {
     if (!token) {
       const { image, grid, scale } = character.art;
-      const placement = placementMetadata(character.art.placement);
-      Object.assign(state.metadata, placement);
       if (character.arrivalProfile) state.metadata[ARRIVAL] = {
         profile: character.arrivalProfile, needsVision: placement[SMOKE_PREFIX + "hasVision"] !== true,
       };
       const item = buildImage(image, grid).id(id).name(character.art.token.name).layer("CHARACTER")
         .position(spawn).scale(scale).createdUserId(character.owner).metadata(state.metadata).build();
       await obr.scene.items.addItems([item]);
-    } else if (restore || token.createdUserId !== character.owner) {
+    } else if (restore || token.createdUserId !== character.owner || Object.keys(placement).length) {
       await obr.scene.items.updateItems([id], ([latest]) => {
         if (!current() || !matches(latest, character.id) || !equal(latest.metadata[CHARACTER_ID], token.metadata[CHARACTER_ID])) {
           throw Error("The token changed. Try again.");
         }
         latest.createdUserId = character.owner;
+        Object.assign(latest.metadata, placement);
         if (state) {
           Object.assign(latest.metadata, state.metadata);
           latest.name = character.art.token.name;
@@ -413,22 +444,21 @@ export async function placeSavedCharacter(obr, buildImage, id, current, position
   if (position !== undefined && !point(position)) throw Error("Drop the token on the open scene.");
   if (!await obr.scene.isReady() || !current()) throw Error("Open a scene to place this character.");
   const [items, scene] = await Promise.all([
-    obr.scene.items.getItems(), position === undefined ? obr.scene.getMetadata() : undefined,
+    obr.scene.items.getItems(), obr.scene.getMetadata(),
   ]);
   if (!current()) throw Error("The scene changed. Try again.");
   const entry = readCharacterLibrary(obr).characters.find(entry => entry.id === id);
   if (!entry) throw Error("This saved character is unavailable.");
   const existing = currentToken(items, entry);
-  if (existing) return { name: existing.name, tokenId: existing.id, existing: true };
-  const spawn = position ?? characterEntry(scene);
-  if (!spawn) throw Error("Set a map entry before placing a saved character in this scene.");
-  if (items.some(({ id }) => id === entry.id)) throw Error("A token ID conflicts with this saved character.");
+  const spawn = position ?? (existing ? undefined : characterEntry(scene));
+  if (!existing && !spawn) throw Error("Set a map entry before placing a saved character in this scene.");
+  if (!existing && items.some(({ id }) => id === entry.id)) throw Error("A token ID conflicts with this saved character.");
   const active = await skillConnections(obr);
   if (!current() || active.self.role !== "GM" || active.gm?.connectionId !== self.connectionId) {
     throw Error("The scene or active GM changed. Try again.");
   }
-  const token = await applySavedCharacter(obr, buildImage, { ...entry, owner: entry.owner || self.id }, undefined, spawn, current);
-  return { name: token.name, tokenId: token.id, existing: false };
+  const token = await applySavedCharacter(obr, buildImage, { ...entry, owner: entry.owner || self.id }, existing, spawn, current, scene);
+  return { name: token.name, tokenId: token.id, existing: Boolean(existing) };
 }
 
 export async function requestGMCharacterPlacement(obr, id) {

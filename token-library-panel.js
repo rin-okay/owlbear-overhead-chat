@@ -1,10 +1,10 @@
 import OBR, { buildImage } from "./obr.js?v=4.2.2";
-import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.5.44";
+import { characterLibraryKey, playerCharacterForTemplate, readCharacterLibrary } from "./player-characters.js?v=4.5.45";
 import { ABILITIES, SKILL_ABILITIES, abilitySaveModifier, checkModifier, readTokenStats, signedBonus, TOKEN_STATS } from "./stats.js?v=4.5.37";
 import {
   TOKEN_LIBRARY, addLibraryFolder, deleteLibraryFolder, importSavedLibraryCharacters, libraryFolders, libraryView,
   moveLibraryEntry, placeLibraryToken, removeLibraryEntry, saveLibrarySelection, watchTokenLibrary,
-} from "./token-library.js?v=4.5.44";
+} from "./token-library.js?v=4.5.45";
 
 const params = new URL(location.href).searchParams;
 const anchor = { x: Number(params.get("left")), y: Number(params.get("top")) };
@@ -36,6 +36,11 @@ async function run(callback) {
   finally { busy = false; }
 }
 
+function displayedEntry(entry, library) {
+  const character = entry && playerCharacterForTemplate(library, entry.id);
+  return character ? { ...entry, art: character.art } : entry;
+}
+
 function artwork(entry) {
   if (!entry.art.image.mime.startsWith("image/")) return;
   const img = document.createElement("img");
@@ -45,7 +50,8 @@ function artwork(entry) {
   return img;
 }
 
-function renderPreview(entry) {
+function renderPreview(template, library = readCharacterLibrary(OBR)) {
+  const entry = displayedEntry(template, library);
   const preview = $("preview");
   preview.replaceChildren();
   preview.hidden = !entry;
@@ -168,7 +174,8 @@ function render() {
     list.append(folder);
   }
   for (const entry of entries) {
-    const token = button(entry.art.token.name, () => {
+    const display = displayedEntry(entry, library);
+    const token = button(display.art.token.name, () => {
       const previous = list.querySelector('[aria-pressed="true"]');
       if (previous) previous.setAttribute("aria-pressed", "false");
       token.setAttribute("aria-pressed", "true");
@@ -177,7 +184,7 @@ function render() {
     });
     token.className = "token";
     token.setAttribute("aria-pressed", String(selected === entry.id));
-    const thumb = artwork(entry);
+    const thumb = artwork(display);
     if (thumb) token.prepend(thumb);
     if ($("search").value) token.title = ["tokens", ...entry.path].join(" › ");
     attachPlacement(token, entry);

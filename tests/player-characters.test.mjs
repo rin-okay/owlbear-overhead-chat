@@ -7,7 +7,7 @@ import {
   setPlayerCharacter, setSavedCharacterOwner, setupCharacterPlacement, writeLibrary,
 } from "../player-characters.js";
 import { LIBRARY_LINK, addLibraryFolder, deleteLibraryFolder, libraryFolders, libraryView, moveLibraryEntry, placeLibraryToken, removeLibraryEntry, saveLibrarySelection, setupTokenLibrarySync } from "../token-library.js";
-import { ARRIVAL, linkKey } from "../discord-arrivals/model.mjs";
+import { ARRIVAL, CONFIG, linkKey } from "../discord-arrivals/model.mjs";
 import { TOKEN_PROFILE } from "../token-profile.js";
 import { TOKEN_STATS } from "../stats.js";
 import { HIDE_MONSTER_ROLLS, PLAYER_CHARACTER_MARKER } from "../rules.js";
@@ -474,4 +474,89 @@ test("F5 places the registered player character at the drop position and assigns
   assert.notEqual(copyId, character.id);
   assert.equal(copy.metadata[CHARACTER_ID], undefined);
   assert.equal(copy.metadata[LIBRARY_LINK], undefined);
+});
+
+test("saving the selected player character to F5 refreshes its art before preplacing it for a returning player", async t => {
+  const h = harness(t);
+  const gm = h.client("gm", "GM");
+  const owner = h.client("owner", "PLAYER");
+  const audio = "io.github.rin-okay.motif-v2/audio-token";
+  const vision = "com.battle-system.smoke/hasVision";
+  const range = "com.battle-system.smoke/visionRange";
+  const original = item(crypto.randomUUID(), { createdUserId: owner.id });
+  const home = { items: [original], metadata: {} };
+  h.open(home);
+  const current = () => true;
+  await gm.run(() => setPlayerCharacter(gm.obr, original.id, { registered: true, owner: owner.id, current }));
+  original.image.url = "https://example.test/updated-character.webp";
+  original.image.mime = "image/webp";
+  original.grid.offset = { x: 100, y: 80 };
+  original.scale = { x: 1.25, y: 1.25 };
+  original.metadata[vision] = true;
+  original.metadata[range] = "45";
+  gm.obr.player.getSelection = async () => [original.id];
+  const entry = await gm.run(() => saveLibrarySelection(gm.obr, ["player characters"], current));
+  const character = gm.run(() => readCharacterLibrary(gm.obr).characters[0]);
+  assert.equal(character.art.image.url, entry.art.image.url);
+  assert.equal(character.art.image.url, original.image.url);
+
+  const destination = { items: [], metadata: {} };
+  h.open(destination);
+  const point = { x: 350, y: 450 };
+  await gm.run(() => placeLibraryToken(gm.obr, h.buildImage, entry.id, point, true, current));
+  const [placed] = destination.items;
+  assert.equal(placed.createdUserId, owner.id);
+  assert.deepEqual(placed.image, original.image);
+  assert.deepEqual(placed.grid, original.grid);
+  assert.deepEqual(placed.scale, original.scale);
+  assert.deepEqual(placed.metadata[audio], { userId: owner.id });
+  assert.equal(placed.metadata[vision], true);
+  assert.equal(placed.metadata[range], "45");
+
+  h.open(home);
+  gm.start();
+  owner.start();
+  await h.settle();
+  assert.equal(owner.selected.at(-1), original.id);
+  h.open(destination);
+  await h.settle();
+  assert.equal(owner.selected.at(-1), placed.id);
+  assert.equal(destination.items.length, 1);
+
+  placed.image.url = "https://example.test/old-image.webp";
+  placed.metadata[CHARACTER_ID].revision = crypto.randomUUID();
+  await gm.run(() => requestGMCharacterPlacement(gm.obr, character.id));
+  assert.equal(placed.image.url, original.image.url);
+  assert.deepEqual(placed.position, point);
+});
+
+test("F5 recovers a saved-scene character without a local record and uses the configured vision template", async t => {
+  const h = harness(t);
+  const gm = h.client("gm", "GM");
+  const vision = "com.battle-system.smoke/hasVision";
+  const range = "com.battle-system.smoke/visionRange";
+  const audio = "io.github.rin-okay.motif-v2/audio-token";
+  const id = crypto.randomUUID();
+  const original = item(id, { createdUserId: gm.id, metadata: { [CHARACTER_ID]: { id, revision: crypto.randomUUID() } } });
+  const current = () => true;
+  h.open({ items: [original], metadata: {} });
+  gm.obr.player.getSelection = async () => [original.id];
+  const entry = await gm.run(() => saveLibrarySelection(gm.obr, ["player characters"], current));
+  assert.equal(gm.run(() => readCharacterLibrary(gm.obr).characters[0].owner), gm.id);
+
+  const template = item(crypto.randomUUID(), { metadata: {
+    [vision]: true, [range]: "35", [audio]: { userId: "another-user" },
+  } });
+  const destination = { items: [template], metadata: { [CONFIG]: { vision: "smoke-template", templateId: template.id } } };
+  h.open(destination);
+  gm.start();
+  await h.settle();
+  const placedId = await gm.run(() => placeLibraryToken(gm.obr, h.buildImage, entry.id, { x: 20, y: 30 }, true, current));
+  await h.settle();
+  const placed = destination.items.find(item => item.id === placedId);
+  assert.equal(placed.id, id);
+  assert.equal(placed.metadata[vision], true);
+  assert.equal(placed.metadata[range], "35");
+  assert.deepEqual(placed.metadata[audio], { userId: gm.id });
+  assert.equal(gm.selected.at(-1), placed.id);
 });

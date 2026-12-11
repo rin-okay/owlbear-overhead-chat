@@ -1,4 +1,4 @@
-import { setupTokenLibrarySync } from "./token-library.js?v=4.5.44";
+import { setupTokenLibrarySync } from "./token-library.js?v=4.5.45";
 import { ROLL_OFFER, isOfferTarget, offerLabel, validOfferedRoll } from "./roll-offers.js?v=4.5.21";
 import { resetGenericActionWindows, setupActionPanelPlacement } from "./generic-window.js?v=4.5.3";
 import { setupTokenMenu } from "./token-menu.js?v=4.5.43";
@@ -6,17 +6,17 @@ import { rollBubbleText, combatRollAction, rollNotationLabel, savingThrowBubbleT
 import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.5.3";
 import { setupGameplayHosting } from "./gameplay.js?v=4.5.39";
 import { setupFallbackAudio } from "./gameplay-audio.js?v=4.5.41";
-import { setupCloudBackup } from "./cloud-backup.js?v=4.5.44";
+import { setupCloudBackup } from "./cloud-backup.js?v=4.5.45";
 import { CONDITION_MODES, conditionChatChanges } from "./conditions.js?v=4.5.3";
 import { checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.5.3";
-import { registerRoomTools } from "./room-tools.js?v=4.5.44";
+import { registerRoomTools } from "./room-tools.js?v=4.5.45";
 import { setupConditionVisuals } from "./condition-visuals.js?v=4.5.3";
-import { setupGMActions } from "./gm-actions.js?v=4.5.44";
-import { setupHosting } from "./hosting.js?v=4.5.44";
+import { setupGMActions } from "./gm-actions.js?v=4.5.45";
+import { setupHosting } from "./hosting.js?v=4.5.45";
 import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
-import { setupCharacterPlacement } from "./player-characters.js?v=4.5.44";
+import { setupCharacterPlacement } from "./player-characters.js?v=4.5.45";
 import { setupPlayerProfiles } from "./player-profiles.js?v=4.5.20";
-import { openAssignment } from "./assignment-window.js?v=4.5.44";
+import { openAssignment } from "./assignment-window.js?v=4.5.45";
 import OBR, { buildImage, buildLabel, buildPath, buildShape, Command } from "./obr.js?v=4.2.2";
 import {
   ABOVE_FOG, AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,

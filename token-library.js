@@ -1,5 +1,5 @@
 import { importToken, restoredConditions } from "./assignment-backup.js?v=4.5.37";
-import { CHARACTER_ID, LIBRARY_LINK, DEFAULT_LIBRARY_FOLDERS, capture, characterForItem, characterLibraryKey, placeSavedCharacter, placementMetadata, playerCharacterForTemplate, readCharacterLibrary, validLibraryPath, writeLibrary } from "./player-characters.js?v=4.5.44";
+import { CHARACTER_ID, LIBRARY_LINK, DEFAULT_LIBRARY_FOLDERS, capture, captureRegisteredCharacter, characterForItem, characterLibraryKey, placeSavedCharacter, placementMetadata, playerCharacterForTemplate, readCharacterLibrary, validLibraryPath, writeLibrary } from "./player-characters.js?v=4.5.45";
 import { TOKEN_STATS } from "./stats.js?v=4.5.37";
 import { TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
 import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.5.3";
@@ -25,7 +25,7 @@ export async function toggleTokenLibrary(obr) {
   const left = 12;
   const top = h >= 390 ? 84 : 12;
   const height = Math.max(1, h - top - 12);
-  const url = new URL("./token-library.html?v=4.5.44", import.meta.url);
+  const url = new URL("./token-library.html?v=4.5.45", import.meta.url);
   url.searchParams.set("left", left);
   url.searchParams.set("top", top);
   const instance = crypto.randomUUID();
@@ -100,11 +100,19 @@ function fingerprint({ placement, ...setup }) {
   return serialized.length + ":" + (hash >>> 0);
 }
 
-function updateEntry(obr, entry, previous) {
+function updateEntry(obr, entry, previous, registered) {
   const library = readCharacterLibrary(obr);
   const tokens = library.tokens ?? [];
   if (!equal(tokens.find(candidate => candidate.id === entry.id), previous)) throw Error("The library entry changed. Try again.");
   if (!previous && tokens.length >= 1000) throw Error("The token library is full.");
+  if (registered) {
+    const { entry: character, previous: saved } = registered;
+    if (!equal(library.characters.find(candidate => candidate.id === character.id), saved) ||
+        library.characters.some(candidate => candidate.id !== character.id && candidate.owner === character.owner)) {
+      throw Error("The registered character changed. Try again.");
+    }
+    library.characters = [...library.characters.filter(candidate => candidate.id !== character.id), character];
+  }
   writeLibrary(obr, { ...library, tokens: [...tokens.filter(candidate => candidate.id !== entry.id), entry],
     folders: library.folders ?? [] });
 }
@@ -189,21 +197,26 @@ export async function saveLibrarySelection(obr, path, current) {
   const character = characterForItem(library, item);
   const previous = library.tokens?.find(entry => entry.id === (prior?.id ?? character?.templateId ?? character?.id));
   if (previous && prior && prior.revision !== previous.revision) throw Error("This copy is syncing. Try again in a moment.");
+  const marker = item.metadata[CHARACTER_ID];
   const art = templateArt(obr, item);
-  const entry = { id: previous?.id ?? item.metadata[CHARACTER_ID]?.id ?? crypto.randomUUID(), path, art,
-    revision: crypto.randomUUID(), updatedAt: Date.now() };
+  const entry = { id: previous?.id ?? marker?.id ?? crypto.randomUUID(), path, art,
+    revision: crypto.randomUUID(), updatedAt: Math.max(Date.now(), (previous?.updatedAt ?? 0) + 1) };
+  const registered = captureRegisteredCharacter(obr, library, item, entry.id);
   await obr.scene.items.updateItems(selected, ([latest]) => {
     if (!current() || !isCharacter(latest) || !equal(latest.metadata[LIBRARY_LINK], prior) ||
+        !equal(latest.metadata[CHARACTER_ID], marker) || latest.createdUserId !== item.createdUserId ||
         (!equal(placementMetadata(latest.metadata), art.placement) ||
           fingerprint(templateArt(obr, latest)) !== fingerprint(art))) throw Error("The scene or token changed. Try again.");
     latest.metadata[LIBRARY_LINK] = { id: entry.id, revision: entry.revision, baseline: fingerprint(art) };
+    if (registered) latest.metadata[CHARACTER_ID] = registered.marker;
   });
-  try { updateEntry(obr, entry, previous); }
+  try { updateEntry(obr, entry, previous, registered); }
   catch (error) {
     await obr.scene.items.updateItems(selected, ([latest]) => {
       if (latest?.metadata[LIBRARY_LINK]?.revision !== entry.revision) return;
       if (prior) latest.metadata[LIBRARY_LINK] = prior;
       else delete latest.metadata[LIBRARY_LINK];
+      if (registered && equal(latest.metadata[CHARACTER_ID], registered.marker)) latest.metadata[CHARACTER_ID] = marker;
     }).catch(console.error);
     throw error;
   }

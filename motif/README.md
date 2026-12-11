@@ -1,4 +1,4 @@
-# Motif v0.5.3
+# Motif v0.5.4
 
 **Settings** shows the version Motif is running. Opening Settings checks the published release and shows **Update available** when a newer version exists.
 
@@ -53,7 +53,7 @@ Enable **Proximity volume** in a trigger rule and select a designated proximity 
 To make a rat squeak every 12 seconds, draw a region, add a rule for the squeak, enable **Loop every**, and enter **12**. Enable proximity and select the rat as the audio source. The first token to enter starts the rhythm. Audio-enabled tokens hear it only while inside the region and in range. Tokens joining an occupied region hear the existing rhythm. The normal **Loop** option is for continuous playback. An interval starts the clip at each beat and cuts a clip short if it extends into the next one.
 
 
-A room-wide region rule starts on the first entry and stops on the last exit when configured that way. A rule with no start event can be started from Auto. Automatic cues stop when the scene closes. Suno embeds use the manual share flow.
+Looping region sounds with an Enter rule also start for eligible tokens preplaced inside the region when the scene opens. A room-wide region rule starts on the first entry and stops on the last exit when configured that way. A rule with no start event can be started from Auto. Automatic cues stop when the scene closes. Suno embeds use the manual share flow.
 
 In **Active**, expand a cue’s listener list to mute, unmute, or remove a token. The cue’s edit and stop controls apply to the whole entry.
 
