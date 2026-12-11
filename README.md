@@ -119,6 +119,8 @@ For each damaging hit, the GM can choose **full**, **half** (rounded down), or *
 
 In targeting mode, press Tab or Shift+Tab to snap to reachable tokens. The cycle starts nearest your marker, skips blocked targets, and checks the active spell’s range and targeting rules when one is ready. Use the movement keys to aim beside a snapped token, then confirm the marker’s final position.
 
+Motif spatializes Overhead Chat action cues from the caster, the hit token, or the area’s impact center. The GM can adjust range, falloff, and wall loss under **Motif → GM volume → Sound effects**.
+
 ## Token Library
 
 The active GM can press **F5** or select **Token Library** in the Owlbear toolbar. Browse folders on the left, use the breadcrumbs to go back, and search the current folder and its subfolders. From the root, search covers the whole library. Use **Save selected token** to capture a configured scene token into the current folder. **Import saved characters** brings in existing saved PCs and NPCs. Right-click a token to move it to an existing folder or remove it from the library. Removing a token leaves placed copies on the map. Right-click a folder to delete it and move its contents up one level.

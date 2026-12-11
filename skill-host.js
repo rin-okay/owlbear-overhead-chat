@@ -14,10 +14,10 @@ import { canSpeak, hitConfirmMode, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } fro
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
 } from "./projectile-collision.js?v=4.5.0";
-import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.5.3";
+import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.5.40";
 import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.5.5";
 import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage, validCombatFormulas } from "./combat-catalog.js?v=4.5.0";
-import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=4.5.0";
+import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=4.5.40";
 import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=4.5.0";
 import { cloneSkillAnimation } from "./skill-animation.js?v=4.5.0";
 import { BLANK_ROLL_DURATION, hideMonsterRoll, publicDamage } from "./monster-rolls.js?v=4.5.0";
@@ -348,8 +348,8 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           const settings = sharedConfig();
           const sounds = skill.custom ? settings.catalog?.[data.skill] : settings.spellSounds?.[data.skill];
           const loopKey = data.skill + ":" + encodeURIComponent(token.id);
-          if (!state.active || sounds?.loopSound) updateSpellLoop(obr, loopKey, state.active ? sounds.loopSound : undefined, undefined, envelope);
-          if (state.active) playCombatSounds(obr, [{ id: sounds?.castSound, delay: soundDelayMs(sounds?.castDelay) }], skill.name, sender.id, envelope);
+          if (!state.active || sounds?.loopSound) updateSpellLoop(obr, loopKey, state.active ? sounds.loopSound : undefined, undefined, envelope, token.position, token.id);
+          if (state.active) playCombatSounds(obr, [{ id: sounds?.castSound, delay: soundDelayMs(sounds?.castDelay), source: token.position }], skill.name, sender.id, envelope);
           if (nativeSpell !== "bless") {
             if (state.active) await linkEffect([]);
             else {
@@ -735,6 +735,9 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       const hitSound = sounds?.hitSound || equipped?.hitSound;
       const { destination, rotation } = instruction.effectProperties;
       const end = visualDestination ?? destination ?? visualSource;
+      const castSource = bounds?.center ?? latestToken.position;
+      const areaOrigin = skill.impact || skill.location === "area" ? end : skill.cone ? castSource : undefined;
+      let areaHitCue = false;
       const geometryOverride = equipped && (skill.location || melee && !skill.meleeReach || ranged && !skill.range);
       const animation = skill.animationClone ?? (geometryOverride && { kind: equipped.kind, id: equipped.animation }) ??
         (skill.spellBase && !nativeSpell && SKILLS[skill.spellBase].effect ? { kind: "spell", id: skill.spellBase } : undefined);
@@ -765,14 +768,17 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       const sendMarkers = (delay, damage, {
         useAnimationCue = false, missileFollowUps, dartCount, tokenIds = hitTokenIds, requestId = data.requestId, defense,
       } = {}) => {
-        if (fallback && hitSound && tokenIds.length && !defense) {
-          playCombatSounds(obr, hitSoundCues(hitSound, tokenIds.length, delay), skill.name, sender.id, envelope);
+        const sound = !defense && tokenIds.length && (!areaOrigin || !areaHitCue) ? hitSound : undefined;
+        if (sound && areaOrigin) areaHitCue = true;
+        if (fallback && sound) {
+          const origins = areaOrigin ? [areaOrigin] : tokenIds.map(id => hitTokens.find(item => item.id === id)?.position ?? end);
+          playCombatSounds(obr, hitSoundCues(sound, origins, delay), skill.name, sender.id, envelope);
         }
         const shown = hiddenRoll && damage ? publicDamage(missileFollowUps ? combatDamage([damage, ...missileFollowUps]) : damage) : damage;
         const hideCue = hiddenRoll && Boolean(damage) && !resolution;
         void sendVisual(HIT_MARKERS, {
           requestId, tokenIds, delay: hideCue ? Math.max(delay, BLANK_ROLL_DURATION) : delay,
-          useAnimationCue: useAnimationCue && !hideCue, hitSound: fallback ? undefined : hitSound, ...envelope,
+          useAnimationCue: useAnimationCue && !hideCue, hitSound: fallback ? undefined : sound, ...(sound && areaOrigin ? { soundOrigin: areaOrigin } : {}), ...envelope,
           splat: manual && !missileBlocked && !damage && !defense,
           ...(shown ? { damage: shown } : {}),
           ...(hiddenRoll ? { hiddenRoll: true } : {}),
@@ -801,10 +807,10 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       }
       if (equipped) {
         playCombatSounds(obr, [
-          { id: equipped.swingSound ?? equipped.sound, delay: weaponDelay(animationDuration, equipped.swingDelay ?? equipped.soundDelay) },
-          { id: sounds?.castSound, delay: soundDelayMs(sounds?.castDelay) },
+          { id: equipped.swingSound ?? equipped.sound, delay: weaponDelay(animationDuration, equipped.swingDelay ?? equipped.soundDelay), source: castSource },
+          { id: sounds?.castSound, delay: soundDelayMs(sounds?.castDelay), source: castSource },
           ...(!weaponHit ? [{
-            id: sounds?.missSound || equipped.missSound,
+            id: sounds?.missSound || equipped.missSound, source: areaOrigin ?? end,
             delay: sounds?.missSound
               ? (visual?.delay ?? weaponDelay(animationDuration, equipped.hitDelay)) + soundDelayMs(sounds.missDelay)
               : weaponDelay(animationDuration, equipped.missDelay),
@@ -817,13 +823,14 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
             ? Array.from({ length: missile ? spellLevel + 2 : 1 }, (_, i) => i * MAGIC_MISSILE_INTERVAL)
             : [];
         playCombatSounds(obr, [
-          { id: sounds?.castSound, delay: soundDelayMs(sounds?.castDelay) },
-          ...misses.map(offset => ({ id: sounds?.missSound, delay: baseImpact + offset + soundDelayMs(sounds?.missDelay) })),
-          ...hitSoundCues(hitSound, heartImpact?.markerCount ?? 0, baseImpact),
+          { id: sounds?.castSound, delay: soundDelayMs(sounds?.castDelay), source: castSource },
+          ...misses.map(offset => ({ id: sounds?.missSound, delay: baseImpact + offset + soundDelayMs(sounds?.missDelay), source: areaOrigin ?? end })),
+          ...hitSoundCues(hitSound, Array.from({ length: heartImpact?.markerCount ?? 0 },
+            (_, index) => hitTokens[index % hitTokens.length]?.position ?? end), baseImpact),
         ], skill.name, sender.id, envelope);
         if (sounds?.loopSound) {
           const tail = missile ? (spellLevel + 1) * MAGIC_MISSILE_INTERVAL : 0;
-          updateSpellLoop(obr, "cast:" + data.requestId, sounds.loopSound, Math.max(1000, baseImpact + tail + 900), envelope);
+          updateSpellLoop(obr, "cast:" + data.requestId, sounds.loopSound, Math.max(1000, baseImpact + tail + 900), envelope, areaOrigin ?? castSource, areaOrigin ? undefined : token.id);
         }
       }
       if (instructions[0].id) {

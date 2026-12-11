@@ -30,7 +30,7 @@ test("fallback music and effects apply live room volume and the listener's perso
       removeAttribute() {}
       load() {}
     },
-    window: { addEventListener(_name, callback) { dispose = callback; } },
+    window: { addEventListener(name, callback) { if (name === "pagehide") { const previous = dispose; dispose = () => { previous?.(); callback(); }; } } },
     localStorage: { getItem: () => JSON.stringify(mix) },
   };
   const original = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -44,7 +44,10 @@ test("fallback music and effects apply live room volume and the listener's perso
   });
 
   const sdk = {
-    scene: { onReadyChange() {} },
+    player: { id: "player" },
+    scene: { onReadyChange() {}, onMetadataChange() {}, isReady: async () => true, getMetadata: async () => ({}),
+      items: { onChange() {}, getItems: async () => [{ id: "avatar", position: { x: 0, y: 0 } }] },
+      grid: { onChange() {}, getDpi: async () => 100 } },
     room: { onMetadataChange(fn) { changeRoom = fn; }, async getMetadata() { return metadata; } },
     broadcast: { onMessage(topic, callback) { packets.set(topic, callback); } },
     authority: { rules: { sounds: {
@@ -52,8 +55,18 @@ test("fallback music and effects apply live room volume and the listener's perso
       cue: { audio: { url: "https://example.com/cue.mp3", category: "effect", volume: 0.5 } },
     } } },
   };
-  setupFallbackAudio(sdk);
+  let updateAvatar;
+  setupFallbackAudio(sdk, async () => ({
+    watchAudioAvatar(callback) { updateAvatar = callback; return () => {}; },
+    readActionAudio: () => ({}), getAuto: () => ({ triggers: [] }), soundproofSegments: () => [],
+    actionWallGeometry: () => ({}), actionSpatialGain: () => 0.25, readListenerMovement: () => ({}), directionalAudioDisabled: () => true,
+    proximityDirection: () => ({ pan: 0, rear: 0 }),
+  }));
+  await new Promise(resolve => setImmediate(resolve));
   const play = (key, sound) => packets.get(GAMEPLAY_CUES)({ connectionId: "host", data: { key, sound } });
+  await play("song", "$.song");
+  assert.equal(voices.length, 0);
+  updateAvatar("avatar");
   await play("song", "$.song");
   await play("cue", "$.cue");
   assert.deepEqual(voices.map(voice => voice.volume), [0.3, 0.1]);
@@ -63,4 +76,6 @@ test("fallback music and effects apply live room volume and the listener's perso
   mix = { ...mix, effect: 0.5 };
   packets.get(motif + "/audio-settings")();
   assert.deepEqual(voices.map(voice => voice.volume), [0, 0.2]);
+  await packets.get(GAMEPLAY_CUES)({ connectionId: "host", data: { key: "positional", sound: "$.cue", source: { x: 100, y: 0 } } });
+  assert.equal(voices.at(-1).volume, 0.05);
 });

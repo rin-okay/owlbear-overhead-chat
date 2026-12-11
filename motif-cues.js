@@ -22,27 +22,35 @@ export function motifSoundEffects(storage = globalThis.localStorage) {
   return cues;
 }
 
+export function validSoundOrigin(value) {
+  return Number.isFinite(value?.x) && Number.isFinite(value?.y);
+}
+
 export function playCombatSounds(obr, cues, name, caster, envelope) {
-  const instructions = cues.filter(({ id }) => id).map(({ id, delay }) => ({
-    type: "effect", id, loops: 1, delay, effectProperties: {},
+  const instructions = cues.filter(({ id }) => id).map(({ id, delay, source }) => ({
+    type: "effect", id, loops: 1, delay,
+    effectProperties: validSoundOrigin(source) ? { source, actionSound: true } : {},
   }));
   for (let offset = 0; offset < instructions.length; offset += 16) {
     const chunk = instructions.slice(offset, offset + 16);
     const fallback = envelope?.gameplayRevision;
     void obr.broadcast.sendMessage(fallback ? GAMEPLAY_CUES : MOTIF_EFFECTS, fallback
-      ? { ...envelope, cues: chunk.map(({ id, delay }) => ({ id, delay: delay ?? 0 })) }
+      ? { ...envelope, cues: chunk.map(({ id, delay, effectProperties }) => ({ id, delay: delay ?? 0,
+          ...(effectProperties.source ? { source: effectProperties.source } : {}) })) }
       : { instructions: chunk, spellData: { name, caster } }, { destination: "ALL" }).catch(console.warn);
   }
 }
 
-export function updateSpellLoop(obr, key, sound, stopAfter, envelope) {
-  void obr.broadcast.sendMessage(envelope?.gameplayRevision ? GAMEPLAY_CUES : ROOT + "/overhead-loop", { key, sound, stopAfter, ...envelope },
+export function updateSpellLoop(obr, key, sound, stopAfter, envelope, source, sourceId) {
+  void obr.broadcast.sendMessage(envelope?.gameplayRevision ? GAMEPLAY_CUES : ROOT + "/overhead-loop", {
+    key, sound, stopAfter, ...(validSoundOrigin(source) ? { source, sourceId } : {}), ...envelope,
+  },
     { destination: "ALL" }).catch(console.warn);
 }
 
 export const areaSound = (skill) => Boolean(skill?.impact || skill?.cone || skill?.location === "area");
 export const soundDelayMs = (value) => Number.isInteger(value) && value >= 0 && value <= 10000 ? value : 0;
 
-export function hitSoundCues(id, count, delay = 0) {
-  return id ? Array.from({ length: count }, (_, index) => ({ id, delay: delay + index % 8 * 5 })) : [];
+export function hitSoundCues(id, origins, delay = 0) {
+  return id ? origins.map((source, index) => ({ id, source, delay: delay + index % 8 * 5 })) : [];
 }

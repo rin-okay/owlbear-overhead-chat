@@ -1,5 +1,5 @@
 import { acceptGameplayCast, gameplayConnections } from "./gameplay.js?v=4.5.3";
-import { hitSoundCues, playCombatSounds } from "./motif-cues.js?v=4.5.0";
+import { hitSoundCues, playCombatSounds, validSoundOrigin } from "./motif-cues.js?v=4.5.40";
 import { isProjectileToken } from "./projectile-collision.js?v=4.5.0";
 import { validMeleeDamage } from "./melee-damage.js?v=4.5.0";
 import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.5.0";
@@ -59,7 +59,7 @@ export function setupHitMarkers(obr, buildLabel, buildPath, command) {
     });
   }
 
-  async function show(tokenIds, current, damage, { x = 0, y = 0, splat = false, sound, defense } = {}) {
+  async function show(tokenIds, current, damage, { x = 0, y = 0, splat = false, sound, soundOrigin, defense } = {}) {
     const [targets, scale] = await Promise.all([
       obr.scene.items.getItems(tokenIds), obr.viewport.getScale(),
     ]);
@@ -70,7 +70,7 @@ export function setupHitMarkers(obr, buildLabel, buildPath, command) {
     const defended = defense || (damage?.blocked === true ? "blocked" : undefined);
     const text = defended ?? (amount > 0 ? `-${amount}` : "0");
     const step = (maxRoll ? 6 : 4) / scale;
-    const labels = (await Promise.all(targets.filter(isProjectileToken).map(async (target) => {
+    const markers = (await Promise.all(targets.filter(isProjectileToken).map(async (target) => {
       // A target may be deleted between fetching the items and getting its bounds.
       const bounds = await obr.scene.items.getItemBounds([target.id]).catch(() => null);
       if (!Number.isFinite(bounds?.center?.x) || !Number.isFinite(bounds?.min?.y)) return null;
@@ -87,13 +87,15 @@ export function setupHitMarkers(obr, buildLabel, buildPath, command) {
         .layer("ATTACHMENT").locked(true).attachedTo(target.id).build();
       label.disableHit = true;
       label.disableAttachmentBehavior = ["COPY", "LOCKED", "ROTATION", "SCALE"];
-      return label;
+      return { label, origin: bounds.center };
     }))).filter(Boolean);
-    if (!labels.length || !current()) return;
-    const ids = labels.map(({ id }) => id);
+    if (!markers.length || !current()) return;
+    const ids = markers.map(({ label }) => label.id);
     try {
-      await obr.scene.local.addItems(labels);
-      if (sound && current()) playCombatSounds(obr, hitSoundCues(sound, labels.length), "Hit", obr.player.id);
+      await obr.scene.local.addItems(markers.map(({ label }) => label));
+      if (sound && current()) {
+        playCombatSounds(obr, hitSoundCues(sound, soundOrigin ? [soundOrigin] : markers.map(({ origin }) => origin)), "Hit", obr.player.id);
+      }
       for (let frame = 1; frame <= 6; frame++) {
         await wait(maxRoll && frame === 1 ? 65 : 130);
         if (!current()) return;
@@ -149,6 +151,7 @@ export function setupHitMarkers(obr, buildLabel, buildPath, command) {
       const tokenIds = [...new Set(data.tokenIds)];
       const sound = !defense && self.connectionId === (gm?.connectionId ?? connectionId) && typeof data.hitSound === "string" &&
         /^(?:\$\.)?[\w-]{1,80}$/.test(data.hitSound) ? data.hitSound : undefined;
+      const soundOrigin = validSoundOrigin(data.soundOrigin) ? data.soundOrigin : undefined;
       if (followUps || dartCount) {
         // Separate splats that are still on screen when the next dart hits.
         const lanes = [0, -1, 1, -2, 2];
@@ -162,7 +165,7 @@ export function setupHitMarkers(obr, buildLabel, buildPath, command) {
           const offset = damage?.blocked
             ? { x: blockedJitter[row], y: row * 23 }
             : { x: lanes[index % lanes.length] * 22 };
-          await show(tokenIds, current, damage, { ...offset, splat, sound });
+          await show(tokenIds, current, damage, { ...offset, splat, sound: soundOrigin && index ? undefined : sound, soundOrigin });
         }));
         return;
       }
@@ -171,7 +174,7 @@ export function setupHitMarkers(obr, buildLabel, buildPath, command) {
       } else {
         await wait(data.delay);
       }
-      if (current()) await show(tokenIds, current, data.damage, { splat, sound, defense });
+      if (current()) await show(tokenIds, current, data.damage, { splat, sound, soundOrigin, defense });
     } catch (error) {
       console.error("Overhead Chat could not draw a hit marker", error);
     }

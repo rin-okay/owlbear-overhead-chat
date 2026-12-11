@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GAMEPLAY, GAMEPLAY_MEMBER, decodeGameplay, encodeGameplay } from "../gameplay-format.js?v=3.6.8";
+import { GAMEPLAY, GAMEPLAY_CUES, GAMEPLAY_MEMBER, decodeGameplay, encodeGameplay } from "../gameplay-format.js?v=3.6.8";
 import { acceptGameplayCast, gameplayConnections, publishGameplay, skillExecutor } from "../gameplay.js?v=4.1.2";
 import { setupSkillHost } from "../skill-host.js";
 import { TOKEN_PROFILE } from "../token-profile.js?v=4.1.2";
@@ -339,7 +339,7 @@ test("player hosting resolves hidden monster damage and only shares the final hi
 test("custom skill targeting and cloned animations keep separate gameplay and visual behavior", async () => {
   const id = "custom-00000000-0000-4000-8000-000000000001";
   const base = { kind: "skill", name: "Custom attack", uses: "none", toHit: "",
-    damageRows: [{ expression: "4", type: "fire" }], saveAbility: "dex",
+    damageRows: [{ expression: "4", type: "fire" }], saveAbility: "dex", castSound: "silver-bell", hitSound: "low-knock",
     appliedEffect: { id: "rage", target: "hit" } };
   for (const { shape, targetLocation, otherPosition, effects, expectedHits, impact } of [
     { shape: { targeting: "area", radius: 2, areaOrigin: "caster", animationClone: { kind: "spell", id: "fireball" } },
@@ -370,6 +370,10 @@ test("custom skill targeting and cloned animations keep separate gameplay and vi
     const { instructions } = visual.data;
     assert.deepEqual(instructions.map(entry => entry.id), effects);
     if (impact) assert.deepEqual(instructions[0].effectProperties.source, impact);
+    const cues = caster.sends.filter(entry => entry.type === GAMEPLAY_CUES).flatMap(entry => entry.data.cues ?? []);
+    assert.deepEqual(cues.find(cue => cue.id === "silver-bell")?.source, { x: 0, y: 0 });
+    assert.deepEqual(cues.find(cue => cue.id === "low-knock")?.source, expectedHits.length
+      ? (shape.targeting === "area" ? impact : otherPosition) : undefined);
     assert.deepEqual(records[0].hits.map(token => token.id), expectedHits);
     assert.equal(records[0].definition.saveAbility, "dex");
     assert.deepEqual(records[0].appliedEffect, { id: "rage", name: "Rage", target: "hit" });
