@@ -1,4 +1,6 @@
-# Motif v0.4.16
+# Motif v0.4.17
+
+Room playback follows your Overhead Chat avatar. Assign an avatar and use **Enable audio** on that token to hear music, sound effects, or shared Suno tracks. Changing or removing your avatar updates playback immediately. Token-targeted sounds and mute controls apply to your current avatar.
 
 [Install in Owlbear Rodeo](https://rin-okay.github.io/owlbear-overhead-chat/motif/manifest.json).
 
