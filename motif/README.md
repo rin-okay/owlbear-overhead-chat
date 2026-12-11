@@ -1,10 +1,10 @@
-# Motif v0.5.2
+# Motif v0.5.3
 
 **Settings** shows the version Motif is running. Opening Settings checks the published release and shows **Update available** when a newer version exists.
 
 Motif checks room metadata size before publishing active sounds. When the room is full, it gives existing music and continuous cues priority over short effects. Delayed cues are discarded when the scene changes. Streams that fail locally show their status in **Active**.
 
-Room playback follows your Overhead Chat avatar. Assign an avatar and use **Enable audio** on that token to hear music, sound effects, or shared Suno tracks. Changing or removing your avatar updates playback immediately. Token-targeted sounds and mute controls apply to your current avatar.
+Fallback and Force play music go to everyone in the room. For sound effects, scene automations, and token-targeted sounds, assign an Overhead Chat avatar and use **Enable audio** on that token. Changing or removing your avatar updates token-specific playback immediately.
 Under **GM volume → Sound effects**, set the effects mix and positional defaults for player actions. Cast sounds originate at the caster, direct hit sounds at the target, and area sounds at the impact center. New rooms use a 12-square range, full volume within one square, 50% falloff strength, and 65% volume loss per wall. Soundproof walls block action sounds completely. Use the player’s directional audio setting to turn off stereo directionality while keeping distance and wall attenuation.
 
 
@@ -14,7 +14,7 @@ This extension is adapted from [Embers by Armindo Flores](https://github.com/Arm
 
 ## Play and manage sounds
 
-Open Motif and choose a cue in the library. Use **Play selected sound**, or press **Enter** with the Motif tool active. Music can play alongside effects. Manual playback goes to all audio-enabled tokens in the scene. A manually played music cue becomes the room’s fallback. Triggered music can take over for its listeners while the fallback keeps playing muted. It becomes audible again at its current position when the listener has no active music override. Right-click **Play selected sound** and choose **Force play** to override other music, including new automation cues, until the forced track stops. Sound effects continue to play. The GM can right-click the play button and choose **Play for** to send a cue only to the checked audio-enabled tokens.
+Open Motif and choose a cue in the library. Use **Play selected sound**, or press **Enter** with the Motif tool active. Music can play alongside effects. Manual sound effects go to all audio-enabled tokens in the scene. A manually played music cue becomes the room’s fallback for all users. Triggered music can take over for its listeners while the fallback keeps playing muted. It becomes audible again at its current position when the listener has no active music override. Right-click **Play selected sound** and choose **Force play** to override other music, including new automation cues, until the forced track stops. Sound effects continue to play. The GM can right-click the play button and choose **Play for** to send a cue only to the checked audio-enabled tokens.
 
 The library is grouped into Sound effects and Music folders. Search matches track names, tags, and folders. The playback button stays in the footer. The GM can add music or effects under Custom using a public HTTPS media URL and set the folder, comma-separated tags, and optional duration. Motif reads duration from direct audio when it is available. Suno tracks can use a manually entered duration. Dropbox share links are normalized automatically. Audio needs to be directly playable by the browser. Motif prefetches the examples and prefetches a cue when selected, following Embers’ browser-cache approach. Sources that can’t be prefetched can stream directly.
 
