@@ -99,7 +99,7 @@ test("check bubbles show the check name and its rolled bonus", () => {
 
 
 test("GM roll offers complete the roll, then cycle matching player-character names", () => {
-  const names = ["Kim", "Rin"];
+  let names = ["Kim", "Rin"];
   assert.deepEqual(rollOfferCompletions("/o ath", names), ["/o athletics "]);
   assert.deepEqual(rollOfferCompletions("/o athletics ", names), ["/o athletics Kim", "/o athletics Rin"]);
   assert.deepEqual(rollOfferCompletions("/o athletics k", names), ["/o athletics Kim"]);
@@ -142,6 +142,18 @@ test("GM roll offers complete the roll, then cycle matching player-character nam
   type(input.value + " k");
   assert.ok(tab());
   assert.equal(input.value, "/o stealth Kim");
+  type("/o dex save Rin");
+  assert.ok(tab());
+  assert.equal(input.value, "/o dex save Kim");
+  names = ["Kim", "Maris Vale"]; // A token leaves while the command is open.
+  assert.ok(tab());
+  assert.equal(input.value, "/o dex save Maris Vale");
+  assert.ok(tab());
+  assert.equal(input.value, "/o dex save Kim");
+  type("/o dex save m");
+  assert.ok(tab());
+  assert.equal(input.value, "/o dex save Maris Vale");
+  assert.equal(tab(), false);
   gm = false;
   type("/o ath");
   assert.equal(tab(), false);

@@ -1,5 +1,5 @@
-import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.6.0";
-import { ABILITIES, checkLabel, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.6.0";
+import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.6.1";
+import { ABILITIES, checkLabel, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.6.1";
 
 export const ROLL_OFFER = "chat.overhead.roll-offer.v1";
 export const isRollOfferCommand = text => /^\/o(?:\s|$)/i.test(text);
@@ -43,6 +43,11 @@ function offerDraft(text) {
 export function parseRollOffer(text) {
   const draft = offerDraft(text);
   if (draft?.roll && draft.recipient.trim()) return { ...draft.roll, recipient: draft.recipient.trim() };
+}
+
+export function rollOfferRecipient(text) {
+  const draft = offerDraft(text);
+  return draft?.roll ? draft : undefined;
 }
 
 export function rollOfferCompletions(text, names) {

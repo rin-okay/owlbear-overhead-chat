@@ -1,6 +1,6 @@
-import { gmCombatCompletions, isGMCombatCommand } from "./gm-combat-commands.js?v=4.6.0";
-import { isRollOfferCommand, rollOfferCompletions } from "./roll-offers.js?v=4.6.0";
-import { ABILITIES, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.6.0";
+import { gmCombatCompletions, isGMCombatCommand } from "./gm-combat-commands.js?v=4.6.1";
+import { isRollOfferCommand, rollOfferCompletions, rollOfferRecipient } from "./roll-offers.js?v=4.6.1";
+import { ABILITIES, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.6.1";
 
 const abilitiesByName = new Map(Object.entries(ABILITIES).map(([key, name]) => [name, key]));
 const abilityRollNames = name => [name + " save", name + " check"];
@@ -87,6 +87,26 @@ export function setupChatRollCompletion(input, preview, offerNames = () => undef
     }
     if (event.key !== "Tab" || dismissed) return;
     if (cycle?.value !== input.value) cycle = undefined;
+    const recipient = rollOfferRecipient(input.value);
+    if (recipient) {
+      const names = offerNames();
+      if (!names?.length) return;
+      const value = input.value;
+      const name = recipient.recipient.toLowerCase();
+      const exact = names.find(candidate => candidate.toLowerCase() === name);
+      const query = cycle?.recipientQuery ?? (exact ? "" : name);
+      const candidates = names.filter(candidate => candidate.toLowerCase().startsWith(query));
+      if (!candidates.length || candidates.length === 1 && recipient.start + candidates[0] === value) return;
+      event.preventDefault();
+      if (event.repeat) return;
+      const index = exact === undefined ? -1 : candidates.indexOf(exact);
+      const next = recipient.start + candidates[(index + 1) % candidates.length];
+      input.value = next;
+      input.setSelectionRange(next.length, next.length);
+      cycle = { recipientQuery: query, value: next };
+      refresh();
+      return;
+    }
     const choices = cycle?.choices ?? completions(input.value);
     if (!choices.length || choices.length === 1 && choices[0] === input.value) return;
     event.preventDefault();

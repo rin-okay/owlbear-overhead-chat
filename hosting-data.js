@@ -1,9 +1,9 @@
-import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.6.0";
-import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.6.0";
-import { parseProfileBackup, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.6.0";
-import { readSkills, skillCacheKey, skillsStorageKey } from "./skills.js?v=4.6.0";
+import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.6.1";
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.6.1";
+import { parseProfileBackup, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.6.1";
+import { readSkills, skillCacheKey, skillsStorageKey } from "./skills.js?v=4.6.1";
 
-import { MOTIF_LIBRARY_KEY, MOTIF_SOUND_PREFIX } from "./gameplay-format.js?v=4.6.0";
+import { MOTIF_LIBRARY_KEY, MOTIF_SOUND_PREFIX } from "./gameplay-format.js?v=4.6.1";
 
 const libraryKey = MOTIF_LIBRARY_KEY;
 const soundKey = (id) => MOTIF_SOUND_PREFIX + id;
