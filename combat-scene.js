@@ -1,8 +1,8 @@
-import { isShieldGraphic } from "./shield.js?v=4.6.1";
-import { TOKEN_STATS } from "./stats.js?v=4.6.1";
-import { TOKEN_CONDITIONS } from "./conditions.js?v=4.6.1";
-import { COMBAT_APPLICATIONS } from "./forge-hp.js?v=4.6.1";
-import { sameData } from "./same-data.js?v=4.6.1";
+import { isShieldGraphic } from "./shield.js?v=4.6.2";
+import { TOKEN_STATS } from "./stats.js?v=4.6.2";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.6.2";
+import { COMBAT_APPLICATIONS } from "./forge-hp.js?v=4.6.2";
+import { sameData } from "./same-data.js?v=4.6.2";
 
 function controlState(token, hpKey) {
   if (!token) return null;

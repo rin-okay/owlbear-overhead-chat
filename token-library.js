@@ -1,9 +1,9 @@
-import { importToken, restoredConditions } from "./assignment-backup.js?v=4.6.1";
-import { CHARACTER_ID, LIBRARY_LINK, DEFAULT_LIBRARY_FOLDERS, capture, captureRegisteredCharacter, characterForItem, characterLibraryKey, placeSavedCharacter, placementMetadata, playerCharacterForTemplate, readCharacterLibrary, validLibraryPath, writeLibrary } from "./player-characters.js?v=4.6.1";
-import { TOKEN_STATS } from "./stats.js?v=4.6.1";
-import { TOKEN_CONDITIONS } from "./conditions.js?v=4.6.1";
-import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.6.1";
-import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.6.1";
+import { importToken, restoredConditions } from "./assignment-backup.js?v=4.6.2";
+import { CHARACTER_ID, LIBRARY_LINK, DEFAULT_LIBRARY_FOLDERS, capture, captureRegisteredCharacter, characterForItem, characterLibraryKey, placeSavedCharacter, placementMetadata, playerCharacterForTemplate, readCharacterLibrary, validLibraryPath, writeLibrary } from "./player-characters.js?v=4.6.2";
+import { TOKEN_STATS } from "./stats.js?v=4.6.2";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.6.2";
+import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.6.2";
+import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.6.2";
 
 export const TOKEN_LIBRARY = "chat.overhead.token-library";
 export { LIBRARY_LINK };
@@ -25,7 +25,7 @@ export async function toggleTokenLibrary(obr) {
   const left = 12;
   const top = h >= 390 ? 84 : 12;
   const height = Math.max(1, h - top - 12);
-  const url = new URL("./token-library.html?v=4.6.1", import.meta.url);
+  const url = new URL("./token-library.html?v=4.6.2", import.meta.url);
   url.searchParams.set("left", left);
   url.searchParams.set("top", top);
   const instance = crypto.randomUUID();

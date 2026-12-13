@@ -47,7 +47,8 @@ test("restore keeps device keyboard detection and applies the named profile's sa
 });
 
 test("chat window sliders preview while dragging and resize on commit within viewport limits", async context => {
-  assert.deepEqual(normalizeChatWindowSize(), { width: 380, height: 440 });
+  assert.deepEqual(normalizeChatWindowSize(), { width: 400, height: 500 });
+  assert.deepEqual(normalizeChatWindowSize({ width: 380, height: 440 }), { width: 380, height: 440 });
   assert.deepEqual(normalizeChatWindowSize({ width: 260, height: 900 }), { width: 380, height: 800 });
   assert.deepEqual(fitChatWindowSize({ width: 560, height: 600 }, { width: 530, height: 540 }),
     { width: 506, height: 476 });
@@ -84,7 +85,7 @@ test("chat window sliders preview while dragging and resize on commit within vie
       if (!viewportReady) throw { error: { name: "MissingDataError", message: "No scene found" } };
       return 530;
     }, getHeight: async () => 540 },
-    action: { getWidth: async () => 380, getHeight: async () => 440,
+    action: { getWidth: async () => 400, getHeight: async () => 500,
       setWidth: async n => calls.push(["width", n]), setHeight: async n => calls.push(["height", n]),
     },
   };

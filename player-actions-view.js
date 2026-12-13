@@ -1,5 +1,5 @@
-import { tokenProfile } from "./token-profile.js?v=4.6.1";
-import { genericActions } from "./generic-actions.js?v=4.6.1";
+import { tokenProfile } from "./token-profile.js?v=4.6.2";
+import { genericActions } from "./generic-actions.js?v=4.6.2";
 
 export function playerActionsView(actions, tokenPanel, editorButton, setAvailable, displayActions) {
   return item => {
