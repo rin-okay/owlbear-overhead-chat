@@ -1,4 +1,4 @@
-# Motif v0.5.5
+# Motif v0.5.6
 
 **Settings** shows the version Motif is running. Opening Settings checks the published release and shows **Update available** when a newer version exists.
 
@@ -75,3 +75,22 @@ await OBR.broadcast.sendMessage("io.github.rin-okay.motif-v2/effects", {
 ```
 
 The built-in music IDs are `stillwater`, `lantern-lane`, `iron-pulse`, and `lantern-mist`. The built-in sound effect IDs are `silver-bell`, `low-knock`, `soft-sweep`, and `fireball-explosion`. Lantern Mist is a 12-second ambient loop. Fireball Explosion is a short combat cue. Custom IDs are shown in the GM library. A connected GM with Motif handles shared playback. Overhead Chat can send this broadcast alongside its existing Embers call.
+
+## Diagnose a cut-off hit sound
+
+In Owlbear’s developer console, select the Motif background frame, enable **Verbose** log output, and run `localStorage.setItem("motif:trace-sound", "hitmarker")`. The setting applies locally to newly created cues with that name. Press **F** with the maul equipped, then move left into Rin3. Filter the console for `[Motif playback]` and group the events by cue ID.
+
+- `seek-to-shared-clock` followed by `media-playing` at a nonzero position means playback started partway through the clip. `finish-local: media-ended` confirms it reached the file’s end.
+- `channel-removed: missing-from-shared-state` before `finish-local` means the shared queue stopped listing the sound first. On the host, `shared-finish-accepted` identifies whether a local or remote listener reported completion.
+- `channel-removed: expired` identifies the cleanup timer. `playback-paused` with zero spatial gain identifies an audibility change without removing the cue.
+
+Run `localStorage.removeItem("motif:trace-sound")` to turn tracing off. The diagnostic prints to the local console and does not transmit trace data.
+
+The automated test uses the real Motif player with a simulated browser media clock. From the Motif source directory, run:
+
+```sh
+test_dir=$(mktemp -d)
+npx --no-install esbuild tests/playbackCutoff.test.ts --bundle --platform=node \
+  --define:import.meta.env.BASE_URL='"/"' --outfile="$test_dir/playbackCutoff.test.cjs"
+node --test "$test_dir/playbackCutoff.test.cjs"
+```
