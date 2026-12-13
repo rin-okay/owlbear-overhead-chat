@@ -1,8 +1,9 @@
-import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.2.22";
-import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.5.0";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.5.0";
-import { ABILITIES } from "./stats.js?v=4.5.0";
-import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.5.3";
+import { sameData } from "./same-data.js?v=4.6.0";
+import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.6.0";
+import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.6.0";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.6.0";
+import { ABILITIES } from "./stats.js?v=4.6.0";
+import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.6.0";
 
 export const CONDITION_KEY = "chat.overhead.condition-definition.v1/";
 const SPELL_CONDITION = "chat.overhead.spell-condition.v1/";
@@ -281,7 +282,7 @@ export function conditionChatChanges(previous, current) {
   return current.flatMap(token => {
     const prior = before.get(token.id);
     if (!prior || !isPublicToken(token) ||
-        prior.metadata?.[TOKEN_CONDITIONS]?.active === token.metadata?.[TOKEN_CONDITIONS]?.active) return [];
+        sameData(prior.metadata?.[TOKEN_CONDITIONS]?.active, token.metadata?.[TOKEN_CONDITIONS]?.active)) return [];
     const older = new Map(activeConditions(prior).map(effect => [effect.id, effect]));
     const newer = new Map(activeConditions(token).map(effect => [effect.id, effect]));
     const name = String(token.name || "Character").trim().slice(0, 80) || "Character";

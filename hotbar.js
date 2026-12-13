@@ -1,6 +1,6 @@
-import { restoreHudMoveFocus } from "./chat-shortcut.js?v=4.5.2";
-import { openHotbarOutline } from "./hotbar-outline.js?v=4.0.9";
-import { DEFAULT_BAR_SLOTS, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.5.20";
+import { restoreHudMoveFocus } from "./chat-shortcut.js?v=4.6.0";
+import { openHotbarOutline } from "./hotbar-outline.js?v=4.6.0";
+import { DEFAULT_BAR_SLOTS, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.6.0";
 
 const HOTBAR_ID = "chat.overhead.hotbar.v1";
 const HOTBAR_COMMAND = HOTBAR_ID + "/command";
@@ -21,6 +21,7 @@ function hotbarLength(left, viewport, slots, compact, quickbar = false) {
 }
 
 const key = (obr, field) => JSON.stringify([HOTBAR_ID, obr.room.id, obr.player.id, field]);
+export { key as hotbarStorageKey };
 const positionName = value => value === "top" ? "top" : value === "left" || value === true ? "left" : "bottom";
 const placementKey = (obr, position) => key(obr, positionName(position) + "-placement");
 
@@ -105,7 +106,7 @@ export function setupHotbar(obr, buildOutline) {
     const { viewport, position, compact, size } = await geometry(slots);
     const left = position === "left";
     const free = readPlacement(obr, position);
-    const url = new URL("./hotbar.html?v=4.5.43", import.meta.url);
+    const url = new URL("./hotbar.html?v=4.6.0", import.meta.url);
     if (position !== "bottom") url.searchParams.set("position", position);
     if (compact) url.searchParams.set("labels", "off");
     if (slots !== DEFAULT_BAR_SLOTS) url.searchParams.set("slots", String(slots));

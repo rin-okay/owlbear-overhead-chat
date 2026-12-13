@@ -1,13 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { setupHotbarPlacement } from "../hotbar-placement.js";
 import test from "node:test";
-import { runInNewContext } from "node:vm";
 import { setImmediate } from "node:timers/promises";
 import { openHotbarOutline } from "../hotbar-outline.js";
 
-test("a quick drop commits directly from the visible bar", async () => {
-  const source = readFileSync(new URL("../hotbar-placement.js", import.meta.url), "utf8")
-    .replace(/^import .*;$/gm, "").replace(/^export /m, "");
+test("a quick drop commits directly from the visible bar", async t => {
   const listeners = new Map();
   const canvas = {
     classList: { add() {}, remove() {} },
@@ -19,20 +16,22 @@ test("a quick drop commits directly from the visible bar", async () => {
   const button = { disabled: true, addEventListener() {}, setAttribute() {}, contains: () => false };
   const posts = [];
   const commands = [];
-  runInNewContext(source + "\nsetupHotbarPlacement(OBR, button, frame);", {
-    console, button, frame: { id: "drag", left: 120, top: 631, travelX: 240, travelY: 643 },
-    document: { body: canvas, addEventListener() {} },
-    window: { addEventListener() {} },
-    setTimeout: () => 1, clearTimeout() {},
-    HOTBAR_PLACEMENT: "placement", HOTBAR_PLACEMENT_OUTLINE: "outline", HOTBAR_PLACEMENT_ERROR: "error",
-    BroadcastChannel: class {
-      postMessage(data) { posts.push(data); }
-    },
-    OBR: {
-      player: { async getConnectionId() { return "client"; } },
-      broadcast: { onMessage() {} },
-    },
-    sendHotbarCommand: async (_, command, data) => commands.push({ command, ...data }),
+  for (const [key, value] of Object.entries({
+    document: { body: canvas, addEventListener() {} }, window: { addEventListener() {} },
+  })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true });
+    t.after(() => original ? Object.defineProperty(globalThis, key, original) : delete globalThis[key]);
+  }
+  t.mock.method(globalThis, "BroadcastChannel", function () {
+    return { postMessage(data) { posts.push(data); } };
+  });
+  t.mock.method(globalThis, "setTimeout", () => 1);
+  setupHotbarPlacement({
+    player: { async getConnectionId() { return "client"; } },
+    broadcast: { onMessage() {} },
+  }, button, { id: "drag", left: 120, top: 631, travelX: 240, travelY: 643 }, {
+    send: async (command, data) => commands.push({ command, ...data }),
   });
 
   function emit(type, clientX, clientY) {

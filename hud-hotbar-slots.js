@@ -1,7 +1,7 @@
-import { actionForChord, bindingLabel, keyboardProfile } from "./key-bindings.js?v=4.5.42";
-import { hotbarSlotLayout } from "./hotbar-slot-layout.js?v=4.5.20";
-import { activeHotbarEffects } from "./hotbar-effects.js?v=4.5.3";
-import { SKILLS } from "./skills.js?v=4.5.0";
+import { actionForChord, bindingLabel, keyboardProfile } from "./key-bindings.js?v=4.6.0";
+import { hotbarSlotLayout } from "./hotbar-slot-layout.js?v=4.6.0";
+import { activeHotbarEffects } from "./hotbar-effects.js?v=4.6.0";
+import { SKILLS } from "./skills.js?v=4.6.0";
 
 const PRIORITY = "fghjklxcvbnmtyuiop";
 export const ICONS = {
@@ -11,8 +11,8 @@ export const ICONS = {
 };
 export const SHORT_NAMES = { spear: "melee attack", ranged: "ranged attack" };
 
-export function hudHotbarSlots(obr, token, actions) {
-  const { bindings, layout } = keyboardProfile(obr, token);
+export function hudHotbarSlots(obr, token, actions, keyboard = keyboardProfile(obr, token)) {
+  const { bindings, layout } = keyboard;
   const active = activeHotbarEffects(token);
   const grantedSkills = new Set(actions.flatMap(({ slot }) => slot.kind === "spell" ? [slot.skill] : []));
   const grantedEffects = new Set(actions.flatMap(({ slot }) => slot.kind === "effect" ? [slot.effect] : []));

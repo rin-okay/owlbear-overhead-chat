@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { playerActionsView } from "../player-actions-view.js";
 import test from "node:test";
 import { registerHooks } from "node:module";
 import { cleanGenericAction, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle } from "../generic-actions.js";
@@ -465,18 +465,12 @@ test("reordering generic actions preserves their definitions and quickbar and su
 });
 
 test("the chat actions refresh is safe before the Actions tab opens", () => {
-  const source = readFileSync(new URL("../chat.js", import.meta.url), "utf8");
-  const refreshBody = source.match(/showPlayerActions = \(item\) => \{([\s\S]*?)\n  \};/)[1];
   const panel = { hidden: true };
   const tokenPanel = { hidden: false };
   const editorButton = {};
   const calls = [];
   const displayActions = (id, actions) => calls.push([id, Object.keys(actions)]);
-  const refresh = new Function("actions", "tokenPanel", "editorButton", "updateActionPanelButton",
-    "displayActions", "tokenProfile", "genericActions", `
-      let canOpenActionPanel;
-      return (item) => {${refreshBody}};
-    `)(panel, tokenPanel, editorButton, () => {}, displayActions, tokenProfile, genericActions);
+  const refresh = playerActionsView(panel, tokenPanel, editorButton, () => {}, displayActions);
 
   refresh();
   assert.deepEqual(calls, []);

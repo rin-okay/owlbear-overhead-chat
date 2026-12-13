@@ -1,11 +1,11 @@
-import { importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.5.37";
-import { TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
-import { canSpeak, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.5.0";
-import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.5.0";
-import { TOKEN_STATS } from "./stats.js?v=4.5.37";
-import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.5.3";
+import { importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.6.0";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.6.0";
+import { canSpeak, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.6.0";
+import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.6.0";
+import { TOKEN_STATS } from "./stats.js?v=4.6.0";
+import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.6.0";
 import { ARRIVAL, CONFIG, linkKey } from "./discord-arrivals/model.mjs";
-import { observeRoomActivity } from "./room-activity.js?v=4.0.0";
+import { observeRoomActivity } from "./room-activity.js?v=4.6.0";
 
 export const DEFAULT_LIBRARY_FOLDERS = ["monsters", "player characters", "npcs"];
 

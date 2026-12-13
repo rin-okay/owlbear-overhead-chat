@@ -3,7 +3,7 @@ import { registerHooks } from "node:module";
 import test from "node:test";
 import { GAMEPLAY_CUES } from "../gameplay-format.js";
 
-test("fallback music and effects apply live room volume and the listener's personal mix", async context => {
+for (const delayed of [false, true]) test(delayed ? "newer geometry wins over a delayed audio snapshot" : "fallback music and effects apply live room volume and the listener's personal mix", async context => {
   const hook = registerHooks({
     resolve(specifier, options, next) {
       if (options.parentURL?.endsWith("/gameplay-audio.js") && specifier.startsWith("./gameplay.js?")) {
@@ -43,11 +43,13 @@ test("fallback music and effects apply live room volume and the listener's perso
     }
   });
 
+  const snapshot = Promise.withResolvers();
+  let move, gridChanged, metadataChanged;
   const sdk = {
     player: { id: "player" },
-    scene: { onReadyChange() {}, onMetadataChange() {}, isReady: async () => true, getMetadata: async () => ({}),
-      items: { onChange() {}, getItems: async () => [{ id: "avatar", position: { x: 0, y: 0 } }] },
-      grid: { onChange() {}, getDpi: async () => 100 } },
+    scene: { onReadyChange() {}, onMetadataChange(fn) { metadataChanged = fn; }, isReady: async () => true, getMetadata: async () => ({}),
+      items: { onChange(fn) { move = fn; }, getItems: async () => delayed ? snapshot.promise : [{ id: "avatar", position: { x: 0, y: 0 } }] },
+      grid: { onChange(fn) { gridChanged = fn; }, getDpi: async () => 100 } },
     room: { onMetadataChange(fn) { changeRoom = fn; }, async getMetadata() { return metadata; } },
     broadcast: { onMessage(topic, callback) { packets.set(topic, callback); } },
     authority: { rules: { sounds: {
@@ -58,8 +60,10 @@ test("fallback music and effects apply live room volume and the listener's perso
   let updateAvatar;
   setupFallbackAudio(sdk, async () => ({
     watchAudioAvatar(callback) { updateAvatar = callback; return () => {}; },
-    readActionAudio: () => ({}), getAuto: () => ({ triggers: [] }), soundproofSegments: () => [],
-    actionWallGeometry: () => ({}), actionSpatialGain: () => 0.25, readListenerMovement: () => ({}), directionalAudioDisabled: () => true,
+    readActionAudio: () => ({}), getAuto: data => ({ triggers: data.triggers ?? [] }), soundproofSegments: triggers => triggers,
+    actionWallGeometry: (_, solid) => solid,
+    actionSpatialGain: (_, listener, dpi, settings, solid) =>
+      listener.x === 100 && dpi === 200 && solid[0] === "wall" ? 1 : 0.25, readListenerMovement: () => ({}), directionalAudioDisabled: () => true,
     proximityDirection: () => ({ pan: 0, rear: 0 }),
   }));
   await new Promise(resolve => setImmediate(resolve));
@@ -67,6 +71,13 @@ test("fallback music and effects apply live room volume and the listener's perso
   await play("song", "$.song");
   assert.equal(voices.length, 0);
   updateAvatar("avatar");
+  if (delayed) {
+    move([{ id: "avatar", position: { x: 100, y: 0 } }]);
+    gridChanged({ dpi: 200 });
+    metadataChanged({ triggers: ["wall"] });
+    snapshot.resolve([{ id: "avatar", position: { x: 0, y: 0 } }]);
+    await new Promise(resolve => setImmediate(resolve));
+  }
   await play("song", "$.song");
   await play("cue", "$.cue");
   assert.deepEqual(voices.map(voice => voice.volume), [0.3, 0.1]);
@@ -77,5 +88,5 @@ test("fallback music and effects apply live room volume and the listener's perso
   packets.get(motif + "/audio-settings")();
   assert.deepEqual(voices.map(voice => voice.volume), [0, 0.2]);
   await packets.get(GAMEPLAY_CUES)({ connectionId: "host", data: { key: "positional", sound: "$.cue", source: { x: 100, y: 0 } } });
-  assert.equal(voices.at(-1).volume, 0.05);
+  assert.equal(voices.at(-1).volume, delayed ? 0.2 : 0.05);
 });

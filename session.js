@@ -1,9 +1,9 @@
 import OBR from "./obr.js";
-import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=4.5.0";
-import { normalizeQuickbar, quickbarSlots, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.5.3";
-import { AVATAR } from "./rules.js?v=4.5.0";
+import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=4.6.0";
+import { normalizeQuickbar, quickbarSlots, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.6.0";
+import { AVATAR } from "./rules.js?v=4.6.0";
 
-function avatarKey() {
+export function avatarKey() {
   return JSON.stringify([AVATAR, OBR.room.id, OBR.player.id]);
 }
 
@@ -28,6 +28,7 @@ let avatarSlots;
 let avatarMode;
 
 window.addEventListener("storage", (event) => {
+  if (event.key === null) avatarSlots = avatarMode = undefined;
   const key = avatarKey();
   if (event.key === key + ":slots") avatarSlots = undefined;
   if (event.key === key + ":mode") avatarMode = undefined;

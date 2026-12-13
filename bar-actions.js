@@ -1,5 +1,5 @@
-import { markHudInteraction } from "./chat-shortcut.js?v=4.5.2";
-import { aimsAtLocation, SKILLS } from "./skills.js?v=4.5.0";
+import { markHudInteraction } from "./chat-shortcut.js?v=4.6.0";
+import { aimsAtLocation, SKILLS } from "./skills.js?v=4.6.0";
 
 const TTL = 15_000;
 const queueKey = obr => JSON.stringify(["chat.overhead.bar-actions.v1", obr.room.id, obr.player.id]);

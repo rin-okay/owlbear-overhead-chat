@@ -1,10 +1,10 @@
-import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.5.45";
-import { catalogSnapshot, importCatalog, importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.5.37";
-import { TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
-import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.5.3";
-import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.5.0";
-import { TOKEN_STATS } from "./stats.js?v=4.5.37";
-import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile } from "./token-profile.js?v=4.5.3";
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.6.0";
+import { catalogSnapshot, importCatalog, importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.6.0";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.6.0";
+import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.6.0";
+import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.6.0";
+import { TOKEN_STATS } from "./stats.js?v=4.6.0";
+import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile } from "./token-profile.js?v=4.6.0";
 
 const TYPE = "owlbear-campaign-backup";
 export const MAX_BACKUP_BYTES = 16 * 1024 * 1024;
@@ -29,7 +29,7 @@ function canonical(value) {
 const equal = (left, right) => JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
 const fail = (valid, message) => { if (!valid) throw Error(message); };
 
-export async function requireBackupGM(obr, sections) {
+export async function requireBackupGM(obr) {
   fail(await obr.player.getRole() === "GM" && await obr.scene.isReady(), "Open a scene with GM access.");
   const { self, gm } = await skillConnections(obr);
   fail(self.role === "GM" && self.connectionId === gm?.connectionId, "Only the active host can back up or restore this campaign.");
@@ -53,7 +53,7 @@ export async function readCampaignBackup(file) {
 }
 
 export async function captureCampaign(obr, sections, motif, current, { preview = false } = {}) {
-  await requireBackupGM(obr, sections);
+  await requireBackupGM(obr);
   const roomId = obr.room.id;
   const items = await obr.scene.items.getItems(isCharacter);
   const room = sections.includes("chat") ? roomCombatSettings(readSkills(obr, "gm")) : undefined;
@@ -310,7 +310,7 @@ export function samePreview(reviewed, latest) {
 }
 
 export async function applyChatPlan(obr, plan, current) {
-  await requireBackupGM(obr, ["chat"]);
+  await requireBackupGM(obr);
   fail(current(), "The room or scene changed. Preview the backup again.");
   fail((!plan.writeRoom && !plan.updates.size || equal(roomCombatSettings(readSkills(obr, "gm")), plan.beforeRoom)) &&
     (!plan.roster || equal(playerRosterBackup(obr), plan.beforeRoster)) &&

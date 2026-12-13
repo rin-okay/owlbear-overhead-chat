@@ -1,4 +1,4 @@
-# Motif v0.5.6
+# Motif v0.5.7
 
 **Settings** shows the version Motif is running. Opening Settings checks the published release and shows **Update available** when a newer version exists.
 
@@ -86,7 +86,7 @@ In Owlbear’s developer console, select the Motif background frame, enable **Ve
 
 Run `localStorage.removeItem("motif:trace-sound")` to turn tracing off. The diagnostic prints to the local console and does not transmit trace data.
 
-The automated test uses the real Motif player with a simulated browser media clock. From the Motif source directory, run:
+Run the full suite with `npm test` after `npm ci` (Node 24). The automated test uses the real Motif player with a simulated browser media clock. From the Motif source directory, run:
 
 ```sh
 test_dir=$(mktemp -d)

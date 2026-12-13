@@ -1,27 +1,27 @@
-import { markHudInteraction, requestChatShortcut, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.5.2";
-import { toggleGenericActionPanel } from "./generic-window.js?v=4.5.3";
-import { cameraFollowPreference } from "./avatar-viewport.js?v=4.5.3";
-import { activeHotbarEffects } from "./hotbar-effects.js?v=4.5.3";
-import { barAlternateCasts, requestBarAction } from "./bar-actions.js?v=4.5.2";
-import { conditionCatalog, mayControlConditions } from "./conditions.js?v=4.5.3";
-import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js?v=4.5.3";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.5.39";
-import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=4.5.0";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.5.29";
-import { tokenProfile } from "./token-profile.js?v=4.5.3";
+import { markHudInteraction, requestChatShortcut, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.6.0";
+import { toggleGenericActionPanel } from "./generic-window.js?v=4.6.0";
+import { cameraFollowPreference } from "./avatar-viewport.js?v=4.6.0";
+import { activeHotbarEffects } from "./hotbar-effects.js?v=4.6.0";
+import { barAlternateCasts, requestBarAction } from "./bar-actions.js?v=4.6.0";
+import { conditionCatalog, mayControlConditions } from "./conditions.js?v=4.6.0";
+import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js?v=4.6.0";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.6.0";
+import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=4.6.0";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.6.0";
+import { avatarChanges } from "./scene-state.js?v=4.6.0";
 import OBR from "./obr.js";
-import { AVATAR, canSpeak, isPublicToken } from "./rules.js?v=4.5.0";
-import { savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=4.5.3";
-import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills } from "./skills.js?v=4.5.0";
-import { hotbarMode, sendHotbarCommand } from "./hotbar.js?v=4.5.42";
-import { DEFAULT_BAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.5.20";
-import { hudHotbarSlots, ICONS, SHORT_NAMES } from "./hud-hotbar-slots.js?v=4.5.42";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.5.3";
-import { BUILTIN_EMOTES } from "./emotes.js?v=4.0.0";
+import { AVATAR, canSpeak, isPublicToken } from "./rules.js?v=4.6.0";
+import { avatarKey, savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=4.6.0";
+import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, skillCacheKey, rememberCustomSkills } from "./skills.js?v=4.6.0";
+import { hotbarStorageKey, hotbarMode, sendHotbarCommand } from "./hotbar.js?v=4.6.0";
+import { hotbarSlotKeysStorageKey, DEFAULT_BAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.6.0";
+import { hudHotbarSlots, ICONS, SHORT_NAMES } from "./hud-hotbar-slots.js?v=4.6.0";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.6.0";
+import { BUILTIN_EMOTES } from "./emotes.js?v=4.6.0";
 
-import { bindingLabel, keyboardProfile, KEY_ACTIONS, syncConditionActions } from "./key-bindings.js?v=4.5.42";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.5.45";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.5.42";
+import { bindingStorageKey, weaponLabelStorageKey, bindingLabel, keyboardProfile, KEY_ACTIONS, syncConditionActions } from "./key-bindings.js?v=4.6.0";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.6.0";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.6.0";
 
 const list = document.querySelector("#hotbar");
 const switchBar = document.querySelector("#switch-bar");
@@ -34,13 +34,13 @@ const compact = params.get("labels") === "off";
 document.documentElement.classList.toggle("left", left);
 document.documentElement.classList.toggle("compact", compact);
 
-function quickbarSlots(actions, talkIds, tokens, label, activeAvatar, active) {
+function quickbarSlots(actions, talkIds, lookup, label, activeAvatar, active) {
   return savedQuickbarSlots(activeAvatar).map((slot, index) => {
     const actionId = "slot-" + (index + 1) % 10;
     const key = label(actionId);
     if (talkIds && index < 9) {
       const id = talkIds[index];
-      const token = tokens.get(id);
+      const token = lookup(id);
       return id ? { key, actionId, name: token?.name || "avatar", icon: "♙", image: token?.image?.url, unavailable: !token } : { key };
     }
     const actionKey = quickbarActionKey(slot);
@@ -122,20 +122,21 @@ function connectSlotAction(button, action, token, talkIds) {
 }
 
 let lastRender;
-function render(loadout, role, tokens, activeAvatar, effects, permissions) {
+function render(loadout, role, lookup, activeAvatar, effects, permissions) {
   const quickbar = hotbarMode(OBR) === "quickbar";
   if (switchBar) {
     switchBar.title = quickbar ? "Switch to Hotbar" : "Switch to Quickbar";
     switchBar.setAttribute("aria-label", switchBar.title);
   }
   const talkIds = role === "GM" && savedAvatarMode() === "talk" ? savedAvatarSlots() : null;
-  const { bindings, layout } = keyboardProfile(OBR, activeAvatar);
+  const keyboard = keyboardProfile(OBR, activeAvatar);
+  const { bindings, layout } = keyboard;
   const label = (id) => bindings[id] ? bindingLabel(bindings[id], layout) : "";
   const actions = quickbarActions(loadout, activeAvatar, effects);
   const hotbarActions = mayControlConditions({ id: OBR.player.id, role }, activeAvatar, permissions)
     ? actions : actions.filter(({ slot }) => slot.kind !== "effect");
-  const slots = quickbar ? quickbarSlots(actions, talkIds, tokens, label, activeAvatar, activeHotbarEffects(activeAvatar))
-    : hudHotbarSlots(OBR, activeAvatar, hotbarActions);
+  const slots = quickbar ? quickbarSlots(actions, talkIds, lookup, label, activeAvatar, activeHotbarEffects(activeAvatar))
+    : hudHotbarSlots(OBR, activeAvatar, hotbarActions, keyboard);
   const signature = JSON.stringify([quickbar, activeAvatar?.id, slots]);
   if (signature === lastRender) return slots.length;
   lastRender = signature;
@@ -207,7 +208,10 @@ OBR.onReady(() => {
   let effects = conditionCatalog();
   let role;
   let permissions = [];
-  let tokens = new Map();
+  let sceneItems = [];
+  let selectedId;
+  const lookup = (id) => id ? sceneItems.find(item => item.id === id && isPublicToken(item)) : undefined;
+  let itemRevision = 0;
   let expected;
   let avatarId;
   let activeGM;
@@ -218,7 +222,7 @@ OBR.onReady(() => {
   let resizing = Promise.resolve();
   let closed = false;
   const redraw = () => {
-    const length = render(loadout, role, tokens, tokens.get(avatarId), effects, permissions);
+    const length = render(loadout, role, lookup, lookup(avatarId), effects, permissions);
     const mode = hotbarMode(OBR);
     resizing = resizing.then(async () => {
       if (closed || mode !== hotbarMode(OBR) || appliedLength === length ||
@@ -238,10 +242,12 @@ OBR.onReady(() => {
       avatarId = undefined;
       activeGM = undefined;
       loadout = { skills: [] };
-      tokens.clear();
+      sceneItems = [];
+      selectedId = undefined;
       redraw();
       return;
     }
+    const snapshot = itemRevision;
     const [metadata, nextPermissions, authority, items] = await Promise.all([
       OBR.player.getMetadata(), OBR.room.getPermissions(), gameplayConnections(OBR),
       OBR.scene.items.getItems(isPublicToken),
@@ -252,8 +258,9 @@ OBR.onReady(() => {
     role = self.role;
     permissions = nextPermissions;
     activeGM = gm?.connectionId;
-    tokens = new Map(items.map((token) => [token.id, token]));
-    const candidate = tokens.get(metadata[AVATAR]?.tokenId ?? savedAvatar());
+    if (snapshot === itemRevision) sceneItems = items;
+    selectedId = metadata[AVATAR]?.tokenId ?? savedAvatar();
+    const candidate = lookup(selectedId);
     const avatar = canSpeak(self, candidate, permissions) && !candidate.locked ? candidate : undefined;
     if (avatarId !== avatar?.id || !gm) loadout = { skills: [] };
     avatarId = avatar?.id;
@@ -311,21 +318,28 @@ OBR.onReady(() => {
   OBR.scene.onReadyChange(reload);
   OBR.room.onPermissionsChange(reload);
   OBR.scene.items.onChange((items) => {
-    const next = new Map(items.filter(isPublicToken).map((token) => [token.id, token]));
-    const before = tokens.get(avatarId);
-    const after = next.get(avatarId);
-    const previous = tokens;
-    tokens = next;
-    if (before?.locked !== after?.locked || Boolean(before) !== Boolean(after)) reload();
-    else if (JSON.stringify([tokenProfile(before).grants, tokenProfile(before).combatDefinitions]) !==
-        JSON.stringify([tokenProfile(after).grants, tokenProfile(after).combatDefinitions])) reload();
-    else if (JSON.stringify([tokenProfile(before).quickbar, quickbarActions(loadout, before, effects), [...activeHotbarEffects(before)]]) !==
-        JSON.stringify([tokenProfile(after).quickbar, quickbarActions(loadout, after, effects), [...activeHotbarEffects(after)]])) redraw();
+    itemRevision++;
+    const previous = sceneItems;
+    const before = lookup(selectedId);
+    sceneItems = items;
+    const after = lookup(selectedId);
+    const change = avatarChanges(before, after);
+    if (change.identity || change.grants) reload();
+    else if (change.bar) redraw();
     else if (role === "GM" && hotbarMode(OBR) === "quickbar" && savedAvatarMode() === "talk" &&
-      savedAvatarSlots().some((id) => previous.get(id)?.name !== next.get(id)?.name ||
-        previous.get(id)?.image?.url !== next.get(id)?.image?.url)) redraw();
+      savedAvatarSlots().some(id => {
+        if (!id) return false;
+        const old = previous.find(item => item.id === id && isPublicToken(item));
+        const next = lookup(id);
+        return Boolean(old) !== Boolean(next) || old?.name !== next?.name || old?.image?.url !== next?.image?.url;
+      })) redraw();
   });
-  window.addEventListener("storage", redraw);
+  const displayKeys = new Set([skillCacheKey(OBR), bindingStorageKey(OBR), weaponLabelStorageKey(OBR), hotbarSlotKeysStorageKey(OBR),
+    hotbarStorageKey(OBR, "mode"), avatarKey() + ":mode", avatarKey() + ":slots"]);
+  window.addEventListener("storage", ({ key }) => {
+    if (key === null || key === avatarKey()) reload();
+    else if (displayKeys.has(key)) redraw();
+  });
   const roomKeys = {
     "generic-panel": () => toggleGenericActionPanel(OBR),
     "camera-follow": cameraFollowPreference(OBR).toggle,

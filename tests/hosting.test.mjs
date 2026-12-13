@@ -11,7 +11,8 @@ const mocked = registerHooks({
   },
 });
 globalThis.window = { location: new URL("https://example.test") };
-await import("../motif/configuration-backup.js?v=3.5.0");
+const { default: motif } = await import("../motif/manifest.json", { with: { type: "json" } });
+await import("../motif/configuration-backup.js?v=" + motif.version);
 mocked.deregister();
 delete globalThis.window;
 const { claimHosting, reclaimHosting, restoreHandoffCopy, setupHosting, syncHostingData } = await import("../hosting.js");

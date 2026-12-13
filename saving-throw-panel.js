@@ -1,14 +1,15 @@
-import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.5.2";
-import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.5.0";
-import { resolveRoll } from "./roll-resolution.js?v=4.4.12";
-import { GENERAL_CHAT_ROOM, SPEECH } from "./rules.js?v=4.5.0";
-import { normalizeAppearance } from "./appearance.js?v=4.5.0";
+import { createStandaloneRoll } from "./standalone-roll.js?v=4.6.0";
+import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.6.0";
+import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.6.0";
+import { resolveRoll } from "./roll-resolution.js?v=4.6.0";
+import { GENERAL_CHAT_ROOM, SPEECH } from "./rules.js?v=4.6.0";
+import { normalizeAppearance } from "./appearance.js?v=4.6.0";
 import OBR from "./obr.js";
-import { savedAppearance, savedAvatar } from "./session.js?v=4.5.3";
-import { TOKEN_CONDITIONS } from "./conditions.js?v=4.5.3";
-import { TOKEN_STATS } from "./stats.js?v=4.5.0";
-import { bindSaveOptions, matchingRollChoices, rollChoices, savingThrowCharacter, checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.5.3";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.5.14";
+import { savedAppearance, savedAvatar } from "./session.js?v=4.6.0";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.6.0";
+import { TOKEN_STATS } from "./stats.js?v=4.6.0";
+import { bindSaveOptions, matchingRollChoices, rollChoices, savingThrowCharacter, checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.6.0";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.6.0";
 
 OBR.onReady(() => {
   resumeMoveWhenClosed(OBR);
@@ -17,7 +18,6 @@ OBR.onReady(() => {
   const list = document.querySelector("#roll-options");
   const empty = document.querySelector("#roll-empty");
   const menu = document.querySelector("#save-options");
-  let busy = false;
   let token;
   let tokenSignature;
   let choices = [];
@@ -28,6 +28,13 @@ OBR.onReady(() => {
   const close = () => OBR.popover.close(SAVING_THROW_POPOVER);
   const buttons = () => [...list.querySelectorAll("button:enabled")];
 
+  const roller = createStandaloneRoll({
+    OBR, SPEECH, GENERAL_CHAT_ROOM, selected: () => token, buttons, status, currentToken, normalizeAppearance,
+    savedAppearance, savingThrowNotation, checkNotation, beginRoll, resolveRoll, publishRollResult,
+    close, render, search,
+  });
+  const { roll } = roller;
+
   function render() {
     const matches = matchingRollChoices(choices, search.value);
     empty.hidden = !token || matches.length > 0;
@@ -37,7 +44,7 @@ OBR.onReady(() => {
       const label = document.createElement("span");
       const bonus = document.createElement("span");
       button.type = "button";
-      button.disabled = busy;
+      button.disabled = roller.busy;
       button.title = (choice.mode === "normal" ? "" : choice.mode + " · ") + "Right-click for advantage or disadvantage";
       button.setAttribute("aria-haspopup", "true");
       label.textContent = choice.label;
@@ -46,7 +53,7 @@ OBR.onReady(() => {
       button.append(label, bonus);
       button.onclick = () => void roll(choice);
       bindSaveOptions(button, menu, mode => roll(choice, mode), {
-        available: () => token && !busy && button.isConnected,
+        available: () => token && !roller.busy && button.isConnected,
         arrowDown: false,
       });
       return button;
@@ -61,7 +68,7 @@ OBR.onReady(() => {
       choices = token ? rollChoices(token) : [];
       render();
     }
-    if (!busy) status.textContent = token ? "Rolling for " + (token.name || "your avatar") + "."
+    if (!roller.busy) status.textContent = token ? "Rolling for " + (token.name || "your avatar") + "."
       : "Choose an avatar or select a character you control.";
   }
 
@@ -73,41 +80,7 @@ OBR.onReady(() => {
     } catch {
       if (version !== revision) return;
       updateToken(undefined);
-      if (!busy) status.textContent = "Couldn’t load a character for the roll.";
-    }
-  }
-
-  async function roll({ kind, key }, mode = "normal") {
-    if (busy || !token) return;
-    const tokenId = token.id;
-    busy = true;
-    for (const button of buttons()) button.disabled = true;
-    status.textContent = "Rolling…";
-    let sent = false;
-    try {
-      const { token: current, role } = await currentToken();
-      if (current?.id !== tokenId) throw Error("The selected character changed. Choose the roll again.");
-      const isSave = kind === "save";
-      const notation = isSave ? savingThrowNotation(current, key, mode) : checkNotation(current, key, mode);
-      const message = await beginRoll(OBR, SPEECH, {
-        tokenId: current.id, text: "/r " + notation, roomId: GENERAL_CHAT_ROOM,
-        rollId: crypto.randomUUID(), appearance: normalizeAppearance(savedAppearance(), role),
-        ...(isSave ? { standaloneSave: true, saveAbility: key, saveMode: mode } : { abilityCheck: key }),
-      }, current, role);
-      const result = await resolveRoll(message, [{ notation }]);
-      await publishRollResult(OBR, SPEECH, message, result);
-      if (result.rollPhase !== "resolved") throw Error(result.rollError || "Couldn’t roll.");
-      sent = true;
-      status.textContent = "Roll sent.";
-      await close();
-    } catch (error) {
-      status.textContent = sent ? "Roll sent. Use Close to return to move mode." : error.message || "Couldn’t roll.";
-    } finally {
-      busy = sent;
-      if (!sent) {
-        render();
-        search.focus({ preventScroll: true });
-      }
+      if (!roller.busy) status.textContent = "Couldn’t load a character for the roll.";
     }
   }
 

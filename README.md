@@ -2,6 +2,12 @@
 
 Select a character, choose **Overhead Chat → Set as avatar** in the selection menu, and type into the Overhead Chat panel. Press Enter or click Send. Each character gets one speech bubble at a time. A new line replaces the previous one and stays up for six seconds. The extension displays bubbles for other players even while their chat panels are closed.
 
+## v4.6
+
+Movement now reuses the command roster and skips unchanged avatar controls. Fallback audio preserves newer movement, grid and wall events when the initial scene read completes late. The detached Combat Log still uses the main chat interface. The old standalone URL redirects there.
+
+For a release, run `node scripts/stamp-release.mjs 4.6.0` with the desired version, then `node --test tests/*.test.mjs` using Node 24. The script synchronizes local asset URLs and reads Motif’s version from its own manifest. Keep the shared SDK bridge unversioned. Run `node scripts/stamp-release.mjs --check` to check without writing.
+
 ## v4.5
 
 See the [performance, storage, and compatibility audit](AUDIT-4.5.md) for the measured changes and supported formats.

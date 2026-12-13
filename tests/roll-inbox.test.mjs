@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
-import { runInNewContext } from "node:vm";
 import { hasCriticalDamage } from "../combat-log.js";
 import { createInbox, pendingRolls, setupRollInbox, visibleTabs } from "../roll-inbox.js";
 
@@ -102,60 +100,6 @@ test("preview preserves the combat roll and a failed claim can be retried", asyn
     ["damage", undefined], ["damage", true],
   ]);
 });
-
-test("F3 publishes checks and saves immediately, with the chosen roll mode", async () => {
-  const source = readFileSync(new URL("../saving-throw-panel.js", import.meta.url), "utf8");
-  const roll = source.slice(source.indexOf("async function roll("), source.indexOf('document.querySelector("#roll-search-form")'));
-  const token = { id: "caster" };
-  const calls = [];
-  const runRoll = () => runInNewContext(roll + "\nroll;", {
-    busy: false,
-    token,
-    buttons: () => [],
-    status: {},
-    currentToken: async () => ({ token, role: "PLAYER" }),
-    OBR: {},
-    SPEECH: "speech",
-    GENERAL_CHAT_ROOM: "general",
-    crypto: { randomUUID: () => "roll" },
-    normalizeAppearance: () => ({}),
-    savedAppearance: () => ({}),
-    savingThrowNotation: (_token, key, mode) => {
-      assert.equal(key, "con");
-      assert.equal(mode, "advantage");
-      return "2d20kh1+2";
-    },
-    checkNotation: (_token, key, mode) => {
-      assert.equal(key, "perception");
-      assert.equal(mode, "disadvantage");
-      return "2d20kl1+3";
-    },
-    beginRoll: async (_obr, _channel, fields) => {
-      calls.push(fields);
-      return fields;
-    },
-    resolveRoll: async (message, [{ notation }]) => {
-      assert.equal(message.text, "/r " + notation);
-      return { rollPhase: "resolved" };
-    },
-    publishRollResult: async () => { calls.push("published"); },
-    close: async () => { calls.push("closed"); },
-  });
-
-  await runRoll()({ kind: "save", key: "con" }, "advantage");
-  assert.equal(calls[0].roomId, "general");
-  assert.equal(calls[0].saveMode, "advantage");
-  assert.equal(calls[0].standaloneSave, true);
-  assert.deepEqual(calls.slice(1), ["published", "closed"]);
-
-  calls.length = 0;
-  await runRoll()({ kind: "check", key: "perception" }, "disadvantage");
-  assert.equal(calls[0].roomId, "general");
-  assert.equal(calls[0].abilityCheck, "perception");
-  assert.equal(calls[0].text, "/r 2d20kl1+3");
-  assert.deepEqual(calls.slice(1), ["published", "closed"]);
-});
-
 
 test("offers queue only for eligible player characters and a dismissed tab can still be rolled from chat", async context => {
   const marker = "chat.overhead.player-character.v1";

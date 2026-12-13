@@ -1,6 +1,6 @@
-import { acceptGameplayCast, gameplayConnections } from "./gameplay.js?v=4.5.3";
-import { MOTIF_EFFECTS, validSoundOrigin } from "./motif-cues.js?v=4.5.40";
-import { GAMEPLAY, GAMEPLAY_CUES } from "./gameplay-format.js?v=4.5.0";
+import { acceptGameplayCast, gameplayConnections } from "./gameplay.js?v=4.6.0";
+import { MOTIF_EFFECTS, validSoundOrigin } from "./motif-cues.js?v=4.6.0";
+import { GAMEPLAY, GAMEPLAY_CUES } from "./gameplay-format.js?v=4.6.0";
 
 const motifKey = "io.github.rin-okay.motif-v2";
 const mixKey = motifKey + "/audio-settings";
@@ -27,7 +27,7 @@ function clipFor(id, sounds) {
   if (url) return { url, volume: 0.65, start: 0, category: music.has(id) ? "music" : "effect" };
 }
 
-export function setupFallbackAudio(obr, loadSpatial = () => import("./motif/action-audio.js?v=0.4.19")) {
+export function setupFallbackAudio(obr, loadSpatial = () => import("./motif/action-audio.js?v=0.5.7")) {
   const sounds = new Map();
   const timers = new Set();
   let scene = 0;
@@ -42,21 +42,33 @@ export function setupFallbackAudio(obr, loadSpatial = () => import("./motif/acti
   let audioContext;
   let refreshTimer;
   let roomMetadata = {};
+  let itemsById;
+  let geometryRevision = 0;
+  let itemRevision = 0, gridRevision = 0, metadataRevision = 0;
+  function setItems(next) {
+    items = next;
+    itemsById = undefined;
+    walls = undefined;
+  }
   const player = obr.player.id;
   function sceneGeometry(ready) {
+    const version = ++geometryRevision;
     sceneReady = ready;
-    items = [];
+    setItems([]);
     dpi = 0;
     solid = [];
     walls = undefined;
     if (!ready || !spatial) return;
-    const version = scene;
+    // Scene events may arrive while the initial SDK reads are in flight.
+    const initialItems = itemRevision, initialGrid = gridRevision, initialMetadata = metadataRevision;
     void Promise.all([obr.scene.items.getItems(), obr.scene.grid.getDpi(), obr.scene.getMetadata()]).then(([found, grid, metadata]) => {
-      if (version !== scene) return;
-      items = found;
-      walls = undefined;
-      dpi = grid;
-      solid = spatial.soundproofSegments(spatial.getAuto(metadata).triggers);
+      if (version !== geometryRevision) return;
+      if (initialItems === itemRevision) setItems(found);
+      if (initialGrid === gridRevision) dpi = grid;
+      if (initialMetadata === metadataRevision) {
+        solid = spatial.soundproofSegments(spatial.getAuto(metadata).triggers);
+        walls = undefined;
+      }
       refreshVolume();
     }).catch(console.warn);
   }
@@ -80,19 +92,20 @@ export function setupFallbackAudio(obr, loadSpatial = () => import("./motif/acti
       }
     }, obr);
     window.addEventListener("pagehide", stopAvatar, { once: true });
-    const at = scene;
+    const at = geometryRevision;
     void obr.scene.isReady().then(ready => {
-      if (at === scene) sceneGeometry(ready);
+      if (at === geometryRevision) sceneGeometry(ready);
     }).catch(console.warn);
   }).catch(console.warn);
   obr.scene.items.onChange(next => {
     if (!sceneReady) return;
-    items = next;
-    walls = undefined;
+    itemRevision++;
+    setItems(next);
     refreshSpatial();
   });
-  obr.scene.grid.onChange(grid => { dpi = grid.dpi; refreshSpatial(); });
+  obr.scene.grid.onChange(grid => { gridRevision++; dpi = grid.dpi; refreshSpatial(); });
   obr.scene.onMetadataChange(metadata => {
+    metadataRevision++;
     if (spatial) solid = spatial.soundproofSegments(spatial.getAuto(metadata).triggers);
     walls = undefined;
     refreshSpatial();
@@ -132,8 +145,10 @@ export function setupFallbackAudio(obr, loadSpatial = () => import("./motif/acti
     const category = clip.category === "music" ? "music" : "effect";
     let stereo, blobUrl;
     const direction = () => {
-      const listener = items.find(item => item.id === avatarId);
-      const origin = (sourceId && items.find(item => item.id === sourceId)?.position) || source;
+      if (!sourceId && !source) return { gain: 1, pan: 0, rear: 0 };
+      itemsById ??= new Map(items.map(item => [item.id, item]));
+      const listener = itemsById.get(avatarId);
+      const origin = (sourceId && itemsById.get(sourceId)?.position) || source;
       if (!listener || !origin || !dpi || !spatial || !settings) return { gain: source ? 0 : 1, pan: 0, rear: 0 };
       const gain = spatial.actionSpatialGain(origin, listener.position, dpi, settings, walls ??= spatial.actionWallGeometry(items, solid));
       const movement = spatial.readListenerMovement(obr.room.id, player);
@@ -264,6 +279,7 @@ export function setupFallbackAudio(obr, loadSpatial = () => import("./motif/acti
     refreshVolume();
   });
   window.addEventListener("pagehide", () => {
+    geometryRevision++;
     clear();
     if (audioContext) void audioContext.close().catch(() => {});
   }, { once: true });
