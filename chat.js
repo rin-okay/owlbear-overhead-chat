@@ -102,7 +102,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.5.46";
+const RUNNING_VERSION = "4.5.47";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -298,7 +298,7 @@ function mergeActivity(list, fragment) {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.5.37");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.5.47");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -334,7 +334,9 @@ function connectTranscript() {
     };
     const sendRequest = () => channel.postMessage({ type: "request", ...request });
     const chatCombat = {
-      transcript, entries, visible: showCombat, adjustmentsVisible: showAdjustments, inline: () => !combatRoomSelected(),
+      transcript, entries, visible: showCombat,
+      entryVisible: entry => !entry.saveRoll || !rows.has(entry.id.slice("save:".length)),
+      adjustmentsVisible: showAdjustments, inline: () => !combatRoomSelected(),
       collapseMode: () => collapseCombat.value,
       insert: row => insertActivity(entries, row),
       onChange(count) {
@@ -399,6 +401,7 @@ function connectTranscript() {
         request = undefined;
         older.hidden = true;
         older.disabled = false;
+        refreshCombat?.();
         updateEmpty();
       }
       if (data?.type === "history" && request && data.requestId === request.requestId) {
@@ -415,6 +418,7 @@ function connectTranscript() {
           mergeActivity(entries, fragment);
         } else if (initial) entries.append(fragment);
         else entries.prepend(fragment);
+        refreshCombat?.();
         updateEmpty();
         older.hidden = !data.hasOlder;
         older.disabled = false;
@@ -438,6 +442,7 @@ function connectTranscript() {
             else entries.append(row);
           }
         }
+        let saveRowsChanged = inSelectedRoom && Boolean(entry.saveAbility);
         if (oldestDisplayed !== oldestSequence) {
           oldestDisplayed = oldestSequence;
           for (const [id, row] of rows) {
@@ -445,9 +450,11 @@ function connectTranscript() {
             if (sequence === oldestSequence) older.hidden = true;
             if (sequence >= oldestSequence) continue;
             rows.delete(id);
+            saveRowsChanged = true;
             row.remove();
           }
         }
+        if (saveRowsChanged) refreshCombat?.();
         updateEmpty();
         if (inSelectedRoom && (nearBottom || (entry.own && data.type === "line"))) scrollToLatest();
       }

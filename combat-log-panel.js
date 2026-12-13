@@ -907,7 +907,8 @@ export function setupCombatLogPanel(options) {
       if (customDialog.open) customDialog.close();
       if (saveMenu.matches(":popover-open")) saveMenu.hidePopover();
     }
-    render(visible ? latest : adjustmentsVisible ? latest.filter(entry => entry.adjustment) : [], collapseDefault, defaultChanged);
+    const log = visible ? latest : adjustmentsVisible ? latest.filter(entry => entry.adjustment) : [];
+    render(mixed?.inline() && mixed.entryVisible ? log.filter(mixed.entryVisible) : log, collapseDefault, defaultChanged);
   };
   OBR.player.onChange((player) => {
     if (role === player.role) return;
