@@ -1,8 +1,8 @@
-import { PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.7.8";
-import { readTokenStats } from "./stats.js?v=4.7.8";
-import { tokenProfile, isCharacter } from "./token-profile.js?v=4.7.8";
-import { health } from "./combat-health.js?v=4.7.8";
-import { activeConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.8";
+import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.7.9";
+import { readTokenStats } from "./stats.js?v=4.7.9";
+import { tokenProfile, isCharacter } from "./token-profile.js?v=4.7.9";
+import { health } from "./combat-health.js?v=4.7.9";
+import { activeConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.9";
 
 export const BATTLE = "chat.overhead.encounter.v1";
 export const PLANS = BATTLE + "/plans";
@@ -85,6 +85,22 @@ export function start(state, plan, items) {
   return { resume, tokens: roster(items,state) };
 }
 
+function nextInitiativeTurn(rows, current, settings) {
+  const eligible = ({ token, roll }) => roll != null &&
+    !(settings.skip && !playerId(token) && health(token).hp === 0);
+  const index = rows.findIndex(row => row.id === current);
+  const after = rows.find((row, i) => i > index && eligible(row));
+  return { next: after ?? rows.find(eligible), wrapped: !after && Boolean(current) };
+}
+
+export function initiativeTurnPreview(items, state, settings, gm) {
+  const rows = ordered(items, state);
+  const current = rows.find(row => row.id === state.turn);
+  const { next } = nextInitiativeTurn(rows, state.turn, settings);
+  const name = row => row && (gm || isPublicToken(row.token)) ? row.token.name || "Character" : "";
+  return { current: name(current), next: name(next) };
+}
+
 export function step(state, items, direction, settings) {
   if (!state.active) throw Error("Start combat first.");
   const rows = ordered(items,state);
@@ -97,16 +113,11 @@ export function step(state, items, direction, settings) {
     state.round = last.round;
     return { restore: last.changes ?? [] };
   }
-  const eligible = ({token,roll}) => roll != null &&
-    !(settings.skip && !playerId(token) && health(token).hp === 0);
-  const first = rows.find(eligible);
-  if (!first) throw Error("Roll initiative or set a score first.");
-  const index = rows.findIndex(r => r.id === old);
-  const after = rows.slice(index + 1).find(eligible);
-  const next = after ?? first;
+  const { next, wrapped } = nextInitiativeTurn(rows, old, settings);
+  if (!next) throw Error("Roll initiative or set a score first.");
   const changes = [], notices = [];
   state.history.push({ turn: old ?? null, round: state.round, changes });
-  if (!after && old) state.round++;
+  if (wrapped) state.round++;
   state.turn = next.id;
   for (const { token } of rows) {
     for (const effect of activeConditions(token)) {

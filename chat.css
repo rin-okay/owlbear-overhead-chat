@@ -376,6 +376,22 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 .stats-save-menu button { display: block; width: 100%; min-height: 26px; text-align: left; white-space: nowrap; font-size: 12px; }
 
 
-#initiative-open { position:absolute; top:4px; right:5px; z-index:6; min-height:20px; padding:2px 6px; font:11px system-ui; color:#e0d1fa; background:#382e49ed; border:1px solid #645775; border-radius:6px; }
-#initiative-open:hover { background:#58466e; }
-.chat-transcript-frame:has(#initiative-open:not([hidden])) #roll-inbox { margin-right:42px; }
+.chat-transcript-frame:has(#initiative-open:not([hidden])) { flex-direction: column; gap: 4px; }
+.chat-transcript-frame:has(#initiative-open:not([hidden])) #roll-inbox { inset-block-start: 40px; }
+#initiative-open {
+  align-self: flex-end;
+  flex: 0 0 36px;
+  max-width: 100%;
+  min-height: 0;
+  padding: 3px 8px;
+  font: 11px/14px system-ui;
+  text-align: left;
+  text-transform: none;
+  color: #e0d1fa;
+  background: #382e49ed;
+  border: 1px solid #645775;
+  border-radius: 6px;
+}
+#initiative-open:hover { background: #58466e; }
+#initiative-open span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#initiative-open .initiative-current { font-weight: 650; }

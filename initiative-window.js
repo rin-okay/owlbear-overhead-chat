@@ -1,9 +1,13 @@
-import { BATTLE } from "./encounter.js?v=4.7.8";
-import { cleanHotbarPlacement } from "./hotbar.js?v=4.7.8";
-import { openHotbarOutline } from "./hotbar-outline.js?v=4.7.8";
+import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.7.9";
+import { BATTLE } from "./encounter.js?v=4.7.9";
+import { cleanHotbarPlacement } from "./hotbar.js?v=4.7.9";
+import { openHotbarOutline } from "./hotbar-outline.js?v=4.7.9";
 
 const panel = "chat.overhead.initiative-panel";
 const topic = panel + "/command";
+const listWidth = 230;
+const maxListHeight = 320;
+const editorSize = { width: 340, height: 390 };
 export const INITIATIVE_PLACEMENT = {
   placementChannel: panel + "/placement",
   outlineChannel: panel + "/outline",
@@ -15,8 +19,8 @@ export const sendInitiativeCommand = (obr, command, instance, data) =>
 
 export function initiativeGeometry(viewport, height, position) {
   const size = {
-    width: Math.max(1, Math.min(156, viewport.width)),
-    height: Math.max(1, Math.min(height, 250, viewport.height)),
+    width: Math.max(1, Math.min(listWidth, viewport.width)),
+    height: Math.max(1, Math.min(height, maxListHeight, viewport.height)),
   };
   const travelX = viewport.width - size.width;
   const travelY = viewport.height - size.height;
@@ -30,7 +34,7 @@ export function initiativeGeometry(viewport, height, position) {
 export function setupInitiativeWindow(obr, buildOutline) {
   const connection = obr.player.getConnectionId();
   let open, placement, pending = Promise.resolve();
-  let height = 110;
+  let height = 146;
   const notify = (channel, data) => obr.broadcast.sendMessage(channel, data, { destination: "LOCAL" });
   const actualId = instance => panel + "/" + instance;
 
@@ -58,14 +62,16 @@ export function setupInitiativeWindow(obr, buildOutline) {
     await obr.popover.close(actualId(instance));
   }
 
-  async function show(position) {
-    const geometry = initiativeGeometry(await viewport(), height, position);
+  async function show(position, placementFrame, fixedGeometry) {
+    const geometry = fixedGeometry ?? initiativeGeometry(await viewport(), height, position);
     const instance = crypto.randomUUID();
     const previous = open;
     const id = actualId(instance);
-    const url = new URL("./initiative.html?v=4.7.8", import.meta.url);
+    const url = new URL("./initiative.html?v=4.7.9", import.meta.url);
     url.searchParams.set("window", instance);
-    open = { instance, geometry, position };
+    if (placementFrame) url.searchParams.set("placement", JSON.stringify(placementFrame));
+    markHudInteraction(obr);
+    open = { instance, geometry, position, editing: false };
     try {
       await obr.popover.open({ id, url: url.href, ...geometry.size, hidePaper: true, disableClickAway: true,
         anchorReference: "POSITION", anchorPosition: { left: geometry.left, top: geometry.top },
@@ -88,9 +94,23 @@ export function setupInitiativeWindow(obr, buildOutline) {
     }
     if (!open || instance !== open.instance) return;
     if (command === "closed") { open = undefined; clearPlacement(); return; }
-    if (command === "dismiss") return close();
-    if (command === "resize" && !placement && Number.isFinite(data)) {
-      height = Math.max(32, Math.min(250, Math.ceil(data)));
+    if (command === "dismiss") {
+      await close();
+      return restoreHudMoveFocus(obr);
+    }
+    if (command === "edit" && !placement && typeof data === "boolean" && data !== open.editing) {
+      const area = await viewport();
+      const size = data ? {
+        width: Math.min(editorSize.width, area.width),
+        height: Math.min(editorSize.height, area.height),
+      } : open.geometry.size;
+      await obr.popover.setWidth(actualId(instance), size.width);
+      await obr.popover.setHeight(actualId(instance), size.height);
+      open.editing = data;
+      return;
+    }
+    if (command === "resize" && !placement && !open.editing && Number.isFinite(data)) {
+      height = Math.max(60, Math.min(maxListHeight, Math.ceil(data)));
       const area = await viewport();
       const size = initiativeGeometry(area, height, open.position).size;
       size.height = Math.max(1, Math.min(size.height, area.height - open.geometry.top));
@@ -101,16 +121,18 @@ export function setupInitiativeWindow(obr, buildOutline) {
       }
       return;
     }
-    if (command === "place" && !placement) {
+    if (command === "place" && !placement && !open.editing) {
       const { size, ...frame } = open.geometry;
       frame.id = crypto.randomUUID();
       placement = { id: frame.id, dispose: openHotbarOutline(obr, INITIATIVE_PLACEMENT.outlineChannel + "/" + frame.id, size, buildOutline) };
-      try { await notify(INITIATIVE_PLACEMENT.placementChannel, frame); }
+      // Bootstrap the frame with its drag coordinates as Quickbar does when opened for placement.
+      try { await show(open.position, frame, open.geometry); }
       catch (error) { clearPlacement(); throw error; }
     } else if (placement && data?.id === placement.id) {
       if (command === "cancel-placement") {
+        await show(open.position, undefined, open.geometry);
         clearPlacement();
-        await notify(INITIATIVE_PLACEMENT.placementChannel, { id: data.id, cancel: true });
+        await restoreHudMoveFocus(obr);
       } else if (command === "move") {
         const position = cleanHotbarPlacement(data);
         if (!position) return;
@@ -121,6 +143,7 @@ export function setupInitiativeWindow(obr, buildOutline) {
         }
         clearPlacement();
         localStorage.setItem(positionKey(obr), JSON.stringify(position));
+        await restoreHudMoveFocus(obr);
       }
     }
   }

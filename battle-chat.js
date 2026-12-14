@@ -1,12 +1,13 @@
-import { sendInitiativeCommand } from "./initiative-window.js?v=4.7.8";
-import { BATTLE, PLANS, SETTINGS, defaults, playerId } from "./encounter.js?v=4.7.8";
-import { centerCombatant } from "./avatar-viewport.js?v=4.7.8";
-import { sendHotbarCommand } from "./hotbar.js?v=4.7.8";
-import { AVATAR } from "./rules.js?v=4.7.8";
-import { saveAvatar, saveAvatarMode } from "./session.js?v=4.7.8";
-import { request, report } from "./battle-ui.js?v=4.7.8";
-import { playCombatSounds } from "./motif-cues.js?v=4.7.8";
-import { toggleTokenLibrary } from "./token-library.js?v=4.7.8";
+import { sendInitiativeCommand } from "./initiative-window.js?v=4.7.9";
+import { BATTLE, PLANS, SETTINGS, defaults, initiativeTurnPreview, playerId } from "./encounter.js?v=4.7.9";
+import { centerCombatant } from "./avatar-viewport.js?v=4.7.9";
+import { sendHotbarCommand } from "./hotbar.js?v=4.7.9";
+import { AVATAR } from "./rules.js?v=4.7.9";
+import { saveAvatar, saveAvatarMode } from "./session.js?v=4.7.9";
+import { request, report } from "./battle-ui.js?v=4.7.9";
+import { playCombatSounds } from "./motif-cues.js?v=4.7.9";
+import { toggleTokenLibrary } from "./token-library.js?v=4.7.9";
+import { isCharacter } from "./token-profile.js?v=4.7.9";
 
 const command=/^\/(start\s+combat|stop\s+combat|next|prev|o\s+initiative)(?:\s+(.+))?$/i;
 export const battleCommand=text=>command.test(text);
@@ -18,8 +19,11 @@ export function runBattleCommand(obr,text) {
 }
 export function setupBattleChat(obr,{action,blocked,activate}) {
   const toggle=document.querySelector("#initiative-open");
+  const currentLabel = toggle.querySelector(".initiative-current");
+  const nextLabel = toggle.querySelector(".initiative-next");
   const catchError=error=>report(obr,error);
   let state={}, plans=[], transition=Promise.resolve(), controlled=false;
+  let settings = defaults, items = [], gm = false, itemRevision = 0, roleUpdated = false;
   const panel = command => void sendInitiativeCommand(obr, command).catch(catchError);
   toggle.onclick = () => panel("toggle");
   document.querySelector("#planner-settings").onclick=()=>void toggleTokenLibrary(obr,"settings").catch(catchError);
@@ -58,13 +62,34 @@ export function setupBattleChat(obr,{action,blocked,activate}) {
       await audio.play();
     }
   }
+  function updatePreview() {
+    toggle.hidden = !state.active;
+    if (!state.active) return;
+    const { current, next } = initiativeTurnPreview(items, state, settings, gm);
+    currentLabel.textContent = "Round " + (state.round ?? 1) + ": " + (current || "—");
+    nextLabel.textContent = "Next: " + (next || "—");
+    toggle.title = "Toggle initiative list\n" + currentLabel.textContent + "\n" + nextLabel.textContent;
+  }
+  async function loadItems() {
+    const revision = ++itemRevision;
+    const tokens = await obr.scene.items.getItems(isCharacter);
+    if (revision !== itemRevision || !state.active) return;
+    items = tokens;
+    updatePreview();
+  }
   function update(metadata,initial=false) {
     const old=state;
     state=metadata[BATTLE]??{};
     plans=metadata[PLANS]??[];
-    toggle.hidden=!state.active;
-    toggle.textContent="↻ "+(state.round??1);
-    if (!old.active && state.active) panel("open");
+    settings = { ...defaults, ...metadata[SETTINGS] };
+    updatePreview();
+    if (!old.active && state.active) {
+      panel("open");
+      void loadItems().catch(catchError);
+    } else if (old.active && !state.active) {
+      itemRevision++;
+      items = [];
+    }
     if(!initial && (old.transition!==state.transition || old.active!==state.active || old.turn!==state.turn)) {
       const snapshot=state;
       transition=transition.then(()=>focus(snapshot,{...defaults,...metadata[SETTINGS]})).catch(catchError);
@@ -72,6 +97,24 @@ export function setupBattleChat(obr,{action,blocked,activate}) {
   }
   async function ready(open) { update(open?await obr.scene.getMetadata():{},true); }
   obr.scene.onMetadataChange(data=>update(data));
+  obr.scene.items.onChange(tokens => {
+    if (!state.active) return;
+    itemRevision++;
+    items = tokens.filter(isCharacter);
+    updatePreview();
+  });
+  obr.player.onChange(player => {
+    roleUpdated = true;
+    const next = player.role === "GM";
+    if (gm === next) return;
+    gm = next;
+    updatePreview();
+  });
+  void obr.player.getRole().then(role => {
+    if (roleUpdated) return;
+    gm = role === "GM";
+    updatePreview();
+  }).catch(catchError);
   obr.scene.onReadyChange(open=>void ready(open).catch(catchError));
   void obr.scene.isReady().then(ready).catch(catchError);
   document.addEventListener("keydown",event=>{

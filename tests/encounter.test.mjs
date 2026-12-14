@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BATTLE, PLANS, defaults, roster, ordered, include, step, start, setRoll, updateTimers, fraction, allegiance } from "../encounter.js";
+import { BATTLE, PLANS, defaults, roster, ordered, include, initiativeTurnPreview, step, start, setRoll, updateTimers, fraction, allegiance } from "../encounter.js";
 import { changeEncounter } from "../encounter-host.js";
 import { PLAYER_CHARACTER_MARKER } from "../rules.js";
 import { TOKEN_PROFILE } from "../token-profile.js";
@@ -57,6 +57,23 @@ test("turn advancement warns once, expires effects, skips fallen NPCs and restor
   advance(-1);
   assert.equal(a.metadata[TOKEN_CONDITIONS].active[0].remaining,1);
   assert.equal(state.round,2);
+});
+test("the chat preview follows turn eligibility, round wrap and visibility", () => {
+  const hero = token("Hero", true), fallen = token("Fallen"), hidden = token("Hidden"), ally = token("Ally"), unrolled = token("Unrolled");
+  hidden.visible = false;
+  fallen.metadata[TOKEN_STATS].details.currentHP = 0;
+  const items = [hero, fallen, hidden, ally, unrolled];
+  const state = { active: true, round: 3, turn: hero.id, ids: items.map(t => t.id),
+    rolls: { Hero: 20, Fallen: 19, Hidden: 18, Ally: 17 }, order: ["Hero", "Unrolled", "Fallen", "Hidden", "Ally"] };
+  assert.deepEqual(initiativeTurnPreview(items, state, defaults, true), { current: "Hero", next: "Hidden" });
+  assert.deepEqual(initiativeTurnPreview(items, state, defaults, false), { current: "Hero", next: "" });
+  step(state, items, 1, defaults);
+  assert.deepEqual(initiativeTurnPreview(items, state, defaults, false), { current: "", next: "Ally" });
+  step(state, items, 1, defaults);
+  assert.deepEqual(initiativeTurnPreview(items, state, defaults, false), { current: "Ally", next: "Hero" });
+  step(state, items, 1, defaults);
+  assert.equal(state.turn, hero.id);
+  assert.equal(state.round, 4);
 });
 test("the host queues one GM request per NPC group, reveals selected tokens and retains roll results",async()=>{
   const items=[token("a",true),token("b"),token("c")];
