@@ -1,12 +1,10 @@
-import { readMonsterActions } from "./forge-import.js?v=4.7.12";
-import { ABILITIES, SKILL_ABILITIES, validAbilitySave, validAbilityScore } from "./stats.js?v=4.7.12";
+import { readMonsterActions } from "./forge-import.js?v=4.7.13";
+import { ABILITIES, SKILL_ABILITIES, validAbilitySave, validAbilityScore } from "./stats.js?v=4.7.13";
+import { readNamedBonuses } from "./imported-bonuses.js?v=4.7.13";
 
 const prefix = "com.battle-system.clash/clash_";
 const actionKeys = ["standardActions", "bonusActions", "reactions", "legendaryActions", "specialAbilities", "spellActions"];
-const skillPattern = new RegExp(
-  "\\b(" + Object.keys(SKILL_ABILITIES).join("|") + ")\\s*:?\\s*(?:\\[\\s*|\\(\\s*)?(?:1?d20\\s*)?([+-]?\\s*\\d{1,2})(?![\\w.])",
-  "gi",
-);
+const skillNames = Object.fromEntries(Object.keys(SKILL_ABILITIES).map(name => [name, name]));
 const integer = value => /^[+-]?\d+$/.test(String(value).trim()) ? Number(value) : undefined;
 const plainText = text => typeof text === "string"
   ? text.replace(/<[^>]*>/g, " ").replaceAll("&nbsp;", " ").replaceAll("−", "-").replace(/\s+/g, " ").trim()
@@ -28,11 +26,7 @@ export function readClash(text) {
   }
   const ac = integer(field("armorClass"));
   const details = Number.isSafeInteger(ac) && ac >= 0 ? { ac } : {};
-  const skillBonuses = {};
-  for (const [, name, modifier] of plainText(field("skills")).matchAll(skillPattern)) {
-    const value = integer(modifier.replace(/\s/g, ""));
-    if (validAbilitySave(value)) skillBonuses[name.toLowerCase()] = value;
-  }
+  const skillBonuses = readNamedBonuses(field("skills"), skillNames);
   const lists = Object.fromEntries(actionKeys.flatMap(key => {
     const list = field(key);
     if (!Array.isArray(list)) return [];

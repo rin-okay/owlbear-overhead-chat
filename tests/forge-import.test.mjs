@@ -5,6 +5,7 @@ import { applyChronicle, chronicleDefinitionId, planChronicleEffects, suggestChr
 import { chronicleTokenLabel } from "../chronicle-source.js";
 import { conditionCatalog, conditionGrants, applyConditionImport } from "../conditions.js";
 import { catalogEntries } from "../gm-combat.js";
+import { abilitySaveModifier, checkModifier, readTokenStats, TOKEN_STATS } from "../stats.js";
 
 const fixture = JSON.stringify({
   name: "Monster", metadata: {
@@ -71,4 +72,30 @@ test("Forge stats on a token use room HP mappings and can be previewed without a
   assert.deepEqual(readForge(JSON.stringify({ metadata: {
     [prefix + "Z005"]: { current: 6, max: 11 },
   } })).details, { currentHP: 6, maxHP: 11 });
+});
+
+test("Forge imports the default 5e scores, saves, skill bonuses, and details from a token or export", () => {
+  const metadata = Object.fromEntries(Object.entries({
+    Z001: 7, Z017: "15", Z018: 18, Z019: 13, Z020: 9, Z021: 11, Z022: 8,
+    Z023: "+5", Z024: 7, Z025: "−1", Z026: 0, Z027: 999,
+    Z041: "DEX +2, Wisdom +3, Cha [1d20 - 1]",
+    Z014: "<p>Acrobatics [1d20 + 7], Sleight of Hand +6,<br>Animal&nbsp;Handling (−2), Perception +0</p>",
+    Z029: 3, Z042: 4,
+  }).map(([id, value]) => ["com.battle-system.forge/" + id, value]));
+  const token = { metadata };
+  const sheet = readForgeToken(token);
+  assert.deepEqual(readForge(JSON.stringify(token)), sheet);
+  assert.deepEqual(sheet.scores, { str: 15, dex: 18, con: 13, int: 9, wis: 11, cha: 8 });
+  assert.deepEqual(sheet.saves, { str: 5, dex: 7, con: -1, int: 0, wis: 3, cha: -1 });
+  assert.deepEqual(sheet.skillBonuses, { acrobatics: 7, "sleight of hand": 6, "animal handling": -2, perception: 0 });
+  assert.deepEqual(sheet.details, { level: 7, proficiency: 3, tempHP: 4 });
+  assert.deepEqual(sheet.actions, []);
+
+  token.metadata[TOKEN_STATS] = { skillBonuses: { survival: 5 } };
+  token.metadata[TOKEN_STATS] = applyChronicle({}, token, sheet, [], true).stats;
+  const saved = readTokenStats(token);
+  assert.deepEqual(saved.scores, sheet.scores);
+  assert.equal(abilitySaveModifier(saved, "dex"), 7);
+  assert.equal(checkModifier(saved, "animal handling"), -2);
+  assert.equal(checkModifier(saved, "survival"), 5);
 });

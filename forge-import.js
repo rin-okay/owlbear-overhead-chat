@@ -1,10 +1,18 @@
-import { DAMAGE_TYPES, MAX_DAMAGE_ROWS, parseCombatFormula } from "./combat-catalog.js?v=4.7.12";
-import { detectChronicleEffect } from "./chronicle-effects.js?v=4.7.12";
-import { parseConditionDice } from "./conditions.js?v=4.7.12";
-import { ABILITIES } from "./stats.js?v=4.7.12";
+import { DAMAGE_TYPES, MAX_DAMAGE_ROWS, parseCombatFormula } from "./combat-catalog.js?v=4.7.13";
+import { detectChronicleEffect } from "./chronicle-effects.js?v=4.7.13";
+import { parseConditionDice } from "./conditions.js?v=4.7.13";
+import { ABILITIES, COMBAT_STATS, SKILL_ABILITIES, validAbilitySave, validAbilityScore } from "./stats.js?v=4.7.13";
+import { readNamedBonuses } from "./imported-bonuses.js?v=4.7.13";
 
 const prefix = "com.battle-system.forge/";
 const sections = ["Z034", "Z035", "Z036", "Z037", "Z038", "Z039"];
+// Forge's built-in D&D 5e attribute IDs.
+const abilities = [
+  ["str", "Z017", "Z023"], ["dex", "Z018", "Z024"], ["con", "Z019", "Z025"],
+  ["int", "Z020", "Z026"], ["wis", "Z021", "Z027"], ["cha", "Z022", "Z028"],
+];
+const saveNames = Object.fromEntries(Object.entries(ABILITIES).flatMap(([key, name]) => [[key, key], [name, key]]));
+const skillNames = Object.fromEntries(Object.keys(SKILL_ABILITIES).map(name => [name, name]));
 const typePattern = DAMAGE_TYPES.join("|");
 const damageRoll = new RegExp(
   String.raw`(?:\[([^\]\n]+)\]|\(([^)\n]+)\)|([+-]?\d*d\d+(?:\s*[+-]\s*\d+)*|\d+))\s+(${typePattern})\s+damage\b`, "gi",
@@ -104,12 +112,16 @@ export function readForge(text) {
 }
 
 function readStat(value) {
-  if (typeof value === "string" && /^-?\d+$/.test(value.trim())) value = Number(value);
+  if (typeof value === "string") {
+    const text = value.trim().replace(/[−–]/gu, "-");
+    if (/^[+-]?\d+$/.test(text)) value = Number(text);
+  }
   return Number.isSafeInteger(value) ? value : undefined;
 }
 
 export function readForgeToken(token, roomMetadata = {}) {
   const metadata = token?.metadata ?? {};
+  const field = id => metadata[prefix + id];
   const hp = (setting, fallback, field) => {
     const bid = roomMetadata[prefix + setting];
     const value = metadata[prefix + (typeof bid === "string" && /^[\w-]{1,32}$/.test(bid) ? bid : fallback)];
@@ -121,13 +133,27 @@ export function readForgeToken(token, roomMetadata = {}) {
     const bid = roomMetadata[prefix + "hpcurrbid"] ?? "Z005";
     maxHP = readStat(metadata[prefix + bid]?.max);
   }
-  const ac = readStat(metadata[prefix + "Z007"]);
   const details = {};
   if (currentHP !== undefined) details.currentHP = Math.max(0, currentHP);
   if (maxHP >= 0) details.maxHP = maxHP;
-  if (ac >= 0) details.ac = ac;
+  for (const [key, id] of [["ac", "Z007"], ["tempHP", "Z042"], ["level", "Z001"], ["proficiency", "Z029"]]) {
+    const value = readStat(field(id));
+    const { minimum, maximum = Number.MAX_SAFE_INTEGER } = COMBAT_STATS[key];
+    if (value >= minimum && value <= maximum) details[key] = value;
+  }
+  const scores = {};
+  const saves = readNamedBonuses(field("Z041"), saveNames);
+  for (const [key, scoreId, saveId] of abilities) {
+    const score = readStat(field(scoreId));
+    const save = readStat(field(saveId));
+    if (validAbilityScore(score)) scores[key] = score;
+    if (validAbilitySave(save)) saves[key] = save;
+  }
+  const skillBonuses = readNamedBonuses(field("Z014"), skillNames);
   const lists = Object.fromEntries(sections.map(key => [key, metadata[prefix + key]]));
   const actions = readMonsterActions(lists, "Forge!");
-  if (!actions.length && !Object.keys(details).length) throw Error("No supported Forge! stats or actions were found.");
-  return { source: "Forge!", scores: {}, saves: {}, details, actions };
+  if (!actions.length && ![details, scores, saves, skillBonuses].some(values => Object.keys(values).length)) {
+    throw Error("No supported Forge! stats or actions were found.");
+  }
+  return { source: "Forge!", scores, saves, details, skillBonuses, actions };
 }
