@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Generic Actions</title>
-  <link rel="stylesheet" href="./assignment.css?v=4.7.2">
-  <link rel="stylesheet" href="./generic-buttons.css?v=4.7.2">
-  <link rel="stylesheet" href="./generic-editor.css?v=4.7.2">
-  <script type="module" src="./generic-actions-panel.js?v=4.7.2"></script>
+  <link rel="stylesheet" href="./assignment.css?v=4.7.3">
+  <link rel="stylesheet" href="./generic-buttons.css?v=4.7.3">
+  <link rel="stylesheet" href="./generic-editor.css?v=4.7.3">
+  <script type="module" src="./generic-actions-panel.js?v=4.7.3"></script>
 </head>
 <body>
   <main id="standalone-generic-editor"><div class="generic-editor-shell">
@@ -19,8 +19,17 @@
         <div class="actions">
           <button id="generic-new" type="button" disabled>New action</button>
           <button id="generic-import" type="button" disabled>Import Chronicle</button>
-          <input id="generic-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
         </div>
+        <form id="generic-export-input" class="export-input" hidden>
+          <label>Paste export<textarea name="text" rows="5" required spellcheck="false"></textarea></label>
+          <input type="file" name="file" accept=".json,.txt,application/json,text/plain" hidden>
+          <div class="form-actions">
+            <button type="submit">Preview pasted export</button>
+            <button type="button" data-upload-export>Upload .txt or .json</button>
+            <button type="button" data-cancel-export>Cancel</button>
+          </div>
+          <p role="status"></p>
+        </form>
         <section id="generic-import-preview" class="assignment-card" aria-label="Chronicle actions" hidden>
           <button id="generic-select-all" type="button">Select all</button>
           <div id="generic-import-rows"></div>

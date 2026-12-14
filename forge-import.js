@@ -1,7 +1,7 @@
-import { DAMAGE_TYPES, MAX_DAMAGE_ROWS, parseCombatFormula } from "./combat-catalog.js?v=4.7.2";
-import { detectChronicleEffect } from "./chronicle-effects.js?v=4.7.2";
-import { parseConditionDice } from "./conditions.js?v=4.7.2";
-import { ABILITIES } from "./stats.js?v=4.7.2";
+import { DAMAGE_TYPES, MAX_DAMAGE_ROWS, parseCombatFormula } from "./combat-catalog.js?v=4.7.3";
+import { detectChronicleEffect } from "./chronicle-effects.js?v=4.7.3";
+import { parseConditionDice } from "./conditions.js?v=4.7.3";
+import { ABILITIES } from "./stats.js?v=4.7.3";
 
 const prefix = "com.battle-system.forge/";
 const sections = ["Z034", "Z035", "Z036", "Z037", "Z038", "Z039"];
@@ -100,10 +100,34 @@ export function readMonsterActions(lists, label) {
 export function readForge(text) {
   let token;
   try { token = JSON.parse(text); } catch { throw Error("Choose a valid Forge! JSON export."); }
-  const metadata = token?.metadata;
-  const found = sections.filter(key => Array.isArray(metadata?.[prefix + key]));
-  if (!found.length) throw Error("Choose a Forge! token export containing action lists.");
-  const actions = readMonsterActions(Object.fromEntries(found.map(key => [key, metadata[prefix + key]])), "Forge!");
-  if (!actions.length) throw Error("No named Forge! actions with descriptions were found.");
-  return { source: "Forge!", scores: {}, saves: {}, details: {}, actions };
+  return readForgeToken(token);
+}
+
+function readStat(value) {
+  if (typeof value === "string" && /^-?\d+$/.test(value.trim())) value = Number(value);
+  return Number.isSafeInteger(value) ? value : undefined;
+}
+
+export function readForgeToken(token, roomMetadata = {}) {
+  const metadata = token?.metadata ?? {};
+  const hp = (setting, fallback, field) => {
+    const bid = roomMetadata[prefix + setting];
+    const value = metadata[prefix + (typeof bid === "string" && /^[\w-]{1,32}$/.test(bid) ? bid : fallback)];
+    return readStat(value?.[field] ?? value);
+  };
+  const currentHP = hp("hpcurrbid", "Z005", "current");
+  let maxHP = hp("hpmaxbid", "Z006", "max");
+  if (maxHP === undefined && !roomMetadata[prefix + "hpmaxbid"]) {
+    const bid = roomMetadata[prefix + "hpcurrbid"] ?? "Z005";
+    maxHP = readStat(metadata[prefix + bid]?.max);
+  }
+  const ac = readStat(metadata[prefix + "Z007"]);
+  const details = {};
+  if (currentHP !== undefined) details.currentHP = Math.max(0, currentHP);
+  if (maxHP >= 0) details.maxHP = maxHP;
+  if (ac >= 0) details.ac = ac;
+  const lists = Object.fromEntries(sections.map(key => [key, metadata[prefix + key]]));
+  const actions = readMonsterActions(lists, "Forge!");
+  if (!actions.length && !Object.keys(details).length) throw Error("No supported Forge! stats or actions were found.");
+  return { source: "Forge!", scores: {}, saves: {}, details, actions };
 }

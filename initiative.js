@@ -1,17 +1,19 @@
-import { isPublicToken } from "./rules.js?v=4.7.2";
-import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.7.2";
-import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.7.2";
-import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.7.2";
-import { activeConditions, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.2";
-import { openConditions } from "./token-menu.js?v=4.7.2";
-import { centerCombatant } from "./avatar-viewport.js?v=4.7.2";
-import { isCharacter } from "./token-profile.js?v=4.7.2";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.7.3";
+import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.7.3";
+import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.7.3";
+import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.7.3";
+import { activeConditions, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.3";
+import { openConditions } from "./token-menu.js?v=4.7.3";
+import { centerCombatant } from "./avatar-viewport.js?v=4.7.3";
+import { isCharacter } from "./token-profile.js?v=4.7.3";
 
-export function setupInitiative(OBR, trigger) {
+export function setupInitiative(OBR, trigger, rollInitiative) {
   const drawer = document.getElementById("initiative-drawer");
   const main = drawer.querySelector(".initiative-rows");
   const header = drawer.querySelector("header");
   const dialog = document.getElementById("initiative-dialog");
+  const rolling = new Set();
+  let permissions = [];
   let items = [], state = {}, settings = defaults, gm = false, previous, dragging;
   const run = fn => event => Promise.resolve().then(() => fn(event)).catch(error => report(OBR,error));
   const turn = value => request(OBR, "turn", { value });
@@ -93,7 +95,7 @@ export function setupInitiative(OBR, trigger) {
   function render() {
     if (drawer.hidden) return;
     const rows=ordered(items,state).filter(({ token }) => gm || isPublicToken(token));
-    const key=JSON.stringify([settings,gm,state.turn,state.round,rows.map(({token:t,roll})=>[t.id,t.name,t.visible,roll,health(t),t.metadata])]);
+    const key=JSON.stringify([settings,gm,permissions,state.turn,state.round,rows.map(({token:t,roll})=>[t.id,t.name,t.visible,t.locked,t.createdUserId,roll,health(t),t.metadata])]);
     if(key===previous) return;
     previous=key;
     drawer.querySelector(".initiative-round").textContent="Round "+(state.round??1);
@@ -106,7 +108,14 @@ export function setupInitiative(OBR, trigger) {
       row.classList.toggle("down",hp===0);
       row.classList.toggle("ghost",!t.visible);
       row.classList.toggle("active",id===state.turn);
-      const score=button(roll??"·",()=>{},gm?"Right-click to set initiative":"Initiative");
+      const canRoll = roll == null && (gm || canSpeak({ role: "PLAYER", id: OBR.player.id }, t, permissions));
+      const score = button(roll ?? "·", run(async () => {
+        if (!canRoll || rolling.has(id) || state.rolls?.[id] != null) return;
+        rolling.add(id);
+        try { await rollInitiative(id); }
+        finally { rolling.delete(id); }
+      }), canRoll ? "Roll initiative for " + (t.name || "character") : gm ? "Right-click to set initiative" : "Initiative");
+      if (canRoll) score.setAttribute("aria-label", score.title);
       const name=button(t.name||"Character",run(()=>centerCombatant(OBR,id)));
       if(gm && state.members?.[id]?.group) name.title+=" · group "+state.members[id].group;
       name.onmouseenter=()=>hover(id);
@@ -179,16 +188,18 @@ export function setupInitiative(OBR, trigger) {
       update({});
       return;
     }
-    const [tokens, meta, role] = await Promise.all([
-      OBR.scene.items.getItems(isCharacter), OBR.scene.getMetadata(), OBR.player.getRole(),
+    const [tokens, meta, role, roomPermissions] = await Promise.all([
+      OBR.scene.items.getItems(isCharacter), OBR.scene.getMetadata(), OBR.player.getRole(), OBR.room.getPermissions(),
     ]);
     if (current !== revision) return;
     items = tokens;
+    permissions = roomPermissions;
     setGM(role);
     update(meta);
   }
   OBR.scene.onReadyChange(ready => void load(ready).catch(console.warn));
   OBR.player.onChange(player => setGM(player.role));
+  OBR.room.onPermissionsChange(value => { permissions = value; render(); });
   OBR.scene.items.onChange(all => { items = all.filter(isCharacter); render(); });
   OBR.scene.onMetadataChange(update);
   void OBR.scene.isReady().then(load).catch(console.warn);

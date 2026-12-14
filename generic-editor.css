@@ -45,3 +45,7 @@
 }
 #generic-action-menu button:not([hidden]) { display: block; width: 100%; text-align: left; }
 @media (max-width: 560px) { .generic-editor { grid-template-columns: 1fr; } }
+
+.export-input textarea { display: block; width: 100%; min-width: 0; resize: vertical; }
+.export-input label { display: block; }
+.export-input [role="status"]:empty { display: none; }

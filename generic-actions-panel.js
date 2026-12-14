@@ -1,18 +1,19 @@
-import { conditionCatalog } from "./conditions.js?v=4.7.2";
-import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.7.2";
-import { writeGenericActions } from "./generic-action-profile.js?v=4.7.2";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.7.2";
-import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.7.2";
+import { setupExportInput } from "./export-input.js?v=4.7.3";
+import { conditionCatalog } from "./conditions.js?v=4.7.3";
+import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.7.3";
+import { writeGenericActions } from "./generic-action-profile.js?v=4.7.3";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.7.3";
+import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.7.3";
 import OBR from "./obr.js";
-import { genericActionTile } from "./generic-action-tile.js?v=4.7.2";
-import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.7.2";
-import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.7.2";
-import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle, GENERIC_OUTPUTS, GENERIC_TARGETS } from "./generic-actions.js?v=4.7.2";
-import { setupFormulaEditor } from "./formula-editor.js?v=4.7.2";
-import { AVATAR, canSpeak } from "./rules.js?v=4.7.2";
-import { savedAvatar } from "./session.js?v=4.7.2";
-import { ABILITIES } from "./stats.js?v=4.7.2";
-import { tokenProfile } from "./token-profile.js?v=4.7.2";
+import { genericActionTile } from "./generic-action-tile.js?v=4.7.3";
+import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.7.3";
+import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.7.3";
+import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle, GENERIC_OUTPUTS, GENERIC_TARGETS } from "./generic-actions.js?v=4.7.3";
+import { setupFormulaEditor } from "./formula-editor.js?v=4.7.3";
+import { AVATAR, canSpeak } from "./rules.js?v=4.7.3";
+import { savedAvatar } from "./session.js?v=4.7.3";
+import { ABILITIES } from "./stats.js?v=4.7.3";
+import { tokenProfile } from "./token-profile.js?v=4.7.3";
 
 
 export function setupGenericActionEditor(root, { writeChanges, close, openPanel }) {
@@ -390,15 +391,11 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
     }
   }
   get("remove").onclick = () => removeSavedAction(editing, get("remove"));
-  get("import").onclick = () => get("file").click();
-  get("file").onchange = async event => {
-    const [file] = event.target.files;
-    event.target.value = "";
-    if (!file || !token) return;
-    const tokenId = token.id;
-    try {
-      if (file.size > 2 * 1024 * 1024) throw Error("Choose an export smaller than 2 MB.");
-      const sheet = readChronicle(await file.text());
+  const closeExportInput = setupExportInput(get("export-input"), [{ open: get("import"), label: "Chronicle" }],
+    async (_source, text, current) => {
+      if (!token) return false;
+      const tokenId = token.id;
+      const sheet = readChronicle(await text());
       const nextDrafts = await Promise.all(sheet.actions.map(async action => {
         const key = genericActionId(await chronicleDefinitionId("generic", action.id));
         const row = document.createElement("div");
@@ -422,7 +419,7 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
         row.append(check, button, remove);
         return draft;
       }));
-      if (token?.id !== tokenId) return;
+      if (!current() || token?.id !== tokenId) return false;
       drafts = nextDrafts;
       importing = true;
       form.hidden = true;
@@ -430,8 +427,8 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
       rows.replaceChildren(...drafts.map(draft => draft.row));
       get("import-preview").hidden = false;
       renderImportSelection();
-    } catch (error) { status.textContent = error.message; }
-  };
+      return true;
+    });
   function renderImportSelection() {
     get("select-all").disabled = drafts.every(({ check }) => check.checked);
     renderPreview();
@@ -464,6 +461,7 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
     const conditions = Object.entries(effects).map(([id, { name }]) => [id, name]).sort((a, b) => a[1].localeCompare(b[1]));
     const next = JSON.stringify([item?.name, savedActions(), options, canDelete, sourceStatus, conditions]);
     if (changed) {
+      closeExportInput();
       endDrag();
       closeActionMenu(false);
       signature = undefined;

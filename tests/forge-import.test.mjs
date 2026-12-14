@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readForge } from "../forge-import.js";
+import { readForge, readForgeToken } from "../forge-import.js";
 import { applyChronicle, chronicleDefinitionId, planChronicleEffects, suggestChronicleMapping } from "../chronicle-import.js";
 import { chronicleTokenLabel } from "../chronicle-source.js";
 import { conditionCatalog, conditionGrants, applyConditionImport } from "../conditions.js";
@@ -56,4 +56,19 @@ test("Forge parses mixed weapons, save skills, and separate effects for the sele
   assert.equal(granted.find(({ definition }) => definition.name === "Keen Focus").definition.chronicleToken.source, "Forge!");
   assert.notEqual(rows[0].id, await chronicleDefinitionId(token.id, rows[0].action.id));
   assert.throws(() => readForge('{"metadata":{}}'), /Forge!/);
+});
+
+test("Forge stats on a token use room HP mappings and can be previewed without actions", () => {
+  const prefix = "com.battle-system.forge/";
+  const token = { metadata: {
+    [prefix + "vitality"]: { current: "0", max: 37 },
+    [prefix + "Z005"]: 90,
+    [prefix + "Z007"]: "17",
+  } };
+  const room = { [prefix + "hpcurrbid"]: "vitality", [prefix + "hpmaxbid"]: "vitality" };
+  assert.deepEqual(readForgeToken(token, room).details, { currentHP: 0, maxHP: 37, ac: 17 });
+  assert.deepEqual(readForgeToken(token, room).actions, []);
+  assert.deepEqual(readForge(JSON.stringify({ metadata: {
+    [prefix + "Z005"]: { current: 6, max: 11 },
+  } })).details, { currentHP: 6, maxHP: 11 });
 });

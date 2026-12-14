@@ -1,12 +1,12 @@
-import { setupInitiative } from "./initiative.js?v=4.7.2";
-import { BATTLE, PLANS, SETTINGS, defaults, playerId } from "./encounter.js?v=4.7.2";
-import { centerCombatant } from "./avatar-viewport.js?v=4.7.2";
-import { sendHotbarCommand } from "./hotbar.js?v=4.7.2";
-import { AVATAR } from "./rules.js?v=4.7.2";
-import { saveAvatar, saveAvatarMode } from "./session.js?v=4.7.2";
-import { request, report } from "./battle-ui.js?v=4.7.2";
-import { playCombatSounds } from "./motif-cues.js?v=4.7.2";
-import { toggleTokenLibrary } from "./token-library.js?v=4.7.2";
+import { setupInitiative } from "./initiative.js?v=4.7.3";
+import { BATTLE, PLANS, SETTINGS, defaults, playerId } from "./encounter.js?v=4.7.3";
+import { centerCombatant } from "./avatar-viewport.js?v=4.7.3";
+import { sendHotbarCommand } from "./hotbar.js?v=4.7.3";
+import { AVATAR } from "./rules.js?v=4.7.3";
+import { saveAvatar, saveAvatarMode } from "./session.js?v=4.7.3";
+import { request, report } from "./battle-ui.js?v=4.7.3";
+import { playCombatSounds } from "./motif-cues.js?v=4.7.3";
+import { toggleTokenLibrary } from "./token-library.js?v=4.7.3";
 
 const command=/^\/(start\s+combat|stop\s+combat|next|prev|o\s+initiative)(?:\s+(.+))?$/i;
 export const battleCommand=text=>command.test(text);
@@ -16,11 +16,11 @@ export function runBattleCommand(obr,text) {
   if(op==="next" || op==="prev") return request(obr,"turn",{value:op==="next"?1:-1});
   return request(obr,op==="o"?"offer":op,{value:argument??""});
 }
-export function setupBattleChat(obr,{action,blocked,activate}) {
+export function setupBattleChat(obr,{action,blocked,activate,rollInitiative}) {
   const toggle=document.querySelector("#initiative-open");
   const catchError=error=>report(obr,error);
   let state={}, plans=[], transition=Promise.resolve(), controlled=false;
-  const panel = setupInitiative(obr, toggle);
+  const panel = setupInitiative(obr, toggle, rollInitiative);
   toggle.onclick = panel.toggle;
   document.querySelector("#planner-settings").onclick=()=>void toggleTokenLibrary(obr,"settings").catch(catchError);
   async function focus(next,options) {

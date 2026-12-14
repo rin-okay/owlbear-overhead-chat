@@ -1,14 +1,15 @@
-import { readForge } from "./forge-import.js?v=4.7.2";
-import { readClash } from "./clash-import.js?v=4.7.2";
-import { setupFormulaEditor } from "./formula-editor.js?v=4.7.2";
-import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.7.2";
-import { setupEffectAdjustments } from "./condition-panel.js?v=4.7.2";
-import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.7.2";
-import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.7.2";
-import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.7.2";
-import { tokenProfile } from "./token-profile.js?v=4.7.2";
-import { isWeapon } from "./combat-catalog.js?v=4.7.2";
-import { ABILITIES, TOKEN_STATS } from "./stats.js?v=4.7.2";
+import { setupExportInput } from "./export-input.js?v=4.7.3";
+import { readForge, readForgeToken } from "./forge-import.js?v=4.7.3";
+import { readClash } from "./clash-import.js?v=4.7.3";
+import { setupFormulaEditor } from "./formula-editor.js?v=4.7.3";
+import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.7.3";
+import { setupEffectAdjustments } from "./condition-panel.js?v=4.7.3";
+import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.7.3";
+import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.7.3";
+import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.7.3";
+import { tokenProfile } from "./token-profile.js?v=4.7.3";
+import { isWeapon } from "./combat-catalog.js?v=4.7.3";
+import { ABILITIES, COMBAT_STATS, TOKEN_STATS } from "./stats.js?v=4.7.3";
 
 const byId = (id) => document.getElementById(id);
 function element(tag, text) {
@@ -203,9 +204,9 @@ function actionRow(parent, action, id, entries, source) {
 
 export function setupChronicleImport({ active, selected, scene, entries, roomMetadata, report, save }) {
   const sources = [
-    { open: byId("chronicle-open"), file: byId("chronicle-file"), read: readChronicle, label: "Chronicle", id: "chronicle" },
-    { open: byId("clash-open"), file: byId("clash-file"), read: readClash, label: "Clash!", id: "clash" },
-    { open: byId("forge-open"), file: byId("forge-file"), read: readForge, label: "Forge!", id: "forge" },
+    { open: byId("chronicle-open"), read: readChronicle, label: "Chronicle", id: "chronicle" },
+    { open: byId("clash-open"), read: readClash, label: "Clash!", id: "clash" },
+    { open: byId("forge-open"), read: readForge, label: "Forge!", id: "forge" },
   ];
   const form = byId("chronicle-preview");
   const actionList = byId("chronicle-actions");
@@ -219,27 +220,28 @@ export function setupChronicleImport({ active, selected, scene, entries, roomMet
     actionList.replaceChildren();
   };
   byId("chronicle-cancel").addEventListener("click", clear);
-  for (const { open, file, read, label, id } of sources) {
-    open.addEventListener("click", () => file.click());
-    file.addEventListener("change", () => void previewFile(file, read, label, id));
-  }
+  const forgeToken = byId("forge-token");
+  const closeInput = setupExportInput(byId("token-export-input"), sources, (source, text, current) =>
+    previewImport(source, async () => source.read(await text()), current));
+  forgeToken.addEventListener("click", () => {
+    closeInput();
+    void previewImport(sources[2], readForgeToken).catch(error => report(error.message));
+  });
 
-  async function previewFile(file, read, label, sourceId) {
-    const input = file.files[0];
-    file.value = "";
-    if (!input || !active() || !selected()) return;
+  async function previewImport({ label, id }, read, inputCurrent = () => true) {
+    const item = selected();
+    if (!item || !active()) return false;
     clear();
     const version = readVersion;
-    const item = selected();
     const selection = scene();
+    const current = () => version === readVersion && inputCurrent() && active() &&
+      selection === scene() && selected()?.id === item.id;
     try {
-      if (input.size > 2 * 1024 * 1024) throw Error("Choose an export smaller than 2 MB.");
-      const sheet = read(await input.text());
-      const [ids, metadata] = await Promise.all([
-        Promise.all(sheet.actions.map(({ id }) => chronicleDefinitionId(item.id, id, sourceId))),
-        roomMetadata(),
-      ]);
-      if (version !== readVersion || !active() || selection !== scene() || selected()?.id !== item.id) return;
+      const metadata = await roomMetadata();
+      if (!current()) return false;
+      const sheet = await read(item, metadata);
+      const ids = await Promise.all(sheet.actions.map(action => chronicleDefinitionId(item.id, action.id, id)));
+      if (!current()) return false;
       const options = [...entries(), ...Object.entries(conditionCatalog(metadata, [item])).map(([id, definition]) =>
         ({ id, name: definition.name, kind: definition.kind, chronicleToken: definition.chronicleToken, definition }))]
         .filter(entry => !entry.chronicleToken || entry.chronicleToken.id === item.id);
@@ -247,7 +249,7 @@ export function setupChronicleImport({ active, selected, scene, entries, roomMet
       const statText = [...Object.entries(sheet.scores).map(([key, value]) => key.toUpperCase() + " " + value),
         ...Object.entries(sheet.saves).map(([key, value]) => key.toUpperCase() + " save " + (value >= 0 ? "+" : "") + value),
         ...Object.entries(sheet.skillBonuses ?? {}).map(([key, value]) => key + " " + (value >= 0 ? "+" : "") + value),
-        ...Object.entries(sheet.details).map(([key, value]) => ({ ac: "AC", level: "Level", proficiency: "Prof." })[key] + " " + value)];
+        ...Object.entries(sheet.details).map(([key, value]) => (COMBAT_STATS[key]?.label ?? key) + " " + value)];
       byId("chronicle-target").textContent = "Import from " + label + " to " + (item.name || "the selected token") + ". Review each action and choose what to grant.";
       byId("chronicle-stat-label").textContent = statText.length ? "Overwrite token stats · " + statText.join(" · ") : "No supported stats found";
       stats.checked = false;
@@ -255,7 +257,8 @@ export function setupChronicleImport({ active, selected, scene, entries, roomMet
       preview = { readRows, selection, label, token: item.id, sheet, baselineStats: JSON.stringify(item.metadata[TOKEN_STATS]) };
       form.hidden = false;
       report("");
-    } catch (error) { if (version === readVersion) report(error.message); }
+      return true;
+    } catch (error) { if (current()) throw error; }
   }
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -292,10 +295,17 @@ export function setupChronicleImport({ active, selected, scene, entries, roomMet
       };
     }, { tokenRequired: true, restoredToken: () => restored, after: clear, message: label + " import applied to " + (item.name || "the selected token") + "." });
   });
+  let previousToken, previousScene;
   return {
     render() {
       const disabled = !active() || !selected();
       for (const { open } of sources) open.disabled = disabled;
+      forgeToken.disabled = disabled;
+      const token = selected()?.id;
+      const version = scene();
+      if (disabled || token !== previousToken || version !== previousScene) closeInput();
+      previousToken = token;
+      previousScene = version;
       if (preview && (preview.token !== selected()?.id || preview.selection !== scene())) clear();
       form.querySelector('button[type="submit"]').disabled = disabled;
     },
