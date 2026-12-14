@@ -1,22 +1,22 @@
-import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.7.10";
+import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.7.11";
 import OBR from "./obr.js";
-import { normalizeAppearance } from "./appearance.js?v=4.7.10";
-import { executeChatRoll } from "./chat-roll.js?v=4.7.10";
-import { savedAppearance } from "./session.js?v=4.7.10";
-import { checkNotation } from "./saving-throws.js?v=4.7.10";
-import { createRollQueue } from "./roll-presentation.js?v=4.7.10";
-import { parseSpeech, GENERAL_CHAT_ROOM } from "./rules.js?v=4.7.10";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.7.10";
-import { INITIATIVE_PLACEMENT, sendInitiativeCommand } from "./initiative-window.js?v=4.7.10";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.7.10";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.7.10";
-import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.7.10";
-import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.7.10";
-import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.7.10";
-import { activeConditions, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.10";
-import { openConditions } from "./token-menu.js?v=4.7.10";
-import { centerCombatant } from "./avatar-viewport.js?v=4.7.10";
-import { isCharacter } from "./token-profile.js?v=4.7.10";
+import { normalizeAppearance } from "./appearance.js?v=4.7.11";
+import { executeChatRoll } from "./chat-roll.js?v=4.7.11";
+import { savedAppearance } from "./session.js?v=4.7.11";
+import { checkNotation } from "./saving-throws.js?v=4.7.11";
+import { createRollQueue } from "./roll-presentation.js?v=4.7.11";
+import { parseSpeech, GENERAL_CHAT_ROOM } from "./rules.js?v=4.7.11";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.7.11";
+import { INITIATIVE_PLACEMENT, sendInitiativeCommand } from "./initiative-window.js?v=4.7.11";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.7.11";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.7.11";
+import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.7.11";
+import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.7.11";
+import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.7.11";
+import { activeConditions, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.11";
+import { openConditions } from "./token-menu.js?v=4.7.11";
+import { centerCombatant } from "./avatar-viewport.js?v=4.7.11";
+import { isCharacter } from "./token-profile.js?v=4.7.11";
 
 function setupInitiative() {
   const params = new URL(location.href).searchParams;
@@ -31,7 +31,8 @@ function setupInitiative() {
       const notation = checkNotation(token, "initiative");
       return {
         message: { ...parseSpeech({ tokenId, text: "/r " + notation, roomId: GENERAL_CHAT_ROOM }),
-          appearance: normalizeAppearance(savedAppearance(), role), messageId: crypto.randomUUID(),
+          // Chat uses the rolling token's name when there is no display-name override.
+          appearance: normalizeAppearance({ ...savedAppearance(), name: "" }, role), messageId: crypto.randomUUID(),
           abilityCheck: "initiative" },
         spans: [{ notation }],
       };
