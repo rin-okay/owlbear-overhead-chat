@@ -234,6 +234,10 @@ nav { flex-wrap: wrap; }
 #chronicle-actions { display: grid; gap: .5rem; margin-block: .75rem; }
 #chronicle-actions fieldset { min-width: 0; padding: .6rem; }
 #chronicle-actions select { max-width: 100%; }
+#chronicle-actions textarea {
+  width: 100%; resize: vertical; font: inherit; color: inherit;
+  border: 1px solid var(--line); border-radius: 7px; background: #211a29; padding: 7px 10px;
+}
 #chronicle-actions p { margin: .35rem 0; }
 #chronicle-actions .editor { margin-top: .5rem; }
 #chronicle-actions [hidden] { display: none; }

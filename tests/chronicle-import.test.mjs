@@ -239,3 +239,24 @@ test("Chronicle accepts attribute formulas in source or preview and preserves pe
   assert.deepEqual(spellParameter(restored, "restored", "fireball", "combat"), formulas);
   assert.equal(spellParameter(restored, "restored", "fireball"), 5);
 });
+
+test("a renamed mapped attack gets its own definition and keeps the original weapon mechanics", async () => {
+  const action = sheet.actions[0];
+  const id = await chronicleDefinitionId(token.id, action.id);
+  const config = {};
+  applyChronicle(config, token, sheet, [{ action, mapping: "weapon:great_axe", name: "Practice Club", id }], false);
+  assert.equal(config.catalog[id].name, "Practice Club");
+  assert.equal(config.catalog[id].animation, "great_axe");
+  assert.deepEqual(config.weaponsByToken[token.id], [id]);
+  assert.equal(catalogEntries(config).find(entry => entry.id === "great_axe").name.toLowerCase(), "greataxe");
+});
+
+test("a generic import preserves the edited name and note", () => {
+  const action = { name: "Disengage" };
+  const result = genericFromChronicle(action, undefined, undefined, {
+    name: "Quick Retreat", text: "Disengage as a bonus action.",
+  });
+  assert.equal(result.name, "Quick Retreat");
+  assert.equal(result.text, "Disengage as a bonus action.");
+  assert.equal(result.output, "announce");
+});

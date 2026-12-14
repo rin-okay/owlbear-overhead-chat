@@ -1,15 +1,15 @@
-import { setupExportInput } from "./export-input.js?v=4.7.6";
-import { readForge, readForgeToken } from "./forge-import.js?v=4.7.6";
-import { readClash } from "./clash-import.js?v=4.7.6";
-import { setupFormulaEditor } from "./formula-editor.js?v=4.7.6";
-import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.7.6";
-import { setupEffectAdjustments } from "./condition-panel.js?v=4.7.6";
-import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.7.6";
-import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.7.6";
-import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.7.6";
-import { tokenProfile } from "./token-profile.js?v=4.7.6";
-import { isWeapon } from "./combat-catalog.js?v=4.7.6";
-import { ABILITIES, COMBAT_STATS, TOKEN_STATS } from "./stats.js?v=4.7.6";
+import { setupExportInput } from "./export-input.js?v=4.7.7";
+import { readForge, readForgeToken } from "./forge-import.js?v=4.7.7";
+import { readClash } from "./clash-import.js?v=4.7.7";
+import { setupFormulaEditor } from "./formula-editor.js?v=4.7.7";
+import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.7.7";
+import { setupEffectAdjustments } from "./condition-panel.js?v=4.7.7";
+import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.7.7";
+import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.7.7";
+import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.7.7";
+import { tokenProfile } from "./token-profile.js?v=4.7.7";
+import { isWeapon } from "./combat-catalog.js?v=4.7.7";
+import { ABILITIES, COMBAT_STATS, TOKEN_STATS } from "./stats.js?v=4.7.7";
 
 const byId = (id) => document.getElementById(id);
 function element(tag, text) {
@@ -30,14 +30,11 @@ function createEffectEditor(parent, action, id, kind, base) {
   editor.append(element("legend", "Effect definition"));
   const details = element("div");
   details.className = "editor";
-  const name = element("input");
-  Object.assign(name, { value: action.name.slice(0, 60), maxLength: 60, required: true });
   const duration = element("input");
   Object.assign(duration, { type: "number", min: 1, max: 999, step: 1, required: true });
   const marker = element("select");
   marker.append(new Option("No animation", ""), new Option("Bless loop", "bless"), new Option("Text above token", CONDITION_TEXT_MARKER),
     ...Object.entries(CONDITION_MARKERS).map(([key, color]) => new Option(color + " marker", key)));
-  field(details, "Name", name);
   field(details, "Duration", duration);
   field(details, "Loop animation", marker);
   const checks = element("div");
@@ -70,7 +67,7 @@ function createEffectEditor(parent, action, id, kind, base) {
   parent.append(editor);
   return {
     show(visible) { editor.hidden = editor.disabled = !visible; },
-    read(kind) { return { ...values.read(), name: name.value, kind, duration: duration.valueAsNumber, marker: marker.value }; },
+    read(kind) { return { ...values.read(), kind, duration: duration.valueAsNumber, marker: marker.value }; },
   };
 }
 
@@ -140,6 +137,12 @@ function actionRow(parent, action, id, entries, source) {
   override.type = "checkbox";
   override.checked = action.attack && Boolean(action.damageType);
   field(group, "Map to", mapping);
+  const name = element("input");
+  name.value = action.name;
+  const nameField = field(group, "Import as", name);
+  const notes = element("textarea");
+  Object.assign(notes, { rows: 2, maxLength: 150 });
+  const notesField = field(group, "Message or note", notes);
   const applied = element("select");
   applied.append(new Option("None", ""), ...entries.filter(({ kind }) => kind === "buff" || kind === "debuff")
     .sort((a, b) => a.name.localeCompare(b.name)).map(({ id, name }) => new Option(name, id)));
@@ -158,6 +161,10 @@ function actionRow(parent, action, id, entries, source) {
     appliedField.hidden = applied.disabled = kind !== "generic";
     const effect = kind === "buff" || kind === "debuff";
     const createEffect = effect && !target;
+    nameField.hidden = name.disabled = kind === "skip" || Boolean(target && !isWeapon(kind));
+    name.maxLength = createEffect ? 60 : 80;
+    if (name.value === action.name || name.value === action.name.slice(0, 60)) name.value = action.name.slice(0, name.maxLength);
+    notesField.hidden = notes.disabled = kind !== "generic";
     if (createEffect && !effectEditors[kind]) {
       const base = entries.find(entry => entry.kind === kind && entry.name.toLowerCase() === action.name.toLowerCase());
       effectEditors[kind] = createEffectEditor(group, action, id + "-" + kind, kind, base?.definition);
@@ -182,7 +189,8 @@ function actionRow(parent, action, id, entries, source) {
       showFormulas && target && isWeapon(kind) ? "Creates a custom copy for this token. Clear damage or to hit to keep the mapped attack’s value." :
       showFormulas && kind === "spell" && target === "eldritch-blast" ? "Damage is per beam. Leave damage blank to keep the current damage." :
       showFormulas && kind === "spell" && target === "missile" ? "Damage is per dart. Leave damage blank to keep the current damage." :
-      showFormulas && kind === "spell" ? "Leave damage blank to keep the spell’s current damage." : "";
+      showFormulas && kind === "spell" ? "Leave damage blank to keep the spell’s current damage." :
+      target && isWeapon(kind) ? "Changing the name creates a copy for this token." : "";
     note.hidden = !note.textContent;
   }
   mapping.addEventListener("change", refresh);
@@ -193,11 +201,17 @@ function actionRow(parent, action, id, entries, source) {
     const [kind, target] = mapping.value.split(":");
     const useOverride = !overrideField.hidden && override.checked;
     const hasFormulas = formulaEditor && (!target && (isWeapon(kind) || kind === "skill" || kind === "generic") || target && useOverride);
-    return { action, id, mapping: mapping.value, override: useOverride,
+    const renamed = name.disabled ? undefined : name.value.trim();
+    if (renamed !== undefined && (!renamed || renamed.length > name.maxLength)) {
+      throw Error("Enter an import name of 1 to " + name.maxLength + " characters for " + action.name + ".");
+    }
+    const definition = effectEditors[mapping.value]?.read(mapping.value);
+    return { action, id, name: renamed, mapping: mapping.value, override: useOverride,
       ...(hasFormulas ? formulaEditor.read(isWeapon(kind) && (!target || Boolean(action.forge))) : {}),
       effectOverride: !effectOverrideField.hidden && effectOverride.checked,
       ...(kind === "generic" && applied.value ? { appliedEffect: { id: applied.value, target: "hit", logOnly: true } } : {}),
-      definition: effectEditors[mapping.value]?.read(mapping.value),
+      ...(kind === "generic" ? { text: notes.value } : {}),
+      definition: definition && { ...definition, name: renamed ?? action.name },
     };
   };
 }
@@ -281,8 +295,8 @@ export function setupChronicleImport({ active, selected, scene, entries, roomMet
       const combat = applyChronicle(config, currentItem, sheet, rows, importStats);
       const conditions = planChronicleEffects(await roomMetadata(), currentItem, rows, sheet.source);
       const profile = tokenProfile(currentItem);
-      const generic = await Promise.all(rows.filter(row => row.mapping === "generic").map(async ({ action, formulas, appliedEffect }) => [
-        genericActionId(await chronicleDefinitionId("generic", action.id)), genericFromChronicle(action, formulas, appliedEffect),
+      const generic = await Promise.all(rows.filter(row => row.mapping === "generic").map(async ({ action, formulas, appliedEffect, name, text }) => [
+        genericActionId(await chronicleDefinitionId("generic", action.id)), genericFromChronicle(action, formulas, appliedEffect, { name, text }),
       ]));
       const definitions = Object.fromEntries(Object.entries(conditions?.definitions ?? {}).map(([key, definition]) =>
         [key.slice(CONDITION_KEY.length), definition]));

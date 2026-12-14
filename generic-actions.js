@@ -1,6 +1,6 @@
-import { validAppliedEffect, validCombatFormulas } from "./combat-catalog.js?v=4.7.6";
-import { parseDice } from "./dice.js?v=4.7.6";
-import { ABILITIES } from "./stats.js?v=4.7.6";
+import { validAppliedEffect, validCombatFormulas } from "./combat-catalog.js?v=4.7.7";
+import { parseDice } from "./dice.js?v=4.7.7";
+import { ABILITIES } from "./stats.js?v=4.7.7";
 
 export const GENERIC_ID = /^generic-[a-f0-9-]{36}$/i;
 export const genericActionId = id => "generic-" + id.replace(/^custom-/, "");
@@ -54,14 +54,14 @@ export function genericActions(value, order) {
   return Object.fromEntries([...ids].map(id => [id, actions[id]]));
 }
 
-export function genericFromChronicle(action, formulas = action.forge ?? action.combat ?? {}, appliedEffect, { draft = false } = {}) {
+export function genericFromChronicle(action, formulas = action.forge ?? action.combat ?? {}, appliedEffect, { draft = false, name = action.name, text = "" } = {}) {
   const { toHit = "", damageRows = [] } = formulas;
   const saveAbility = action.saveAbility ?? (action.forge?.saves?.length === 1 ? action.forge.saves[0] : undefined);
   const needsDamageType = damageRows.some(row => !row.type);
   const combat = appliedEffect || toHit || damageRows.some(row => row.type) ||
     saveAbility && !needsDamageType || action.spell && needsDamageType && /^ATK\s*:/i.test(action.name);
   if (combat) {
-    const data = { name: action.name, output: "combat", toHit, damageRows, appliedEffect, saveAbility };
+    const data = { name, text, output: "combat", toHit, damageRows, appliedEffect, saveAbility };
     if (needsDamageType) {
       if (draft) return data;
       throw Error("Choose a damage type for " + action.name + " before importing.");
@@ -70,9 +70,9 @@ export function genericFromChronicle(action, formulas = action.forge ?? action.c
   }
   const formula = damageRows[0]?.expression ?? action.source;
   if (formula) {
-    try { return cleanGenericAction({ name: action.name, output: "check", formula }); } catch {}
+    try { return cleanGenericAction({ name, text, output: "check", formula }); } catch {}
   }
-  return cleanGenericAction({ name: action.name, output: "announce" });
+  return cleanGenericAction({ name, text, output: "announce" });
 }
 
 export function genericActionLines(action) {

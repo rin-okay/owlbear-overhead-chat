@@ -15,7 +15,7 @@ const hook = registerHooks({
     return next(specifier, context);
   },
 });
-const { runTokenAction } = await import("../token-menu.js");
+const { runTokenAction, setupTokenMenu } = await import("../token-menu.js");
 hook.deregister();
 globalThis.document = oldDocument;
 globalThis.window = oldWindow;
@@ -92,4 +92,21 @@ test("when a picker closes the background requests move mode", async t => {
   window.dispatchEvent(new Event("pagehide"));
   window.dispatchEvent(new Event("pagehide"));
   assert.deepEqual(events, ["move"]);
+});
+
+test("the native Set as avatar button assigns directly and leaves an existing avatar selected", async () => {
+  for (const existing of [undefined, "chosen"]) {
+    const { obr, events, focus } = fixture(existing);
+    const menus = [];
+    obr.broadcast.onMessage = () => {};
+    obr.contextMenu = { async create(menu) { menus.push(menu); } };
+    await setupTokenMenu(obr, focus);
+    const avatar = menus.find(menu => menu.icons[0].label === "Set as avatar");
+    assert.ok(menus.find(menu => menu.icons[0].label === "Overhead Chat").embed);
+    assert.equal(avatar.embed, undefined);
+    await avatar.onClick({ items: [{ id: "chosen" }] });
+    assert.deepEqual(events, existing ?
+      [["deselect", "chosen"], ["focus", "move"]] :
+      [["deselect", "chosen"], ["avatar", "chosen"], ["bar", "open-quickbar"], ["focus", "move"]]);
+  }
 });

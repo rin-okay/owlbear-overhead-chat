@@ -1,11 +1,11 @@
-import { chronicleTokenTag } from "./chronicle-source.js?v=4.7.6";
-import { conditionCatalog, planConditionImport } from "./conditions.js?v=4.7.6";
-import { detectChronicleEffect } from "./chronicle-effects.js?v=4.7.6";
-import { CUSTOM_ID, DAMAGE_TYPES, customSkill, isWeapon, validCombatFormulas, parseCombatFormula, parseDamageDice } from "./combat-catalog.js?v=4.7.6";
-import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.7.6";
-import { weaponDefinition } from "./melee-damage.js?v=4.7.6";
-import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=4.7.6";
-import { ABILITIES, SKILL_ABILITIES, abilityModifier, armorClassTotal, armorFields, readTokenStats, TOKEN_STATS, validArmorClass, validAbilityScore, validAbilitySave } from "./stats.js?v=4.7.6";
+import { chronicleTokenTag } from "./chronicle-source.js?v=4.7.7";
+import { conditionCatalog, planConditionImport } from "./conditions.js?v=4.7.7";
+import { detectChronicleEffect } from "./chronicle-effects.js?v=4.7.7";
+import { CUSTOM_ID, DAMAGE_TYPES, customSkill, isWeapon, validCombatFormulas, parseCombatFormula, parseDamageDice } from "./combat-catalog.js?v=4.7.7";
+import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.7.7";
+import { weaponDefinition } from "./melee-damage.js?v=4.7.7";
+import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=4.7.7";
+import { ABILITIES, SKILL_ABILITIES, abilityModifier, armorClassTotal, armorFields, readTokenStats, TOKEN_STATS, validArmorClass, validAbilityScore, validAbilitySave } from "./stats.js?v=4.7.7";
 
 const abilities = Object.keys(ABILITIES);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -159,6 +159,8 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
   for (const row of mappings) {
     const { action, mapping, override, id } = row;
     const target = targets.get(mapping);
+    const name = row.name ?? action.name;
+    const renameWeapon = target && isWeapon(target.kind) && name !== action.name;
     if (mapping === "skip" || mapping === "generic" || isEffectMapping(mapping)) continue;
     const imported = config.catalog?.[id];
     if (imported && !imported.chronicleToken && CUSTOM_ID.test(id)) {
@@ -166,6 +168,15 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
     }
     try {
       if (!target && !isWeapon(mapping) && !(action.forge && mapping === "skill")) throw Error("The mapped action is unavailable.");
+      if (renameWeapon && !override) {
+        const base = weaponDefinition(config, target.kind, target.id);
+        if (!base) throw Error("The mapped attack is unavailable.");
+        config.catalog = { ...config.catalog, [id]: {
+          ...base, kind: target.kind, name, chronicleToken: chronicleTokenTag(token, origin),
+        } };
+        updateGrant(config, token.id, { kind: target.kind, name, id }, true);
+        continue;
+      }
       if (target && (!override || target.kind === "spell")) {
         if (used.has(mapping)) throw Error("This action is already mapped on another row.");
         used.add(mapping);
@@ -200,7 +211,7 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
         const visuals = kind === "weapon" ? WEAPONS : RANGED_WEAPONS;
         const matched = Object.entries(visuals).find(([, name]) => normalized(name) === normalized(action.name));
         const { toHit, damageRows } = formulas ?? action.forge;
-        const definition = { name: action.name, kind, toHit, damageRows, chronicleToken: chronicleTokenTag(token, origin) };
+        const definition = { name, kind, toHit, damageRows, chronicleToken: chronicleTokenTag(token, origin) };
         if (isWeapon(kind)) {
           if (!validCombatFormulas(definition, { required: true })) throw Error("Enter valid damage and to-hit formulas.");
           Object.assign(definition, { animation: base?.animation ?? matched?.[0] ?? fallback });
@@ -220,7 +231,7 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
       const fallback = kind === "weapon" ? "generic_slash" : /revolver|pistol|gun/i.test(action.name) ? "bullet.orange" : "dagger.throw";
       const base = target && weaponDefinition(config, kind, target.id);
       const definition = { ...base,
-        kind, name: action.name, animation: base?.animation ?? matched?.[0] ?? fallback };
+        kind, name, animation: base?.animation ?? matched?.[0] ?? fallback };
       if (row.formulas) {
         if (!validCombatFormulas(row.formulas, { required: !base })) throw Error("Enter valid damage and to-hit formulas.");
         if (row.formulas.damageRows.length) definition.damageRows = row.formulas.damageRows;

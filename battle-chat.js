@@ -1,12 +1,12 @@
-import { sendInitiativeCommand } from "./initiative-window.js?v=4.7.6";
-import { BATTLE, PLANS, SETTINGS, defaults, playerId } from "./encounter.js?v=4.7.6";
-import { centerCombatant } from "./avatar-viewport.js?v=4.7.6";
-import { sendHotbarCommand } from "./hotbar.js?v=4.7.6";
-import { AVATAR } from "./rules.js?v=4.7.6";
-import { saveAvatar, saveAvatarMode } from "./session.js?v=4.7.6";
-import { request, report } from "./battle-ui.js?v=4.7.6";
-import { playCombatSounds } from "./motif-cues.js?v=4.7.6";
-import { toggleTokenLibrary } from "./token-library.js?v=4.7.6";
+import { sendInitiativeCommand } from "./initiative-window.js?v=4.7.7";
+import { BATTLE, PLANS, SETTINGS, defaults, playerId } from "./encounter.js?v=4.7.7";
+import { centerCombatant } from "./avatar-viewport.js?v=4.7.7";
+import { sendHotbarCommand } from "./hotbar.js?v=4.7.7";
+import { AVATAR } from "./rules.js?v=4.7.7";
+import { saveAvatar, saveAvatarMode } from "./session.js?v=4.7.7";
+import { request, report } from "./battle-ui.js?v=4.7.7";
+import { playCombatSounds } from "./motif-cues.js?v=4.7.7";
+import { toggleTokenLibrary } from "./token-library.js?v=4.7.7";
 
 const command=/^\/(start\s+combat|stop\s+combat|next|prev|o\s+initiative)(?:\s+(.+))?$/i;
 export const battleCommand=text=>command.test(text);
