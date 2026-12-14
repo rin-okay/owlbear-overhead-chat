@@ -1,16 +1,16 @@
-import { groupedActions, setActionLabel } from "./action-groups.js?v=4.7.4";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.7.4";
-import { avatarActionGrants, canBindAvatarAction } from "./keyboard-availability.js?v=4.7.4";
-import { AVATAR, canSpeak } from "./rules.js?v=4.7.4";
-import { savedAvatar } from "./session.js?v=4.7.4";
-import { conditionCatalog } from "./conditions.js?v=4.7.4";
-import { SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills, skillCacheKey } from "./skills.js?v=4.7.4";
+import { groupedActions, setActionLabel } from "./action-groups.js?v=4.7.5";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.7.5";
+import { avatarActionGrants, canBindAvatarAction } from "./keyboard-availability.js?v=4.7.5";
+import { AVATAR, canSpeak } from "./rules.js?v=4.7.5";
+import { savedAvatar } from "./session.js?v=4.7.5";
+import { conditionCatalog } from "./conditions.js?v=4.7.5";
+import { SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, rememberCustomSkills, skillCacheKey } from "./skills.js?v=4.7.5";
 import OBR from "./obr.js";
 import {
   KEY_ACTIONS, KEYBOARD_KEYS, INTERNATIONAL_KEYS, FIXED_KEYS, KEYBOARD_LAYOUTS, MODIFIERS, actionForEvent, assignBinding, bindingLabel, bindingStorageKey, editableTarget, eventChord,
   automaticSkillHotkeys, keyLabel, readKeyboard, resolveBindings, setKeyboardLayout, syncConditionActions, syncKeyboardLayout, syncWeaponActions, unassignedSpellDefaults, weaponLabelStorageKey, writeKeyboard,
-} from "./key-bindings.js?v=4.7.4";
-import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=4.7.4";
+} from "./key-bindings.js?v=4.7.5";
+import { connectKeyboardEditor, isFixedKeyboardShortcut, KEYBOARD_MODAL } from "./keyboard-shortcuts.js?v=4.7.5";
 
 OBR.onReady(() => {
   const board = document.querySelector("#board");

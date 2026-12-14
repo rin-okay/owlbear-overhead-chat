@@ -1,22 +1,11 @@
-body { --initiative-width: 156px; }
-
-body[data-initiative-docked] {
-  display: flex;
-  flex-direction: row-reverse;
-  background: transparent;
-}
-
-html:has(body[data-initiative-docked]) { background: transparent; }
-body[data-initiative-docked] > main { flex: 1; min-width: 0; background: #211c2b; }
-
 #initiative-drawer {
   position: absolute;
-  inset: 72px 4px auto auto;
+  inset: 28px 5px auto auto;
   z-index: 7;
   box-sizing: border-box;
-  width: var(--initiative-width);
+  width: 156px;
   max-width: calc(100% - 8px);
-  max-height: min(250px, calc(100% - 76px));
+  max-height: min(250px, calc(100% - 32px));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -26,14 +15,6 @@ body[data-initiative-docked] > main { flex: 1; min-width: 0; background: #211c2b
   font: 11px/1.25 system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
-body[data-initiative-docked] #initiative-drawer {
-  position: static;
-  flex: 0 0 var(--initiative-width);
-  align-self: flex-start;
-  margin-top: 42px;
-  border-radius: 7px 0 0 7px;
-}
-
 #initiative-drawer header {
   display: flex;
   gap: 2px;

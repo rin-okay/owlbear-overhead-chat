@@ -24,8 +24,6 @@ export function fitChatWindowSize(preferred, viewport) {
   }));
 }
 
-const initiativeWidth = 156;
-
 export function setupChatWindowSize(obr, section, key) {
   const controls = Object.fromEntries(axes.map(axis => {
     const input = section.querySelector("#chat-window-" + axis);
@@ -35,7 +33,6 @@ export function setupChatWindowSize(obr, section, key) {
     return [axis, { input, output }];
   }));
   const status = section.querySelector("[role=status]");
-  const chatDocument = section.ownerDocument;
   let pending = Promise.resolve();
   let applied;
   let preferred;
@@ -63,10 +60,6 @@ export function setupChatWindowSize(obr, section, key) {
       const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
       const size = fitChatWindowSize(requested, { width, height });
       if (!current()) return;
-      const drawerOpen = chatDocument?.body.hasAttribute("data-initiative-open");
-      const attached = drawerOpen && size.width + initiativeWidth <= width - dimensions.width.margin;
-      chatDocument?.body.toggleAttribute("data-initiative-docked", attached);
-      const targetWidth = size.width + (attached ? initiativeWidth : 0);
       if (!applied) {
         const [currentWidth, currentHeight] = await Promise.all([obr.action.getWidth(), obr.action.getHeight()]);
         if (!sameScene()) return;
@@ -74,7 +67,7 @@ export function setupChatWindowSize(obr, section, key) {
       }
       for (const axis of axes) {
         if (!current()) return;
-        const target = axis === "width" ? targetWidth : size.height;
+        const target = size[axis];
         if (applied[axis] === target) continue;
         if (axis === "width") await obr.action.setWidth(target);
         else await obr.action.setHeight(target);
@@ -135,7 +128,6 @@ export function setupChatWindowSize(obr, section, key) {
   window.addEventListener("storage", event => {
     if (event.storageArea === localStorage && (event.key === key || event.key === null)) load();
   });
-  chatDocument?.addEventListener("initiative-resize", () => resize());
   obr.scene.onReadyChange(updateScene);
   const initialRevision = sceneRevision;
   void obr.scene.isReady().then(ready => {

@@ -1,11 +1,11 @@
 import OBR from "./obr.js";
-import { openAssignment } from "./assignment-window.js?v=4.7.4";
-import { mayControlConditions } from "./conditions.js?v=4.7.4";
-import { toggleGenericActions } from "./generic-window.js?v=4.7.4";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.7.4";
-import { AVATAR, canSpeak } from "./rules.js?v=4.7.4";
-import { sendHotbarCommand } from "./hotbar.js?v=4.7.4";
-import { savedAvatar, saveAvatar, saveAvatarMode } from "./session.js?v=4.7.4";
+import { openAssignment } from "./assignment-window.js?v=4.7.5";
+import { mayControlConditions } from "./conditions.js?v=4.7.5";
+import { toggleGenericActions } from "./generic-window.js?v=4.7.5";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.7.5";
+import { AVATAR, canSpeak } from "./rules.js?v=4.7.5";
+import { sendHotbarCommand } from "./hotbar.js?v=4.7.5";
+import { savedAvatar, saveAvatar, saveAvatarMode } from "./session.js?v=4.7.5";
 
 export const CONDITION_PICKER = "chat.overhead.condition-picker";
 const TOKEN_MENU = "chat.overhead.token-menu";
@@ -26,12 +26,12 @@ export function setupTokenMenu(obr, focus) {
       label: "Overhead Chat",
       filter: { min: 1, max: 1, every: [{ key: "type", value: "IMAGE" }, { key: "layer", value: "CHARACTER" }] },
     }],
-    embed: { url: new URL("./token-menu.html?v=4.7.4", import.meta.url).href, height: 210 },
+    embed: { url: new URL("./token-menu.html?v=4.7.5", import.meta.url).href, height: 210 },
   });
 }
 
 export async function openConditions(obr, tokenId) {
-  const url = new URL("./condition-picker.html?v=4.7.4", import.meta.url);
+  const url = new URL("./condition-picker.html?v=4.7.5", import.meta.url);
   url.searchParams.set("token", tokenId);
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   return obr.modal.open({

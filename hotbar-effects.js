@@ -1,4 +1,4 @@
-import { activeConditions } from "./conditions.js?v=4.7.4";
+import { activeConditions } from "./conditions.js?v=4.7.5";
 
 export function activeHotbarEffects(token) {
   return new Map(activeConditions(token).map(({ id, definition }) => [id, definition.kind]));

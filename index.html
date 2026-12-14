@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=4.7.4">
-  <link rel="stylesheet" href="./combat-log.css?v=4.7.4">
-  <script type="module" src="./chat.js?v=4.7.4"></script>
-  <link rel="stylesheet" href="./roll-inbox.css?v=4.7.4">
-  <link rel="stylesheet" href="./action-groups.css?v=4.7.4">
-  <link rel="stylesheet" href="./generic-buttons.css?v=4.7.4">
-  <link rel="stylesheet" href="./initiative.css?v=4.7.4">
+  <link rel="stylesheet" href="./chat.css?v=4.7.5">
+  <link rel="stylesheet" href="./combat-log.css?v=4.7.5">
+  <script type="module" src="./chat.js?v=4.7.5"></script>
+  <link rel="stylesheet" href="./roll-inbox.css?v=4.7.5">
+  <link rel="stylesheet" href="./action-groups.css?v=4.7.5">
+  <link rel="stylesheet" href="./generic-buttons.css?v=4.7.5">
+  <link rel="stylesheet" href="./initiative.css?v=4.7.5">
 </head>
 <body>
   <main tabindex="-1">
@@ -42,6 +42,10 @@
     </select>
     <div class="chat-transcript-frame">
       <button type="button" id="initiative-open" aria-controls="initiative-drawer" aria-expanded="false" title="Initiative · current round" hidden>↻</button>
+      <aside id="initiative-drawer" aria-label="Initiative" hidden>
+        <header><span class="initiative-round"></span></header>
+        <div class="initiative-rows"></div>
+      </aside>
       <div id="roll-inbox" class="roll-inbox" role="group" aria-label="Pending dice rolls" hidden></div>
       <section id="transcript" aria-label="session chat" role="log" tabindex="0">
         <button type="button" id="older-messages" hidden>load older messages</button>
@@ -401,10 +405,6 @@
       <footer id="extension-version" aria-live="polite" hidden></footer>
     </section>
   </main>
-  <aside id="initiative-drawer" aria-label="Initiative" hidden>
-    <header><span class="initiative-round"></span></header>
-    <div class="initiative-rows"></div>
-  </aside>
   <dialog id="initiative-dialog" aria-label="Initiative details"></dialog>
   <section id="combat-window" aria-label="combat log" tabindex="-1" hidden>
     <header><h1>combat log</h1><button id="combat-close" type="button" aria-label="close combat log">×</button></header>
