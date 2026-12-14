@@ -370,9 +370,6 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 .stats-save-menu button { display: block; width: 100%; min-height: 26px; text-align: left; white-space: nowrap; font-size: 12px; }
 
 
-.chat-speaker { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-#speak-as-gm { min-height: 24px; }
-#speak-as-gm[aria-pressed="true"] { border-color: #c4acef; }
 .chat-overlays {
   position: absolute;
   inset: 0 5px auto 8px;

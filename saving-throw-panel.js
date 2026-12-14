@@ -1,15 +1,15 @@
-import { createStandaloneRoll } from "./standalone-roll.js?v=4.7.22";
-import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.7.22";
-import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.7.22";
-import { resolveRoll } from "./roll-resolution.js?v=4.7.22";
-import { GENERAL_CHAT_ROOM, SPEECH } from "./rules.js?v=4.7.22";
-import { normalizeAppearance } from "./appearance.js?v=4.7.22";
+import { createStandaloneRoll } from "./standalone-roll.js?v=4.7.23";
+import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.7.23";
+import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.7.23";
+import { resolveRoll } from "./roll-resolution.js?v=4.7.23";
+import { GENERAL_CHAT_ROOM, SPEECH } from "./rules.js?v=4.7.23";
+import { normalizeAppearance } from "./appearance.js?v=4.7.23";
 import OBR from "./obr.js";
-import { savedAppearance, savedAvatar } from "./session.js?v=4.7.22";
-import { TOKEN_CONDITIONS } from "./conditions.js?v=4.7.22";
-import { TOKEN_STATS } from "./stats.js?v=4.7.22";
-import { bindSaveOptions, matchingRollChoices, rollChoices, savingThrowCharacter, checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.7.22";
-import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.7.22";
+import { savedAppearance, savedAvatar } from "./session.js?v=4.7.23";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.7.23";
+import { TOKEN_STATS } from "./stats.js?v=4.7.23";
+import { bindSaveOptions, matchingRollChoices, rollChoices, savingThrowCharacter, checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.7.23";
+import { SAVING_THROW_POPOVER } from "./saving-throw-window.js?v=4.7.23";
 
 OBR.onReady(() => {
   resumeMoveWhenClosed(OBR);

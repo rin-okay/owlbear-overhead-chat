@@ -1,19 +1,19 @@
-import { changeEncounter } from "./encounter-host.js?v=4.7.22";
-import { COMBAT_HISTORY_CLEAR, COMBAT_HISTORY_SCENE } from "./combat-log.js?v=4.7.22";
-import { CHAT_CLEAR } from "./chat-recovery.js?v=4.7.22";
-import { writeGenericActions } from "./generic-action-profile.js?v=4.7.22";
-import { conditionCatalog } from "./conditions.js?v=4.7.22";
-import { gmQuickbarActions, quickbarActionKey } from "./quickbar-actions.js?v=4.7.22";
-import { ABOVE_FOG, COMBINE_COMBAT_CHAT, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS, HIT_CONFIRM_MODES, REQUIRE_HIT_CONFIRM, ROLL_DAMAGE_FROM_COMBAT_LOG, normalizeHabboScale } from "./rules.js?v=4.7.22";
-import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.7.22";
-import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.7.22";
-import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.7.22";
-import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.7.22";
+import { changeEncounter } from "./encounter-host.js?v=4.7.23";
+import { COMBAT_HISTORY_CLEAR, COMBAT_HISTORY_SCENE } from "./combat-log.js?v=4.7.23";
+import { CHAT_CLEAR } from "./chat-recovery.js?v=4.7.23";
+import { writeGenericActions } from "./generic-action-profile.js?v=4.7.23";
+import { conditionCatalog } from "./conditions.js?v=4.7.23";
+import { gmQuickbarActions, quickbarActionKey } from "./quickbar-actions.js?v=4.7.23";
+import { ABOVE_FOG, COMBINE_COMBAT_CHAT, HABBO_MODE, HABBO_SCALE, HIDE_MONSTER_ROLLS, HIT_CONFIRM_MODES, REQUIRE_HIT_CONFIRM, ROLL_DAMAGE_FROM_COMBAT_LOG, normalizeHabboScale } from "./rules.js?v=4.7.23";
+import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.7.23";
+import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.7.23";
+import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.7.23";
+import { CHARACTER_ENTRY, placeSavedCharacter, readCharacterLibrary, setPlayerCharacter, setSavedCharacterOwner } from "./player-characters.js?v=4.7.23";
 import { DEFAULT_WEAPON, FACINGS, FRIENDLY_FIRE_MODES, friendlyFireMode, readSkills, skillConnections, SKILL_CHANGED, TEAMS, validSpellParameter,
-  writeSkills } from "./skills.js?v=4.7.22";
-import { writeTokenStats } from "./stats.js?v=4.7.22";
+  writeSkills } from "./skills.js?v=4.7.23";
+import { writeTokenStats } from "./stats.js?v=4.7.23";
 import { addedQuickbarGrants, fillQuickbar, isCharacter, normalizeQuickbar, quickbarSlots, roomCombatSettings, tokenEquipment, tokenGrants, tokenProfile,
-  updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.7.22";
+  updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.7.23";
 
 const checked = (ok, message = "That GM action is unavailable.") => { if (!ok) throw Error(message); };
 const record = (value) => value && typeof value === "object" && !Array.isArray(value);
