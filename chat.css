@@ -376,12 +376,14 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 .stats-save-menu button { display: block; width: 100%; min-height: 26px; text-align: left; white-space: nowrap; font-size: 12px; }
 
 
-.chat-transcript-frame:has(#initiative-open:not([hidden])) { flex-direction: column; gap: 4px; }
-.chat-transcript-frame:has(#initiative-open:not([hidden])) #roll-inbox { inset-block-start: 40px; }
+.chat-transcript-frame:has(#initiative-open:not([hidden])) #roll-inbox { inset-block-start: 43px; }
 #initiative-open {
-  align-self: flex-end;
-  flex: 0 0 36px;
-  max-width: 100%;
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 5px;
+  z-index: 6;
+  height: 36px;
+  max-width: min(60%, 240px);
   min-height: 0;
   padding: 3px 8px;
   font: 11px/14px system-ui;

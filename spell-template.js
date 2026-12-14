@@ -1,6 +1,6 @@
-import { defaultSpellFormulas } from "./combat-catalog.js?v=4.7.9";
-import { linkedSpellCondition } from "./conditions.js?v=4.7.9";
-import { canCloneSpell, SKILLS, spellParameter } from "./skills.js?v=4.7.9";
+import { defaultSpellFormulas } from "./combat-catalog.js?v=4.7.10";
+import { linkedSpellCondition } from "./conditions.js?v=4.7.10";
+import { canCloneSpell, SKILLS, spellParameter } from "./skills.js?v=4.7.10";
 
 export function spellTemplate(config, tokenId, id, metadata) {
   if (!canCloneSpell(id)) return;
