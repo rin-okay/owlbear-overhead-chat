@@ -1,7 +1,7 @@
 export const BACKUP_PARTS = {
   catalog: "Combat catalog and settings",
   roster: "Saved player profiles",
-  characters: "Player character library",
+  characters: "Token library and combat planner",
   sounds: "Motif custom sounds",
 };
 export const WRITE_LIMIT = 10_000;
@@ -54,7 +54,11 @@ export function cloudCampaign(roomId, snapshots) {
   let createdAt;
   for (const { part, data, savedAt } of snapshots) {
     if (part === "sounds") sections.motif = { type: "motif-configuration", version: 1, sounds: data.sounds };
-    else chat[part] = data;
+    else if (part === "characters") {
+      const { planner, ...library } = data;
+      chat.characters = library;
+      if (planner) chat.planner = planner;
+    } else chat[part] = data;
     if (!createdAt || savedAt < createdAt) createdAt = savedAt;
   }
   if (Object.keys(chat).length) sections.chat = chat;

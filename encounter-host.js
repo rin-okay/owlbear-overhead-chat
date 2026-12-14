@@ -1,8 +1,9 @@
-import { BATTLE, SETTINGS, PLANS, defaults, playerId, roster, ordered, include, start, step, setRoll, updateTimers } from "./encounter.js?v=4.7.5";
-import { isCharacter } from "./token-profile.js?v=4.7.5";
-import { ROLL_OFFER } from "./roll-offers.js?v=4.7.5";
-import { playCombatSounds } from "./motif-cues.js?v=4.7.5";
-import { skillConnections } from "./skills.js?v=4.7.5";
+import { saveScenePlanner, scenePlannerData } from "./planner-storage.js?v=4.7.6";
+import { BATTLE, SETTINGS, PLANS, defaults, playerId, roster, ordered, include, start, step, setRoll, updateTimers } from "./encounter.js?v=4.7.6";
+import { isCharacter } from "./token-profile.js?v=4.7.6";
+import { ROLL_OFFER } from "./roll-offers.js?v=4.7.6";
+import { playCombatSounds } from "./motif-cues.js?v=4.7.6";
+import { skillConnections } from "./skills.js?v=4.7.6";
 
 let pending = Promise.resolve();
 export function changeEncounter(obr, data, current) {
@@ -28,8 +29,12 @@ async function execute(obr, data, current) {
     check();
     await obr.scene.setMetadata({[key]:JSON.parse(JSON.stringify(content))});
   };
-  if (op === "settings") return write(SETTINGS,value);
-  if (op === "plans") return write(PLANS,value);
+  if (op === "settings" || op === "plans") {
+    const next = scenePlannerData(metadata, items);
+    if (op === "settings") next.settings = value;
+    else next.profiles = value;
+    return saveScenePlanner(obr, metadata, items, next, current);
+  }
   if (op === "reset") {
     if (state.active) throw Error("Stop combat before resetting initiative.");
     return write(BATTLE,{});

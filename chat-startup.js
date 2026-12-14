@@ -1,6 +1,6 @@
 import { ABOVE_FOG, COMBINE_COMBAT_CHAT, HABBO_MODE, HIDE_MONSTER_ROLLS,
-  REQUIRE_HIT_CONFIRM, ROLL_DAMAGE_FROM_COMBAT_LOG, hitConfirmMode } from "./rules.js?v=4.7.5";
-import { COMBAT_HISTORY_SCENE, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.7.5";
+  REQUIRE_HIT_CONFIRM, ROLL_DAMAGE_FROM_COMBAT_LOG, hitConfirmMode } from "./rules.js?v=4.7.6";
+import { COMBAT_HISTORY_SCENE, observeCombatLogPopover, openCombatLog, toggleCombatLog } from "./combat-log.js?v=4.7.6";
 
 export function startChat(OBR, {
   startRolls, setupSettings, combatWindow, openCombatPanel, combatOpenButton, openPanelDialog,

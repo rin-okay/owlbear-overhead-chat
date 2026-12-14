@@ -1,10 +1,11 @@
-import { catalogSnapshot } from "./assignment-backup.js?v=4.7.5";
-import { hostedSoundStorageKeys, readHostedSounds } from "./hosting-data.js?v=4.7.5";
-import { observeRoomActivity } from "./room-activity.js?v=4.7.5";
-import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.7.5";
-import { playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.7.5";
-import { readSkills, skillConnections, skillsStorageKey } from "./skills.js?v=4.7.5";
-import { BACKUP_PARTS, backupDecision, CLOUD_INTERVAL, fingerprint, sectionCounts } from "./cloud-backup-format.js?v=4.7.5";
+import { CAMPAIGN_CONTENT_CHANGED, plannerStorageKey, readPlannerCampaign } from "./planner-storage.js?v=4.7.6";
+import { catalogSnapshot } from "./assignment-backup.js?v=4.7.6";
+import { hostedSoundStorageKeys, readHostedSounds } from "./hosting-data.js?v=4.7.6";
+import { observeRoomActivity } from "./room-activity.js?v=4.7.6";
+import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.7.6";
+import { playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.7.6";
+import { readSkills, skillConnections, skillsStorageKey } from "./skills.js?v=4.7.6";
+import { BACKUP_PARTS, backupDecision, CLOUD_INTERVAL, fingerprint, sectionCounts } from "./cloud-backup-format.js?v=4.7.6";
 
 export const CLOUD_CONFIG = "chat.overhead.cloud-backup.v1";
 const checkpointKey = part => CLOUD_CONFIG + "/" + part;
@@ -18,7 +19,11 @@ export const writeCloudLocal = (obr, key, value) => localStorage.setItem(cloudKe
 const readers = {
   catalog: obr => catalogSnapshot(readSkills(obr, "gm")),
   roster: playerRosterBackup,
-  characters: readCharacterLibrary,
+  characters: obr => {
+    const library = readCharacterLibrary(obr);
+    const planner = readPlannerCampaign(obr);
+    return Object.keys(planner).length ? { ...library, planner } : library;
+  },
   sounds: () => ({ sounds: readHostedSounds() }),
 };
 const sortId = (a, b) => a.id.localeCompare(b.id);
@@ -82,10 +87,19 @@ export function requestCloudCheck(obr, resolution) {
   writeCloudLocal(obr, "request", { id: crypto.randomUUID(), resolution });
 }
 
+export function acceptRestoredCloudRevisions(obr, snapshots) {
+  if (!snapshots.length) return;
+  const { url } = snapshots[0];
+  const baseline = readCloudLocal(obr, "baseline");
+  const revisions = baseline?.url === url ? { ...baseline.revisions } : {};
+  for (const { part, revision } of snapshots) revisions[part] = revision;
+  writeCloudLocal(obr, "baseline", { url, revisions });
+}
+
 const sourceKeys = {
   catalog: obr => [skillsStorageKey(obr, "gm")],
   roster: obr => [playerRosterKey(obr)],
-  characters: obr => [characterLibraryKey(obr)],
+  characters: obr => [characterLibraryKey(obr), plannerStorageKey(obr)],
   sounds: hostedSoundStorageKeys,
 };
 
@@ -105,6 +119,7 @@ export function setupCloudBackup(obr, activity = observeRoomActivity(obr)) {
   let announced;
   let term;
   let timer;
+  let contentTimer;
   const fingerprints = new Map();
 
   async function localPart(part, includeData = false) {
@@ -178,7 +193,12 @@ export function setupCloudBackup(obr, activity = observeRoomActivity(obr)) {
           continue;
         }
         const payload = local[part];
-        const decision = backupDecision(payload, remote, baseline[part]);
+        // A browser with no confirmed copy must review shared campaign contents
+        // before replacing a revision. Older Workers only count registered PCs.
+        const confirmedRevision = baseline[part];
+        const unconfirmedLibrary = part === "characters" && remote && remote.hash !== payload.hash &&
+          confirmedRevision !== remote.revision;
+        const decision = unconfirmedLibrary ? "conflict" : backupDecision(payload, remote, confirmedRevision);
         if (decision === "loss" || decision === "conflict") {
           const approved = resolution?.[part];
           if (approved?.revision !== remote.revision || approved.hash !== payload.hash) {
@@ -267,7 +287,14 @@ export function setupCloudBackup(obr, activity = observeRoomActivity(obr)) {
     }
   }
 
+  function contentChanged() {
+    if (!term || !cloudConfig(metadata)?.parts.includes("characters")) return;
+    clearTimeout(contentTimer);
+    contentTimer = setTimeout(() => void check(), 1000);
+  }
+
   function storage(event) {
+    if (event.key === characterLibraryKey(obr) || event.key === plannerStorageKey(obr)) contentChanged();
     if (event.key === cloudKey(obr, "request") && event.newValue) {
       void check({ force: true, resolution: JSON.parse(event.newValue).resolution });
     }
@@ -279,10 +306,13 @@ export function setupCloudBackup(obr, activity = observeRoomActivity(obr)) {
 
   const unsubscribe = activity.subscribe(observe);
   window.addEventListener("storage", storage);
+  window.addEventListener(CAMPAIGN_CONTENT_CHANGED, contentChanged);
   window.addEventListener("pagehide", () => {
     stopped = true;
     clearInterval(timer);
+    clearTimeout(contentTimer);
     unsubscribe();
+    window.removeEventListener(CAMPAIGN_CONTENT_CHANGED, contentChanged);
     window.removeEventListener("storage", storage);
   }, { once: true });
 }

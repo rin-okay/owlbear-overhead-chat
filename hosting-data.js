@@ -1,9 +1,10 @@
-import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.7.5";
-import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.7.5";
-import { parseProfileBackup, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.7.5";
-import { readSkills, skillCacheKey, skillsStorageKey } from "./skills.js?v=4.7.5";
+import { plannerStorageKey, readPlannerCampaign, validatePlannerCampaign } from "./planner-storage.js?v=4.7.6";
+import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.7.6";
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.7.6";
+import { parseProfileBackup, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.7.6";
+import { readSkills, skillCacheKey, skillsStorageKey } from "./skills.js?v=4.7.6";
 
-import { MOTIF_LIBRARY_KEY, MOTIF_SOUND_PREFIX } from "./gameplay-format.js?v=4.7.5";
+import { MOTIF_LIBRARY_KEY, MOTIF_SOUND_PREFIX } from "./gameplay-format.js?v=4.7.6";
 
 const libraryKey = MOTIF_LIBRARY_KEY;
 const soundKey = (id) => MOTIF_SOUND_PREFIX + id;
@@ -35,6 +36,7 @@ export function hostData(obr) {
     roster: playerRosterBackup(obr),
     ignoredUsers: Array.isArray(rawRoster?.ignoredUsers) ? rawRoster.ignoredUsers : [],
     characters: readCharacterLibrary(obr),
+    planner: readPlannerCampaign(obr),
     sounds: readHostedSounds(),
   };
 }
@@ -63,7 +65,7 @@ export async function prepareHostData(obr, data) {
   const sounds = motif.validateHostedSounds(data.sounds);
   return { config, roster: { ...data.roster, profiles: roster.profiles,
     ignoredUsers: Array.isArray(data.ignoredUsers) ? data.ignoredUsers.filter(id => typeof id === "string" && id.length <= 128).slice(0, 1000) : [] },
-    characters, sounds };
+    characters, sounds, planner: data.planner === undefined ? undefined : validatePlannerCampaign(data.planner) };
 }
 
 function writeTogether(values) {
@@ -125,7 +127,7 @@ async function readCopy(obr, kind) {
 export function hostStorageUsage(obr) {
   const size = keys => keys.reduce((sum, key) => sum + new Blob([localStorage.getItem(key) ?? ""]).size, 0);
   return {
-    campaign: size([skillsStorageKey(obr, "gm"), playerRosterKey(obr), characterLibraryKey(obr), ...hostedSoundStorageKeys()]),
+    campaign: size([skillsStorageKey(obr, "gm"), playerRosterKey(obr), characterLibraryKey(obr), plannerStorageKey(obr), ...hostedSoundStorageKeys()]),
     copies: size(["sync", "recovery", "combat-sync", "combat-offer"].map(kind => cacheKey(obr, kind))),
     skillCache: size([skillCacheKey(obr)]),
   };
@@ -138,6 +140,7 @@ export function installHostData(obr, prepared, before) {
     [skillsStorageKey(obr, "gm"), prepared.config],
     [playerRosterKey(obr), prepared.roster],
     [characterLibraryKey(obr), prepared.characters],
+    ...(prepared.planner ? [[plannerStorageKey(obr), prepared.planner]] : []),
     [libraryKey, ids],
     ...soundIds(libraryKey).filter(id => !ids.includes(id)).map(id => [soundKey(id), null]),
     ...Object.entries(prepared.sounds).map(([id, sound]) => [soundKey(id), sound]),

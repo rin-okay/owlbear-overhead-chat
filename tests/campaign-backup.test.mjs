@@ -414,3 +414,29 @@ test("planner backups remap grouped NPCs by unique name and keep unrelated encou
   assert.equal(dest.state.metadata[key].length,2);
   assert.equal(dest.state.metadata[key][1].members.new.fixed,14);
 });
+
+test("restoring the campaign planner keeps other scenes local and mirrors the current scene", async () => {
+  const { PLANNER_SCENE, plannerStorageKey, readPlannerCampaign } = await import("../planner-storage.js");
+  const scene = crypto.randomUUID(), other = crypto.randomUUID();
+  const destination = room("planner-restore", [token("npc", "Goblin")]);
+  destination.state.metadata[PLANNER_SCENE] = scene;
+  const makeScene = (name, pulse) => ({
+    profiles: [{ name, tracks: [], members: { npc: { fixed: 12 } } }],
+    settings: { pulse }, tokens: [{ id: "npc", name: "Goblin" }],
+  });
+  localStorage.setItem(plannerStorageKey(destination.sdk), JSON.stringify({ [other]: makeScene("Elsewhere", false) }));
+  const snapshotBefore = await snapshot(destination.sdk, ["chat"]);
+  const incoming = cloudCampaign(destination.sdk.room.id, [{
+    part: "characters", savedAt: new Date().toISOString(),
+    data: { version: 1, characters: [], excludedArrivals: [], planner: { [scene]: { ...makeScene("Ambush", true), savedAt: 7 } } },
+  }]);
+  const { chat } = makeRestorePlan(destination.sdk, incoming, snapshotBefore, motif, ["chat"], { chat: ["planner"] });
+  await applyChatPlan(destination.sdk, chat, ready);
+  const restored = readPlannerCampaign(destination.sdk);
+  assert.deepEqual(restored[other], makeScene("Elsewhere", false));
+  const { savedAt, ...restoredScene } = restored[scene];
+  assert.equal(savedAt, 7);
+  assert.deepEqual(restoredScene, makeScene("Ambush", true));
+  assert.deepEqual(destination.state.metadata["chat.overhead.encounter.v1/plans"], restored[scene].profiles);
+  assert.deepEqual(destination.state.metadata["chat.overhead.encounter.v1/settings"], { pulse: true });
+});

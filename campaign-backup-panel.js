@@ -1,7 +1,7 @@
-import { setupCloudBackupPanel } from "./cloud-backup-panel.js?v=4.7.5";
-import { BACKUP_PARTS } from "./cloud-backup-format.js?v=4.7.5";
-import { requestCloudCheck } from "./cloud-backup.js?v=4.7.5";
-import { applyChatPlan, availableRestoreParts, captureCampaign, makeRestorePlan, MAX_BACKUP_BYTES, readCampaignBackup, RESTORE_PARTS, samePreview, SECTIONS } from "./campaign-backup.js?v=4.7.5";
+import { setupCloudBackupPanel } from "./cloud-backup-panel.js?v=4.7.6";
+import { BACKUP_PARTS } from "./cloud-backup-format.js?v=4.7.6";
+import { acceptRestoredCloudRevisions, requestCloudCheck } from "./cloud-backup.js?v=4.7.6";
+import { applyChatPlan, availableRestoreParts, captureCampaign, makeRestorePlan, MAX_BACKUP_BYTES, readCampaignBackup, RESTORE_PARTS, samePreview, SECTIONS } from "./campaign-backup.js?v=4.7.6";
 
 const byId = (id) => document.getElementById(id);
 const checks = (id) => [...byId(id).querySelectorAll("input[type=checkbox]")];
@@ -143,7 +143,8 @@ export function setupCampaignBackup(obr, { scene, usable, refreshed, setRestorin
       const key = input.value;
       const available = availableRestoreParts(key, file.sections[key]);
       input.disabled = !available.length;
-      const affectedParts = affected.map(part => part === "sounds" && key !== "motif" ? "" : part);
+      const affectedParts = key === "chat" && affected.includes("characters")
+        ? [...affected, "planner"] : affected;
       input.checked = !input.disabled && (affected.length ? available.some(part => affectedParts.includes(part))
         : key === "chat" || Boolean(cloudSnapshots && !file.sections.chat));
       byId("campaign-" + key + "-available").textContent = input.disabled ? "(absent or unavailable)" : "";
@@ -276,7 +277,14 @@ export function setupCampaignBackup(obr, { scene, usable, refreshed, setRestorin
         "Choose the backup file again to preview another restore.",
     ].filter(Boolean).join(" ");
     if (chosen.includes("chat")) await refreshed().catch(console.error);
-    if (cloudSnapshots && completed.length) requestCloudCheck(obr);
+    if (cloudSnapshots && completed.length) {
+      const chat = completed.includes(SECTIONS.chat) ? selection.chat : [];
+      const motifParts = completed.includes(SECTIONS.motif) ? selection.motif : [];
+      acceptRestoredCloudRevisions(obr, cloudSnapshots.filter(({ part, data }) =>
+        part === "sounds" ? motifParts.includes("sounds") : chat.includes(part) &&
+          (part !== "characters" || !data.planner || chat.includes("planner"))));
+      requestCloudCheck(obr);
+    }
   }));
   obr.scene.onReadyChange(() => {
     if (!reviewed) return;

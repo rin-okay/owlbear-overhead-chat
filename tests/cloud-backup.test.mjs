@@ -281,3 +281,24 @@ test("the Discord relay is room-scoped, pauses while the GM is online, and dedup
   assert.equal((await send("/live", "POST", {})).status, 200);
   assert.equal((await send("/message", "POST", entry, configured.token)).status, 425);
 });
+
+test("the existing R2 library section backs up planner edits and skips unchanged writes", async t => {
+  const { call, upload, bucket } = server(t);
+  const scene = crypto.randomUUID();
+  const planner = { [scene]: { profiles: [{ name: "Ambush", members: {}, tracks: [] }], settings: {}, tokens: [] } };
+  const payload = { ...example(), tokens: [{ id: "goblin" }], folders: [["monsters"]], planner };
+  const initial = await upload(payload).then(response => response.json());
+  const noChange = await upload(structuredClone(payload), initial.revision);
+  assert.equal(noChange.status, 200);
+  assert.equal(bucket.writes, 1);
+
+  planner[scene].settings.lastHit = true;
+  const edited = await upload(payload, initial.revision);
+  assert.equal(edited.status, 201);
+  assert.equal(bucket.writes, 2);
+  const { revision } = await edited.json();
+  const snapshot = await call("/v1/test-room/characters/" + revision).then(response => response.json());
+  const { sections } = cloudCampaign(room, [snapshot]);
+  assert.deepEqual(sections.chat.planner, planner);
+  assert.deepEqual(sections.chat.characters.tokens, payload.tokens);
+});

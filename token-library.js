@@ -1,9 +1,9 @@
-import { importToken, restoredConditions } from "./assignment-backup.js?v=4.7.5";
-import { CHARACTER_ID, LIBRARY_LINK, DEFAULT_LIBRARY_FOLDERS, capture, captureRegisteredCharacter, characterForItem, characterLibraryKey, placeSavedCharacter, placementMetadata, playerCharacterForTemplate, readCharacterLibrary, validLibraryPath, writeLibrary } from "./player-characters.js?v=4.7.5";
-import { TOKEN_STATS } from "./stats.js?v=4.7.5";
-import { TOKEN_CONDITIONS } from "./conditions.js?v=4.7.5";
-import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.7.5";
-import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.7.5";
+import { importToken, restoredConditions } from "./assignment-backup.js?v=4.7.6";
+import { CHARACTER_ID, LIBRARY_LINK, DEFAULT_LIBRARY_FOLDERS, capture, captureRegisteredCharacter, characterForItem, characterLibraryKey, placeSavedCharacter, placementMetadata, playerCharacterForTemplate, readCharacterLibrary, validLibraryPath, writeLibrary } from "./player-characters.js?v=4.7.6";
+import { TOKEN_STATS } from "./stats.js?v=4.7.6";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.7.6";
+import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.7.6";
+import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.7.6";
 
 export const TOKEN_LIBRARY = "chat.overhead.token-library";
 export { LIBRARY_LINK };
@@ -25,7 +25,7 @@ export async function toggleTokenLibrary(obr, tab) {
   const left = 12;
   const top = h >= 390 ? 84 : 12;
   const height = Math.max(1, h - top - 12);
-  const url = new URL("./token-library.html?v=4.7.5", import.meta.url);
+  const url = new URL("./token-library.html?v=4.7.6", import.meta.url);
   if (tab) url.searchParams.set("tab", tab);
   url.searchParams.set("left", left);
   url.searchParams.set("top", top);
@@ -205,12 +205,18 @@ export async function saveLibrarySelection(obr, path, current) {
   const entry = { id: previous?.id ?? marker?.id ?? crypto.randomUUID(), path, art,
     revision: crypto.randomUUID(), updatedAt: Math.max(Date.now(), (previous?.updatedAt ?? 0) + 1) };
   const registered = captureRegisteredCharacter(obr, library, item, entry.id);
+  const baseline = fingerprint(art);
+  const registeredChanged = registered && (!registered.previous ||
+    registered.entry.templateId !== registered.previous.templateId || registered.entry.owner !== registered.previous.owner ||
+    !equal(registered.entry.art, registered.previous.art));
+  if (previous && prior?.id === previous.id && prior.baseline === baseline &&
+      equal(path, previous.path) && equal(art, previous.art) && !registeredChanged) return previous;
   await obr.scene.items.updateItems(selected, ([latest]) => {
     if (!current() || !isCharacter(latest) || !equal(latest.metadata[LIBRARY_LINK], prior) ||
         !equal(latest.metadata[CHARACTER_ID], marker) || latest.createdUserId !== item.createdUserId ||
         (!equal(placementMetadata(latest.metadata), art.placement) ||
           fingerprint(templateArt(obr, latest)) !== fingerprint(art))) throw Error("The scene or token changed. Try again.");
-    latest.metadata[LIBRARY_LINK] = { id: entry.id, revision: entry.revision, baseline: fingerprint(art) };
+    latest.metadata[LIBRARY_LINK] = { id: entry.id, revision: entry.revision, baseline };
     if (registered) latest.metadata[CHARACTER_ID] = registered.marker;
   });
   try { updateEntry(obr, entry, previous, registered); }

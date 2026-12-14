@@ -1,6 +1,6 @@
-import { BACKUP_PARTS, cloudCampaign, fingerprint, sectionCounts } from "./cloud-backup-format.js?v=4.7.5";
+import { BACKUP_PARTS, cloudCampaign, fingerprint, sectionCounts } from "./cloud-backup-format.js?v=4.7.6";
 import { CLOUD_CONFIG, cloudConfig, cloudCredential, cloudKey, cloudRequest, readCloudLocal,
-  requestCloudCheck, requireCloudHost, workerUrl, writeCloudLocal } from "./cloud-backup.js?v=4.7.5";
+  requestCloudCheck, requireCloudHost, workerUrl, writeCloudLocal } from "./cloud-backup.js?v=4.7.6";
 
 export function setupCloudBackupPanel(obr, byId, preview, usable) {
   const form = byId("cloud-backup-form");
@@ -126,7 +126,7 @@ export function setupCloudBackupPanel(obr, byId, preview, usable) {
       throw Error("Cloud backup integrity verification failed.");
     }
     sectionCounts(remote.part, data.data);
-    return data;
+    return { ...data, revision: remote.revision, url: selected.url };
   }
 
   review.addEventListener("click", () => void run(async (room, ensureHost) => {

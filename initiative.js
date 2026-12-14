@@ -1,13 +1,38 @@
-import { canSpeak, isPublicToken } from "./rules.js?v=4.7.5";
-import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.7.5";
-import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.7.5";
-import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.7.5";
-import { activeConditions, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.5";
-import { openConditions } from "./token-menu.js?v=4.7.5";
-import { centerCombatant } from "./avatar-viewport.js?v=4.7.5";
-import { isCharacter } from "./token-profile.js?v=4.7.5";
+import OBR from "./obr.js";
+import { normalizeAppearance } from "./appearance.js?v=4.7.6";
+import { executeChatRoll } from "./chat-roll.js?v=4.7.6";
+import { savedAppearance } from "./session.js?v=4.7.6";
+import { checkNotation } from "./saving-throws.js?v=4.7.6";
+import { createRollQueue } from "./roll-presentation.js?v=4.7.6";
+import { parseSpeech, GENERAL_CHAT_ROOM } from "./rules.js?v=4.7.6";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.7.6";
+import { INITIATIVE_PLACEMENT, sendInitiativeCommand } from "./initiative-window.js?v=4.7.6";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.7.6";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.7.6";
+import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.7.6";
+import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.7.6";
+import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.7.6";
+import { activeConditions, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.6";
+import { openConditions } from "./token-menu.js?v=4.7.6";
+import { centerCombatant } from "./avatar-viewport.js?v=4.7.6";
+import { isCharacter } from "./token-profile.js?v=4.7.6";
 
-export function setupInitiative(OBR, trigger, rollInitiative) {
+function setupInitiative() {
+  const instance = new URL(location.href).searchParams.get("window");
+  const send = (command, data) => sendInitiativeCommand(OBR, command, instance, data);
+  const queueRoll = createRollQueue();
+  const rollInitiative = tokenId => {
+    const epoch = revision;
+    return queueRoll(() => executeChatRoll(OBR, tokenId, (token, role) => {
+      const notation = checkNotation(token, "initiative");
+      return {
+        message: { ...parseSpeech({ tokenId, text: "/r " + notation, roomId: GENERAL_CHAT_ROOM }),
+          appearance: normalizeAppearance(savedAppearance(), role), messageId: crypto.randomUUID(),
+          abilityCheck: "initiative" },
+        spans: [{ notation }],
+      };
+    }, () => epoch === revision && Boolean(state.active), { initiative: true }));
+  };
   const drawer = document.getElementById("initiative-drawer");
   const main = drawer.querySelector(".initiative-rows");
   const header = drawer.querySelector("header");
@@ -17,25 +42,12 @@ export function setupInitiative(OBR, trigger, rollInitiative) {
   let items = [], state = {}, settings = defaults, gm = false, previous, dragging;
   const run = fn => event => Promise.resolve().then(() => fn(event)).catch(error => report(OBR,error));
   const turn = value => request(OBR, "turn", { value });
-  function setOpen(open) {
-    if (open === !drawer.hidden) return;
-    if (!open) {
-      if (dialog.open) dialog.close();
-      hover(null);
-      if (drawer.contains(document.activeElement) && !trigger.hidden) trigger.focus();
-    }
-    drawer.hidden = !open;
-    trigger.setAttribute("aria-expanded", String(open));
-    if (open) {
-      render();
-      main.querySelector(".active")?.scrollIntoView({ block: "nearest" });
-    }
-  }
   function menu(title,render) {
     dialog.replaceChildren(el("p",title));
     render();
     dialog.append(button("Close",()=>dialog.close()));
     dialog.showModal();
+    void send("resize", 250).catch(console.error);
   }
   function context(node,fn) {
     node.oncontextmenu=event=>{event.preventDefault();run(fn)();};
@@ -89,9 +101,9 @@ export function setupInitiative(OBR, trigger, rollInitiative) {
   function hover(id) {
     void OBR.broadcast.sendMessage(BATTLE+"/hover",{id},{destination:"LOCAL"}).catch(console.warn);
   }
-  window.addEventListener("pagehide", () => { if (!drawer.hidden) hover(null); });
+  window.addEventListener("pagehide", () => hover(null));
   function render() {
-    if (drawer.hidden) return;
+    if (!state.active) return;
     const rows=ordered(items,state).filter(({ token }) => gm || isPublicToken(token));
     const key=JSON.stringify([settings,gm,permissions,state.turn,state.round,rows.map(({token:t,roll})=>[t.id,t.name,t.visible,t.locked,t.createdUserId,roll,health(t),t.metadata])]);
     if(key===previous) return;
@@ -153,6 +165,7 @@ export function setupInitiative(OBR, trigger, rollInitiative) {
       main.append(row);
     }
     main.querySelector(".active")?.scrollIntoView({block:"nearest"});
+    fit();
   }
   function setGM(role) {
     gm = role === "GM";
@@ -165,18 +178,38 @@ export function setupInitiative(OBR, trigger, rollInitiative) {
     control.hidden = !gm;
     header.append(control);
   }
-  header.append(button("×", () => setOpen(false), "Collapse initiative"));
-  drawer.addEventListener("keydown", event => {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
-    event.preventDefault();
-    event.stopPropagation();
-    setOpen(false);
+  const move = button("⠿", null, "Move initiative panel");
+  header.prepend(move);
+  setupHotbarPlacement(OBR, move, undefined, { ...INITIATIVE_PLACEMENT, send, moveLabel: "Move initiative panel" });
+  header.append(button("×", run(() => send("dismiss")), "Close initiative"));
+  document.addEventListener("keydown", event => {
+    if (event.defaultPrevented || dialog.open) return;
+    const action = actionForEvent(keyboardProfile(OBR, null).bindings, event)?.id;
+    if (gm && ["turn-prev", "turn-next"].includes(action)) {
+      event.preventDefault();
+      if (!event.repeat) run(() => turn(action === "turn-next" ? 1 : -1))();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      run(() => send("dismiss"))();
+    }
   });
+  let lastHeight;
+  const fit = () => {
+    if (dialog.open) return;
+    const height = Math.min(250, Math.ceil(header.offsetHeight + main.scrollHeight + 2));
+    if (height !== lastHeight) {
+      lastHeight = height;
+      void send("resize", height).catch(console.error);
+    }
+  };
+  new ResizeObserver(fit).observe(main);
+  dialog.addEventListener("close", () => { lastHeight = undefined; fit(); });
+  window.addEventListener("pagehide", () => { void send("closed").catch(console.error); }, { once: true });
   const update = meta => {
     state = meta[BATTLE] ?? {};
     settings = { ...defaults, ...meta[SETTINGS] };
-    if (!state.active) setOpen(false);
     render();
+    if (state.active) fit();
   };
   let revision = 0;
   async function load(ready) {
@@ -201,5 +234,6 @@ export function setupInitiative(OBR, trigger, rollInitiative) {
   OBR.scene.items.onChange(all => { items = all.filter(isCharacter); render(); });
   OBR.scene.onMetadataChange(update);
   void OBR.scene.isReady().then(load).catch(console.warn);
-  return { toggle: () => setOpen(drawer.hidden), close: () => setOpen(false) };
 }
+
+OBR.onReady(setupInitiative);

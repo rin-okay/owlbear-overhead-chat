@@ -1,11 +1,14 @@
+html, body { margin: 0; background: transparent; }
+body { color-scheme: only light; color: #f5efff; font: 11px/1.25 system-ui, sans-serif; }
+[hidden] { display: none !important; }
+body.placing-bar { cursor: grab; touch-action: none; }
+body.dragging-bar { cursor: grabbing; }
+#initiative-drawer header button { cursor: pointer; }
+
 #initiative-drawer {
-  position: absolute;
-  inset: 28px 5px auto auto;
-  z-index: 7;
   box-sizing: border-box;
-  width: 156px;
-  max-width: calc(100% - 8px);
-  max-height: min(250px, calc(100% - 32px));
+  width: 100%;
+  max-height: 100dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -24,6 +27,8 @@
 .initiative-round { flex: 1; padding-left: 3px; align-self: center; }
 .initiative-rows { overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; padding: 2px; }
 #initiative-drawer button {
+  border: 0;
+  font: inherit;
   min-height: 18px;
   min-width: 0;
   padding: 2px 3px;
@@ -62,3 +67,7 @@
 #initiative-dialog label > * { max-width: 55%; }
 #initiative-dialog button { margin: 4px 4px 0 0; }
 #initiative-drawer p, #initiative-dialog p { margin: 6px; color: #c7b5df; overflow-wrap: anywhere; }
+
+#initiative-dialog input, #initiative-dialog select, #initiative-dialog button {
+  font: inherit; color: inherit; background: #392e48; border: 1px solid #645775; border-radius: 3px;
+}
