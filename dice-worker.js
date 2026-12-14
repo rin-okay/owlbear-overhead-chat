@@ -1,4 +1,4 @@
-import { simulate } from "./dice-physics.js?v=4.7.1";
+import { simulate } from "./dice-physics.js?v=4.7.2";
 
 self.onmessage = async ({ data: { id, sides } }) => {
   try {

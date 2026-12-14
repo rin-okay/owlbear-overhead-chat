@@ -1,11 +1,12 @@
-import { BATTLE, PLANS, SETTINGS, defaults, playerId } from "./encounter.js?v=4.7.1";
-import { centerCombatant } from "./avatar-viewport.js?v=4.7.1";
-import { sendHotbarCommand } from "./hotbar.js?v=4.7.1";
-import { AVATAR } from "./rules.js?v=4.7.1";
-import { saveAvatar, saveAvatarMode } from "./session.js?v=4.7.1";
-import { request, report } from "./battle-ui.js?v=4.7.1";
-import { playCombatSounds } from "./motif-cues.js?v=4.7.1";
-import { toggleTokenLibrary } from "./token-library.js?v=4.7.1";
+import { setupInitiative } from "./initiative.js?v=4.7.2";
+import { BATTLE, PLANS, SETTINGS, defaults, playerId } from "./encounter.js?v=4.7.2";
+import { centerCombatant } from "./avatar-viewport.js?v=4.7.2";
+import { sendHotbarCommand } from "./hotbar.js?v=4.7.2";
+import { AVATAR } from "./rules.js?v=4.7.2";
+import { saveAvatar, saveAvatarMode } from "./session.js?v=4.7.2";
+import { request, report } from "./battle-ui.js?v=4.7.2";
+import { playCombatSounds } from "./motif-cues.js?v=4.7.2";
+import { toggleTokenLibrary } from "./token-library.js?v=4.7.2";
 
 const command=/^\/(start\s+combat|stop\s+combat|next|prev|o\s+initiative)(?:\s+(.+))?$/i;
 export const battleCommand=text=>command.test(text);
@@ -19,19 +20,8 @@ export function setupBattleChat(obr,{action,blocked,activate}) {
   const toggle=document.querySelector("#initiative-open");
   const catchError=error=>report(obr,error);
   let state={}, plans=[], transition=Promise.resolve(), controlled=false;
-  async function panel(event) {
-    if(await obr.popover.getWidth(BATTLE).catch(()=>undefined)) return obr.popover.close(BATTLE);
-    const [w,h]=await Promise.all([obr.viewport.getWidth(),obr.viewport.getHeight()]);
-    const width=Math.min(218,w-12), height=Math.min(innerHeight,h-12);
-    const x=event?.screenX ? event.screenX-window.screenX-event.clientX : 12;
-    const y=event?.screenY ? event.screenY-window.screenY-event.clientY-(outerHeight-h) : 76;
-    const left=x+innerWidth+width+5<=w?x+innerWidth+5:x-width-5;
-    await obr.popover.open({id:BATTLE,url:new URL("./initiative.html?v=4.7.1",import.meta.url).href,width,height,
-      anchorReference:"POSITION",anchorPosition:{left:Math.max(4,Math.min(w-width-4,left)),top:Math.max(4,Math.min(h-height-4,y))},
-      anchorOrigin:{horizontal:"LEFT",vertical:"TOP"},transformOrigin:{horizontal:"LEFT",vertical:"TOP"},
-      disableClickAway:true,hidePaper:true,marginThreshold:0});
-  }
-  toggle.onclick=e=>void panel(e).catch(catchError);
+  const panel = setupInitiative(obr, toggle);
+  toggle.onclick = panel.toggle;
   document.querySelector("#planner-settings").onclick=()=>void toggleTokenLibrary(obr,"settings").catch(catchError);
   async function focus(next,options) {
     if(await obr.player.getRole()!=="GM")return;
@@ -74,7 +64,7 @@ export function setupBattleChat(obr,{action,blocked,activate}) {
     plans=metadata[PLANS]??[];
     toggle.hidden=!state.active;
     toggle.textContent="↻ "+(state.round??1);
-    if(old.active && !state.active) void obr.popover.close(BATTLE).catch(()=>{});
+    if(old.active && !state.active) panel.close();
     if(!initial && (old.transition!==state.transition || old.active!==state.active || old.turn!==state.turn)) {
       const snapshot=state;
       transition=transition.then(()=>focus(snapshot,{...defaults,...metadata[SETTINGS]})).catch(catchError);
@@ -90,7 +80,7 @@ export function setupBattleChat(obr,{action,blocked,activate}) {
     if(!key?.startsWith("turn-"))return;
     event.preventDefault();event.stopImmediatePropagation();
     if(event.repeat)return;
-    if(key==="turn-panel")void panel().catch(catchError);
+    if(key==="turn-panel")panel.toggle();
     else if(key==="turn-center") {if(state.turn)void centerCombatant(obr,state.turn).catch(catchError);}
     else void request(obr,"turn",{value:key==="turn-next"?1:-1}).catch(catchError);
   },true);

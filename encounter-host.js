@@ -1,8 +1,8 @@
-import { BATTLE, SETTINGS, PLANS, defaults, playerId, roster, ordered, include, start, step, setRoll, updateTimers } from "./encounter.js?v=4.7.1";
-import { isCharacter } from "./token-profile.js?v=4.7.1";
-import { ROLL_OFFER } from "./roll-offers.js?v=4.7.1";
-import { playCombatSounds } from "./motif-cues.js?v=4.7.1";
-import { skillConnections } from "./skills.js?v=4.7.1";
+import { BATTLE, SETTINGS, PLANS, defaults, playerId, roster, ordered, include, start, step, setRoll, updateTimers } from "./encounter.js?v=4.7.2";
+import { isCharacter } from "./token-profile.js?v=4.7.2";
+import { ROLL_OFFER } from "./roll-offers.js?v=4.7.2";
+import { playCombatSounds } from "./motif-cues.js?v=4.7.2";
+import { skillConnections } from "./skills.js?v=4.7.2";
 
 let pending = Promise.resolve();
 export function changeEncounter(obr, data, current) {

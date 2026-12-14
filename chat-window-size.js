@@ -1,6 +1,6 @@
 const dimensions = {
-  width: { min: 380, max: 600, initial: 380, margin: 24 },
-  height: { min: 320, max: 800, initial: 440, margin: 64 },
+  width: { min: 380, max: 600, initial: 400, margin: 24 },
+  height: { min: 320, max: 800, initial: 500, margin: 64 },
 };
 const axes = Object.keys(dimensions);
 const step = 10;
@@ -24,6 +24,8 @@ export function fitChatWindowSize(preferred, viewport) {
   }));
 }
 
+const initiativeWidth = 156;
+
 export function setupChatWindowSize(obr, section, key) {
   const controls = Object.fromEntries(axes.map(axis => {
     const input = section.querySelector("#chat-window-" + axis);
@@ -33,6 +35,7 @@ export function setupChatWindowSize(obr, section, key) {
     return [axis, { input, output }];
   }));
   const status = section.querySelector("[role=status]");
+  const chatDocument = section.ownerDocument;
   let pending = Promise.resolve();
   let applied;
   let preferred;
@@ -60,6 +63,10 @@ export function setupChatWindowSize(obr, section, key) {
       const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
       const size = fitChatWindowSize(requested, { width, height });
       if (!current()) return;
+      const drawerOpen = chatDocument?.body.hasAttribute("data-initiative-open");
+      const attached = drawerOpen && size.width + initiativeWidth <= width - dimensions.width.margin;
+      chatDocument?.body.toggleAttribute("data-initiative-docked", attached);
+      const targetWidth = size.width + (attached ? initiativeWidth : 0);
       if (!applied) {
         const [currentWidth, currentHeight] = await Promise.all([obr.action.getWidth(), obr.action.getHeight()]);
         if (!sameScene()) return;
@@ -67,11 +74,12 @@ export function setupChatWindowSize(obr, section, key) {
       }
       for (const axis of axes) {
         if (!current()) return;
-        if (applied[axis] === size[axis]) continue;
-        if (axis === "width") await obr.action.setWidth(size.width);
-        else await obr.action.setHeight(size.height);
+        const target = axis === "width" ? targetWidth : size.height;
+        if (applied[axis] === target) continue;
+        if (axis === "width") await obr.action.setWidth(target);
+        else await obr.action.setHeight(target);
         if (!sameScene()) return;
-        applied[axis] = size[axis];
+        applied[axis] = target;
       }
       if (!current()) return;
       status.textContent = saveFailed ? "Window resized. This browser couldn’t save the preference."
@@ -127,6 +135,7 @@ export function setupChatWindowSize(obr, section, key) {
   window.addEventListener("storage", event => {
     if (event.storageArea === localStorage && (event.key === key || event.key === null)) load();
   });
+  chatDocument?.addEventListener("initiative-resize", () => resize());
   obr.scene.onReadyChange(updateScene);
   const initialRevision = sceneRevision;
   void obr.scene.isReady().then(ready => {
