@@ -1,21 +1,21 @@
 import OBR from "./obr.js";
-import { normalizeAppearance } from "./appearance.js?v=4.7.7";
-import { executeChatRoll } from "./chat-roll.js?v=4.7.7";
-import { savedAppearance } from "./session.js?v=4.7.7";
-import { checkNotation } from "./saving-throws.js?v=4.7.7";
-import { createRollQueue } from "./roll-presentation.js?v=4.7.7";
-import { parseSpeech, GENERAL_CHAT_ROOM } from "./rules.js?v=4.7.7";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.7.7";
-import { INITIATIVE_PLACEMENT, sendInitiativeCommand } from "./initiative-window.js?v=4.7.7";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.7.7";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.7.7";
-import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.7.7";
-import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.7.7";
-import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.7.7";
-import { activeConditions, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.7";
-import { openConditions } from "./token-menu.js?v=4.7.7";
-import { centerCombatant } from "./avatar-viewport.js?v=4.7.7";
-import { isCharacter } from "./token-profile.js?v=4.7.7";
+import { normalizeAppearance } from "./appearance.js?v=4.7.8";
+import { executeChatRoll } from "./chat-roll.js?v=4.7.8";
+import { savedAppearance } from "./session.js?v=4.7.8";
+import { checkNotation } from "./saving-throws.js?v=4.7.8";
+import { createRollQueue } from "./roll-presentation.js?v=4.7.8";
+import { parseSpeech, GENERAL_CHAT_ROOM } from "./rules.js?v=4.7.8";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.7.8";
+import { INITIATIVE_PLACEMENT, sendInitiativeCommand } from "./initiative-window.js?v=4.7.8";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.7.8";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.7.8";
+import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.7.8";
+import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.7.8";
+import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.7.8";
+import { activeConditions, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.8";
+import { openConditions } from "./token-menu.js?v=4.7.8";
+import { centerCombatant } from "./avatar-viewport.js?v=4.7.8";
+import { isCharacter } from "./token-profile.js?v=4.7.8";
 
 function setupInitiative() {
   const instance = new URL(location.href).searchParams.get("window");

@@ -1,6 +1,6 @@
-import { BATTLE } from "./encounter.js?v=4.7.7";
-import { cleanHotbarPlacement } from "./hotbar.js?v=4.7.7";
-import { openHotbarOutline } from "./hotbar-outline.js?v=4.7.7";
+import { BATTLE } from "./encounter.js?v=4.7.8";
+import { cleanHotbarPlacement } from "./hotbar.js?v=4.7.8";
+import { openHotbarOutline } from "./hotbar-outline.js?v=4.7.8";
 
 const panel = "chat.overhead.initiative-panel";
 const topic = panel + "/command";
@@ -63,7 +63,7 @@ export function setupInitiativeWindow(obr, buildOutline) {
     const instance = crypto.randomUUID();
     const previous = open;
     const id = actualId(instance);
-    const url = new URL("./initiative.html?v=4.7.7", import.meta.url);
+    const url = new URL("./initiative.html?v=4.7.8", import.meta.url);
     url.searchParams.set("window", instance);
     open = { instance, geometry, position };
     try {

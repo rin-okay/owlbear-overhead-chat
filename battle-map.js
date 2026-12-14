@@ -1,9 +1,9 @@
-import { BATTLE, SETTINGS, defaults, roster, allegiance, appearance, fraction } from "./encounter.js?v=4.7.7";
-import { health, LAST_HIT } from "./combat-health.js?v=4.7.7";
-import { callHost } from "./hosting-rpc.js?v=4.7.7";
-import { isCharacter } from "./token-profile.js?v=4.7.7";
+import { BATTLE, SETTINGS, defaults, roster, allegiance, appearance, fraction } from "./encounter.js?v=4.7.8";
+import { health, LAST_HIT } from "./combat-health.js?v=4.7.8";
+import { callHost } from "./hosting-rpc.js?v=4.7.8";
+import { isCharacter } from "./token-profile.js?v=4.7.8";
 
-export function setupBattleMap(obr, shape, announce) {
+export function setupBattleMap(obr, shape, buildPath, command, announce) {
   let tokens = [], state = {}, settings = defaults, gm = false, dpi = 150, epoch = 0;
   let menuKey, scheduled = false, work = Promise.resolve(), ring, pulse;
   const drawn = new Map();
@@ -35,18 +35,28 @@ export function setupBattleMap(obr, shape, announce) {
   }
   function pieces(t, bounds, style, size, active, show) {
     const out = [], {hp,max,temp} = health(t), origin = bounds?.center ?? t.position;
-    const add = (name,w,h,x,y,color,opacity=1,circle=false,stroke=0) => {
-      if (!(w>0 && h>0)) return;
-      const piece = shape().shapeType(circle ? "CIRCLE":"RECTANGLE").width(w).height(h)
-        .name(name).position({x:origin.x+x,y:origin.y+y}).layer("ATTACHMENT").attachedTo(t.id)
-        .fillColor(color).fillOpacity(opacity).strokeColor(color).strokeWidth(stroke).strokeOpacity(stroke ? 1:0)
-        .locked(true).disableHit(true).build();
-      piece.disableAttachmentBehavior = ["ROTATION","SCALE","COPY","LOCKED"];
-      piece.zIndex=out.length+1;
-      piece.disableAutoZIndex=true;
+    function attach(builder, name, position, color, opacity) {
+      const piece = builder.name(name).position(position).layer("ATTACHMENT").attachedTo(t.id)
+        .fillColor(color).fillOpacity(opacity).locked(true).disableHit(true).build();
+      piece.disableAttachmentBehavior = ["ROTATION", "SCALE", "COPY", "LOCKED"];
+      piece.zIndex = out.length + 1;
+      piece.disableAutoZIndex = true;
       out.push(piece);
       return piece;
-    };
+    }
+    function add(name, w, h, x, y, color, opacity = 1, circle = false, stroke = 0) {
+      const builder = shape().shapeType(circle ? "CIRCLE" : "RECTANGLE").width(w).height(h)
+        .strokeColor(color).strokeWidth(stroke).strokeOpacity(stroke ? 1 : 0);
+      return attach(builder, name, { x: origin.x + x, y: origin.y + y }, color, opacity);
+    }
+    function segment(name, left, right, top, bottom, color, opacity) {
+      if (right <= left) return;
+      const builder = buildPath().commands([
+        [command.MOVE, left, top], [command.LINE, right, top],
+        [command.LINE, right, bottom], [command.LINE, left, bottom], [command.CLOSE],
+      ]).strokeOpacity(0);
+      attach(builder, name, origin, color, opacity);
+    }
     if (hover===t.id) add("Initiative preview",size*1.2,size*1.2,0,0,"#ddc9fa",0,true,dpi*.018);
     if (active) {
       const d = size * 1.11;
@@ -66,14 +76,17 @@ export function setupBattleMap(obr, shape, announce) {
       const width = n => w*fraction(n,max,style.mode);
       const alpha = settings.opacity/100, fill = width(hp);
       const hit = t.metadata[LAST_HIT];
-      add("HP track",w+h*.32,h*1.32,0,y,"#09090e",alpha);
-      if (settings.lastHit && hit?.hp === hp && width(hit.previous)>fill) {
-        const length = width(hit.previous)-fill;
-        add("Last hit",length,h,(fill+length/2)-w/2,y,style.color,alpha*.33);
-        add("HP boundary",h*.18,h,fill-w/2,y,"#fff4df",alpha);
+      const left = -w / 2;
+      const top = y - h / 2, bottom = y + h / 2;
+      const inset = h * .16;
+      const edgeOfFill = left + fill;
+      segment("HP track", left - inset, left + w + inset, top - inset, bottom + inset, "#09090e", alpha);
+      if (settings.lastHit && hit?.hp === hp && width(hit.previous) > fill) {
+        segment("Last hit", edgeOfFill, left + width(hit.previous), top, bottom, style.color, alpha * .33);
+        segment("HP boundary", edgeOfFill - h * .09, edgeOfFill + h * .09, top, bottom, "#fff4df", alpha);
       }
-      add("HP",fill,h,(fill-w)/2,y,style.color,alpha);
-      if (temp) add("Temporary HP",width(temp),h*.32,(width(temp)-w)/2,y-h*.42,"#91e9ff",alpha);
+      segment("HP", left, edgeOfFill, top, bottom, style.color, alpha);
+      if (temp) segment("Temporary HP", left, left + width(temp), y - h * .58, y - h * .26, "#91e9ff", alpha);
     }
     return out;
   }

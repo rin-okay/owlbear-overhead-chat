@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { setupBattleMap } from "../battle-map.js";
 import { BATTLE, SETTINGS } from "../encounter.js";
+import { LAST_HIT } from "../combat-health.js";
 import { TOKEN_STATS } from "../stats.js";
 
 test("the battle map centers the health track on the artwork and anchors its fill on the left", async () => {
@@ -9,14 +10,14 @@ test("the battle map centers the health track on the artwork and anchors its fil
   const token = {
     id: "shifted", type: "IMAGE", layer: "CHARACTER", visible: true,
     position: { x: 200, y: 50 }, rotation: 0, image: { width: 150, height: 150 }, grid: { dpi: 150 },
-    metadata: { [TOKEN_STATS]: { details: { currentHP: 5, maxHP: 10 } } },
+    metadata: { [LAST_HIT]: { hp: 5, previous: 8 }, [TOKEN_STATS]: { details: { currentHP: 5, maxHP: 10 } } },
   };
   let bounds = { center: { x: 160, y: 80 }, min: { x: 85, y: 5 }, max: { x: 235, y: 155 } };
   const shapes = new Map();
   const shape = () => {
     const item = { id: ++nextId };
     const builder = { build: () => item };
-    for (const name of ["shapeType", "width", "height", "name", "position", "layer", "attachedTo",
+    for (const name of ["shapeType", "width", "height", "commands", "name", "position", "layer", "attachedTo",
       "fillColor", "fillOpacity", "strokeColor", "strokeWidth", "strokeOpacity", "locked", "disableHit"]) {
       builder[name] = value => { item[name] = value; return builder; };
     }
@@ -38,13 +39,20 @@ test("the battle map centers the health track on the artwork and anchors its fil
       },
     },
   };
-  setupBattleMap(obr, shape, noop);
+  setupBattleMap(obr, shape, shape, { MOVE: 0, LINE: 1, CLOSE: 5 }, noop);
   const settled = () => new Promise(resolve => setImmediate(resolve));
   const find = name => [...shapes.values()].find(item => item.name === name);
   await settled();
   assert.equal(find("HP track").position.x, 160);
-  assert.equal(find("HP").position.x, 160 - 126 / 4);
-  assert.ok(find("HP track").position.y > 155);
+  assert.deepEqual(find("HP").position, find("HP track").position);
+  assert.deepEqual(find("Last hit").position, find("HP track").position);
+  const horizontal = name => find(name).commands.slice(0, 2).map(([, x]) => x);
+  assert.deepEqual(horizontal("HP"), [-63, 0]);
+  assert.deepEqual(horizontal("Last hit"), [0, 126 * .8 - 63]);
+  const [left, right] = horizontal("HP track");
+  assert.equal(left, -right);
+  assert.ok(left < -63);
+  assert.ok(find("HP track").position.y + find("HP track").commands[0][2] > 155);
   assert.equal(find("HP track").attachedTo, token.id);
 
   token.position.x += 40;

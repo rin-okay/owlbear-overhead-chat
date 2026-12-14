@@ -102,7 +102,9 @@ test("the native Set as avatar button assigns directly and leaves an existing av
     obr.contextMenu = { async create(menu) { menus.push(menu); } };
     await setupTokenMenu(obr, focus);
     const avatar = menus.find(menu => menu.icons[0].label === "Set as avatar");
-    assert.ok(menus.find(menu => menu.icons[0].label === "Overhead Chat").embed);
+    const trays = menus.filter(menu => menu.icons[0].label === "Overhead Chat");
+    assert.deepEqual(trays.map(menu => [menu.icons[0].filter.roles[0], menu.embed.height]),
+      [["GM", 137], ["PLAYER", 104]]);
     assert.equal(avatar.embed, undefined);
     await avatar.onClick({ items: [{ id: "chosen" }] });
     assert.deepEqual(events, existing ?
