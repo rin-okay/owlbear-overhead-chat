@@ -220,7 +220,8 @@ function appendLine(entry, target) {
   const check = entry.abilityCheck ? checkLabel(entry.abilityCheck) : "";
   if (entry.rolling || entry.rollError) {
     line.className = "roll-status";
-    const subject = batch ? " CON saves" : save || check ? " a " + (save || check) : entry.combatAction ? " " + entry.combatAction : "";
+    const subject = batch ? " CON saves" : check === "initiative" ? " initiative"
+      : save || check ? " a " + (save || check) : entry.combatAction ? " " + entry.combatAction : "";
     line.textContent = entry.rolling ? `${entry.name} is rolling${subject}…` : `${entry.name} couldn’t roll: ${entry.rollError}`;
     target?.append(line);
     return line;
@@ -262,6 +263,7 @@ function appendLine(entry, target) {
     heading.className = "roll-heading";
     const notation = entry.parts[0].notation;
     heading.append(batch ? ` rolled CON saves (${notation} each): `
+      : check === "initiative" ? ` rolled initiative (${notation}): `
       : save || check ? ` rolled a ${save || check} (${notation}): `
         : ` rolled ${rollNotationLabel(notation, entry.combatAction)}: `, message);
     line.append(heading);
