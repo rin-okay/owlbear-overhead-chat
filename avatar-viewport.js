@@ -1,5 +1,5 @@
-import { AVATAR, isPublicToken } from "./rules.js?v=4.7.20";
-import { savedAvatar } from "./session.js?v=4.7.20";
+import { AVATAR, isPublicToken } from "./rules.js?v=4.7.21";
+import { savedAvatar } from "./session.js?v=4.7.21";
 
 function avatarId(metadata) {
   return metadata[AVATAR]?.tokenId ?? savedAvatar();

@@ -1,11 +1,11 @@
-import { chronicleTokenTag } from "./chronicle-source.js?v=4.7.20";
-import { conditionCatalog, planConditionImport } from "./conditions.js?v=4.7.20";
-import { detectChronicleEffect } from "./chronicle-effects.js?v=4.7.20";
-import { CUSTOM_ID, DAMAGE_TYPES, customSkill, isWeapon, validCombatFormulas, parseCombatFormula, parseDamageDice } from "./combat-catalog.js?v=4.7.20";
-import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.7.20";
-import { weaponDefinition } from "./melee-damage.js?v=4.7.20";
-import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=4.7.20";
-import { ABILITIES, SKILL_ABILITIES, abilityModifier, armorClassTotal, armorFields, readTokenStats, TOKEN_STATS, validArmorClass, validAbilityScore, validAbilitySave } from "./stats.js?v=4.7.20";
+import { chronicleTokenTag } from "./chronicle-source.js?v=4.7.21";
+import { conditionCatalog, planConditionImport } from "./conditions.js?v=4.7.21";
+import { detectChronicleEffect } from "./chronicle-effects.js?v=4.7.21";
+import { CUSTOM_ID, DAMAGE_TYPES, customSkill, isWeapon, validCombatFormulas, parseCombatFormula, parseDamageDice } from "./combat-catalog.js?v=4.7.21";
+import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.7.21";
+import { weaponDefinition } from "./melee-damage.js?v=4.7.21";
+import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=4.7.21";
+import { ABILITIES, SKILL_ABILITIES, abilityModifier, armorClassTotal, armorFields, readTokenStats, TOKEN_STATS, validArmorClass, validAbilityScore, validAbilitySave } from "./stats.js?v=4.7.21";
 
 const abilities = Object.keys(ABILITIES);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;

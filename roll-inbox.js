@@ -1,6 +1,6 @@
-import { AVATAR, PLAYER_CHARACTER_MARKER, ROLL_DAMAGE_FROM_COMBAT_LOG, canSpeak, roomToggle } from "./rules.js?v=4.7.20";
+import { AVATAR, PLAYER_CHARACTER_MARKER, ROLL_DAMAGE_FROM_COMBAT_LOG, canSpeak, roomToggle } from "./rules.js?v=4.7.21";
 
-import { isOfferTarget, offerLabel } from "./roll-offers.js?v=4.7.20";
+import { isOfferTarget, offerLabel } from "./roll-offers.js?v=4.7.21";
 
 export const rollLabel = kind => ({attack:"hit", damage:"dmg", save:"save", concentration:"save", "offer-save":"save", "offer-check":"check"})[kind];
 
@@ -191,6 +191,9 @@ export function setupRollInbox(obr, combat) {
         } else if (ownsClaim && !data.completed) {
           release(data.key, claim);
         }
+      }
+      if (data?.type === "roll-inbox-dismiss" && typeof data.key === "string" && inbox.take(data.key)) {
+        publish();
       }
       if (data?.type === "roll-inbox-dismiss-all") {
         inbox.dismissAll();

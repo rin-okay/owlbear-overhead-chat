@@ -1,6 +1,6 @@
-import { gmCombatCompletions, isGMCombatCommand } from "./gm-combat-commands.js?v=4.7.20";
-import { isRollOfferCommand, rollOfferCompletions, rollOfferRecipient } from "./roll-offers.js?v=4.7.20";
-import { ABILITIES, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.7.20";
+import { gmCombatCompletions, isGMCombatCommand } from "./gm-combat-commands.js?v=4.7.21";
+import { isRollOfferCommand, rollOfferCompletions, rollOfferRecipient } from "./roll-offers.js?v=4.7.21";
+import { ABILITIES, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.7.21";
 
 const abilitiesByName = new Map(Object.entries(ABILITIES).map(([key, name]) => [name, key]));
 const abilityRollNames = name => [name + " save", name + " check"];

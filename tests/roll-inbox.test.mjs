@@ -98,11 +98,14 @@ test("preview preserves the combat roll and a failed claim can be retried", asyn
   assert.equal(state().length, 0);
 
   const pending = { id: "another-strike", casterId: token.id, hitBonus: 5, hitConfirm: "always", hits: [{ id: "target" }] };
-  inbox.update([pending]);
-  const dismissedKey = state()[0].key;
-  inbox.handle({ type: "roll-inbox-dismiss-all" });
-  inbox.update([pending]);
-  assert.equal(state().length, 0);
+  const other = { ...pending, id: "other-strike" };
+  inbox.update([pending, other]);
+  const [dismissedKey, otherKey] = state().map(job => job.key);
+  inbox.handle({ type: "roll-inbox-dismiss" });
+  assert.equal(state().length, 2);
+  inbox.handle({ type: "roll-inbox-dismiss", key: dismissedKey });
+  inbox.update([pending, other]);
+  assert.deepEqual(state().map(job => job.key), [otherKey]);
   take({ key: dismissedKey, request: "batch-2" });
   assert.deepEqual(messages.at(-1), { type: "roll-inbox-skipped", client: "view", request: "batch-2" });
 

@@ -1,5 +1,5 @@
-import { openCombatChannel } from "./combat-log.js?v=4.7.20";
-import { rollLabel, visibleTabs } from "./roll-inbox.js?v=4.7.20";
+import { openCombatChannel } from "./combat-log.js?v=4.7.21";
+import { rollLabel, visibleTabs } from "./roll-inbox.js?v=4.7.21";
 
 export function setupRollInboxView(obr,root,execute,preview,restoreFocus,report,onOffers){
   const client=crypto.randomUUID();
@@ -134,14 +134,19 @@ export function setupRollInboxView(obr,root,execute,preview,restoreFocus,report,
     b.addEventListener("mousedown",e=>e.preventDefault());
     b.onclick=()=>{take(item.key);restoreFocus?.();};
     bindOptions(b, () => {
+      const remove = { label: "Remove", action: () => {
+        if (batch) batch.keys = batch.keys.filter(key => key !== item.key);
+        channel?.postMessage({ type: "roll-inbox-dismiss", key: item.key });
+      } };
       if (item.kind === "damage") {
         const hint = "Advantage and disadvantage apply to d20 rolls.";
         return [{ label: "Roll damage", action: () => take(item.key) },
-          { label: "Advantage", hint }, { label: "Disadvantage", hint }];
+          { label: "Advantage", hint }, { label: "Disadvantage", hint }, remove];
       }
       return [
         { label: "Advantage", action: () => take(item.key, "advantage") },
         { label: "Disadvantage", action: () => take(item.key, "disadvantage") },
+        remove,
       ];
     });
     return b;
