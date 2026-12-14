@@ -1,13 +1,13 @@
-import { sendInitiativeCommand } from "./initiative-window.js?v=4.7.29";
-import { BATTLE, PLANS, SETTINGS, defaults, initiativeTurnPreview, playerId } from "./encounter.js?v=4.7.29";
-import { centerCombatant } from "./avatar-viewport.js?v=4.7.29";
-import { sendHotbarCommand } from "./hotbar.js?v=4.7.29";
-import { AVATAR } from "./rules.js?v=4.7.29";
-import { saveAvatar, saveAvatarMode } from "./session.js?v=4.7.29";
-import { request, report } from "./battle-ui.js?v=4.7.29";
-import { playCombatSounds } from "./motif-cues.js?v=4.7.29";
-import { toggleTokenLibrary } from "./token-library.js?v=4.7.29";
-import { isCharacter } from "./token-profile.js?v=4.7.29";
+import { sendInitiativeCommand } from "./initiative-window.js?v=4.8.0";
+import { BATTLE, PLANS, SETTINGS, defaults, initiativeTurnPreview, playerId } from "./encounter.js?v=4.8.0";
+import { centerCombatant } from "./avatar-viewport.js?v=4.8.0";
+import { sendHotbarCommand } from "./hotbar.js?v=4.8.0";
+import { AVATAR } from "./rules.js?v=4.8.0";
+import { saveAvatar, saveAvatarMode } from "./session.js?v=4.8.0";
+import { request, report } from "./battle-ui.js?v=4.8.0";
+import { playCombatSounds } from "./motif-cues.js?v=4.8.0";
+import { toggleTokenLibrary } from "./token-library.js?v=4.8.0";
+import { isCharacter } from "./token-profile.js?v=4.8.0";
 
 const command=/^\/(start\s+combat|stop\s+combat|next|prev|o\s+initiative)(?:\s+(.+))?$/i;
 const resetCommand = /^\/reset(?:\s|$)/i;

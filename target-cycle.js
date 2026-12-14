@@ -1,9 +1,9 @@
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.7.29";
-import { withTokenGrants } from "./token-profile.js?v=4.7.29";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.8.0";
+import { withTokenGrants } from "./token-profile.js?v=4.8.0";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, projectileImpact, projectileTokenContainsPoint, tokenCircle,
-} from "./projectile-collision.js?v=4.7.29";
-import { SKILLS, SKILL_REQUEST, SKILL_RESULT, friendlyFireMode, spellParameter, tokenTeams } from "./skills.js?v=4.7.29";
+} from "./projectile-collision.js?v=4.8.0";
+import { SKILLS, SKILL_REQUEST, SKILL_RESULT, friendlyFireMode, spellParameter, tokenTeams } from "./skills.js?v=4.8.0";
 
 export async function targetGeometry(obr, tokenId) {
   const [bounds, dpi, shared, local] = await Promise.all([

@@ -1,6 +1,6 @@
-import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.7.29";
-import { CONDITION_MARKERS, normalizeCondition, parseConditionDice } from "./conditions.js?v=4.7.29";
-import { ABILITIES } from "./stats.js?v=4.7.29";
+import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.8.0";
+import { CONDITION_MARKERS, normalizeCondition, parseConditionDice } from "./conditions.js?v=4.8.0";
+import { ABILITIES } from "./stats.js?v=4.8.0";
 
 const cleanName = name => name.toLowerCase().trim();
 const attackRoll = /\b(?:attack rolls?|to hit)\b/i;

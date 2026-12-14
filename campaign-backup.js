@@ -1,13 +1,13 @@
 import { notifyCampaignContents, PLANNER_SAVED_AT, PLANNER_SCENE, plannerStorageKey, readPlannerCampaign, saveScenePlanner,
-  validatePlannerCampaign } from "./planner-storage.js?v=4.7.29";
-import { PLANS, SETTINGS } from "./encounter.js?v=4.7.29";
-import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.7.29";
-import { catalogSnapshot, importCatalog, importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.7.29";
-import { TOKEN_CONDITIONS } from "./conditions.js?v=4.7.29";
-import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.7.29";
-import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.7.29";
-import { TOKEN_STATS } from "./stats.js?v=4.7.29";
-import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile } from "./token-profile.js?v=4.7.29";
+  validatePlannerCampaign } from "./planner-storage.js?v=4.8.0";
+import { PLANS, SETTINGS } from "./encounter.js?v=4.8.0";
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.8.0";
+import { catalogSnapshot, importCatalog, importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.8.0";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.8.0";
+import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.8.0";
+import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.8.0";
+import { TOKEN_STATS } from "./stats.js?v=4.8.0";
+import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile } from "./token-profile.js?v=4.8.0";
 
 const TYPE = "owlbear-campaign-backup";
 export const MAX_BACKUP_BYTES = 16 * 1024 * 1024;
