@@ -1,17 +1,23 @@
-import { sendInitiativeCommand } from "./initiative-window.js?v=4.7.23";
-import { BATTLE, PLANS, SETTINGS, defaults, initiativeTurnPreview, playerId } from "./encounter.js?v=4.7.23";
-import { centerCombatant } from "./avatar-viewport.js?v=4.7.23";
-import { sendHotbarCommand } from "./hotbar.js?v=4.7.23";
-import { AVATAR } from "./rules.js?v=4.7.23";
-import { saveAvatar, saveAvatarMode } from "./session.js?v=4.7.23";
-import { request, report } from "./battle-ui.js?v=4.7.23";
-import { playCombatSounds } from "./motif-cues.js?v=4.7.23";
-import { toggleTokenLibrary } from "./token-library.js?v=4.7.23";
-import { isCharacter } from "./token-profile.js?v=4.7.23";
+import { sendInitiativeCommand } from "./initiative-window.js?v=4.7.24";
+import { BATTLE, PLANS, SETTINGS, defaults, initiativeTurnPreview, playerId } from "./encounter.js?v=4.7.24";
+import { centerCombatant } from "./avatar-viewport.js?v=4.7.24";
+import { sendHotbarCommand } from "./hotbar.js?v=4.7.24";
+import { AVATAR } from "./rules.js?v=4.7.24";
+import { saveAvatar, saveAvatarMode } from "./session.js?v=4.7.24";
+import { request, report } from "./battle-ui.js?v=4.7.24";
+import { playCombatSounds } from "./motif-cues.js?v=4.7.24";
+import { toggleTokenLibrary } from "./token-library.js?v=4.7.24";
+import { isCharacter } from "./token-profile.js?v=4.7.24";
 
 const command=/^\/(start\s+combat|stop\s+combat|next|prev|o\s+initiative)(?:\s+(.+))?$/i;
-export const battleCommand=text=>command.test(text);
+const resetCommand = /^\/reset(?:\s|$)/i;
+export const battleCommand = text => command.test(text) || resetCommand.test(text);
 export function runBattleCommand(obr,text) {
+  if (resetCommand.test(text)) {
+    const subject = /^\/reset\s+(combat|initiative)$/i.exec(text)?.[1].toLowerCase();
+    if (!subject) throw Error("Use /reset combat or /reset initiative.");
+    return request(obr, "reset-" + subject);
+  }
   const [,verb,argument]=command.exec(text);
   const op=verb.toLowerCase().split(/\s/)[0];
   if(op==="next" || op==="prev") return request(obr,"turn",{value:op==="next"?1:-1});

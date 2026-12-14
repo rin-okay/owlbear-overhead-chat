@@ -102,3 +102,44 @@ test("initiative uses the shared check and offer paths, and health tiers follow 
   assert.equal(allegiance([pc,npc])(npc),"ally");
   for(const n of [2,3,4,8]) assert.equal(fraction(1,100,String(n)),1/n);
 });
+
+test("combat reset heals scene characters and initiative reset clears scores and round independently", async () => {
+  const hero = token("hero", true), npc = token("npc"), unknown = token("no-max");
+  npc.visible = false;
+  hero.metadata[TOKEN_STATS].details = { currentHP: 0, maxHP: 12, tempHP: 3 };
+  npc.metadata[TOKEN_STATS].details = { currentHP: 2, maxHP: 10 };
+  const items = [hero, npc, unknown];
+  const original = { active: true, profile: "Ambush", round: 4, turn: "hero", ids: ["hero", "npc"],
+    rolls: { hero: 15, npc: 12 }, order: ["hero", "npc"], history: [{ turn: "npc", round: 3 }],
+    transition: "old", notices: [{ token: "hero" }] };
+  const metadata = { [BATTLE]: structuredClone(original) };
+  const obr = { scene: {
+    getMetadata: async () => metadata,
+    setMetadata: async data => Object.assign(metadata, data),
+    items: { getItems: async filter => items.filter(filter),
+      updateItems: async (ids, change) => change(items.filter(item => ids.includes(item.id))) },
+  } };
+  await changeEncounter(obr, { op: "reset-combat" }, () => true);
+  assert.equal(hero.metadata[TOKEN_STATS].details.currentHP, 12);
+  assert.equal(hero.metadata[TOKEN_STATS].details.tempHP, 3);
+  assert.equal(npc.metadata[TOKEN_STATS].details.currentHP, 10);
+  assert.equal(unknown.metadata[TOKEN_STATS].details.currentHP, 8);
+  assert.deepEqual(metadata[BATTLE], original);
+
+  await changeEncounter(obr, { op: "reset-initiative" }, () => true);
+  const reset = metadata[BATTLE];
+  assert.deepEqual(reset.rolls, {});
+  assert.equal(reset.round, 1);
+  assert.equal(reset.turn, null);
+  assert.equal(reset.order, undefined);
+  assert.equal(reset.notices, undefined);
+  assert.deepEqual(reset.history, []);
+  assert.equal(reset.active, true);
+  assert.equal(reset.profile, "Ambush");
+  assert.deepEqual(reset.ids, ["hero", "npc"]);
+  await changeEncounter(obr, { op: "roll", id: "hero", value: 16 }, () => true, reset.initiativeResetAt - 1);
+  assert.deepEqual(metadata[BATTLE].rolls, {});
+  await changeEncounter(obr, { op: "roll", id: "hero", value: 18 }, () => true);
+  assert.deepEqual(metadata[BATTLE].rolls, { hero: 18 });
+  assert.equal(hero.metadata[TOKEN_STATS].details.currentHP, 12);
+});

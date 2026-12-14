@@ -1,7 +1,7 @@
-import { parseDice, randomFace, scoreDice } from "./dice.js?v=4.7.23";
-import { isPhysicalDie, MAX_DICE_SHOWN } from "./dice-replay.js?v=4.7.23";
+import { parseDice, randomFace, scoreDice } from "./dice.js?v=4.7.24";
+import { isPhysicalDie, MAX_DICE_SHOWN } from "./dice-replay.js?v=4.7.24";
 
-const workerUrl = new URL("./dice-worker.js?v=4.7.23", import.meta.url);
+const workerUrl = new URL("./dice-worker.js?v=4.7.24", import.meta.url);
 let worker;
 let requestId = 0;
 const pending = new Map();
@@ -54,7 +54,7 @@ export async function simulateTray(sizes) {
   try {
     return await simulateDice(sizes);
   } catch {
-    const { simulate } = await import("./dice-physics.js?v=4.7.23");
+    const { simulate } = await import("./dice-physics.js?v=4.7.24");
     return simulate(sizes);
   }
 }

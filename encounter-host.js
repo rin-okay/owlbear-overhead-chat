@@ -1,22 +1,23 @@
-import { saveScenePlanner, scenePlannerData } from "./planner-storage.js?v=4.7.23";
-import { BATTLE, SETTINGS, PLANS, defaults, playerId, roster, ordered, include, start, step, setRoll, updateTimers } from "./encounter.js?v=4.7.23";
-import { isCharacter } from "./token-profile.js?v=4.7.23";
-import { ROLL_OFFER } from "./roll-offers.js?v=4.7.23";
-import { playCombatSounds } from "./motif-cues.js?v=4.7.23";
-import { skillConnections } from "./skills.js?v=4.7.23";
+import { saveScenePlanner, scenePlannerData } from "./planner-storage.js?v=4.7.24";
+import { BATTLE, SETTINGS, PLANS, defaults, playerId, roster, ordered, include, start, step, setRoll, updateTimers } from "./encounter.js?v=4.7.24";
+import { isCharacter } from "./token-profile.js?v=4.7.24";
+import { ROLL_OFFER } from "./roll-offers.js?v=4.7.24";
+import { playCombatSounds } from "./motif-cues.js?v=4.7.24";
+import { health, setHealth } from "./combat-health.js?v=4.7.24";
+import { skillConnections } from "./skills.js?v=4.7.24";
 
 let pending = Promise.resolve();
-export function changeEncounter(obr, data, current) {
-  const job = pending.then(() => execute(obr,data,current));
+export function changeEncounter(obr, data, current, receivedAt) {
+  const job = pending.then(() => execute(obr, data, current, receivedAt));
   pending = job.catch(() => {});
   return job;
 }
-export async function recordInitiative(obr, token, total, current) {
+export async function recordInitiative(obr, token, total, current, receivedAt) {
   const { self, gm } = await skillConnections(obr);
   if (self.connectionId === gm?.connectionId && current())
-    await changeEncounter(obr,{ op:"roll", id: token.id, value:total },current);
+    await changeEncounter(obr,{ op:"roll", id: token.id, value:total },current, receivedAt);
 }
-async function execute(obr, data, current) {
+async function execute(obr, data, current, receivedAt) {
   const {op,id,value} = data;
   const [metadata,items] = await Promise.all([obr.scene.getMetadata(),obr.scene.items.getItems(isCharacter)]);
   const check = () => { if (!current()) throw Error("The scene changed."); };
@@ -34,6 +35,28 @@ async function execute(obr, data, current) {
     if (op === "settings") next.settings = value;
     else next.profiles = value;
     return saveScenePlanner(obr, metadata, items, next, current);
+  }
+  if (op === "reset-combat") {
+    const targets = items.filter(item => {
+      const { hp, max } = health(item);
+      return Number.isSafeInteger(max) && max > 0 && hp !== max;
+    });
+    if (targets.length) await obr.scene.items.updateItems(targets.map(item => item.id), tokens => {
+      check();
+      for (const token of tokens) {
+        const { hp, max, temp } = health(token);
+        if (isCharacter(token) && Number.isSafeInteger(max) && max > 0 && hp !== max) setHealth(token, max, temp, max);
+      }
+    });
+    return { message: "Restored full HP to characters with a maximum HP in this scene." };
+  }
+  if (op === "reset-initiative") {
+    Object.assign(state, { rolls: {}, round: 1, turn: null, history: [], initiativeResetAt: Date.now() });
+    delete state.order;
+    delete state.notices;
+    delete state.transition;
+    await write(BATTLE, state);
+    return { message: "Initiative cleared. Round 1." };
   }
   if (op === "reset") {
     if (state.active) throw Error("Stop combat before resetting initiative.");
@@ -89,6 +112,7 @@ async function execute(obr, data, current) {
       state.history=[];
     }
   } else if (op === "roll" && ids.has(id)) {
+    if (receivedAt !== undefined && receivedAt < state.initiativeResetAt) return;
     include(state,[id],true);
     setRoll(state,id,value);
   } else throw Error("Unknown combat action or missing token.");
