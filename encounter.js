@@ -1,8 +1,8 @@
-import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.7.16";
-import { readTokenStats } from "./stats.js?v=4.7.16";
-import { tokenProfile, isCharacter } from "./token-profile.js?v=4.7.16";
-import { health } from "./combat-health.js?v=4.7.16";
-import { activeConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.16";
+import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.7.17";
+import { readTokenStats } from "./stats.js?v=4.7.17";
+import { tokenProfile, isCharacter } from "./token-profile.js?v=4.7.17";
+import { health } from "./combat-health.js?v=4.7.17";
+import { activeConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.17";
 
 export const BATTLE = "chat.overhead.encounter.v1";
 export const PLANS = BATTLE + "/plans";
