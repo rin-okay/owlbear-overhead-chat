@@ -1,15 +1,15 @@
-import { setupExportInput } from "./export-input.js?v=4.7.17";
-import { readForge, readForgeToken } from "./forge-import.js?v=4.7.17";
-import { readClash } from "./clash-import.js?v=4.7.17";
-import { setupFormulaEditor } from "./formula-editor.js?v=4.7.17";
-import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.7.17";
-import { setupEffectAdjustments } from "./condition-panel.js?v=4.7.17";
-import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.7.17";
-import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.7.17";
-import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.7.17";
-import { tokenProfile } from "./token-profile.js?v=4.7.17";
-import { isWeapon } from "./combat-catalog.js?v=4.7.17";
-import { ABILITIES, COMBAT_STATS, TOKEN_STATS } from "./stats.js?v=4.7.17";
+import { setupExportInput } from "./export-input.js?v=4.7.18";
+import { readForge, readForgeToken } from "./forge-import.js?v=4.7.18";
+import { readClash } from "./clash-import.js?v=4.7.18";
+import { setupFormulaEditor } from "./formula-editor.js?v=4.7.18";
+import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.7.18";
+import { setupEffectAdjustments } from "./condition-panel.js?v=4.7.18";
+import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.7.18";
+import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.7.18";
+import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.7.18";
+import { tokenProfile } from "./token-profile.js?v=4.7.18";
+import { isWeapon } from "./combat-catalog.js?v=4.7.18";
+import { ABILITIES, COMBAT_STATS, TOKEN_STATS } from "./stats.js?v=4.7.18";
 
 const byId = (id) => document.getElementById(id);
 function element(tag, text) {

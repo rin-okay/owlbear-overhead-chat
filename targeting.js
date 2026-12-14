@@ -1,5 +1,5 @@
 import { buildPath, Command } from "./obr.js";
-import { fetchSpellTargets, genericTargetAt, genericTargets, nextTarget, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.7.17";
+import { fetchSpellTargets, genericTargetAt, genericTargets, nextTarget, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.7.18";
 
 const report = (error) => console.warn("Overhead Chat target selection", error);
 const validPoint = (point) => Number.isFinite(point?.x) && Number.isFinite(point?.y);
@@ -123,10 +123,11 @@ export function setupTargeting(obr, onChange) {
     }
   }
 
-  async function consumeGenericTarget() {
+  async function consumeGenericTarget(targetMode) {
     const state = current;
     const cast = state?.pendingCast;
-    if (!state?.editing || !cast?.generic || state.consuming) return;
+    targetMode ??= cast?.generic ? (cast.targetMode ?? "target") : undefined;
+    if (!state?.editing || !targetMode || state.consuming) return;
     state.consuming = true;
     try {
       await state.work;
@@ -138,7 +139,7 @@ export function setupTargeting(obr, onChange) {
         clear();
         return { token: target.token };
       }
-      if (cast.targetMode === "any" && validPoint(state.point)) {
+      if (targetMode === "any" && validPoint(state.point)) {
         const point = state.point;
         clear();
         return { point };

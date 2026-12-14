@@ -1,12 +1,12 @@
-import { notifyCampaignContents } from "./planner-storage.js?v=4.7.17";
-import { importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.7.17";
-import { TOKEN_CONDITIONS } from "./conditions.js?v=4.7.17";
-import { canSpeak, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.7.17";
-import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.7.17";
-import { TOKEN_STATS } from "./stats.js?v=4.7.17";
-import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.7.17";
+import { notifyCampaignContents } from "./planner-storage.js?v=4.7.18";
+import { importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.7.18";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.7.18";
+import { canSpeak, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.7.18";
+import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.7.18";
+import { TOKEN_STATS } from "./stats.js?v=4.7.18";
+import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.7.18";
 import { ARRIVAL, CONFIG, linkKey } from "./discord-arrivals/model.mjs";
-import { observeRoomActivity } from "./room-activity.js?v=4.7.17";
+import { observeRoomActivity } from "./room-activity.js?v=4.7.18";
 
 export const DEFAULT_LIBRARY_FOLDERS = ["monsters", "player characters", "npcs"];
 

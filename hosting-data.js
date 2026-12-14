@@ -1,10 +1,10 @@
-import { plannerStorageKey, readPlannerCampaign, validatePlannerCampaign } from "./planner-storage.js?v=4.7.17";
-import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.7.17";
-import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.7.17";
-import { parseProfileBackup, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.7.17";
-import { readSkills, skillCacheKey, skillsStorageKey } from "./skills.js?v=4.7.17";
+import { plannerStorageKey, readPlannerCampaign, validatePlannerCampaign } from "./planner-storage.js?v=4.7.18";
+import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.7.18";
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.7.18";
+import { parseProfileBackup, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.7.18";
+import { readSkills, skillCacheKey, skillsStorageKey } from "./skills.js?v=4.7.18";
 
-import { MOTIF_LIBRARY_KEY, MOTIF_SOUND_PREFIX } from "./gameplay-format.js?v=4.7.17";
+import { MOTIF_LIBRARY_KEY, MOTIF_SOUND_PREFIX } from "./gameplay-format.js?v=4.7.18";
 
 const libraryKey = MOTIF_LIBRARY_KEY;
 const soundKey = (id) => MOTIF_SOUND_PREFIX + id;

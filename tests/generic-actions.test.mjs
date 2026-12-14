@@ -277,6 +277,17 @@ test("a generic action can aim through empty tiles and retry after an invalid ca
   aiming.start("Rin", 0, { generic: action, targetMode: "any" });
   await flush();
   assert.equal((await aiming.consumeGenericTarget()).token.id, "near");
+
+  // A quickbar action can use a plain reticle or one opened for another cast.
+  aiming.start("Rin", 0);
+  await flush();
+  assert.equal((await aiming.consumeGenericTarget("target")).token.id, "near");
+  aiming.start("Rin", 90, { skill: "fireball" });
+  await flush();
+  assert.equal(await aiming.consumeGenericTarget("target"), undefined);
+  assert.equal(aiming.editing(), true);
+  assert.deepEqual(await aiming.consumeGenericTarget("any"), { point: { x: 0, y: 10 } });
+  assert.equal(aiming.editing(), false);
 });
 
 test("the Generic Actions panel opens at the vertical center of the left edge", async () => {
