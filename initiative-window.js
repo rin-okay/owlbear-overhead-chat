@@ -1,7 +1,7 @@
-import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.7.24";
-import { BATTLE } from "./encounter.js?v=4.7.24";
-import { cleanHotbarPlacement } from "./hotbar.js?v=4.7.24";
-import { openHotbarOutline } from "./hotbar-outline.js?v=4.7.24";
+import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.7.25";
+import { BATTLE } from "./encounter.js?v=4.7.25";
+import { cleanHotbarPlacement } from "./hotbar.js?v=4.7.25";
+import { openHotbarOutline } from "./hotbar-outline.js?v=4.7.25";
 
 const panel = "chat.overhead.initiative-panel";
 const topic = panel + "/command";
@@ -67,7 +67,7 @@ export function setupInitiativeWindow(obr, buildOutline) {
     const instance = crypto.randomUUID();
     const previous = open;
     const id = actualId(instance);
-    const url = new URL("./initiative.html?v=4.7.24", import.meta.url);
+    const url = new URL("./initiative.html?v=4.7.25", import.meta.url);
     url.searchParams.set("window", instance);
     if (placementFrame) url.searchParams.set("placement", JSON.stringify(placementFrame));
     markHudInteraction(obr);

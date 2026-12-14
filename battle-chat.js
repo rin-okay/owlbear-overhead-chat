@@ -1,13 +1,13 @@
-import { sendInitiativeCommand } from "./initiative-window.js?v=4.7.24";
-import { BATTLE, PLANS, SETTINGS, defaults, initiativeTurnPreview, playerId } from "./encounter.js?v=4.7.24";
-import { centerCombatant } from "./avatar-viewport.js?v=4.7.24";
-import { sendHotbarCommand } from "./hotbar.js?v=4.7.24";
-import { AVATAR } from "./rules.js?v=4.7.24";
-import { saveAvatar, saveAvatarMode } from "./session.js?v=4.7.24";
-import { request, report } from "./battle-ui.js?v=4.7.24";
-import { playCombatSounds } from "./motif-cues.js?v=4.7.24";
-import { toggleTokenLibrary } from "./token-library.js?v=4.7.24";
-import { isCharacter } from "./token-profile.js?v=4.7.24";
+import { sendInitiativeCommand } from "./initiative-window.js?v=4.7.25";
+import { BATTLE, PLANS, SETTINGS, defaults, initiativeTurnPreview, playerId } from "./encounter.js?v=4.7.25";
+import { centerCombatant } from "./avatar-viewport.js?v=4.7.25";
+import { sendHotbarCommand } from "./hotbar.js?v=4.7.25";
+import { AVATAR } from "./rules.js?v=4.7.25";
+import { saveAvatar, saveAvatarMode } from "./session.js?v=4.7.25";
+import { request, report } from "./battle-ui.js?v=4.7.25";
+import { playCombatSounds } from "./motif-cues.js?v=4.7.25";
+import { toggleTokenLibrary } from "./token-library.js?v=4.7.25";
+import { isCharacter } from "./token-profile.js?v=4.7.25";
 
 const command=/^\/(start\s+combat|stop\s+combat|next|prev|o\s+initiative)(?:\s+(.+))?$/i;
 const resetCommand = /^\/reset(?:\s|$)/i;
@@ -28,11 +28,32 @@ export function setupBattleChat(obr,{action,blocked,activate}) {
   const roundBadge = toggle.querySelector(".initiative-round-badge");
   const currentLabel = toggle.querySelector(".initiative-current");
   const nextLabel = toggle.querySelector(".initiative-next");
+  const options = document.querySelector("#initiative-options");
+  const resetRound = document.querySelector("#initiative-reset-round");
   const catchError=error=>report(obr,error);
   let state={}, plans=[], transition=Promise.resolve(), controlled=false;
   let settings = defaults, items = [], gm = false, itemRevision = 0, roleUpdated = false;
   const panel = command => void sendInitiativeCommand(obr, command).catch(catchError);
   toggle.onclick = () => panel("toggle");
+  function openOptions(event) {
+    if (!gm || !state.active) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!options.matches(":popover-open")) options.showPopover();
+    const { left, bottom, top } = toggle.getBoundingClientRect();
+    options.style.left = Math.max(4, Math.min(left, window.innerWidth - options.offsetWidth - 4)) + "px";
+    options.style.top = (bottom + options.offsetHeight + 4 <= window.innerHeight
+      ? bottom + 4 : Math.max(4, top - options.offsetHeight - 4)) + "px";
+    resetRound.focus({ preventScroll: true });
+  }
+  toggle.addEventListener("contextmenu", openOptions);
+  toggle.addEventListener("keydown", event => {
+    if (event.key === "ContextMenu" || event.key === "F10" && event.shiftKey) openOptions(event);
+  });
+  resetRound.onclick = () => {
+    options.hidePopover();
+    if (gm && state.active) void request(obr, "reset-round").catch(catchError);
+  };
   document.querySelector("#planner-settings").onclick=()=>void toggleTokenLibrary(obr,"settings").catch(catchError);
   async function focus(next,options) {
     if(await obr.player.getRole()!=="GM")return;
@@ -71,6 +92,11 @@ export function setupBattleChat(obr,{action,blocked,activate}) {
   }
   function updatePreview() {
     toggle.hidden = !state.active;
+    if (gm && state.active) toggle.setAttribute("aria-haspopup", "true");
+    else {
+      toggle.removeAttribute("aria-haspopup");
+      if (options.matches(":popover-open")) options.hidePopover();
+    }
     if (!state.active) return;
     const { current, next } = initiativeTurnPreview(items, state, settings, gm);
     const round = state.round ?? 1;

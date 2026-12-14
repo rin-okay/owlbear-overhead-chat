@@ -142,4 +142,11 @@ test("combat reset heals scene characters and initiative reset clears scores and
   await changeEncounter(obr, { op: "roll", id: "hero", value: 18 }, () => true);
   assert.deepEqual(metadata[BATTLE].rolls, { hero: 18 });
   assert.equal(hero.metadata[TOKEN_STATS].details.currentHP, 12);
+
+  Object.assign(metadata[BATTLE], { round: 5, turn: "hero", history: [{ round: 4, turn: "npc" }] });
+  await changeEncounter(obr, { op: "reset-round" }, () => true);
+  assert.equal(metadata[BATTLE].round, 1);
+  assert.equal(metadata[BATTLE].turn, "hero");
+  assert.deepEqual(metadata[BATTLE].rolls, { hero: 18 });
+  assert.deepEqual(metadata[BATTLE].history, []);
 });

@@ -1,10 +1,10 @@
-import { saveScenePlanner, scenePlannerData } from "./planner-storage.js?v=4.7.24";
-import { BATTLE, SETTINGS, PLANS, defaults, playerId, roster, ordered, include, start, step, setRoll, updateTimers } from "./encounter.js?v=4.7.24";
-import { isCharacter } from "./token-profile.js?v=4.7.24";
-import { ROLL_OFFER } from "./roll-offers.js?v=4.7.24";
-import { playCombatSounds } from "./motif-cues.js?v=4.7.24";
-import { health, setHealth } from "./combat-health.js?v=4.7.24";
-import { skillConnections } from "./skills.js?v=4.7.24";
+import { saveScenePlanner, scenePlannerData } from "./planner-storage.js?v=4.7.25";
+import { BATTLE, SETTINGS, PLANS, defaults, playerId, roster, ordered, include, start, step, setRoll, updateTimers } from "./encounter.js?v=4.7.25";
+import { isCharacter } from "./token-profile.js?v=4.7.25";
+import { ROLL_OFFER } from "./roll-offers.js?v=4.7.25";
+import { playCombatSounds } from "./motif-cues.js?v=4.7.25";
+import { health, setHealth } from "./combat-health.js?v=4.7.25";
+import { skillConnections } from "./skills.js?v=4.7.25";
 
 let pending = Promise.resolve();
 export function changeEncounter(obr, data, current, receivedAt) {
@@ -49,6 +49,10 @@ async function execute(obr, data, current, receivedAt) {
       }
     });
     return { message: "Restored full HP to characters with a maximum HP in this scene." };
+  }
+  if (op === "reset-round") {
+    if (!state.active) throw Error("Start combat first.");
+    return write(BATTLE, { ...state, round: 1, history: [], notices: [] });
   }
   if (op === "reset-initiative") {
     Object.assign(state, { rolls: {}, round: 1, turn: null, history: [], initiativeResetAt: Date.now() });

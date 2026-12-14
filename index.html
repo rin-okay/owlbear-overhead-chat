@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=4.7.24">
-  <link rel="stylesheet" href="./facing-control.css?v=4.7.24">
-  <link rel="stylesheet" href="./combat-log.css?v=4.7.24">
-  <script type="module" src="./chat.js?v=4.7.24"></script>
-  <link rel="stylesheet" href="./roll-inbox.css?v=4.7.24">
-  <link rel="stylesheet" href="./action-groups.css?v=4.7.24">
-  <link rel="stylesheet" href="./generic-buttons.css?v=4.7.24">
+  <link rel="stylesheet" href="./chat.css?v=4.7.25">
+  <link rel="stylesheet" href="./facing-control.css?v=4.7.25">
+  <link rel="stylesheet" href="./combat-log.css?v=4.7.25">
+  <script type="module" src="./chat.js?v=4.7.25"></script>
+  <link rel="stylesheet" href="./roll-inbox.css?v=4.7.25">
+  <link rel="stylesheet" href="./action-groups.css?v=4.7.25">
+  <link rel="stylesheet" href="./generic-buttons.css?v=4.7.25">
 </head>
 <body>
   <main tabindex="-1">
@@ -50,6 +50,9 @@
             <span class="initiative-next"></span>
           </span>
         </button>
+      </div>
+      <div id="initiative-options" class="roll-inbox-options" aria-label="Initiative tracker options" popover="auto">
+        <button id="initiative-reset-round" type="button">Reset round</button>
       </div>
       <section id="transcript" aria-label="session chat" role="log" tabindex="0">
         <button type="button" id="older-messages" hidden>load older messages</button>
