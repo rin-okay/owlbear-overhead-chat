@@ -1,11 +1,11 @@
-import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.7.14";
+import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.7.15";
 import OBR from "./obr.js";
 import {
   activeConditions, applyManualConditions, conditionCatalog, manualConditionChoices, mayControlConditions,
   removeActiveCondition, TOKEN_CONDITIONS,
-} from "./conditions.js?v=4.7.14";
-import { CONDITION_PICKER } from "./token-menu.js?v=4.7.14";
-import { TOKEN_PROFILE } from "./token-profile.js?v=4.7.14";
+} from "./conditions.js?v=4.7.15";
+import { CONDITION_PICKER } from "./token-menu.js?v=4.7.15";
+import { TOKEN_PROFILE } from "./token-profile.js?v=4.7.15";
 
 OBR.onReady(() => {
   resumeMoveWhenClosed(OBR);

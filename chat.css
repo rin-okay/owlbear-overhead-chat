@@ -376,6 +376,10 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
   inset-block-start: 4px;
   inset-inline-end: 5px;
   z-index: 6;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: 6px;
   height: 36px;
   max-width: min(60%, 240px);
   min-height: 0;
@@ -389,5 +393,18 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
   border-radius: 6px;
 }
 #initiative-open:hover { background: #58466e; }
-#initiative-open span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#initiative-open .initiative-round-badge {
+  padding: 0 4px;
+  border: 1px solid #796495;
+  border-radius: 4px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#initiative-open .initiative-turns > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 #initiative-open .initiative-current { font-weight: 650; }
