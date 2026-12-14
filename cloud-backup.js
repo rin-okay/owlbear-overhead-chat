@@ -1,11 +1,11 @@
-import { CAMPAIGN_CONTENT_CHANGED, plannerStorageKey, readPlannerCampaign } from "./planner-storage.js?v=4.7.19";
-import { catalogSnapshot } from "./assignment-backup.js?v=4.7.19";
-import { hostedSoundStorageKeys, readHostedSounds } from "./hosting-data.js?v=4.7.19";
-import { observeRoomActivity } from "./room-activity.js?v=4.7.19";
-import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.7.19";
-import { playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.7.19";
-import { readSkills, skillConnections, skillsStorageKey } from "./skills.js?v=4.7.19";
-import { BACKUP_PARTS, backupDecision, CLOUD_INTERVAL, fingerprint, sectionCounts } from "./cloud-backup-format.js?v=4.7.19";
+import { CAMPAIGN_CONTENT_CHANGED, plannerStorageKey, readPlannerCampaign } from "./planner-storage.js?v=4.7.20";
+import { catalogSnapshot } from "./assignment-backup.js?v=4.7.20";
+import { hostedSoundStorageKeys, readHostedSounds } from "./hosting-data.js?v=4.7.20";
+import { observeRoomActivity } from "./room-activity.js?v=4.7.20";
+import { characterLibraryKey, readCharacterLibrary } from "./player-characters.js?v=4.7.20";
+import { playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.7.20";
+import { readSkills, skillConnections, skillsStorageKey } from "./skills.js?v=4.7.20";
+import { BACKUP_PARTS, backupDecision, CLOUD_INTERVAL, fingerprint, sectionCounts } from "./cloud-backup-format.js?v=4.7.20";
 
 export const CLOUD_CONFIG = "chat.overhead.cloud-backup.v1";
 const checkpointKey = part => CLOUD_CONFIG + "/" + part;

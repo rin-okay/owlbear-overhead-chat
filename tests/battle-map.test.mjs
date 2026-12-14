@@ -6,7 +6,7 @@ import { LAST_HIT } from "../combat-health.js";
 import { TOKEN_STATS } from "../stats.js";
 
 test("the battle map centers the health track on the artwork and anchors its fill on the left", async () => {
-  let notify, nextId = 0, lookups = 0;
+  let notify, updateSettings, nextId = 0, lookups = 0;
   const token = {
     id: "shifted", type: "IMAGE", layer: "CHARACTER", visible: true,
     position: { x: 200, y: 50 }, rotation: 0, image: { width: 150, height: 150 }, grid: { dpi: 150 },
@@ -28,7 +28,7 @@ test("the battle map centers the health track on the artwork and anchors its fil
     player: { getConnectionId: async () => "player", getRole: async () => "PLAYER", onChange: noop },
     broadcast: { onMessage: noop },
     scene: {
-      isReady: async () => true, onReadyChange: noop, onMetadataChange: noop,
+      isReady: async () => true, onReadyChange: noop, onMetadataChange: fn => { updateSettings = fn; },
       getMetadata: async () => ({ [BATTLE]: { active: true }, [SETTINGS]: { enemy: "bar", pulse: false } }),
       grid: { getDpi: async () => 150, onChange: noop },
       items: { getItems: async () => [token], onChange: fn => { notify = fn; },
@@ -66,4 +66,28 @@ test("the battle map centers the health track on the artwork and anchors its fil
   await settled();
   assert.equal(find("HP track").position.x, 210);
   assert.equal(lookups, 2);
+
+  token.metadata[TOKEN_STATS].details.currentHP = 0;
+  token.metadata[TOKEN_STATS].details.tempHP = 3;
+  token.metadata[LAST_HIT] = { hp: 0, previous: 5 };
+  notify([token]);
+  for (const lastHit of [true, false]) {
+    updateSettings({ [BATTLE]: { active: true }, [SETTINGS]: { enemy: "bar", pulse: false, lastHit } });
+    await settled();
+    assert.equal(find("HP track").fillColor, "#000000");
+    assert.equal(find("Last hit"), undefined);
+    assert.equal(find("HP boundary"), undefined);
+    assert.equal(find("Temporary HP"), undefined);
+    const down = find("Down");
+    assert.equal(down.strokeColor, "#ef3038");
+    assert.equal(down.strokeOpacity, 1);
+    assert.deepEqual(down.commands, [[0, -45, -45], [1, 45, 45], [0, -45, 45], [1, 45, -45]]);
+    assert.deepEqual(down.position, bounds.center);
+  }
+
+  token.metadata[TOKEN_STATS].details.currentHP = 1;
+  notify([token]);
+  await settled();
+  assert.equal(find("Down"), undefined);
+  assert.ok(find("HP"));
 });

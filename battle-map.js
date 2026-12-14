@@ -1,7 +1,7 @@
-import { BATTLE, SETTINGS, defaults, roster, allegiance, appearance, fraction } from "./encounter.js?v=4.7.19";
-import { health, LAST_HIT } from "./combat-health.js?v=4.7.19";
-import { callHost } from "./hosting-rpc.js?v=4.7.19";
-import { isCharacter } from "./token-profile.js?v=4.7.19";
+import { BATTLE, SETTINGS, defaults, roster, allegiance, appearance, fraction } from "./encounter.js?v=4.7.20";
+import { health, LAST_HIT } from "./combat-health.js?v=4.7.20";
+import { callHost } from "./hosting-rpc.js?v=4.7.20";
+import { isCharacter } from "./token-profile.js?v=4.7.20";
 
 export function setupBattleMap(obr, shape, buildPath, command, announce) {
   let tokens = [], state = {}, settings = defaults, gm = false, dpi = 150, epoch = 0;
@@ -64,8 +64,12 @@ export function setupBattleMap(obr, shape, buildPath, command, announce) {
       add("Turn pointer",dpi*.075,dpi*.075,0,-d/2,"#fff5cd",1,true);
     }
     if (hp === 0) {
-      add("Down",size,size,0,0,"#20202b",0.58,true);
-      for (const angle of [45,-45]) add("Down",size*.4,dpi*.045,0,0,"#ddd4cf",.88).rotation=angle;
+      const arm = size * .30;
+      const mark = buildPath().commands([
+        [command.MOVE, -arm, -arm], [command.LINE, arm, arm],
+        [command.MOVE, -arm, arm], [command.LINE, arm, -arm],
+      ]).strokeColor("#ef3038").strokeWidth(size * .065).strokeOpacity(1);
+      attach(mark, "Down", origin, "#ef3038", 0);
     }
     if (show && max > 0 && hp != null && style.mode !== "hidden" && !(settings.hideFull && hp >= max && !temp)) {
       const w = size*.84, h = dpi*settings.thickness/100*Math.sqrt(size/dpi);
@@ -80,7 +84,8 @@ export function setupBattleMap(obr, shape, buildPath, command, announce) {
       const top = y - h / 2, bottom = y + h / 2;
       const inset = h * .16;
       const edgeOfFill = left + fill;
-      segment("HP track", left - inset, left + w + inset, top - inset, bottom + inset, "#09090e", alpha);
+      segment("HP track", left - inset, left + w + inset, top - inset, bottom + inset, hp === 0 ? "#000000" : "#09090e", alpha);
+      if (hp === 0) return out;
       if (settings.lastHit && hit?.hp === hp && width(hit.previous) > fill) {
         segment("Last hit", edgeOfFill, left + width(hit.previous), top, bottom, style.color, alpha * .33);
         segment("HP boundary", edgeOfFill - h * .09, edgeOfFill + h * .09, top, bottom, "#fff4df", alpha);

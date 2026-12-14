@@ -1,22 +1,22 @@
-import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.7.19";
+import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.7.20";
 import OBR from "./obr.js";
-import { normalizeAppearance } from "./appearance.js?v=4.7.19";
-import { executeChatRoll } from "./chat-roll.js?v=4.7.19";
-import { savedAppearance } from "./session.js?v=4.7.19";
-import { checkNotation } from "./saving-throws.js?v=4.7.19";
-import { createRollQueue } from "./roll-presentation.js?v=4.7.19";
-import { parseSpeech, GENERAL_CHAT_ROOM } from "./rules.js?v=4.7.19";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.7.19";
-import { INITIATIVE_PLACEMENT, sendInitiativeCommand } from "./initiative-window.js?v=4.7.19";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.7.19";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.7.19";
-import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.7.19";
-import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.7.19";
-import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.7.19";
-import { activeConditions, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.19";
-import { openConditions } from "./token-menu.js?v=4.7.19";
-import { centerCombatant } from "./avatar-viewport.js?v=4.7.19";
-import { isCharacter } from "./token-profile.js?v=4.7.19";
+import { normalizeAppearance } from "./appearance.js?v=4.7.20";
+import { executeChatRoll } from "./chat-roll.js?v=4.7.20";
+import { savedAppearance } from "./session.js?v=4.7.20";
+import { checkNotation } from "./saving-throws.js?v=4.7.20";
+import { createRollQueue } from "./roll-presentation.js?v=4.7.20";
+import { parseSpeech, GENERAL_CHAT_ROOM } from "./rules.js?v=4.7.20";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.7.20";
+import { INITIATIVE_PLACEMENT, sendInitiativeCommand } from "./initiative-window.js?v=4.7.20";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.7.20";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.7.20";
+import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.7.20";
+import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.7.20";
+import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.7.20";
+import { activeConditions, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.20";
+import { openConditions } from "./token-menu.js?v=4.7.20";
+import { centerCombatant } from "./avatar-viewport.js?v=4.7.20";
+import { isCharacter } from "./token-profile.js?v=4.7.20";
 
 function setupInitiative() {
   const params = new URL(location.href).searchParams;
@@ -148,7 +148,8 @@ function setupInitiative() {
         fill.style.width=100*fraction(hp,max,mode)+"%";fill.style.background=color;
         rail.append(fill);bar.append(rail);
         const hit=t.metadata[LAST_HIT];
-        if(settings.lastHit && hit?.hp===hp) rail.style.background="linear-gradient(to right,"+color+"55 "+100*fraction(hit.previous,max,mode)+"%,#0c0a11 0)";
+        if (hp === 0) rail.style.background = "#000000";
+        else if(settings.lastHit && hit?.hp===hp) rail.style.background="linear-gradient(to right,"+color+"55 "+100*fraction(hit.previous,max,mode)+"%,#0c0a11 0)";
       }
       const list=activeConditions(t);
       row.append(score,name,bar,button(list.length?"["+list.length+"]":"",()=>effects(t,list),"Effects"));
