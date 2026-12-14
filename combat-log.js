@@ -1,18 +1,18 @@
-import { readShieldArmorBonus } from "./shield.js?v=4.7.13";
-import { adjustmentFormula } from "./gm-combat-commands.js?v=4.7.13";
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.7.13";
-import { GENERIC_ID } from "./generic-actions.js?v=4.7.13";
-import { normalizeAppearance } from "./appearance.js?v=4.7.13";
-import { parseDice, scoreDice } from "./dice.js?v=4.7.13";
-import { CUSTOM_ID, DAMAGE_TYPES, damageComponents, damageFromDice, damageModifier, diceGroups, rollAttackDamage, validAppliedEffect } from "./combat-catalog.js?v=4.7.13";
-import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.7.13";
-import { MAX_CAST_LEVEL, SKILLS, skillConnections } from "./skills.js?v=4.7.13";
-import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.7.13";
-import { HIDE_MONSTER_ROLLS, hitConfirmMode, isPublicToken } from "./rules.js?v=4.7.13";
-import { ABILITIES, armorClassTotal, readTokenStats } from "./stats.js?v=4.7.13";
-import { savingThrowNotation } from "./saving-throws.js?v=4.7.13";
+import { readShieldArmorBonus } from "./shield.js?v=4.7.14";
+import { adjustmentFormula } from "./gm-combat-commands.js?v=4.7.14";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.7.14";
+import { GENERIC_ID } from "./generic-actions.js?v=4.7.14";
+import { normalizeAppearance } from "./appearance.js?v=4.7.14";
+import { parseDice, scoreDice } from "./dice.js?v=4.7.14";
+import { CUSTOM_ID, DAMAGE_TYPES, damageComponents, damageFromDice, damageModifier, diceGroups, rollAttackDamage, validAppliedEffect } from "./combat-catalog.js?v=4.7.14";
+import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.7.14";
+import { MAX_CAST_LEVEL, SKILLS, skillConnections } from "./skills.js?v=4.7.14";
+import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.7.14";
+import { HIDE_MONSTER_ROLLS, hitConfirmMode, isPublicToken } from "./rules.js?v=4.7.14";
+import { ABILITIES, armorClassTotal, readTokenStats } from "./stats.js?v=4.7.14";
+import { savingThrowNotation } from "./saving-throws.js?v=4.7.14";
 
-import { setupRollInbox } from "./roll-inbox.js?v=4.7.13";
+import { setupRollInbox } from "./roll-inbox.js?v=4.7.14";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
 const COMBAT_EVENT = "chat.overhead.combat-event.v1";
@@ -30,8 +30,15 @@ export function combatHitEffectReady(entry, rollFromLog) {
 }
 
 export const needsHitConfirmation = entry => entry.hitConfirm === "always" || entry.hitConfirm === "automatic";
-export const combatOutcomesReady = entry => (!entry.defense || entry.defense === "hit") &&
+export const attackMissedOnMap = entry => entry.attack && entry.hits?.length === 0 && !entry.untargeted;
+const combatMissed = entry => attackMissedOnMap(entry) || entry.hitConfirmed === false ||
+  Boolean(entry.defense && entry.defense !== "hit");
+export const combatOutcomesReady = entry => !combatMissed(entry) &&
   (!needsHitConfirmation(entry) || entry.hitConfirmed === true);
+const attackRollAvailable = entry => entry && !entry.resolution && !combatMissed(entry) && !entry.attackRoll &&
+  Number.isSafeInteger(entry.hitBonus) && Math.abs(entry.hitBonus) <= 10000;
+export const canRollCombatAttack = (entry, rollFromLog) =>
+  attackRollAvailable(entry) && (rollFromLog || needsHitConfirmation(entry));
 
 export function mayReadTargetAC(role, playerId, target, hideMonsterRolls) {
   return role === "GM" || role === "PLAYER" && (!hideMonsterRolls || target?.createdUserId === playerId);
@@ -141,7 +148,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.7.13&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.7.14&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -429,7 +436,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
   let incoming = Promise.resolve();
   const liveInboxEntries = new Set();
   const inbox = setupRollInbox(obr, { outcomesReady: combatOutcomesReady, hasCriticalDamage,
-    needsConfirmation: needsHitConfirmation, concentrationCount: concentrationSaveCount });
+    canRollAttack: canRollCombatAttack, concentrationCount: concentrationSaveCount });
   const publish = () => {
     const entries = [...log.values()];
     for (const id of liveInboxEntries) if (!log.has(id)) liveInboxEntries.delete(id);
@@ -814,8 +821,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
     } else if (kind === "attack") {
       const attackMode = mode ?? "normal";
       const entry = entries[0];
-      if (!Number.isSafeInteger(entry?.hitBonus) || Math.abs(entry.hitBonus) > 10000 ||
-          entry.attackRoll || tokenId !== entry.casterId) return;
+      if (!attackRollAvailable(entry) || tokenId !== entry.casterId) return;
       const claim = attackClaims.get(id);
       const now = Date.now();
       if (phase === "pending") {

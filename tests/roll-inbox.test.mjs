@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hasCriticalDamage } from "../combat-log.js";
+import { canRollCombatAttack, combatOutcomesReady, concentrationSaveCount, hasCriticalDamage } from "../combat-log.js";
 import { createInbox, pendingRolls, setupRollInbox, visibleTabs } from "../roll-inbox.js";
 
 test("roll inbox caps at ten, discards oldest and does not reinsert discarded rolls", () => {
@@ -30,12 +30,30 @@ test("pending combat jobs belong to the appropriate token and omit completed rol
   const entry = { id: "attack", casterId: "caster", hitBonus: 5, hits: [{id: "target"}],
     saveAbility: "dex", damageFormula: "2d6" };
   const options = { eligible: () => true, rollFromLog: true, outcomesReady: () => true,
-    needsConfirmation: () => false, concentrationCount: () => 0 };
+    canRollAttack: canRollCombatAttack, concentrationCount: () => 0 };
   assert.deepEqual(pendingRolls([entry], options).map(j => [j.kind, j.tokenId]),
     [["attack","caster"],["save","target"]]);
   assert.deepEqual(pendingRolls([{ ...entry, attackRoll: { total: 20 }, saves: { target: 0 } }], options).map(j => j.kind), ["damage"]);
   assert.deepEqual(pendingRolls([{ ...entry, attackRoll: {total: 15}, saves: {target: 0}, damage: {total: 9} }], options), []);
   assert.deepEqual(pendingRolls([entry], { ...options, eligible: id => id === "target" }).map(j => j.kind), ["save"]);
+});
+
+test("missed attacks suppress chat's attack prompt and all roll queue follow-ups", () => {
+  const entry = { id: "spear", attack: true, casterId: "caster", hitBonus: 5,
+    hits: [{ id: "target", concentration: true }], damageFormula: "1d6", saveAbility: "str" };
+  const options = { eligible: () => true, rollFromLog: true, outcomesReady: combatOutcomesReady,
+    canRollAttack: canRollCombatAttack, concentrationCount: concentrationSaveCount };
+  for (const changes of [{ hits: [] }, { hitConfirmed: false }, ...["miss", "blocked", "dodged"].map(defense => ({ defense }))]) {
+    const miss = { ...entry, ...changes };
+    assert.equal(canRollCombatAttack(miss, true), false);
+    assert.equal(combatOutcomesReady(miss), false);
+    assert.deepEqual(pendingRolls([miss], options), []);
+  }
+  assert.deepEqual(pendingRolls([{ ...entry, hitConfirm: "automatic" }], options).map(job => job.kind), ["attack"]);
+  assert.deepEqual(pendingRolls([{
+    ...entry, hitConfirm: "automatic", hitConfirmed: true, attackRoll: { total: 20 },
+  }], options).map(job => job.kind), ["save", "concentration", "damage"]);
+  assert.deepEqual(pendingRolls([{ ...entry, hits: [], untargeted: true }], options).map(job => job.kind), ["attack"]);
 });
 
 test("preview preserves the combat roll and a failed claim can be retried", async context => {
@@ -46,7 +64,8 @@ test("preview preserves the combat roll and a failed claim can be retried", asyn
     room: { getPermissions: async () => ["CHARACTER_UPDATE", "CHARACTER_OWNER_ONLY"] },
     scene: { isReady: async () => true, items: { getItems: async () => [token] } },
   };
-  const inbox = setupRollInbox(obr, { outcomesReady: () => true, needsConfirmation: () => true, concentrationCount: () => 0, hasCriticalDamage });
+  const inbox = setupRollInbox(obr, { outcomesReady: combatOutcomesReady, canRollAttack: canRollCombatAttack,
+    concentrationCount: concentrationSaveCount, hasCriticalDamage });
   context.after(() => inbox.reset());
   inbox.attach({ postMessage: packet => messages.push(packet) });
   await new Promise(setImmediate);
@@ -56,7 +75,7 @@ test("preview preserves the combat roll and a failed claim can be retried", asyn
     return messages.findLast(({ type }) => type === "roll-inbox-start");
   };
   const finish = (claimId, completed) => inbox.handle({ type: "roll-inbox-finish", client: "view", key, claimId, completed });
-  inbox.update([{ id: "strike", casterId: token.id, hitBonus: 5, hits: [{ id: "target" }] }]);
+  inbox.update([{ id: "strike", casterId: token.id, hitBonus: 5, hitConfirm: "always", hits: [{ id: "target" }] }]);
   const [{ key }] = state();
   inbox.handle({ type: "roll-inbox-preview", key, request: "preview" });
   const preview = messages.findLast(({ type }) => type === "roll-inbox-preview-result");
@@ -78,7 +97,7 @@ test("preview preserves the combat roll and a failed claim can be retried", asyn
   inbox.handle({ type: "roll-inbox-history" });
   assert.equal(state().length, 0);
 
-  const pending = { id: "another-strike", casterId: token.id, hitBonus: 5, hits: [{ id: "target" }] };
+  const pending = { id: "another-strike", casterId: token.id, hitBonus: 5, hitConfirm: "always", hits: [{ id: "target" }] };
   inbox.update([pending]);
   const dismissedKey = state()[0].key;
   inbox.handle({ type: "roll-inbox-dismiss-all" });
@@ -93,7 +112,7 @@ test("preview preserves the combat roll and a failed claim can be retried", asyn
   assert.notEqual(state()[0].key, dismissedKey);
 
   inbox.update([19, 20].map(face => ({
-    ...pending, id: "rolled-" + face, damageFormula: "2d6",
+    ...pending, id: "rolled-" + face, hitConfirmed: true, damageFormula: "2d6",
     attackRoll: { notation: "1d20+5", breakdown: [face, 5] },
   })));
   assert.deepEqual(state().map(({ kind, critical }) => [kind, critical]), [

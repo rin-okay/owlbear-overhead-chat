@@ -1,18 +1,18 @@
-import { indexCombatScene } from "./combat-scene.js?v=4.7.13";
-import { SHIELD_AC_BONUS } from "./shield.js?v=4.7.13";
-import { adjustmentHeading } from "./gm-combat-commands.js?v=4.7.13";
-import { normalizeAppearance } from "./appearance.js?v=4.7.13";
-import { ABILITIES, armorClassText, armorClassTotal, readTokenStats } from "./stats.js?v=4.7.13";
-import { GENERIC_ID } from "./generic-actions.js?v=4.7.13";
-import { canSpeak, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.7.13";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.7.13";
+import { indexCombatScene } from "./combat-scene.js?v=4.7.14";
+import { SHIELD_AC_BONUS } from "./shield.js?v=4.7.14";
+import { adjustmentHeading } from "./gm-combat-commands.js?v=4.7.14";
+import { normalizeAppearance } from "./appearance.js?v=4.7.14";
+import { ABILITIES, armorClassText, armorClassTotal, readTokenStats } from "./stats.js?v=4.7.14";
+import { GENERIC_ID } from "./generic-actions.js?v=4.7.14";
+import { canSpeak, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.7.14";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.7.14";
 import OBR from "./obr.js";
-import { attackD20Face, attackOutcomeText, mayReadTargetAC, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, damageFormulaForRoll, damageNotation, formatCombatDamage, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.7.13";
-import { appliedCombatDamage, applyCombatDamage, health, undoCombatDamage } from "./combat-health.js?v=4.7.13";
-import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition } from "./conditions.js?v=4.7.13";
-import { validAppliedEffect } from "./combat-catalog.js?v=4.7.13";
-import { rollDetailsButton } from "./roll-details.js?v=4.7.13";
-import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.7.13";
+import { attackD20Face, attackMissedOnMap, attackOutcomeText, canRollCombatAttack, mayReadTargetAC, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, damageFormulaForRoll, damageNotation, formatCombatDamage, hasCriticalDamage, isCriticalAttack, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.7.14";
+import { appliedCombatDamage, applyCombatDamage, health, undoCombatDamage } from "./combat-health.js?v=4.7.14";
+import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition } from "./conditions.js?v=4.7.14";
+import { validAppliedEffect } from "./combat-catalog.js?v=4.7.14";
+import { rollDetailsButton } from "./roll-details.js?v=4.7.14";
+import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.7.14";
 
 let focusRoot;
 let transcript;
@@ -543,6 +543,7 @@ function chatRollHeading(actor, text) {
 }
 
 function collapsedOutcomes(entry) {
+  if (attackMissedOnMap(entry)) return [entry.selected ? entry.selected.name + ": missed" : "Missed"];
   if (entry.defense && entry.defense !== "hit") return entry.hits.map(({ name }) => name + ": " + entry.defense);
   if (!combatOutcomesReady(entry)) {
     return entry.hits.map(({ name }) => name + ": " + (entry.hitConfirmed === false ? "missed" : "hit pending"));
@@ -553,7 +554,6 @@ function collapsedOutcomes(entry) {
     entry.damageFormula || entry.damagePending ? "damage pending" : "no damage";
   if (entry.hits.length) return entry.hits.map(({ name }) => name + ": " + result);
   if (entry.untargeted) return [result];
-  if (entry.attack) return [entry.selected ? entry.selected.name + ": missed" : "Missed"];
   return [];
 }
 
@@ -679,14 +679,14 @@ function createEntry(entry, inline) {
       content.append(confirm.button);
     }
     details.append(row);
-  } else if (!entry.resolution && Number.isSafeInteger(entry.hitBonus) && Math.abs(entry.hitBonus) <= 10000) {
+  } else if (canRollCombatAttack(entry, true)) {
     const attackRoll = document.createElement("button");
     attackRoll.type = "button";
     attackRoll.className = "compact-button log-attack-roll";
     attackRoll.textContent = "roll to hit";
     const { row } = combatControlRow(entry.actor, attackRoll);
     const preview = bindAttackPreview(attackRoll, entry);
-    const canRollAttack = () => rollFromLog || needsHitConfirmation(entry);
+    const canRollAttack = () => canRollCombatAttack(entry, rollFromLog);
     attackRoll.setAttribute("aria-label", "roll to hit. Right-click to choose advantage or disadvantage.");
     bindRollModes(attackRoll, async (mode) => {
       if (!canRollAttack() || !rollAttack || attackRoll.disabled || !attackRoll.isConnected) return;
@@ -712,9 +712,9 @@ function createEntry(entry, inline) {
 
   const saves = new Map();
   const concentrationSaves = new Map();
+  if (attackMissedOnMap(entry)) details.append(paragraph("it misses!", "outcome"));
   if (combatOutcomesReady(entry)) {
     const hasDamageLine = entry.damage || entry.damageFormula;
-    if (entry.attack && !entry.hits.length && !entry.untargeted) details.append(paragraph("it misses!", "outcome"));
     for (const hit of entry.hits) {
       const hitSection = document.createElement("section");
       if (multiple) hitSection.className = "target-line";

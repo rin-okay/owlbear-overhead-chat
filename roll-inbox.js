@@ -1,10 +1,10 @@
-import { AVATAR, PLAYER_CHARACTER_MARKER, ROLL_DAMAGE_FROM_COMBAT_LOG, canSpeak, roomToggle } from "./rules.js?v=4.7.13";
+import { AVATAR, PLAYER_CHARACTER_MARKER, ROLL_DAMAGE_FROM_COMBAT_LOG, canSpeak, roomToggle } from "./rules.js?v=4.7.14";
 
-import { isOfferTarget, offerLabel } from "./roll-offers.js?v=4.7.13";
+import { isOfferTarget, offerLabel } from "./roll-offers.js?v=4.7.14";
 
 export const rollLabel = kind => ({attack:"hit", damage:"dmg", save:"save", concentration:"save", "offer-save":"save", "offer-check":"check"})[kind];
 
-export function pendingRolls(entries, {eligible, rollFromLog, outcomesReady, needsConfirmation, concentrationCount}) {
+export function pendingRolls(entries, {eligible, rollFromLog, outcomesReady, canRollAttack, concentrationCount}) {
   const jobs = new Map();
   function add(entry, tokenId, kind, extra = {}) {
     if (!eligible(tokenId)) return;
@@ -13,8 +13,7 @@ export function pendingRolls(entries, {eligible, rollFromLog, outcomesReady, nee
   }
   for (const entry of entries) {
     if (entry.resolution || !Array.isArray(entry.hits)) continue;
-    const attackPending = !entry.attackRoll && Number.isSafeInteger(entry.hitBonus) &&
-      Math.abs(entry.hitBonus) <= 10000 && (rollFromLog || needsConfirmation(entry));
+    const attackPending = canRollAttack(entry, rollFromLog);
     if (attackPending) add(entry, entry.casterId, "attack");
     if (!outcomesReady(entry)) continue;
     for (const hit of entry.hits) {
