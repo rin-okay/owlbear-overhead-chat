@@ -1,16 +1,17 @@
-import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.6.2";
-import { catalogSnapshot, importCatalog, importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.6.2";
-import { TOKEN_CONDITIONS } from "./conditions.js?v=4.6.2";
-import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.6.2";
-import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.6.2";
-import { TOKEN_STATS } from "./stats.js?v=4.6.2";
-import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile } from "./token-profile.js?v=4.6.2";
+import { PLANS, SETTINGS } from "./encounter.js?v=4.7.0";
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.7.0";
+import { catalogSnapshot, importCatalog, importToken, restoredConditions, tokenSnapshot } from "./assignment-backup.js?v=4.7.0";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.7.0";
+import { mergePlayerRoster, parseProfileBackup, planPlayerRosterMerge, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.7.0";
+import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.7.0";
+import { TOKEN_STATS } from "./stats.js?v=4.7.0";
+import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants, tokenProfile } from "./token-profile.js?v=4.7.0";
 
 const TYPE = "owlbear-campaign-backup";
 export const MAX_BACKUP_BYTES = 16 * 1024 * 1024;
 export const SECTIONS = { chat: "Overhead Chat", motif: "Motif" };
 export const RESTORE_PARTS = {
-  chat: { catalog: "Combat catalog and settings", tokens: "Character tokens and quickbars", roster: "Saved player profiles", characters: "Player character library" },
+  chat: { catalog: "Combat catalog and settings", tokens: "Character tokens and quickbars", encounters: "Combat planner and display settings", roster: "Saved player profiles", characters: "Player character library" },
   motif: { sounds: "Custom sound library", mix: "Audio settings", scene: "Scene automations and token listeners" },
 };
 const record = (value) => value && typeof value === "object" && !Array.isArray(value);
@@ -65,7 +66,12 @@ export async function captureCampaign(obr, sections, motif, current, { preview =
         fail(motif, "Couldn’t load Motif’s backup module.");
         data.motif = await motif.snapshotMotifConfiguration(items);
       } else {
+        const scene = await obr.scene.getMetadata();
         data.chat = {
+          ...(scene[PLANS]?.length || scene[SETTINGS] ? { encounters: {
+            profiles: scene[PLANS] ?? [], settings: scene[SETTINGS] ?? {},
+            tokens: items.map(({ id, name }) => ({ id, name })),
+          } } : {}),
           catalog: catalogSnapshot(room),
           roster: playerRosterBackup(obr),
           characters: readCharacterLibrary(obr),
@@ -199,6 +205,27 @@ function chatPlan(obr, incoming, snapshot, sourceRoom, parts) {
     replaced.push(target + (token.id === id ? "" : " (matched by name)") + " — " + fields.join(", "));
   }
   const rows = [];
+  let encounters;
+  if (take("encounters")) {
+    const { profiles, settings, tokens } = incoming.encounters;
+    fail(Array.isArray(tokens) && Array.isArray(profiles) && record(settings), "Invalid combat planner data.");
+    const links = tokenMatches(tokens, snapshot.items, sourceRoom === snapshot.backup.roomId);
+    const restored = profiles.map(profile => {
+      fail(text(profile?.name, 60) && record(profile.members) && Array.isArray(profile.tracks) &&
+        profile.tracks.every(track => text(track, 100)), "Invalid combat profile.");
+      const members = Object.entries(profile.members).map(([id, member]) => {
+        fail(record(member) && (member.fixed == null || Number.isSafeInteger(member.fixed)), "Invalid combatant.");
+        return [links.get(id) ?? id, member];
+      });
+      return { ...profile, members: Object.fromEntries(members) };
+    });
+    const indexPlans = list => Object.fromEntries(list.map(p => [p.name.toLowerCase(),p]));
+    const before = current.encounters ?? { profiles: [], settings: {} };
+    const live = indexPlans(before.profiles), additions = indexPlans(restored);
+    rows.push(compareRecords("Combat profiles", additions, live));
+    rows.push(setting("Combat display settings", "Backup", "Scene", !equal(before.settings,settings)));
+    encounters = { before, profiles: Object.values({ ...live, ...additions }), settings };
+  }
   if (take("catalog")) rows.push(
     compareRecords("Room combat definitions", incoming.catalog.catalog, current.catalog.catalog),
     compareRecords("Spell settings", incoming.catalog.spellSounds, current.catalog.spellSounds),
@@ -229,7 +256,7 @@ function chatPlan(obr, incoming, snapshot, sourceRoom, parts) {
       { ...entry, name: entry.art.token.name }]));
     rows.push(compareRecords("Token library", records(incoming.characters), records(current.characters)));
   }
-  return { next: roomCombatSettings(next), beforeRoom: snapshot.room, beforeRoster: current.roster, roster, updates,
+  return { encounters, next: roomCombatSettings(next), beforeRoom: snapshot.room, beforeRoster: current.roster, roster, updates,
     characters: characters?.library, beforeCharacters: current.characters,
     writeRoom: take("catalog") || take("tokens") && !equal(next.catalog ?? {}, snapshot.room.catalog ?? {}), rows };
 }
@@ -320,6 +347,12 @@ export async function applyChatPlan(obr, plan, current) {
   const libraryKey = characterLibraryKey(obr);
   const originals = new Map([roomKey, rosterKey, libraryKey].map(key => [key, localStorage.getItem(key)]));
   const written = new Map();
+  let prior;
+  if (plan.encounters) {
+    prior = await obr.scene.getMetadata();
+    fail(current() && equal(prior[PLANS] ?? [],plan.encounters.before.profiles) &&
+      equal(prior[SETTINGS] ?? {},plan.encounters.before.settings), "Combat plans changed. Preview the backup again.");
+  }
   try {
     if (plan.writeRoom) {
       writeSkills(obr, "gm", plan.next);
@@ -333,6 +366,7 @@ export async function applyChatPlan(obr, plan, current) {
       localStorage.setItem(libraryKey, JSON.stringify(plan.characters));
       written.set(libraryKey, localStorage.getItem(libraryKey));
     }
+    if (plan.encounters) await obr.scene.setMetadata({[PLANS]:plan.encounters.profiles,[SETTINGS]:plan.encounters.settings});
     if (plan.updates.size) {
       await obr.scene.items.updateItems([...plan.updates.keys()], (items) => {
         fail(current() && items.length === plan.updates.size, "The scene or a target token changed. Preview the backup again.");
@@ -349,6 +383,7 @@ export async function applyChatPlan(obr, plan, current) {
       });
     }
   } catch (error) {
+    if (prior && current()) await obr.scene.setMetadata({[PLANS]:prior[PLANS],[SETTINGS]:prior[SETTINGS]}).catch(console.error);
     for (const [key, value] of written) {
       if (localStorage.getItem(key) !== value) continue;
       const original = originals.get(key);

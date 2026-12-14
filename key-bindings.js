@@ -1,8 +1,8 @@
-import { tokenProfile } from "./token-profile.js?v=4.6.2";
-import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.6.2";
-import { conditionCatalog } from "./conditions.js?v=4.6.2";
-import { CUSTOM_ID } from "./combat-catalog.js?v=4.6.2";
-import { DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, WEAPONS, aimsAtLocation, syncClientSkills } from "./skills.js?v=4.6.2";
+import { tokenProfile } from "./token-profile.js?v=4.7.0";
+import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.7.0";
+import { conditionCatalog } from "./conditions.js?v=4.7.0";
+import { CUSTOM_ID } from "./combat-catalog.js?v=4.7.0";
+import { DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, WEAPONS, aimsAtLocation, syncClientSkills } from "./skills.js?v=4.7.0";
 
 const SHIFT = 1;
 const CTRL = 2;
@@ -112,6 +112,10 @@ add("hotbar-mode", "Show / hide quickbar", "Minus", room);
 add("keyboard", "Open keyboard settings", null, room);
 add("move-mode", "Toggle move mode", null, room);
 add("combat-log", "Open combat log", null, room);
+add("turn-next", "GM • next turn", "Tab", room);
+add("turn-prev", "GM • previous turn", null, { ...room, defaultKey: chord("Tab", SHIFT) });
+add("turn-panel", "Toggle initiative", null, room);
+add("turn-center", "Center active combatant", null, room);
 add("roll-next", "Roll next pending dice", "KeyV", room);
 add("saving-throw", "Saves and checks", null, room);
 

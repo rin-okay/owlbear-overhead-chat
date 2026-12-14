@@ -1,5 +1,5 @@
-import { AVATAR, isPublicToken } from "./rules.js?v=4.6.2";
-import { savedAvatar } from "./session.js?v=4.6.2";
+import { AVATAR, isPublicToken } from "./rules.js?v=4.7.0";
+import { savedAvatar } from "./session.js?v=4.7.0";
 
 function avatarId(metadata) {
   return metadata[AVATAR]?.tokenId ?? savedAvatar();
@@ -41,6 +41,11 @@ export async function panCameraStep(obr, tokenId, [x, y], active) {
   if (!active() || ![position?.x, position?.y, scale, dpi].every(Number.isFinite) || scale <= 0 || dpi <= 0) return;
   try { sessionStorage.setItem(manualCameraKey(obr), tokenId); } catch {}
   await obr.viewport.setPosition({ x: position.x - x * dpi * scale, y: position.y - y * dpi * scale });
+}
+
+export async function centerCombatant(obr,id) {
+  const { center } = await obr.scene.items.getItemBounds([id]);
+  return centerViewport(obr.viewport, center, await readViewport(obr.viewport));
 }
 
 export async function centerAvatar(obr) {

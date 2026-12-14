@@ -1,0 +1,143 @@
+import { BATTLE, SETTINGS, defaults, roster, allegiance, appearance, fraction } from "./encounter.js?v=4.7.0";
+import { health, LAST_HIT } from "./combat-health.js?v=4.7.0";
+import { callHost } from "./hosting-rpc.js?v=4.7.0";
+import { isCharacter } from "./token-profile.js?v=4.7.0";
+
+export function setupBattleMap(obr, shape, announce) {
+  let tokens = [], state = {}, settings = defaults, gm = false, dpi = 150, epoch = 0;
+  let menuKey, scheduled = false, work = Promise.resolve(), ring, pulse;
+  const drawn = new Map();
+  let hover;
+  const ownConnection = obr.player.getConnectionId();
+  obr.broadcast.onMessage(BATTLE+"/hover",async ({connectionId,data})=>{
+    if(connectionId!==await ownConnection) return;
+    hover=data?.id;
+    schedule();
+  });
+  const report = error => console.warn("Combat display",error);
+  async function menu() {
+    const ids = new Set(roster(tokens,state).map(t => t.id));
+    const key = JSON.stringify([...ids].sort());
+    if (key === menuKey) return;
+    const common = [{key:"type",value:"IMAGE"},{key:"layer",value:"CHARACTER"}];
+    const icon = new URL("./combat.svg",import.meta.url).href;
+    const choice = (label,every) => ({icon,label,filter:{min:1,roles:["GM"],every}});
+    if (menuKey !== undefined) await obr.contextMenu.remove(BATTLE);
+    await obr.contextMenu.create({id:BATTLE,icons:[
+      choice("Add to combat",[...common,...[...ids].map(value => ({key:"id",operator:"!=",value}))]),
+      choice("Remove from combat",common)
+    ],onClick:({items}) => {
+      const selected = items.map(t => t.id);
+      void callHost(obr,"encounter",{op:"include",ids:selected,value:!selected.some(id => ids.has(id))})
+        .catch(error => obr.notification.show(error.message));
+    }});
+    menuKey = key;
+  }
+  function pieces(t, style, size, active, show) {
+    const out = [], {hp,max,temp} = health(t), origin = t.position;
+    const add = (name,w,h,x,y,color,opacity=1,circle=false,stroke=0) => {
+      if (!(w>0 && h>0)) return;
+      const piece = shape().shapeType(circle ? "CIRCLE":"RECTANGLE").width(w).height(h)
+        .name(name).position({x:origin.x+x,y:origin.y+y}).layer("ATTACHMENT").attachedTo(t.id)
+        .fillColor(color).fillOpacity(opacity).strokeColor(color).strokeWidth(stroke).strokeOpacity(stroke ? 1:0)
+        .locked(true).disableHit(true).build();
+      piece.disableAttachmentBehavior = ["ROTATION","SCALE","COPY","LOCKED"];
+      piece.zIndex=out.length+1;
+      piece.disableAutoZIndex=true;
+      out.push(piece);
+      return piece;
+    };
+    if (hover===t.id) add("Initiative preview",size*1.2,size*1.2,0,0,"#ddc9fa",0,true,dpi*.018);
+    if (active) {
+      const d = size * 1.11;
+      ring = add("Current turn",d,d,0,0,style.color,0,true,dpi*0.035).id;
+      add("Turn pointer",dpi*.075,dpi*.075,0,-d/2,"#fff5cd",1,true);
+    }
+    if (hp === 0) {
+      add("Down",size,size,0,0,"#20202b",0.58,true);
+      for (const angle of [45,-45]) add("Down",size*.4,dpi*.045,0,0,"#ddd4cf",.88).rotation=angle;
+    }
+    if (show && max > 0 && hp != null && style.mode !== "hidden" && !(settings.hideFull && hp >= max && !temp)) {
+      const w = size*.84, h = dpi*settings.thickness/100*Math.sqrt(size/dpi);
+      const y = (style.position === "above" ? -1:1)*(size*.56+h);
+      const width = n => w*fraction(n,max,style.mode);
+      const alpha = settings.opacity/100, fill = width(hp);
+      const hit = t.metadata[LAST_HIT];
+      add("HP track",w+h*.32,h*1.32,0,y,"#09090e",alpha);
+      if (settings.lastHit && hit?.hp === hp && width(hit.previous)>fill) {
+        const length = width(hit.previous)-fill;
+        add("Last hit",length,h,(fill+length/2)-w/2,y,style.color,alpha*.33);
+        add("HP boundary",h*.18,h,fill-w/2,y,"#fff4df",alpha);
+      }
+      add("HP",fill,h,(fill-w)/2,y,style.color,alpha);
+      if (temp) add("Temporary HP",width(temp),h*.32,(width(temp)-w)/2,y-h*.42,"#91e9ff",alpha);
+    }
+    return out;
+  }
+  async function draw(version) {
+    if (version !== epoch) return;
+    if (gm) await menu().catch(report);
+    const side = allegiance(tokens), next = new Map(), remove = [], add = [];
+    for (const t of tokens) {
+      if (!t.visible) continue;
+      const kind = side(t), style = appearance(t,kind,settings,gm), {hp,max} = health(t);
+      const active = state.active && state.turn === t.id;
+      const show = state.active || settings.outside === "all" ||
+        settings.outside === "injured" && kind === "pc" && hp < max;
+      if (hover!==t.id && !active && hp !== 0 && !(show && max)) continue;
+      const size = dpi*Math.max(1,Math.round((t.image?.width/t.grid?.dpi || 1)*Math.abs(t.scale?.x ?? 1)));
+      const key = JSON.stringify([size,dpi,active,hover===t.id,show,style,health(t),t.metadata[LAST_HIT],settings]);
+      if (drawn.get(t.id)?.key === key) { next.set(t.id,drawn.get(t.id)); continue; }
+      const list = pieces(t,style,size,active,show);
+      add.push(...list);
+      next.set(t.id,{key,ids:list.map(i => i.id)});
+    }
+    for (const [id,old] of drawn) if (next.get(id)!==old) remove.push(...old.ids);
+    if (version !== epoch) return;
+    if (remove.length) await obr.scene.local.deleteItems(remove);
+    if (version !== epoch) return;
+    if (add.length) await obr.scene.local.addItems(add);
+    if (version !== epoch) return;
+    drawn.clear();
+    for (const [id,item] of next) drawn.set(id,item);
+    if (!drawn.get(state.turn)?.ids.includes(ring)) ring = null;
+    if (!ring || !settings.pulse) { clearInterval(pulse); pulse = null; }
+    else if (!pulse) pulse = setInterval(() => {
+      if (ring) void obr.scene.local.updateItems([ring], ([item]) => {
+        if (item) item.style.strokeOpacity = .73+.26*Math.sin(Date.now()/480);
+      }).catch(report);
+    },140);
+  }
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    const version = epoch;
+    work = work.then(() => { scheduled = false; return draw(version); }).catch(report);
+  }
+  function metadata(data, initial=false) {
+    const previous = state.transition;
+    state = data[BATTLE] ?? {};
+    settings = {...defaults,...data[SETTINGS]};
+    if (!initial && state.transition && previous !== state.transition) {
+      for (const n of state.notices ?? []) {
+        const t = tokens.find(t => t.id === n.token);
+        if (t && (gm || t.visible)) announce({id:"expiry:"+n.instance,name:t.name,text:n.text,localNotice:!t.visible});
+      }
+    }
+    schedule();
+  }
+  async function load(ready) {
+    const version = ++epoch;
+    drawn.clear(); tokens=[]; state={}; ring=null; clearInterval(pulse); pulse=null;
+    if (!ready) return;
+    const [items,data,role,scale] = await Promise.all([obr.scene.items.getItems(isCharacter),obr.scene.getMetadata(),obr.player.getRole(),obr.scene.grid.getDpi()]);
+    if (version !== epoch) return;
+    gm = role === "GM"; tokens=items; dpi=scale; metadata(data,true);
+  }
+  obr.scene.onReadyChange(ready => void load(ready).catch(report));
+  obr.scene.onMetadataChange(data => metadata(data));
+  obr.scene.items.onChange(items => { tokens=items.filter(isCharacter); schedule(); });
+  obr.scene.grid.onChange(grid => { dpi=grid.dpi; schedule(); });
+  obr.player.onChange(player => { gm=player.role==="GM"; schedule(); });
+  void obr.scene.isReady().then(load).catch(report);
+}

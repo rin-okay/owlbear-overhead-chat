@@ -1,6 +1,6 @@
-import { restoreHudMoveFocus } from "./chat-shortcut.js?v=4.6.2";
-import { openHotbarOutline } from "./hotbar-outline.js?v=4.6.2";
-import { DEFAULT_BAR_SLOTS, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.6.2";
+import { restoreHudMoveFocus } from "./chat-shortcut.js?v=4.7.0";
+import { openHotbarOutline } from "./hotbar-outline.js?v=4.7.0";
+import { DEFAULT_BAR_SLOTS, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.7.0";
 
 const HOTBAR_ID = "chat.overhead.hotbar.v1";
 const HOTBAR_COMMAND = HOTBAR_ID + "/command";
@@ -106,7 +106,7 @@ export function setupHotbar(obr, buildOutline) {
     const { viewport, position, compact, size } = await geometry(slots);
     const left = position === "left";
     const free = readPlacement(obr, position);
-    const url = new URL("./hotbar.html?v=4.6.2", import.meta.url);
+    const url = new URL("./hotbar.html?v=4.7.0", import.meta.url);
     if (position !== "bottom") url.searchParams.set("position", position);
     if (compact) url.searchParams.set("labels", "off");
     if (slots !== DEFAULT_BAR_SLOTS) url.searchParams.set("slots", String(slots));
@@ -208,6 +208,8 @@ export function setupHotbar(obr, buildOutline) {
         await cancelPlacement();
       } else if (command === "move") {
         await finishPlacement(position, movement);
+      } else if (command === "close-quickbar" && openedId && hotbarMode(obr) === "quickbar") {
+        await close();
       } else if (command === "switch" && openedId) {
         if (placement) await cancelPlacement();
         await showMode(hotbarMode(obr) === "quickbar" ? "skills" : "quickbar");

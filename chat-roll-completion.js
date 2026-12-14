@@ -1,11 +1,11 @@
-import { gmCombatCompletions, isGMCombatCommand } from "./gm-combat-commands.js?v=4.6.2";
-import { isRollOfferCommand, rollOfferCompletions, rollOfferRecipient } from "./roll-offers.js?v=4.6.2";
-import { ABILITIES, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.6.2";
+import { gmCombatCompletions, isGMCombatCommand } from "./gm-combat-commands.js?v=4.7.0";
+import { isRollOfferCommand, rollOfferCompletions, rollOfferRecipient } from "./roll-offers.js?v=4.7.0";
+import { ABILITIES, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.7.0";
 
 const abilitiesByName = new Map(Object.entries(ABILITIES).map(([key, name]) => [name, key]));
 const abilityRollNames = name => [name + " save", name + " check"];
 const rollNames = [...new Set([
-  "perception", "persuasion", ...[...abilitiesByName.keys(), ...Object.keys(SKILL_ABILITIES)].sort(),
+  "perception", "persuasion", "initiative", ...[...abilitiesByName.keys(), ...Object.keys(SKILL_ABILITIES)].sort(),
 ])].flatMap(name => abilitiesByName.has(name) ? abilityRollNames(name) : [name]);
 const rollDraft = /^\/r(?:[^\S\n]+([^\r\n]*))?$/i;
 const example = "1d20";
@@ -43,7 +43,7 @@ export function chatRollCompletions(text) {
     .map(name => text + name.slice(query.length));
 }
 
-export function setupChatRollCompletion(input, preview, offerNames = () => undefined, combatNames = () => undefined) {
+export function setupChatRollCompletion(input, preview, offerNames = () => undefined, combatNames = () => undefined, profiles = () => []) {
   const [prefix, suffix] = preview.children;
   let focused = false;
   let dismissed = false;
@@ -52,6 +52,10 @@ export function setupChatRollCompletion(input, preview, offerNames = () => undef
     input.selectionStart === input.value.length && input.selectionEnd === input.value.length;
 
   function completions(value) {
+    if (/^\/(?:s|n|p)/i.test(value) && combatNames()) {
+      return ["/start combat", "/stop combat", "/next", "/prev", ...profiles().map(name => "/start combat " + name)]
+        .filter(name => name.length > value.length && name.toLowerCase().startsWith(value.toLowerCase()));
+    }
     if (isGMCombatCommand(value)) {
       const names = combatNames();
       return names ? gmCombatCompletions(value, names) : [];

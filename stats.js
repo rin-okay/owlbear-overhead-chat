@@ -1,4 +1,4 @@
-import { canSpeak, isPublicToken } from "./rules.js?v=4.6.2";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.7.0";
 
 export const TOKEN_STATS = "chat.overhead.token-stats.v1";
 export const ABILITIES = {
@@ -16,6 +16,8 @@ export const SKILL_ABILITIES = {
 export const COMBAT_STATS = {
   ac: { label: "armor class", minimum: 0, initial: 10 },
   maxHP: { label: "max HP", minimum: 0, optional: true },
+  tempHP: { label: "temporary HP", minimum: 0, optional: true },
+  initiative: { label: "initiative bonus + DEX", minimum: -99, maximum: 99, optional: true },
   currentHP: { label: "current HP", minimum: 0, optional: true },
   spellDC: { label: "spell DC", minimum: 0, initial: 10 },
   level: { label: "level", minimum: 1, maximum: 20, initial: 1 },
@@ -67,10 +69,10 @@ export const validAbilitySaves = (saves) => saves !== null && typeof saves === "
 export const validSkillBonuses = (bonuses) => bonuses !== null && typeof bonuses === "object" && !Array.isArray(bonuses) &&
   Object.entries(bonuses).every(([key, value]) => Object.hasOwn(SKILL_ABILITIES, key) && validAbilitySave(value));
 export const abilitySaveModifier = (stats, key) => stats.saves?.[key] ?? stats.modifiers[key];
-export const checkModifier = (stats, key) => Object.hasOwn(SKILL_ABILITIES, key)
+export const checkModifier = (stats, key) => key === "initiative" ? stats.modifiers.dex + (stats.details.initiative ?? 0) : Object.hasOwn(SKILL_ABILITIES, key)
   ? stats.skillBonuses[key] ?? stats.modifiers[SKILL_ABILITIES[key]] : stats.modifiers[key];
-export const isCheck = (key) => typeof key === "string" && (Object.hasOwn(ABILITIES, key) || Object.hasOwn(SKILL_ABILITIES, key));
-export const checkLabel = (key) => (Object.hasOwn(ABILITIES, key) ? ABILITIES[key] : key) + " check";
+export const isCheck = (key) => typeof key === "string" && (key === "initiative" || Object.hasOwn(ABILITIES, key) || Object.hasOwn(SKILL_ABILITIES, key));
+export const checkLabel = (key) => key === "initiative" ? key : (Object.hasOwn(ABILITIES, key) ? ABILITIES[key] : key) + " check";
 export const signedBonus = value => (value >= 0 ? "+" : "") + value;
 export const abilityModifier = (score) => Math.floor((score - 10) / 2);
 

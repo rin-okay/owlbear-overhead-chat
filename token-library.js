@@ -1,9 +1,9 @@
-import { importToken, restoredConditions } from "./assignment-backup.js?v=4.6.2";
-import { CHARACTER_ID, LIBRARY_LINK, DEFAULT_LIBRARY_FOLDERS, capture, captureRegisteredCharacter, characterForItem, characterLibraryKey, placeSavedCharacter, placementMetadata, playerCharacterForTemplate, readCharacterLibrary, validLibraryPath, writeLibrary } from "./player-characters.js?v=4.6.2";
-import { TOKEN_STATS } from "./stats.js?v=4.6.2";
-import { TOKEN_CONDITIONS } from "./conditions.js?v=4.6.2";
-import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.6.2";
-import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.6.2";
+import { importToken, restoredConditions } from "./assignment-backup.js?v=4.7.0";
+import { CHARACTER_ID, LIBRARY_LINK, DEFAULT_LIBRARY_FOLDERS, capture, captureRegisteredCharacter, characterForItem, characterLibraryKey, placeSavedCharacter, placementMetadata, playerCharacterForTemplate, readCharacterLibrary, validLibraryPath, writeLibrary } from "./player-characters.js?v=4.7.0";
+import { TOKEN_STATS } from "./stats.js?v=4.7.0";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.7.0";
+import { isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenGrants } from "./token-profile.js?v=4.7.0";
+import { readSkills, skillConnections, skillsStorageKey, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.7.0";
 
 export const TOKEN_LIBRARY = "chat.overhead.token-library";
 export { LIBRARY_LINK };
@@ -12,20 +12,21 @@ const DEFAULT_FOLDERS = DEFAULT_LIBRARY_FOLDERS.map(name => [name]);
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const keyFor = obr => JSON.stringify([TOKEN_LIBRARY, obr.room.id, obr.player.id]);
 
-export async function toggleTokenLibrary(obr) {
+export async function toggleTokenLibrary(obr, tab) {
   if (await obr.player.getRole() !== "GM") throw Error("The token library is for GMs.");
   const key = keyFor(obr);
   if (sessionStorage.getItem(key)) {
     await obr.popover.close(TOKEN_LIBRARY);
     sessionStorage.removeItem(key);
-    return;
+    if (!tab) return;
   }
   const [w, h] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   const width = Math.max(1, Math.min(483, w - 24));
   const left = 12;
   const top = h >= 390 ? 84 : 12;
   const height = Math.max(1, h - top - 12);
-  const url = new URL("./token-library.html?v=4.6.2", import.meta.url);
+  const url = new URL("./token-library.html?v=4.7.0", import.meta.url);
+  if (tab) url.searchParams.set("tab", tab);
   url.searchParams.set("left", left);
   url.searchParams.set("top", top);
   const instance = crypto.randomUUID();
@@ -85,6 +86,7 @@ async function assertHost(obr, current) {
 function templateArt(obr, item, config) {
   const art = capture(obr, item, config);
   delete art.token.stats.details.currentHP;
+  delete art.token.stats.details.tempHP;
   const grants = item.metadata[TOKEN_CONDITIONS]?.grants;
   if (grants && Object.keys(grants).length) art.effectGrants = grants;
   return art;
@@ -177,6 +179,7 @@ export async function importSavedLibraryCharacters(obr, current) {
   const imported = library.characters.filter(entry => !existing.has(entry.id) && !existing.has(entry.templateId)).map(entry => {
     const art = structuredClone(entry.art);
     delete art.token.stats.details.currentHP;
+    delete art.token.stats.details.tempHP;
     return { id: entry.id, path: [entry.kind === "npc" ? "npcs" : "player characters"],
       revision: crypto.randomUUID(), updatedAt: Date.now(), art };
   });
@@ -239,6 +242,8 @@ async function applyEntry(obr, entry, { item, buildImage, position, linked, owne
   const { image, grid, scale, token } = entry.art;
   const decorate = (target) => {
     const currentHP = item ? target.metadata[TOKEN_STATS]?.details?.currentHP : state.metadata[TOKEN_STATS].details.maxHP;
+    const temp = item && target.metadata[TOKEN_STATS]?.details?.tempHP;
+    if (temp !== undefined) state.metadata[TOKEN_STATS].details.tempHP = temp;
     if (currentHP !== undefined) state.metadata[TOKEN_STATS].details.currentHP = currentHP;
     const conditions = restoredConditions(target, state.conditionGrants) ?? target.metadata[TOKEN_CONDITIONS];
     const grants = { ...entry.art.effectGrants, ...state.conditionGrants };

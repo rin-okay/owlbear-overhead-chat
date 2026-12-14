@@ -1,24 +1,22 @@
-import { isPublicToken } from "./rules.js?v=4.6.2";
+import { isPublicToken } from "./rules.js?v=4.7.0";
 
-const FORGE = "com.battle-system.forge/";
-export const COMBAT_APPLICATIONS = "chat.overhead.combat-applied.v1";
+import { TOKEN_STATS } from "./stats.js?v=4.7.0";
+export const LAST_HIT = "chat.overhead.last-hit";
+export const COMBAT_APPLICATIONS = "chat.overhead.hp-receipts.v2";
 const changesByToken = new WeakMap();
 
-export function forgeHpKey(roomMetadata) {
-  const bid = roomMetadata?.[FORGE + "hpcurrbid"];
-  if (bid == null || bid === "") return FORGE + "Z005";
-  if (typeof bid !== "string" || !/^[\w-]{1,32}$/.test(bid.trim())) return;
-  return FORGE + bid.trim();
+export function health(token) {
+  const { currentHP, maxHP, tempHP } = token?.metadata?.[TOKEN_STATS]?.details ?? {};
+  return { hp: currentHP ?? maxHP, max: maxHP, temp: tempHP ?? 0 };
 }
 
-function currentValue(raw) {
-  const value = raw && typeof raw === "object" && !Array.isArray(raw) ? raw.current : raw;
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string" && /^-?\d+(?:\.\d+)?$/.test(value.trim()) && Number.isFinite(Number(value))) return Number(value);
-}
-
-export function hasForgeHp(token, key) {
-  return Boolean(key && Number.isFinite(currentValue(token?.metadata?.[key])));
+export function setHealth(token, hp, temp, max, previous) {
+  const data = token.metadata[TOKEN_STATS] ?? {};
+  const details = { ...data.details, currentHP: hp, tempHP: temp };
+  if (max != null) details.maxHP = max;
+  token.metadata[TOKEN_STATS] = { ...data, details };
+  if (previous > hp) token.metadata[LAST_HIT] = { hp, previous };
+  else delete token.metadata[LAST_HIT];
 }
 
 function damageReceipt(token, entryId, type) {
@@ -26,22 +24,19 @@ function damageReceipt(token, entryId, type) {
   const stored = type ? application?.byType?.[type] : application;
   const amount = stored?.amount;
   if (!Number.isSafeInteger(amount)) return;
-  const key = stored?.hpKey;
-  const hpKey = typeof key === "string" && key.startsWith(FORGE) && /^[\w-]{1,32}$/.test(key.slice(FORGE.length))
-    ? key : undefined;
-  return { amount, hpKey };
+  return stored;
 }
 
 export function appliedCombatDamage(token, entryId, type) {
   return damageReceipt(token, entryId, type)?.amount;
 }
 
-export function applyForgeDamage(obr, tokenId, entryId, amount, current, type) {
+export function applyCombatDamage(obr, tokenId, entryId, amount, current, type) {
   if (!Number.isSafeInteger(amount)) throw Error("Enter a whole number for damage or healing.");
   return queueDamageChange(obr, tokenId, () => changeDamage(obr, tokenId, entryId, current, amount, type));
 }
 
-export function undoForgeDamage(obr, tokenId, entryId, current, type) {
+export function undoCombatDamage(obr, tokenId, entryId, current, type) {
   return queueDamageChange(obr, tokenId, () => changeDamage(obr, tokenId, entryId, current, undefined, type));
 }
 
@@ -60,8 +55,8 @@ function queueDamageChange(obr, tokenId, change) {
 
 async function changeDamage(obr, tokenId, entryId, current, amount, type) {
   const undo = amount === undefined;
-  const [role, room, ready] = await Promise.all([
-    obr.player.getRole(), obr.room.getMetadata(), obr.scene.isReady(),
+  const [role, ready] = await Promise.all([
+    obr.player.getRole(), obr.scene.isReady(),
   ]);
   if (role !== "GM") throw Error("Only the GM can change damage.");
   if (!ready || !current()) throw Error("This combat entry belongs to another scene.");
@@ -80,19 +75,14 @@ async function changeDamage(obr, tokenId, entryId, current, amount, type) {
       applied = receipt.amount;
       return;
     }
-    const hpKey = receipt?.hpKey ?? forgeHpKey(room);
-    if (!hasForgeHp(token, hpKey)) throw Error("Set current HP for this token in Forge! first.");
-    const raw = token.metadata[hpKey];
-    const delta = undo ? receipt.amount : -amount;
-    const hp = currentValue(raw) + delta;
-    if (!Number.isFinite(hp) || Math.abs(hp) > Number.MAX_SAFE_INTEGER) throw Error("That damage amount is too large.");
-    if (typeof raw === "object") {
-      token.metadata[hpKey] = { ...raw, current: typeof raw.current === "string" ? String(hp) : hp };
-    } else {
-      token.metadata[hpKey] = typeof raw === "string" ? String(hp) : hp;
-    }
-
-    const result = { amount, hpKey };
+    const { hp, temp, max } = health(token);
+    if (!Number.isSafeInteger(hp)) throw Error("Set HP in token stats first.");
+    const absorbed = undo ? -receipt.absorbed : Math.min(Math.max(amount, 0), temp);
+    const next = undo ? hp + receipt.loss : hp - amount + absorbed;
+    const value = Math.max(0, Math.min(next, max ?? Infinity));
+    if (!Number.isSafeInteger(value)) throw Error("Invalid HP.");
+    setHealth(token, value, temp - absorbed, max, undo ? undefined : hp);
+    const result = { amount, absorbed, loss: hp - value };
     const byType = type ? { ...receipts[entryId]?.byType } : undefined;
     if (byType) {
       if (undo) delete byType[type];

@@ -55,3 +55,16 @@ form input { flex: 1; }
 #preview details { margin: 4px 0; }
 #destination { flex: 1; }
 #remove-message { flex-basis: 100%; }
+
+#planner-tabs button { flex:1; }
+#planner-tabs [aria-pressed=true] { background:#c7b6f8; color:#261c36; }
+body.planning > :not(header,#planner-tabs,#planner,#status,#options), body:not(.planning) #planner { display:none!important; }
+#planner { overflow:auto; scrollbar-width:thin; flex:1; min-height:0; padding:3px; }
+#planner label { display:flex; align-items:center; justify-content:space-between; gap:5px; min-height:28px; margin:3px 0; }
+#planner label>* { max-width:53%; }
+#planner h3 { font-size:12px; color:#dbc6ff; margin:12px 0 4px; }
+#planner p { color:#c9bbd9; margin:4px 0; }
+#planner button { margin:2px; }
+.plan-actions { position:sticky; top:0; background:#211c2b; z-index:1; padding:4px 0; }
+.plan-member { border-bottom:1px solid #4d415e; padding:2px 6px; }
+.plan-member:has(input:checked) { background:#30283e; border-radius:6px; margin:5px 0; }

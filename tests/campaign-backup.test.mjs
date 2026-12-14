@@ -400,3 +400,17 @@ test("Motif backup restores a proximity marker, its disabled always-on rule, and
   assert.deepEqual(scene.state.metadata[wallKey], wall);
   assert.deepEqual(scene.state.items.map(item => item.id), [listener.id]);
 });
+
+test("planner backups remap grouped NPCs by unique name and keep unrelated encounters",async()=>{
+  const key="chat.overhead.encounter.v1/plans";
+  const source=room("east",[token("old","Captain")]);
+  source.state.metadata[key]=[{name:"Deck",tracks:[],members:{old:{group:"a",fixed:14}}}];
+  const dest=room("west",[token("new","Captain")]);
+  dest.state.metadata[key]=[{name:"Docks",tracks:[],members:{}}];
+  const {backup}=await snapshot(source.sdk,["chat"]);
+  const current=await snapshot(dest.sdk,["chat"]);
+  const {chat}=makeRestorePlan(dest.sdk,backup,current,motif,["chat"],{chat:["encounters"]});
+  await applyChatPlan(dest.sdk,chat,ready);
+  assert.equal(dest.state.metadata[key].length,2);
+  assert.equal(dest.state.metadata[key][1].members.new.fixed,14);
+});

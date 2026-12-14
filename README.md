@@ -2,6 +2,18 @@
 
 Select a character, choose **Overhead Chat → Set as avatar** in the selection menu, and type into the Overhead Chat panel. Press Enter or click Send. Each character gets one speech bubble at a time. A new line replaces the previous one and stays up for six seconds. The extension displays bubbles for other players even while their chat panels are closed.
 
+## v4.7 · Initiative and health
+
+Use `/r initiative` with your avatar, or have a GM send `/o initiative` to the party. Add a name to request a single roll. Initiative uses Dexterity plus the initiative bonus in token stats. The scene remembers rolls even with combat closed. A generic roster includes visible registered PCs. Right-click a token to add or remove it.
+
+Use `/start combat` or `/start combat Ambush`, then open the round button at the top right of chat. Press Tab with chat controls focused to begin round one or advance a turn. Shift+Tab reverses a recent turn and its automatic timers. Chat autocomplete and targeting keep their existing Tab behavior. The panel arrows and `/next` and `/prev` also work. F10 changes the bindings. Blank scores wait for a roll. Drag to reorder, or right-click the score to edit it. A new roll returns the list to score order.
+
+Hover a name to highlight it, click to center, or right-click to manage conditions. Click the effect count to choose when a timer runs. Right-click HP to adjust health. Damage consumes temporary HP first. GM Assign teams determine allies. Enemy bars default to hidden for players. Visibility settings control the display only. Scene and token metadata are shared with other extensions.
+
+F5 opens the library, Combat planner and Settings. Select participating tokens for each profile. Matching group names share a score and take separate turns. Reserves can join later. Save profiles before switching tabs. Use direct audio tracks for looping Motif playlists. Embedded Suno players do not report track completion. Scene backups include prepared profiles and settings.
+
+Use `/stop combat` for a lull. Running `/start combat` again restores the same roster, scores and round. To clear the encounter, stop it and use F5 → Settings → Reset initiative. HP and effects stay on the tokens.
+
 ## v4.6
 
 Movement now reuses the command roster and skips unchanged avatar controls. Fallback audio preserves newer movement, grid and wall events when the initial scene read completes late. The detached Combat Log still uses the main chat interface. The old standalone URL redirects there.
@@ -37,7 +49,7 @@ Players need **Update** enabled for characters in the room's Player Permissions.
 
 In **GM Assign → Host**, the active GM can let a connected player host gameplay while the GM is disconnected. Other GMs still use the same Host tab to sync, claim, or review a private handoff. When the GM returns to the same hosting browser, normal GM hosting resumes automatically. Everyone should reload the room to use the same release.
 
-Enabling this feature shares the room’s custom combat and Motif definitions with players through compressed Owlbear room metadata. It publishes the combat catalog, friendly-fire settings, skill status, and sound definitions. Players use their own token permissions to execute casts. Protected scene administration, hidden targeting information, Forge damage, and multi-token effects that require the GM stay under GM control. Direct audio cues can play when the browser allows audio. Motif’s GM-only scene controls and private or embedded playback keep their existing behavior.
+Enabling this feature shares the room’s custom combat and Motif definitions with players through compressed Owlbear room metadata. It publishes the combat catalog, friendly-fire settings, skill status, and sound definitions. Players use their own token permissions to execute casts. Protected scene administration, hidden targeting information, damage applications, and multi-token effects that require the GM stay under GM control. Direct audio cues can play when the browser allows audio. Motif’s GM-only scene controls and private or embedded playback keep their existing behavior.
 
 **Relay general chat to Discord through Cloudflare** is a separate checkbox. The active GM first connects the existing backup Worker under Data and saves their webhook under **Host → Discord mirroring**. Saving Host settings sends the webhook to the Worker and publishes a separate room relay key. The Worker can relay general chat during the GM’s absence. The GM’s browser resumes its normal direct mirroring upon return.
 
@@ -123,7 +135,7 @@ Set **Applies condition** in the Generic Actions editor, when mapping a Chronicl
 
 **Flanking** is available in the token's Conditions picker and grants advantage on attack rolls. Apply **Concentrating** from the token's Conditions picker. A hit on a concentrating token shows its name and a **CON save** button next to the other saves. Right-click for advantage or disadvantage. After the roll, the button shows the total. The token owner or a GM can click **− Concentration** to remove the status.
 
-For each damaging hit, the GM can choose **full**, **half** (rounded down), or **custom** and apply damage to the target’s mapped current HP in Forge!. The custom choice opens an amount dialog. Press Enter to confirm and apply. Hits with no extension damage roll accept a custom amount. Set current HP on the Forge! unit first. Hits with mixed damage have a separate **full**, **half**, and **custom** row for each type. Right-click an applied damage or healing result and choose **Revert** to reverse that application.
+For each damaging hit, the GM can choose **full**, **half** (rounded down), or **custom** and apply damage to the target’s Overhead Chat HP. The custom choice opens an amount dialog. Press Enter to confirm and apply. Hits with no extension damage roll accept a custom amount. Set current or max HP in token stats first. Hits with mixed damage have a separate **full**, **half**, and **custom** row for each type. Right-click an applied damage or healing result and choose **Revert** to reverse that application.
 
 In targeting mode, press Tab or Shift+Tab to snap to reachable tokens. The cycle starts nearest your marker, skips blocked targets, and checks the active spell’s range and targeting rules when one is ready. Use the movement keys to aim beside a snapped token, then confirm the marker’s final position.
 
@@ -135,7 +147,7 @@ The active GM can press **F5** or select **Token Library** in the Owlbear toolba
 
 Click a token to preview its level, ability scores, saving throws, and combat stats. Drag it onto the map or use **Place linked at center**. For registered player characters, **Save selected token** updates both the preview and the registered character used for placement. F5 places the same character as **GM Assign → Players → Place token** at the drop point or center. When the owner enters the scene, Overhead Chat connects their avatar and Motif uses that token as their listener. The token carries its saved Smoke & Spectre vision, or uses the destination’s Discord Arrivals vision template if one is configured. If that character is already in the scene, placement reuses its token and updates the saved setup in place. Other linked placements create a template copy. Right-click and choose **Create non-persistent copy** for an independent token placed at the center of the view. Edit a linked scene token to propagate its setup to other copies. A scene catches up when the active GM opens it. Simultaneously edited copies wait for the GM to select a copy and explicitly save it to the library.
 
-**Max HP** and **Current HP** are optional Overhead Chat stats and are included in token backups. Linked copies share max HP and track current HP separately. New placements start at max HP if set and carry the saved Motif listener and Smoke & Spectre vision settings. To update those placement defaults, select the configured token and save it again. Damage application still uses Forge! HP. The library and its folders are included with the saved character library in backups and host transfers.
+**Max HP** and **Current HP** are optional Overhead Chat stats and are included in token backups. Linked copies share max HP and track current HP separately. New placements start at max HP if set and carry the saved Motif listener and Smoke & Spectre vision settings. To update those placement defaults, select the configured token and save it again. Damage and healing use these native stats. The library and its folders are included with the saved character library in backups and host transfers.
 
 ## Skill hotkeys with Embers
 

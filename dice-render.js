@@ -1,7 +1,7 @@
 import * as THREE from "./vendor/three/three.module.min.js";
 
-import { numberedFaces } from "./dice-faces.js?v=4.6.2";
-import { percentileLabel } from "./percentile.js?v=4.6.2";
+import { numberedFaces } from "./dice-faces.js?v=4.7.0";
+import { percentileLabel } from "./percentile.js?v=4.7.0";
 
 function trapezohedron() {
   // The 10-sided solid uses Dicesuki's d10 geometry contract.

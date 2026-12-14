@@ -1,10 +1,11 @@
+import { setupPlanner } from "./combat-planner.js?v=4.7.0";
 import OBR, { buildImage } from "./obr.js";
-import { characterLibraryKey, playerCharacterForTemplate, readCharacterLibrary } from "./player-characters.js?v=4.6.2";
-import { ABILITIES, SKILL_ABILITIES, abilitySaveModifier, checkModifier, readTokenStats, signedBonus, TOKEN_STATS } from "./stats.js?v=4.6.2";
+import { characterLibraryKey, playerCharacterForTemplate, readCharacterLibrary } from "./player-characters.js?v=4.7.0";
+import { ABILITIES, SKILL_ABILITIES, abilitySaveModifier, checkModifier, readTokenStats, signedBonus, TOKEN_STATS } from "./stats.js?v=4.7.0";
 import {
   TOKEN_LIBRARY, addLibraryFolder, deleteLibraryFolder, importSavedLibraryCharacters, libraryFolders, libraryView,
   moveLibraryEntry, placeLibraryToken, removeLibraryEntry, saveLibrarySelection, watchTokenLibrary,
-} from "./token-library.js?v=4.6.2";
+} from "./token-library.js?v=4.7.0";
 
 const params = new URL(location.href).searchParams;
 const anchor = { x: Number(params.get("left")), y: Number(params.get("top")) };
@@ -228,6 +229,7 @@ function confirmRemoval(target) {
 OBR.onReady(async () => {
   try {
     if (await OBR.player.getRole() !== "GM") return report("The token library is for GMs.");
+    setupPlanner(OBR,params.get("tab"));
     watchTokenLibrary(OBR, params.get("window"));
     OBR.scene.onReadyChange(() => { epoch++; });
     window.addEventListener("pagehide", () => { epoch++; }, { once: true });

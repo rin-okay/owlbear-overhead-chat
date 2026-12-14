@@ -51,7 +51,7 @@ test("a cloned movement snapshot leaves editor, bar and authority work idle", ()
 
 test("conditions and armor changes update controls while movement preserves local receipts", () => {
   const a = player("1", "Rin"), b = structuredClone(a);
-  const check = () => indexCombatScene([b], new Map([[a.id,a]]), new Set(), "hp");
+  const check = () => indexCombatScene([b], new Map([[a.id,a]]), new Set());
   b.rotation = 15;
   const moved = check();
   assert.equal(moved.changed("1"), false);

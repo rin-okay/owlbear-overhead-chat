@@ -1,6 +1,6 @@
-import { acceptGameplayCast, gameplayConnections } from "./gameplay.js?v=4.6.2";
-import { MOTIF_EFFECTS, validSoundOrigin } from "./motif-cues.js?v=4.6.2";
-import { GAMEPLAY, GAMEPLAY_CUES } from "./gameplay-format.js?v=4.6.2";
+import { acceptGameplayCast, gameplayConnections } from "./gameplay.js?v=4.7.0";
+import { MOTIF_EFFECTS, validSoundOrigin } from "./motif-cues.js?v=4.7.0";
+import { GAMEPLAY, GAMEPLAY_CUES } from "./gameplay-format.js?v=4.7.0";
 
 const motifKey = "io.github.rin-okay.motif-v2";
 const mixKey = motifKey + "/audio-settings";
@@ -27,7 +27,7 @@ function clipFor(id, sounds) {
   if (url) return { url, volume: 0.65, start: 0, category: music.has(id) ? "music" : "effect" };
 }
 
-export function setupFallbackAudio(obr, loadSpatial = () => import("./motif/action-audio.js?v=0.5.7")) {
+export function setupFallbackAudio(obr, loadSpatial = () => import("./motif/action-audio.js?v=0.5.8")) {
   const sounds = new Map();
   const timers = new Set();
   let scene = 0;

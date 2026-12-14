@@ -1,6 +1,6 @@
-import { AVATAR, PLAYER_CHARACTER_MARKER, ROLL_DAMAGE_FROM_COMBAT_LOG, canSpeak, roomToggle } from "./rules.js?v=4.6.2";
+import { AVATAR, PLAYER_CHARACTER_MARKER, ROLL_DAMAGE_FROM_COMBAT_LOG, canSpeak, roomToggle } from "./rules.js?v=4.7.0";
 
-import { isOfferTarget, offerLabel } from "./roll-offers.js?v=4.6.2";
+import { isOfferTarget, offerLabel } from "./roll-offers.js?v=4.7.0";
 
 export const rollLabel = kind => ({attack:"hit", damage:"dmg", save:"save", concentration:"save", "offer-save":"save", "offer-check":"check"})[kind];
 
@@ -95,7 +95,8 @@ export function setupRollInbox(obr, combat) {
   function sync(force=false) {
     const jobs = pendingRolls(entries, { ...combat, eligible, rollFromLog });
     for (const offer of offers) {
-      if (!eligible(offer.tokenId) || !isOfferTarget(tokens.get(offer.tokenId))) continue;
+      if (offer.privateOffer ? role !== "GM" || !tokens.has(offer.tokenId)
+        : !eligible(offer.tokenId) || !isOfferTarget(tokens.get(offer.tokenId))) continue;
       jobs.push({ key: offer.id, entry: { ...offer, action: offerLabel(offer.kind, offer.key) },
         tokenId: offer.tokenId, kind: "offer-" + offer.kind, ability: offer.key });
     }

@@ -1,9 +1,9 @@
-import { sameData } from "./same-data.js?v=4.6.2";
-import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.6.2";
-import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.6.2";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.6.2";
-import { ABILITIES } from "./stats.js?v=4.6.2";
-import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.6.2";
+import { sameData } from "./same-data.js?v=4.7.0";
+import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.7.0";
+import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.7.0";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.7.0";
+import { ABILITIES } from "./stats.js?v=4.7.0";
+import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.7.0";
 
 export const CONDITION_KEY = "chat.overhead.condition-definition.v1/";
 const SPELL_CONDITION = "chat.overhead.spell-condition.v1/";
@@ -292,7 +292,8 @@ export function conditionChatChanges(previous, current) {
       return {
         id: ["condition", token.id, typeof effect.activationId === "string" ? effect.activationId : effect.instance,
           active ? "start" : "end"].join(":"),
-        name, text: name + (active ? " is " : " is no longer ") + words + "!",
+        name, text: !active && token.metadata[TOKEN_CONDITIONS]?.expired?.includes(effect.instance)
+          ? name + "’s " + effect.definition.name + " has expired!" : name + (active ? " is " : " is no longer ") + words + "!",
       };
     };
     for (const [id, effect] of older) if (!newer.has(id)) changes.push(notice(effect, false));

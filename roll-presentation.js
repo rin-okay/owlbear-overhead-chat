@@ -1,5 +1,5 @@
-import { hideMonsterRoll, hiddenRollPacket, MONSTER_ROLL } from "./monster-rolls.js?v=4.6.2";
-import { ABILITIES, isCheck } from "./stats.js?v=4.6.2";
+import { hideMonsterRoll, hiddenRollPacket, MONSTER_ROLL } from "./monster-rolls.js?v=4.7.0";
+import { ABILITIES, isCheck } from "./stats.js?v=4.7.0";
 
 export function combatRollAction(combatRoll) {
   const { kind, action } = combatRoll ?? {};
@@ -57,7 +57,7 @@ export async function beginRoll(obr, topic, message, token, role, forceHidden) {
 }
 
 export async function publishRollResult(obr, topic, message, result, openChannel) {
-  const masked = message.privateRoll && hiddenRollPacket(message, result);
+  const masked = !message.hiddenToken && message.privateRoll && hiddenRollPacket(message, result);
   const send = async () => {
     if (masked) await rollDeadline(obr.broadcast.sendMessage(MONSTER_ROLL, masked, { destination: message.publicOnly ? "ALL" : "REMOTE" }));
     if (!message.publicOnly) {

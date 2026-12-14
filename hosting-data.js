@@ -1,9 +1,9 @@
-import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.6.2";
-import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.6.2";
-import { parseProfileBackup, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.6.2";
-import { readSkills, skillCacheKey, skillsStorageKey } from "./skills.js?v=4.6.2";
+import { catalogSnapshot, importCatalog } from "./assignment-backup.js?v=4.7.0";
+import { characterLibraryKey, planCharacterLibrary, readCharacterLibrary } from "./player-characters.js?v=4.7.0";
+import { parseProfileBackup, playerRosterBackup, playerRosterKey } from "./player-profiles.js?v=4.7.0";
+import { readSkills, skillCacheKey, skillsStorageKey } from "./skills.js?v=4.7.0";
 
-import { MOTIF_LIBRARY_KEY, MOTIF_SOUND_PREFIX } from "./gameplay-format.js?v=4.6.2";
+import { MOTIF_LIBRARY_KEY, MOTIF_SOUND_PREFIX } from "./gameplay-format.js?v=4.7.0";
 
 const libraryKey = MOTIF_LIBRARY_KEY;
 const soundKey = (id) => MOTIF_SOUND_PREFIX + id;
@@ -58,7 +58,7 @@ export async function prepareHostData(obr, data) {
   const roster = parseProfileBackup(data.roster);
   if (roster.roomId !== obr.room.id) throw Error("The roster belongs to another room.");
   const characters = planCharacterLibrary(data.characters, emptyLibrary, true).library;
-  const motif = await import("./motif/configuration-backup.js?v=0.5.7");
+  const motif = await import("./motif/configuration-backup.js?v=0.5.8");
   // Validate the incoming Motif definitions against their own package size, independent of this browser's library.
   const sounds = motif.validateHostedSounds(data.sounds);
   return { config, roster: { ...data.roster, profiles: roster.profiles,

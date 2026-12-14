@@ -1,18 +1,18 @@
-import { indexCombatScene } from "./combat-scene.js?v=4.6.2";
-import { SHIELD_AC_BONUS } from "./shield.js?v=4.6.2";
-import { adjustmentHeading } from "./gm-combat-commands.js?v=4.6.2";
-import { normalizeAppearance } from "./appearance.js?v=4.6.2";
-import { ABILITIES, armorClassText, armorClassTotal, readTokenStats } from "./stats.js?v=4.6.2";
-import { GENERIC_ID } from "./generic-actions.js?v=4.6.2";
-import { canSpeak, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.6.2";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.6.2";
+import { indexCombatScene } from "./combat-scene.js?v=4.7.0";
+import { SHIELD_AC_BONUS } from "./shield.js?v=4.7.0";
+import { adjustmentHeading } from "./gm-combat-commands.js?v=4.7.0";
+import { normalizeAppearance } from "./appearance.js?v=4.7.0";
+import { ABILITIES, armorClassText, armorClassTotal, readTokenStats } from "./stats.js?v=4.7.0";
+import { GENERIC_ID } from "./generic-actions.js?v=4.7.0";
+import { canSpeak, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.7.0";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.7.0";
 import OBR from "./obr.js";
-import { attackD20Face, attackOutcomeText, mayReadTargetAC, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, damageFormulaForRoll, damageNotation, formatCombatDamage, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.6.2";
-import { appliedCombatDamage, applyForgeDamage, forgeHpKey, hasForgeHp, undoForgeDamage } from "./forge-hp.js?v=4.6.2";
-import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition } from "./conditions.js?v=4.6.2";
-import { validAppliedEffect } from "./combat-catalog.js?v=4.6.2";
-import { rollDetailsButton } from "./roll-details.js?v=4.6.2";
-import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.6.2";
+import { attackD20Face, attackOutcomeText, mayReadTargetAC, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, damageFormulaForRoll, damageNotation, formatCombatDamage, hasCriticalDamage, isCriticalAttack, needsHitConfirmation, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.7.0";
+import { appliedCombatDamage, applyCombatDamage, health, undoCombatDamage } from "./combat-health.js?v=4.7.0";
+import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition } from "./conditions.js?v=4.7.0";
+import { validAppliedEffect } from "./combat-catalog.js?v=4.7.0";
+import { rollDetailsButton } from "./roll-details.js?v=4.7.0";
+import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.7.0";
 
 let focusRoot;
 let transcript;
@@ -26,7 +26,7 @@ const inlineCollapse = new Map();
 let inlineDefaults = new Set();
 let role;
 let permissions;
-let hpKey;
+
 let tokens = new Map();
 let sceneVersion = 0;
 let rollSave;
@@ -116,7 +116,7 @@ function applyControls(entry, target, parent, { damage = entry.damage, type, vis
     const receipt = localReceipt ? localReceipt.amount : appliedCombatDamage(token, entry.id, type);
     const applied = receipt !== undefined;
     hasReceipt = applied;
-    const ready = hasForgeHp(token, hpKey);
+    const ready = Number.isSafeInteger(health(token).hp);
     const visibleToGM = role === "GM" && visible(token);
     const hidden = !visibleToGM || (!applied && !ready);
     if (hidden) restoreMovementFocus(form);
@@ -137,7 +137,7 @@ function applyControls(entry, target, parent, { damage = entry.damage, type, vis
     else button.removeAttribute("aria-haspopup");
     feedback.hidden = !visibleToGM;
     feedback.textContent = error || (!token ? "target unavailable"
-      : !ready ? "set this token’s current HP in Forge! to apply " + damageLabel : "");
+      : !ready ? "set this token’s current HP in token stats to apply " + damageLabel : "");
   }
 
   async function submit(kind, undoing = false) {
@@ -154,8 +154,8 @@ function applyControls(entry, target, parent, { damage = entry.damage, type, vis
       if ((!undoing && amount === undefined) || !current()) return;
       const before = tokens.get(target.id);
       const applied = undoing
-        ? await undoForgeDamage(OBR, target.id, entry.id, current, type)
-        : await applyForgeDamage(OBR, target.id, entry.id, heals ? -amount : amount, current, type);
+        ? await undoCombatDamage(OBR, target.id, entry.id, current, type)
+        : await applyCombatDamage(OBR, target.id, entry.id, heals ? -amount : amount, current, type);
       if (current() && tokens.get(target.id) === before) localReceipt = { token: before, amount: applied };
     } catch (cause) {
       error = cause.message || "Couldn’t update damage.";
@@ -862,7 +862,7 @@ function refreshControls() {
 }
 
 function updateItems(items) {
-  const index = indexCombatScene(items, tokens, shieldTargets, hpKey);
+  const index = indexCombatScene(items, tokens, shieldTargets);
   tokens = index.tokens;
   shieldTargets = index.shields;
   for (const { controls, targets } of displayed.values()) {
@@ -906,12 +906,12 @@ export function setupCombatLogPanel(options) {
     refreshControls();
   });
   const updateRoom = (metadata) => {
-    const nextHpKey = forgeHpKey(metadata);
+
     const nextRollMode = roomToggle(metadata, ROLL_DAMAGE_FROM_COMBAT_LOG);
     const nextHide = metadata[HIDE_MONSTER_ROLLS] === true;
-    if (hpKey === nextHpKey && rollFromLog === nextRollMode && hideMonsterRolls === nextHide) return;
+    if (rollFromLog === nextRollMode && hideMonsterRolls === nextHide) return;
     hideMonsterRolls = nextHide;
-    hpKey = nextHpKey;
+
     rollFromLog = nextRollMode;
     refreshControls();
   };

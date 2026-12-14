@@ -1,0 +1,87 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { BATTLE, PLANS, defaults, roster, ordered, include, step, start, setRoll, updateTimers, fraction, allegiance } from "../encounter.js";
+import { changeEncounter } from "../encounter-host.js";
+import { PLAYER_CHARACTER_MARKER } from "../rules.js";
+import { TOKEN_PROFILE } from "../token-profile.js";
+import { TOKEN_STATS } from "../stats.js";
+import { conditionCatalog, TOKEN_CONDITIONS, conditionChatChanges } from "../conditions.js";
+import { namedChatCheck, chatRollCompletions } from "../chat-roll-completion.js";
+import { rollOfferCompletions } from "../roll-offers.js";
+import { checkNotation } from "../saving-throws.js";
+
+function token(id,pc=false) {
+  return {id,name:id,type:"IMAGE",layer:"CHARACTER",visible:true,metadata:{
+    ...(pc?{[PLAYER_CHARACTER_MARKER]:{id}}:{}),
+    [TOKEN_STATS]:{ scores:{dex:14},details:{currentHP:8,initiative:3} }
+  }};
+}
+test("pre-combat rolls, links, group overrides, reserves and pause survive a scene round trip",()=>{
+  const a=token("pc",true), b=token("g1"), c=token("g2"), boss=token("boss");
+  const items=[a,{...a,id:"copy"},b,c,boss];
+  let state={};
+  assert.deepEqual(roster(items,state),[a]);
+  setRoll(state,a.id,18);
+  const plan={name:"Ambush",members:{pc:{},g1:{group:"a",fixed:12},g2:{group:"a"},boss:{group:"b",reserve:true,fixed:20}}};
+  start(state,plan,items);
+  assert.deepEqual(ordered(items,state).map(r=>r.roll),[18,12,12]);
+  setRoll(state,"g2",19);
+  include(state,["boss"],true);
+  assert.deepEqual(ordered(items,state).map(r=>r.roll),[20,19,19,18]);
+  step(state,items,1,defaults);
+  state.active=false;
+  state=JSON.parse(JSON.stringify(state));
+  assert.equal(start(state,null,items).resume,true);
+  assert.equal(state.turn,"boss");
+  assert.equal(state.rolls.g1,19);
+  assert.equal(state.rolls.pc,18);
+});
+test("turn advancement warns once, expires effects, skips fallen NPCs and restores durations on previous",()=>{
+  const a=token("a",true),b=token("b");
+  const state={ids:["b"],rolls:{a:17,b:10}};
+  b.metadata[TOKEN_STATS].details.currentHP=0;
+  const effect={id:"rage",instance:"test",source:"a",definition:conditionCatalog().rage,remaining:2};
+  a.metadata[TOKEN_CONDITIONS]={active:[effect]};
+  start(state,null,[a,b]);
+  const advance=n=>{
+    const delta=step(state,[a,b],n,defaults);
+    updateTimers(a,delta.changes??delta.restore,n<0);
+    return delta;
+  };
+  advance(1);
+  assert.equal(advance(1).notices.length,1);
+  const before=structuredClone(a);
+  advance(1);
+  assert.equal(state.round,3);
+  assert.match(conditionChatChanges([before],[a])[0].text,/Rage has expired/);
+  advance(-1);
+  assert.equal(a.metadata[TOKEN_CONDITIONS].active[0].remaining,1);
+  assert.equal(state.round,2);
+});
+test("the host queues one GM request per NPC group, reveals selected tokens and retains roll results",async()=>{
+  const items=[token("a",true),token("b"),token("c")];
+  items[1].visible=false;
+  const metadata={[PLANS]:[{name:"Test",members:{a:{},b:{reveal:true,group:"g"},c:{group:"g"}},players:true,monsters:true}]};
+  const packets=[];
+  const obr={scene:{getMetadata:async()=>metadata,setMetadata:async data=>Object.assign(metadata,data),
+    items:{getItems:async()=>items,updateItems:async(ids,change)=>change(items.filter(t=>ids.includes(t.id)))}},
+    broadcast:{sendMessage:async(_,data,{destination})=>packets.push([data.tokenId,destination])}};
+  const run=(op,data={})=>changeEncounter(obr,{op,...data},()=>true);
+  await run("start",{value:"test"});
+  assert.deepEqual(packets,[["a","ALL"],["b","LOCAL"]]);
+  assert.equal(items[1].visible,true);
+  await Promise.all([run("roll",{id:"a",value:11}),run("roll",{id:"b",value:19})]);
+  await run("stop");await run("start");
+  assert.deepEqual(metadata[BATTLE].rolls,{a:11,b:19,c:19});
+  assert.equal(packets.length,2);
+});
+test("initiative uses the shared check and offer paths, and health tiers follow GM teams",()=>{
+  const pc=token("a",true),npc=token("b");
+  assert.equal(namedChatCheck("/r initiative"),"initiative");
+  assert.ok(chatRollCompletions("/r ini").includes("/r initiative"));
+  assert.deepEqual(rollOfferCompletions("/o ini",[]),["/o initiative "]);
+  assert.equal(checkNotation(pc,"initiative"),"1d20+5");
+  pc.metadata[TOKEN_PROFILE]={grants:{teams:["red"]}};npc.metadata[TOKEN_PROFILE]={grants:{teams:["red"]}};
+  assert.equal(allegiance([pc,npc])(npc),"ally");
+  for(const n of [2,3,4,8]) assert.equal(fraction(1,100,String(n)),1/n);
+});

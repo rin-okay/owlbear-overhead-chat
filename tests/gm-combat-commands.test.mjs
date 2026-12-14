@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { adjustmentFormula, adjustmentHeading, isGMCombatCommand, parseGMCombatCommand } from "../gm-combat-commands.js";
 import { setupCombatLog } from "../combat-log.js";
-import { appliedCombatDamage, applyForgeDamage, undoForgeDamage } from "../forge-hp.js";
+import { appliedCombatDamage, applyCombatDamage, undoCombatDamage } from "../combat-health.js";
 
-const hp = "com.battle-system.forge/Z005";
+const hp = "chat.overhead.token-stats.v1";
 const token = { id: "guard", name: "City Guard", type: "IMAGE", layer: "CHARACTER", visible: true };
 const command = (text, items = [token]) => parseGMCombatCommand(text, items);
 
@@ -32,7 +32,7 @@ test("a GM adjustment rolls when created and waits for Apply to change Forge HP"
   const original = globalThis.BroadcastChannel;
   globalThis.BroadcastChannel = class { postMessage() {} };
   t.after(() => { globalThis.BroadcastChannel = original; });
-  const target = { ...token, metadata: { [hp]: 10 } };
+  const target = { ...token, metadata: { [hp]: { details: { currentHP: 10 } } } };
   const packets = [];
   const obr = {
     room: { id: "room", getMetadata: async () => ({}) },
@@ -52,17 +52,17 @@ test("a GM adjustment rolls when created and waits for Apply to change Forge HP"
   const [entry] = packets;
   assert.equal(entry.adjustment, "healing");
   assert.equal(entry.damage.amount, 2);
-  assert.equal(target.metadata[hp], 10);
+  assert.equal(target.metadata[hp].details.currentHP, 10);
   assert.equal(adjustmentHeading(entry), "City Guard is offered healing!");
-  await applyForgeDamage(obr, token.id, requestId, -entry.damage.amount, current);
-  assert.equal(target.metadata[hp], 12);
+  await applyCombatDamage(obr, token.id, requestId, -entry.damage.amount, current);
+  assert.equal(target.metadata[hp].details.currentHP, 12);
   assert.equal(adjustmentHeading(entry, appliedCombatDamage(target, requestId)), "City Guard regains 2 HP");
-  await undoForgeDamage(obr, token.id, requestId, current);
-  assert.equal(target.metadata[hp], 10);
+  await undoCombatDamage(obr, token.id, requestId, current);
+  assert.equal(target.metadata[hp].details.currentHP, 10);
 
   await log.recordAdjustment({ ...command("/dmg City Guard 4 force dex"), requestId: crypto.randomUUID() }, current);
   assert.equal(packets[1].saveAbility, "dex");
   assert.equal(packets[1].damage.amount, 4);
   assert.equal(adjustmentHeading(packets[1], 2), "City Guard takes 2 force damage");
-  assert.equal(target.metadata[hp], 10);
+  assert.equal(target.metadata[hp].details.currentHP, 10);
 });

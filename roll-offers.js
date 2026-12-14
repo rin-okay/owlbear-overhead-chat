@@ -1,12 +1,14 @@
-import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.6.2";
-import { ABILITIES, checkLabel, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.6.2";
+import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.7.0";
+import { ABILITIES, checkLabel, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.7.0";
 
 export const ROLL_OFFER = "chat.overhead.roll-offer.v1";
 export const isRollOfferCommand = text => /^\/o(?:\s|$)/i.test(text);
 const order = ["perception", "persuasion"];
 const options = [...new Set([...order, ...[...Object.values(ABILITIES), ...Object.keys(SKILL_ABILITIES)].sort()])]
   .flatMap(name => Object.values(ABILITIES).includes(name) ? [name + " save", name + " check"] : [name]);
+options.push("initiative");
 const rolls = new Map([
+  ["initiative", { kind: "check", key: "initiative" }],
   ...Object.entries(ABILITIES).flatMap(([key, name]) => [key, name].flatMap(alias =>
     ["save", "check"].map(kind => [alias + " " + kind, { kind, key }]))),
   ...Object.keys(SKILL_ABILITIES).flatMap(key => [key, key + " check"].map(alias => [alias, { kind: "check", key }])),
