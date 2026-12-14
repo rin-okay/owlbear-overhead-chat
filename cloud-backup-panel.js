@@ -1,6 +1,6 @@
-import { BACKUP_PARTS, cloudCampaign, fingerprint, sectionCounts } from "./cloud-backup-format.js?v=4.7.25";
+import { BACKUP_PARTS, cloudCampaign, fingerprint, sectionCounts } from "./cloud-backup-format.js?v=4.7.26";
 import { CLOUD_CONFIG, cloudConfig, cloudCredential, cloudKey, cloudRequest, readCloudLocal,
-  requestCloudCheck, requireCloudHost, workerUrl, writeCloudLocal } from "./cloud-backup.js?v=4.7.25";
+  requestCloudCheck, requireCloudHost, workerUrl, writeCloudLocal } from "./cloud-backup.js?v=4.7.26";
 
 export function setupCloudBackupPanel(obr, byId, preview, usable) {
   const form = byId("cloud-backup-form");

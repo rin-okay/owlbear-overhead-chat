@@ -1,15 +1,19 @@
 import OBR from "./obr.js";
-import { openAssignment } from "./assignment-window.js?v=4.7.25";
-import { mayControlConditions } from "./conditions.js?v=4.7.25";
-import { toggleGenericActions } from "./generic-window.js?v=4.7.25";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.7.25";
-import { AVATAR, GM_AVATAR, canSpeak } from "./rules.js?v=4.7.25";
-import { sendHotbarCommand } from "./hotbar.js?v=4.7.25";
-import { savedAvatar, saveAvatar, saveAvatarMode } from "./session.js?v=4.7.25";
+import { openAssignment } from "./assignment-window.js?v=4.7.26";
+import { mayControlConditions } from "./conditions.js?v=4.7.26";
+import { toggleGenericActions } from "./generic-window.js?v=4.7.26";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.7.26";
+import { AVATAR, GM_AVATAR, canSpeak } from "./rules.js?v=4.7.26";
+import { sendHotbarCommand } from "./hotbar.js?v=4.7.26";
+import { savedAvatar, saveAvatar, saveAvatarMode } from "./session.js?v=4.7.26";
 
 export const CONDITION_PICKER = "chat.overhead.condition-picker";
 const TOKEN_MENU = "chat.overhead.token-menu";
 const TOKEN_ACTION = TOKEN_MENU + "/action";
+
+export function requestTokenAction(obr, action, tokenId) {
+  return obr.broadcast.sendMessage(TOKEN_ACTION, { action, tokenId }, { destination: "LOCAL" });
+}
 
 export function setupTokenMenu(obr, focus) {
   const character = [{ key: "type", value: "IMAGE" }, { key: "layer", value: "CHARACTER" }];
@@ -25,10 +29,11 @@ export function setupTokenMenu(obr, focus) {
   return Promise.all([
     obr.contextMenu.create({
       id: TOKEN_MENU + "/avatar",
+      shortcut: "G",
       icons: [{
         icon: new URL("./toolbar-camera-follow.svg", import.meta.url).href,
         label: "Set as avatar",
-        filter: { min: 1, max: 1, every: [...character, { key: "visible", value: true }] },
+        filter: { min: 1, max: 1, every: [...character, { key: "visible", value: true }, { key: "locked", value: false }] },
       }],
       onClick: ({ items: [token] }) => run({ action: "set-avatar", tokenId: token?.id }),
     }),
@@ -39,13 +44,13 @@ export function setupTokenMenu(obr, focus) {
         label: "Overhead Chat",
         filter: { min: 1, max: 1, roles: [role], every: character },
       }],
-      embed: { url: new URL("./token-menu.html?v=4.7.25", import.meta.url).href, height: role === "GM" ? 170 : 104 },
+      embed: { url: new URL("./token-menu.html?v=4.7.26", import.meta.url).href, height: role === "GM" ? 170 : 104 },
     })),
   ]);
 }
 
 export async function openConditions(obr, tokenId) {
-  const url = new URL("./condition-picker.html?v=4.7.25", import.meta.url);
+  const url = new URL("./condition-picker.html?v=4.7.26", import.meta.url);
   url.searchParams.set("token", tokenId);
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   return obr.modal.open({
@@ -75,7 +80,8 @@ export async function runTokenAction(obr, { action, tokenId } = {}, focus) {
   if (!["avatar", "set-avatar", "gm-avatar", "conditions", "saves", "actions", "assign"].includes(action) || typeof tokenId !== "string") return;
   const state = await selectedToken(obr);
   if (state.token?.id !== tokenId) throw Error("The selected character changed.");
-  if ((action === "set-avatar" || action === "avatar" && !state.avatar) && !state.canSpeak || action === "saves" && !state.canSpeak ||
+  if (action === "set-avatar" && (!state.canSpeak || state.token.locked) ||
+      action === "avatar" && !state.avatar && !state.canSpeak || action === "saves" && !state.canSpeak ||
       action === "actions" && (!state.canSpeak || state.token.locked)) {
     throw Error("Choose a visible character token you can update.");
   }
@@ -84,7 +90,7 @@ export async function runTokenAction(obr, { action, tokenId } = {}, focus) {
   if (action === "gm-avatar" && !state.gmAvatar && !state.canSpeak) throw Error("Choose a visible character token.");
 
   // Deselecting closes Owlbear's context menu and removes its iframe.
-  await obr.player.deselect([tokenId]);
+  if (action !== "set-avatar") await obr.player.deselect([tokenId]);
   const modal = action === "conditions" || action === "assign" || action === "actions" && !state.avatar;
   if (modal) await focus("move").catch(console.error);
   switch (action) {
@@ -98,6 +104,7 @@ export async function runTokenAction(obr, { action, tokenId } = {}, focus) {
         await obr.player.setMetadata({ [AVATAR]: { tokenId: removing ? "" : tokenId } });
         saveAvatar(removing ? null : tokenId);
       }
+      if (action === "set-avatar") await obr.player.deselect([tokenId]);
       if (!removing && !state.avatar) {
         if (state.role === "GM") saveAvatarMode("change");
         await sendHotbarCommand(obr, "open-quickbar").catch(error => {
@@ -158,7 +165,7 @@ if (row) OBR.onReady(() => {
     [generic, "actions"], [gmAvatar, "gm-avatar"], [assign, "assign"]]) {
     button.onclick = async () => {
       if (!tokenId) return;
-      try { await OBR.broadcast.sendMessage(TOKEN_ACTION, { action, tokenId }, { destination: "LOCAL" }); }
+      try { await requestTokenAction(OBR, action, tokenId); }
       catch (error) { report(error); }
     };
   }

@@ -106,10 +106,12 @@ test("the native Set as avatar button assigns directly and leaves an existing av
     assert.deepEqual(trays.map(menu => [menu.icons[0].filter.roles[0], menu.embed.height]),
       [["GM", 170], ["PLAYER", 104]]);
     assert.equal(avatar.embed, undefined);
+    assert.equal(avatar.shortcut, "G");
+    assert.ok(avatar.icons[0].filter.every.some(({ key, value }) => key === "locked" && value === false));
     await avatar.onClick({ items: [{ id: "chosen" }] });
     assert.deepEqual(events, existing ?
       [["deselect", "chosen"], ["focus", "move"]] :
-      [["deselect", "chosen"], ["avatar", "chosen"], ["bar", "open-quickbar"], ["focus", "move"]]);
+      [["avatar", "chosen"], ["deselect", "chosen"], ["bar", "open-quickbar"], ["focus", "move"]]);
   }
 });
 
@@ -129,4 +131,13 @@ test("only GMs can set or remove the room's speaking avatar without changing the
     await runTokenAction(obr, action, focus);
     assert.deepEqual(events, [["deselect", "chosen"], ["gm-avatar", existing ? null : "chosen"], ["focus", "move"]]);
   }
+});
+
+
+test("a failed avatar assignment keeps the selected token and does not enter move mode", async () => {
+  const { obr, events, focus } = fixture();
+  obr.player.setMetadata = async () => { throw Error("Connection interrupted."); };
+  await assert.rejects(runTokenAction(obr, { action: "set-avatar", tokenId: "chosen" }, focus), /Connection interrupted/);
+  assert.deepEqual(events, []);
+  assert.deepEqual(await obr.player.getSelection(), ["chosen"]);
 });

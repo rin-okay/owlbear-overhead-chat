@@ -1,4 +1,4 @@
-import { validAbilitySave } from "./stats.js?v=4.7.25";
+import { validAbilitySave } from "./stats.js?v=4.7.26";
 
 export function readNamedBonuses(value, names) {
   if (typeof value !== "string") return {};

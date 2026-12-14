@@ -1,6 +1,6 @@
-import { PLANS, SETTINGS, defaults } from "./encounter.js?v=4.7.25";
-import { isCharacter } from "./token-profile.js?v=4.7.25";
-import { sameData } from "./same-data.js?v=4.7.25";
+import { PLANS, SETTINGS, defaults } from "./encounter.js?v=4.7.26";
+import { isCharacter } from "./token-profile.js?v=4.7.26";
+import { sameData } from "./same-data.js?v=4.7.26";
 
 export const PLANNER_SCENE = "chat.overhead.encounter.v1/scene";
 export const PLANNER_SAVED_AT = PLANNER_SCENE + "/saved-at";
