@@ -1,11 +1,11 @@
-import { chronicleTokenTag } from "./chronicle-source.js?v=4.7.18";
-import { conditionCatalog, planConditionImport } from "./conditions.js?v=4.7.18";
-import { detectChronicleEffect } from "./chronicle-effects.js?v=4.7.18";
-import { CUSTOM_ID, DAMAGE_TYPES, customSkill, isWeapon, validCombatFormulas, parseCombatFormula, parseDamageDice } from "./combat-catalog.js?v=4.7.18";
-import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.7.18";
-import { weaponDefinition } from "./melee-damage.js?v=4.7.18";
-import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=4.7.18";
-import { ABILITIES, SKILL_ABILITIES, abilityModifier, armorClassTotal, armorFields, readTokenStats, TOKEN_STATS, validArmorClass, validAbilityScore, validAbilitySave } from "./stats.js?v=4.7.18";
+import { chronicleTokenTag } from "./chronicle-source.js?v=4.7.19";
+import { conditionCatalog, planConditionImport } from "./conditions.js?v=4.7.19";
+import { detectChronicleEffect } from "./chronicle-effects.js?v=4.7.19";
+import { CUSTOM_ID, DAMAGE_TYPES, customSkill, isWeapon, validCombatFormulas, parseCombatFormula, parseDamageDice } from "./combat-catalog.js?v=4.7.19";
+import { catalogEntries, updateGrant } from "./gm-combat.js?v=4.7.19";
+import { weaponDefinition } from "./melee-damage.js?v=4.7.19";
+import { RANGED_WEAPONS, SKILLS, WEAPONS } from "./skills.js?v=4.7.19";
+import { ABILITIES, SKILL_ABILITIES, abilityModifier, armorClassTotal, armorFields, readTokenStats, TOKEN_STATS, validArmorClass, validAbilityScore, validAbilitySave } from "./stats.js?v=4.7.19";
 
 const abilities = Object.keys(ABILITIES);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -205,7 +205,7 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
       }
       if (action.forge) {
         const kind = target?.kind ?? mapping;
-        const { formulas, forgeRange, forgeSave } = row;
+        const { formulas, forgeRange, saveAbility, forgeSave, appliedEffect } = row;
         const base = target && weaponDefinition(config, kind, target.id);
         const fallback = kind === "weapon" ? "generic_slash" : "arrow.green";
         const visuals = kind === "weapon" ? WEAPONS : RANGED_WEAPONS;
@@ -217,8 +217,9 @@ export function applyChronicle(config, token, sheet, mappings, stats) {
           Object.assign(definition, { animation: base?.animation ?? matched?.[0] ?? fallback });
         } else {
           Object.assign(definition, { uses: "none", attackKind: action.forge.attackKind, range: forgeRange ?? action.forge.range,
-            saveAbility: (forgeSave ?? (action.forge.saves.length === 1 ? action.forge.saves[0] : "")) || undefined });
-          if (!customSkill(definition)) throw Error("Enter a valid range and include damage or a saving throw.");
+            saveAbility: (saveAbility ?? forgeSave ?? (action.forge.saves.length === 1 ? action.forge.saves[0] : "")) || undefined,
+            ...(appliedEffect ? { appliedEffect } : {}) });
+          if (!customSkill(definition)) throw Error("Enter a valid range and include damage, a saving throw, or an applied condition.");
         }
         config.catalog = { ...config.catalog, [id]: definition };
         updateGrant(config, token.id, { kind, name: definition.name, id }, true);

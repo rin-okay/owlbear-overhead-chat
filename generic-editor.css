@@ -16,6 +16,7 @@
 #generic-definition label { display: grid; gap: 4px; }
 #generic-import-rows { display: grid; gap: 5px; max-height: 50dvh; overflow: auto; margin-block: 10px; }
 .import-action { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.import-action .import-save { grid-column: 2 / -1; display: flex; align-items: center; gap: 8px; }
 .import-action button:not(.generic-quick-delete) { text-align: left; overflow-wrap: anywhere; }
 .generic-editor-tile { position: relative; min-width: 0; }
 .generic-editor-tile > .generic-tile { width: 100%; }

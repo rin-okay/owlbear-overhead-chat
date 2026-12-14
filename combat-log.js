@@ -1,18 +1,18 @@
-import { readShieldArmorBonus } from "./shield.js?v=4.7.18";
-import { adjustmentFormula } from "./gm-combat-commands.js?v=4.7.18";
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.7.18";
-import { GENERIC_ID } from "./generic-actions.js?v=4.7.18";
-import { normalizeAppearance } from "./appearance.js?v=4.7.18";
-import { parseDice, scoreDice } from "./dice.js?v=4.7.18";
-import { CUSTOM_ID, DAMAGE_TYPES, damageComponents, damageFromDice, damageModifier, diceGroups, rollAttackDamage, validAppliedEffect } from "./combat-catalog.js?v=4.7.18";
-import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.7.18";
-import { MAX_CAST_LEVEL, SKILLS, skillConnections } from "./skills.js?v=4.7.18";
-import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.7.18";
-import { HIDE_MONSTER_ROLLS, hitConfirmMode, isPublicToken } from "./rules.js?v=4.7.18";
-import { ABILITIES, armorClassTotal, readTokenStats } from "./stats.js?v=4.7.18";
-import { savingThrowNotation } from "./saving-throws.js?v=4.7.18";
+import { readShieldArmorBonus } from "./shield.js?v=4.7.19";
+import { adjustmentFormula } from "./gm-combat-commands.js?v=4.7.19";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.7.19";
+import { GENERIC_ID } from "./generic-actions.js?v=4.7.19";
+import { normalizeAppearance } from "./appearance.js?v=4.7.19";
+import { parseDice, scoreDice } from "./dice.js?v=4.7.19";
+import { CUSTOM_ID, DAMAGE_TYPES, damageComponents, damageFromDice, damageModifier, diceGroups, rollAttackDamage, validAppliedEffect } from "./combat-catalog.js?v=4.7.19";
+import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.7.19";
+import { MAX_CAST_LEVEL, SKILLS, skillConnections } from "./skills.js?v=4.7.19";
+import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.7.19";
+import { HIDE_MONSTER_ROLLS, hitConfirmMode, isPublicToken } from "./rules.js?v=4.7.19";
+import { ABILITIES, armorClassTotal, readTokenStats } from "./stats.js?v=4.7.19";
+import { savingThrowNotation } from "./saving-throws.js?v=4.7.19";
 
-import { setupRollInbox } from "./roll-inbox.js?v=4.7.18";
+import { setupRollInbox } from "./roll-inbox.js?v=4.7.19";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
 const COMBAT_EVENT = "chat.overhead.combat-event.v1";
@@ -148,7 +148,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.7.18&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.7.19&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

@@ -1,6 +1,6 @@
-import { validAppliedEffect, validCombatFormulas } from "./combat-catalog.js?v=4.7.18";
-import { parseDice } from "./dice.js?v=4.7.18";
-import { ABILITIES } from "./stats.js?v=4.7.18";
+import { validAppliedEffect, validCombatFormulas } from "./combat-catalog.js?v=4.7.19";
+import { parseDice } from "./dice.js?v=4.7.19";
+import { ABILITIES } from "./stats.js?v=4.7.19";
 
 export const GENERIC_ID = /^generic-[a-f0-9-]{36}$/i;
 export const genericActionId = id => "generic-" + id.replace(/^custom-/, "");
@@ -54,12 +54,16 @@ export function genericActions(value, order) {
   return Object.fromEntries([...ids].map(id => [id, actions[id]]));
 }
 
-export function genericFromChronicle(action, formulas = action.forge ?? action.combat ?? {}, appliedEffect, { draft = false, name = action.name, text = "" } = {}) {
+export function importedSaveAbility(action) {
+  return action.saveAbility ?? (action.forge?.saves?.length === 1 ? action.forge.saves[0] : "");
+}
+
+export function genericFromChronicle(action, formulas = action.forge ?? action.combat ?? {}, appliedEffect,
+    { draft = false, name = action.name, text = "", saveAbility = importedSaveAbility(action) } = {}) {
   const { toHit = "", damageRows = [] } = formulas;
-  const saveAbility = action.saveAbility ?? (action.forge?.saves?.length === 1 ? action.forge.saves[0] : undefined);
   const needsDamageType = damageRows.some(row => !row.type);
   const combat = appliedEffect || toHit || damageRows.some(row => row.type) ||
-    saveAbility && !needsDamageType || action.spell && needsDamageType && /^ATK\s*:/i.test(action.name);
+    saveAbility || action.spell && needsDamageType && /^ATK\s*:/i.test(action.name);
   if (combat) {
     const data = { name, text, output: "combat", toHit, damageRows, appliedEffect, saveAbility };
     if (needsDamageType) {

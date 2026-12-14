@@ -29,6 +29,7 @@ test("Forge parses mixed weapons, save skills, and separate effects for the sele
   const rows = await Promise.all(sheet.actions.map(async action => ({
     action, id: await chronicleDefinitionId(token.id, action.id, "forge"),
     mapping: suggestChronicleMapping(action, options), override: action.attack, effectOverride: Boolean(action.effect?.damage),
+    ...(action.name === "Trip" ? { saveAbility: "str", appliedEffect: { id: "prone", target: "hit", logOnly: true } } : {}),
     ...(action.name === "Keen Focus" ? { definition: { ...action.effect, name: action.name, marker: "" } } : {}),
   })));
   assert.deepEqual(rows.map(({ mapping }) => mapping),
@@ -42,7 +43,8 @@ test("Forge parses mixed weapons, save skills, and separate effects for the sele
     { expression: "1d8+7", type: "piercing" }, { expression: "1d6+2", type: "lightning" },
   ]);
   assert.equal(rapier.animation, "rapier");
-  assert.equal(trip.saveAbility, "dex");
+  assert.equal(trip.saveAbility, "str");
+  assert.deepEqual(trip.appliedEffect, { id: "prone", target: "hit", logOnly: true });
   assert.equal(trip.range, 1);
   assert.equal(disarm.saveAbility, undefined);
   assert.equal(disarm.attackKind, "weapon");

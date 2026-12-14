@@ -1,15 +1,15 @@
-import { setupExportInput } from "./export-input.js?v=4.7.18";
-import { readForge, readForgeToken } from "./forge-import.js?v=4.7.18";
-import { readClash } from "./clash-import.js?v=4.7.18";
-import { setupFormulaEditor } from "./formula-editor.js?v=4.7.18";
-import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.7.18";
-import { setupEffectAdjustments } from "./condition-panel.js?v=4.7.18";
-import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.7.18";
-import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.7.18";
-import { genericActionId, genericFromChronicle } from "./generic-actions.js?v=4.7.18";
-import { tokenProfile } from "./token-profile.js?v=4.7.18";
-import { isWeapon } from "./combat-catalog.js?v=4.7.18";
-import { ABILITIES, COMBAT_STATS, TOKEN_STATS } from "./stats.js?v=4.7.18";
+import { setupExportInput } from "./export-input.js?v=4.7.19";
+import { readForge, readForgeToken } from "./forge-import.js?v=4.7.19";
+import { readClash } from "./clash-import.js?v=4.7.19";
+import { setupFormulaEditor } from "./formula-editor.js?v=4.7.19";
+import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.7.19";
+import { setupEffectAdjustments } from "./condition-panel.js?v=4.7.19";
+import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.7.19";
+import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.7.19";
+import { genericActionId, genericFromChronicle, importedSaveAbility } from "./generic-actions.js?v=4.7.19";
+import { tokenProfile } from "./token-profile.js?v=4.7.19";
+import { isWeapon } from "./combat-catalog.js?v=4.7.19";
+import { ABILITIES, COMBAT_STATS, TOKEN_STATS } from "./stats.js?v=4.7.19";
 
 const byId = (id) => document.getElementById(id);
 function element(tag, text) {
@@ -90,13 +90,6 @@ function createImportEditor(parent, action) {
   const range = element("input");
   Object.assign(range, { type: "number", min: 1, max: 120, step: 1, required: true, value: action.forge?.range ?? 1 });
   field(options, "Range (cells)", range);
-  const save = element("select");
-  save.append(new Option("None", ""), ...Object.entries(ABILITIES).map(([key, label]) => new Option(label, key)));
-  if (action.forge?.saves.length === 1) save.value = action.forge.saves[0];
-  field(options, "Saving throw", save);
-  if (action.forge?.saves.length > 1) {
-    options.append(element("p", "Choose a save if you want one in the combat log. Apply the choice in the original notes at the table."));
-  }
   editor.append(options);
   const formulas = setupFormulaEditor(editor, { chooseType: true });
   formulas.fill(action.forge ?? action.combat, "");
@@ -104,10 +97,10 @@ function createImportEditor(parent, action) {
   return {
     show(visible, skill) {
       editor.hidden = editor.disabled = !visible;
-      options.hidden = range.disabled = save.disabled = !skill;
+      options.hidden = range.disabled = !skill;
     },
     read(required) {
-      return { formulas: formulas.read(required), forgeRange: range.valueAsNumber, forgeSave: save.value };
+      return { formulas: formulas.read(required), forgeRange: range.valueAsNumber };
     },
   };
 }
@@ -143,6 +136,10 @@ function actionRow(parent, action, id, entries, source) {
   const notes = element("textarea");
   Object.assign(notes, { rows: 2, maxLength: 150 });
   const notesField = field(group, "Message or note", notes);
+  const save = element("select");
+  save.append(new Option("None", ""), ...Object.entries(ABILITIES).map(([key, label]) => new Option(label, key)));
+  save.value = importedSaveAbility(action);
+  const saveField = field(group, "Needs save", save);
   const applied = element("select");
   applied.append(new Option("None", ""), ...entries.filter(({ kind }) => kind === "buff" || kind === "debuff")
     .sort((a, b) => a.name.localeCompare(b.name)).map(({ id, name }) => new Option(name, id)));
@@ -158,7 +155,8 @@ function actionRow(parent, action, id, entries, source) {
   let formulaEditor;
   function refresh() {
     const [kind, target] = mapping.value.split(":");
-    appliedField.hidden = applied.disabled = kind !== "generic";
+    const supportsCombatOptions = kind === "generic" || kind === "skill" && !target;
+    saveField.hidden = save.disabled = appliedField.hidden = applied.disabled = !supportsCombatOptions;
     const effect = kind === "buff" || kind === "debuff";
     const createEffect = effect && !target;
     nameField.hidden = name.disabled = kind === "skip" || Boolean(target && !isWeapon(kind));
@@ -173,7 +171,7 @@ function actionRow(parent, action, id, entries, source) {
     effectOverrideField.hidden = !(effect && target && (action.effect?.damage || action.effect?.hasDuration));
     effectOverride.disabled = effectOverrideField.hidden;
     const create = !target && (isWeapon(kind) || action.forge && kind === "skill" ||
-      kind === "generic" && (action.attack || action.forge || action.combat?.toHit ||
+      kind === "generic" && (save.value || action.attack || action.forge || action.combat?.toHit ||
         action.spell && (action.damageType || /^ATK\s*:/i.test(action.name))));
     const canOverride = Boolean(target && (isWeapon(kind) || kind === "spell" && chronicleDamageForSpell(target)));
     overrideField.hidden = !canOverride;
@@ -195,6 +193,7 @@ function actionRow(parent, action, id, entries, source) {
   }
   mapping.addEventListener("change", refresh);
   override.addEventListener("change", refresh);
+  save.addEventListener("change", refresh);
   refresh();
   parent.append(group);
   return () => {
@@ -209,7 +208,8 @@ function actionRow(parent, action, id, entries, source) {
     return { action, id, name: renamed, mapping: mapping.value, override: useOverride,
       ...(hasFormulas ? formulaEditor.read(isWeapon(kind) && (!target || Boolean(action.forge))) : {}),
       effectOverride: !effectOverrideField.hidden && effectOverride.checked,
-      ...(kind === "generic" && applied.value ? { appliedEffect: { id: applied.value, target: "hit", logOnly: true } } : {}),
+      ...(!save.disabled ? { saveAbility: save.value } : {}),
+      ...(!applied.disabled && applied.value ? { appliedEffect: { id: applied.value, target: "hit", logOnly: true } } : {}),
       ...(kind === "generic" ? { text: notes.value } : {}),
       definition: definition && { ...definition, name: renamed ?? action.name },
     };
@@ -295,8 +295,8 @@ export function setupChronicleImport({ active, selected, scene, entries, roomMet
       const combat = applyChronicle(config, currentItem, sheet, rows, importStats);
       const conditions = planChronicleEffects(await roomMetadata(), currentItem, rows, sheet.source);
       const profile = tokenProfile(currentItem);
-      const generic = await Promise.all(rows.filter(row => row.mapping === "generic").map(async ({ action, formulas, appliedEffect, name, text }) => [
-        genericActionId(await chronicleDefinitionId("generic", action.id)), genericFromChronicle(action, formulas, appliedEffect, { name, text }),
+      const generic = await Promise.all(rows.filter(row => row.mapping === "generic").map(async ({ action, formulas, appliedEffect, name, text, saveAbility }) => [
+        genericActionId(await chronicleDefinitionId("generic", action.id)), genericFromChronicle(action, formulas, appliedEffect, { name, text, saveAbility }),
       ]));
       const definitions = Object.fromEntries(Object.entries(conditions?.definitions ?? {}).map(([key, definition]) =>
         [key.slice(CONDITION_KEY.length), definition]));

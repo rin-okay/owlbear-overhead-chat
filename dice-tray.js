@@ -1,7 +1,7 @@
-import { appendCalculation, dieFaceClass, rollResultClass } from "./roll-display.js?v=4.7.18";
-import { percentileLabel } from "./percentile.js?v=4.7.18";
-import { blankDiceLayout, readDiceSizes } from "./monster-rolls.js?v=4.7.18";
-import { decodeReplay } from "./dice-replay.js?v=4.7.18";
+import { appendCalculation, dieFaceClass, rollResultClass } from "./roll-display.js?v=4.7.19";
+import { percentileLabel } from "./percentile.js?v=4.7.19";
+import { blankDiceLayout, readDiceSizes } from "./monster-rolls.js?v=4.7.19";
+import { decodeReplay } from "./dice-replay.js?v=4.7.19";
 
 const channel = new BroadcastChannel(`chat.overhead.dice-tray:${location.hash.slice(1)}`);
 const canvas = document.querySelector("canvas");
@@ -29,7 +29,7 @@ async function playBlankDice(sizes, duration, colors) {
   if (dice.length) {
     try {
       const [{ simulateTray }, { animateTray }] = await Promise.all([
-        import("./native-dice.js?v=4.7.18"), import("./dice-render.js?v=4.7.18"),
+        import("./native-dice.js?v=4.7.19"), import("./dice-render.js?v=4.7.19"),
       ]);
       // Generate a cosmetic throw locally. A real replay’s final poses can reveal its face values.
       const { replay } = await simulateTray(dice.map(({ sides }) => sides));
@@ -77,7 +77,7 @@ channel.onmessage = async ({ data: { id, name, rolls, dice, count, frames, durat
   let animated = false;
   if (frames.length) {
     try {
-      const { animateTray } = await import("./dice-render.js?v=4.7.18");
+      const { animateTray } = await import("./dice-render.js?v=4.7.19");
       canvas.hidden = false;
       await animateTray(canvas, dice.filter((die) => die.physical), frames, duration, colors);
       animated = true;

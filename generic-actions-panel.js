@@ -1,19 +1,19 @@
-import { setupExportInput } from "./export-input.js?v=4.7.18";
-import { conditionCatalog } from "./conditions.js?v=4.7.18";
-import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.7.18";
-import { writeGenericActions } from "./generic-action-profile.js?v=4.7.18";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.7.18";
-import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.7.18";
+import { setupExportInput } from "./export-input.js?v=4.7.19";
+import { conditionCatalog } from "./conditions.js?v=4.7.19";
+import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.7.19";
+import { writeGenericActions } from "./generic-action-profile.js?v=4.7.19";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.7.19";
+import { SKILL_REQUEST, SKILL_RESULT } from "./skills.js?v=4.7.19";
 import OBR from "./obr.js";
-import { genericActionTile } from "./generic-action-tile.js?v=4.7.18";
-import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.7.18";
-import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.7.18";
-import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle, GENERIC_OUTPUTS, GENERIC_TARGETS } from "./generic-actions.js?v=4.7.18";
-import { setupFormulaEditor } from "./formula-editor.js?v=4.7.18";
-import { AVATAR, canSpeak } from "./rules.js?v=4.7.18";
-import { savedAvatar } from "./session.js?v=4.7.18";
-import { ABILITIES } from "./stats.js?v=4.7.18";
-import { tokenProfile } from "./token-profile.js?v=4.7.18";
+import { genericActionTile } from "./generic-action-tile.js?v=4.7.19";
+import { closeGenericActionWindow, GENERIC_EDITOR, openGenericActionPanel, watchGenericActionWindow } from "./generic-window.js?v=4.7.19";
+import { chronicleDefinitionId, readChronicle } from "./chronicle-import.js?v=4.7.19";
+import { cleanGenericAction, cleanGenericAnimation, genericActionId, genericActionLines, genericActionTooltip, genericActions, genericFromChronicle, GENERIC_OUTPUTS, GENERIC_TARGETS } from "./generic-actions.js?v=4.7.19";
+import { setupFormulaEditor } from "./formula-editor.js?v=4.7.19";
+import { AVATAR, canSpeak } from "./rules.js?v=4.7.19";
+import { savedAvatar } from "./session.js?v=4.7.19";
+import { ABILITIES } from "./stats.js?v=4.7.19";
+import { tokenProfile } from "./token-profile.js?v=4.7.19";
 
 
 export function setupGenericActionEditor(root, { writeChanges, close, openPanel }) {
@@ -62,7 +62,8 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
 
   controls.output.append(...Object.entries(GENERIC_OUTPUTS).map(([key, label]) => new Option(label, key)));
   controls.targetMode.append(...Object.entries(GENERIC_TARGETS).map(([key, label]) => new Option(label, key)));
-  controls.saveAbility.append(new Option("None", ""), ...Object.entries(ABILITIES).map(([key, label]) => new Option(label, key)));
+  const saveOptions = () => [new Option("None", ""), ...Object.entries(ABILITIES).map(([key, label]) => new Option(label, key))];
+  controls.saveAbility.append(...saveOptions());
 
   function showOutput() {
     get("check-fields").hidden = controls.output.value !== "check";
@@ -345,8 +346,12 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
   };
   form.addEventListener("input", renderPreview);
   form.addEventListener("change", event => {
-    if (event.target === controls.appliedEffect && controls.appliedEffect.value) controls.output.value = "combat";
-    if (event.target === controls.output && controls.output.value !== "combat") controls.appliedEffect.value = "";
+    if ((event.target === controls.appliedEffect || event.target === controls.saveAbility) && event.target.value) {
+      controls.output.value = "combat";
+    }
+    if (event.target === controls.output && controls.output.value !== "combat") {
+      controls.saveAbility.value = controls.appliedEffect.value = "";
+    }
     showOutput();
     renderPreview();
   });
@@ -406,17 +411,30 @@ export function setupGenericActionEditor(root, { writeChanges, close, openPanel 
         button.type = "button";
         const draft = { key, data: genericFromChronicle(action, undefined, undefined, { draft: true }), row, check, button, updateLabel };
         const remove = quickDeleteButton(() => void deleteAction(key, draft, remove));
+        const saveLabel = document.createElement("label");
+        saveLabel.className = "import-save";
+        const save = document.createElement("select");
+        save.append(...saveOptions());
+        saveLabel.append("Needs save", save);
+        save.addEventListener("change", () => {
+          if (save.value || draft.data.output === "combat") {
+            draft.data = { ...draft.data, output: "combat", saveAbility: save.value };
+            draft.updateLabel();
+          }
+        });
         function updateLabel() {
           nameDeleteButton(remove, draft.data.name, true);
           const needsType = draft.data.damageRows?.some(row => !row.type);
           button.textContent = draft.data.name + " · " + (needsType ? "Choose damage type" : GENERIC_OUTPUTS[draft.data.output]);
           button.title = genericActionTooltip(draft.data);
+          save.value = draft.data.saveAbility ?? "";
+          save.setAttribute("aria-label", "Needs save for " + draft.data.name);
           check.setAttribute("aria-label", "Import " + draft.data.name);
         }
         updateLabel();
         button.onclick = () => edit(key, draft);
         row.addEventListener("contextmenu", event => showActionMenu(event, button, key, draft));
-        row.append(check, button, remove);
+        row.append(check, button, remove, saveLabel);
         return draft;
       }));
       if (!current() || token?.id !== tokenId) return false;

@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=4.7.18">
-  <link rel="stylesheet" href="./facing-control.css?v=4.7.18">
-  <link rel="stylesheet" href="./generic-buttons.css?v=4.7.18">
-  <link rel="stylesheet" href="./generic-editor.css?v=4.7.18">
-  <script type="module" src="./assignment.js?v=4.7.18"></script>
+  <link rel="stylesheet" href="./assignment.css?v=4.7.19">
+  <link rel="stylesheet" href="./facing-control.css?v=4.7.19">
+  <link rel="stylesheet" href="./generic-buttons.css?v=4.7.19">
+  <link rel="stylesheet" href="./generic-editor.css?v=4.7.19">
+  <script type="module" src="./assignment.js?v=4.7.19"></script>
 </head>
 <body>
 <main>
@@ -212,13 +212,13 @@
               <p class="campaign-note">Use STR, DEX, CON, INT, WIS, CHA, PROF, or FINESSE. To hit adds to the d20.</p>
             </fieldset>
             <div class="editor">
+              <label id="definition-save" hidden>Needs save <select name="saveAbility"><option value="">None</option></select></label>
               <label>Applies condition <select name="appliedEffect"></select></label>
               <label id="skill-effect-target" hidden>Apply to <select name="effectTarget"><option value="hit">Tokens hit</option><option value="caster">Caster</option></select></label>
               <label id="skill-effect-auto" class="check" hidden><input name="autoApplyEffect" type="checkbox"> Apply automatically</label>
             </div>
             <fieldset id="skill-fields" class="editor" aria-label="Skill settings" hidden>
               <label>Attack used <select name="uses"><option value="none">Standalone</option><option value="weapon">Current melee weapon</option><option value="ranged-weapon">Current ranged weapon</option></select></label>
-              <label>Saving throw <select name="saveAbility"><option value="">None</option></select></label>
               <label id="custom-spell-level" hidden>Spell level <input name="spellLevel" type="number" min="0" max="9" value="0"></label>
               <label>Targeting <select name="targeting"><option value="">Default for attack used</option><option value="melee">Melee attack</option><option value="projectile">Projectile</option><option value="area">Area of effect</option></select></label>
               <label id="cast-range"><span>Range (cells)</span> <input name="range" type="number" min="1" max="120" value="6" required></label>

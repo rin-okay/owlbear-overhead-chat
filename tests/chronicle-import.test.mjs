@@ -260,3 +260,16 @@ test("a generic import preserves the edited name and note", () => {
   assert.equal(result.text, "Disengage as a bonus action.");
   assert.equal(result.output, "announce");
 });
+
+test("a generic import can add, change, or remove the target's saving throw", () => {
+  const action = { name: "Tripwire" };
+  const added = genericFromChronicle(action, undefined, undefined, { saveAbility: "dex" });
+  assert.equal(added.output, "combat");
+  assert.equal(added.saveAbility, "dex");
+  assert.deepEqual(added.damageRows, []);
+
+  const inferred = { ...action, saveAbility: "con" };
+  assert.equal(genericFromChronicle(inferred).saveAbility, "con");
+  assert.equal(genericFromChronicle(inferred, undefined, undefined, { saveAbility: "str" }).saveAbility, "str");
+  assert.equal(genericFromChronicle(inferred, undefined, undefined, { saveAbility: "" }).output, "announce");
+});
