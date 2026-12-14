@@ -1,6 +1,6 @@
 import OBR, { buildImage } from "./obr.js";
-import { AVATAR, canSpeak } from "./rules.js?v=4.7.0";
-import { saveAvatar } from "./session.js?v=4.7.0";
+import { AVATAR, canSpeak } from "./rules.js?v=4.7.1";
+import { saveAvatar } from "./session.js?v=4.7.1";
 
 const SIZE = 256;
 const CENTER = SIZE / 2;

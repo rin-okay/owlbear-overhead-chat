@@ -1,12 +1,13 @@
 import OBR from "./obr.js";
-import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.7.0";
-import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.7.0";
-import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.7.0";
-import { activeConditions, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.0";
-import { openConditions } from "./token-menu.js?v=4.7.0";
-import { centerCombatant } from "./avatar-viewport.js?v=4.7.0";
-import { isCharacter } from "./token-profile.js?v=4.7.0";
-import { keyboardProfile, actionForEvent } from "./key-bindings.js?v=4.7.0";
+import { isPublicToken } from "./rules.js?v=4.7.1";
+import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.7.1";
+import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.7.1";
+import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.7.1";
+import { activeConditions, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.1";
+import { openConditions } from "./token-menu.js?v=4.7.1";
+import { centerCombatant } from "./avatar-viewport.js?v=4.7.1";
+import { isCharacter } from "./token-profile.js?v=4.7.1";
+import { keyboardProfile, actionForEvent } from "./key-bindings.js?v=4.7.1";
 
 const main=document.querySelector("main"), header=document.querySelector("header"), dialog=document.querySelector("dialog");
 let items=[], state={}, settings=defaults, gm=false, previous, dragging;
@@ -73,7 +74,7 @@ function hover(id) {
 }
 window.addEventListener("pagehide",()=>hover(null));
 function render() {
-  const rows=ordered(items,state).filter(r=>gm||r.token.visible);
+  const rows=ordered(items,state).filter(({ token }) => gm || isPublicToken(token));
   const key=JSON.stringify([settings,gm,state.turn,state.round,rows.map(({token:t,roll})=>[t.id,t.name,t.visible,roll,health(t),t.metadata])]);
   if(key===previous) return;
   previous=key;

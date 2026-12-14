@@ -1,11 +1,11 @@
-import { BATTLE, PLANS, SETTINGS, defaults, playerId } from "./encounter.js?v=4.7.0";
-import { centerCombatant } from "./avatar-viewport.js?v=4.7.0";
-import { sendHotbarCommand } from "./hotbar.js?v=4.7.0";
-import { AVATAR } from "./rules.js?v=4.7.0";
-import { saveAvatar, saveAvatarMode } from "./session.js?v=4.7.0";
-import { request, report } from "./battle-ui.js?v=4.7.0";
-import { playCombatSounds } from "./motif-cues.js?v=4.7.0";
-import { toggleTokenLibrary } from "./token-library.js?v=4.7.0";
+import { BATTLE, PLANS, SETTINGS, defaults, playerId } from "./encounter.js?v=4.7.1";
+import { centerCombatant } from "./avatar-viewport.js?v=4.7.1";
+import { sendHotbarCommand } from "./hotbar.js?v=4.7.1";
+import { AVATAR } from "./rules.js?v=4.7.1";
+import { saveAvatar, saveAvatarMode } from "./session.js?v=4.7.1";
+import { request, report } from "./battle-ui.js?v=4.7.1";
+import { playCombatSounds } from "./motif-cues.js?v=4.7.1";
+import { toggleTokenLibrary } from "./token-library.js?v=4.7.1";
 
 const command=/^\/(start\s+combat|stop\s+combat|next|prev|o\s+initiative)(?:\s+(.+))?$/i;
 export const battleCommand=text=>command.test(text);
@@ -26,7 +26,7 @@ export function setupBattleChat(obr,{action,blocked,activate}) {
     const x=event?.screenX ? event.screenX-window.screenX-event.clientX : 12;
     const y=event?.screenY ? event.screenY-window.screenY-event.clientY-(outerHeight-h) : 76;
     const left=x+innerWidth+width+5<=w?x+innerWidth+5:x-width-5;
-    await obr.popover.open({id:BATTLE,url:new URL("./initiative.html?v=4.7.0",import.meta.url).href,width,height,
+    await obr.popover.open({id:BATTLE,url:new URL("./initiative.html?v=4.7.1",import.meta.url).href,width,height,
       anchorReference:"POSITION",anchorPosition:{left:Math.max(4,Math.min(w-width-4,left)),top:Math.max(4,Math.min(h-height-4,y))},
       anchorOrigin:{horizontal:"LEFT",vertical:"TOP"},transformOrigin:{horizontal:"LEFT",vertical:"TOP"},
       disableClickAway:true,hidePaper:true,marginThreshold:0});

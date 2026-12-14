@@ -1,12 +1,13 @@
-import { BATTLE, SETTINGS, PLANS, defaults, playerId, roster } from "./encounter.js?v=4.7.0";
-import { button, el, field, modes, positions, request, report } from "./battle-ui.js?v=4.7.0";
-import { motifSoundEffects } from "./motif-cues.js?v=4.7.0";
-import { isCharacter } from "./token-profile.js?v=4.7.0";
+import { BATTLE, SETTINGS, PLANS, defaults, playerId, roster } from "./encounter.js?v=4.7.1";
+import { button, el, field, modes, positions, request, report } from "./battle-ui.js?v=4.7.1";
+import { motifSoundEffects } from "./motif-cues.js?v=4.7.1";
+import { isCharacter } from "./token-profile.js?v=4.7.1";
 
 export function setupPlanner(obr,initial) {
   const root = document.getElementById("planner");
   const tabs = document.getElementById("planner-tabs");
   let tab, version = 0;
+  const collapsedByProfile = new Map();
   const run = fn => () => Promise.resolve().then(fn).catch(e => report(obr,e));
   async function show(page,selected) {
     const revision = ++version;
@@ -25,6 +26,7 @@ export function setupPlanner(obr,initial) {
         throw Error("The planner changed. Reload the tab before saving.");
       if (revision!==version) throw Error("Reopen this scene.");
       await request(obr,"plans",{value:plans});
+      if (collapsedByProfile.has(selected)) collapsedByProfile.set(name, new Set(collapsedByProfile.get(selected)));
       await show(page,name);
     };
     const section = text => root.append(el("h3",text));
@@ -57,6 +59,8 @@ export function setupPlanner(obr,initial) {
     pick.onchange = run(()=>show(page,pick.value));
     root.append(pick);
     const plan = plans.find(p=>p.name===selected);
+    const collapsed = collapsedByProfile.get(selected) ?? new Set();
+    collapsedByProfile.set(selected, collapsed);
     const draft = structuredClone(plan ?? {name:"",members:{},tracks:[],players:true,monsters:true});
     const commit = async duplicate => {
       const name = draft.name.trim();
@@ -73,7 +77,7 @@ export function setupPlanner(obr,initial) {
       await commit(false); await request(obr,"start",{value:draft.name});
     })));
     if (plan) actions.append(button("Duplicate",run(async()=>{draft.name+=" copy";await commit(true);})),
-      button("Delete",run(async()=>{if(confirm("Delete "+plan.name+"?")) { plans.splice(plans.indexOf(plan),1);await save(""); }})));
+      button("Delete",run(async()=>{if(confirm("Delete "+plan.name+"?")) { plans.splice(plans.indexOf(plan),1);collapsedByProfile.delete(selected);await save(""); }})));
     root.append(actions);
     section("On start");
     for (const [key,label] of [["players","Request player rolls"],["monsters","Request monster rolls"]])
@@ -105,8 +109,8 @@ export function setupPlanner(obr,initial) {
     const add = ids => {for(const id of ids) draft.members[id] ??= {}; render();};
     root.append(search,button("Add selected ("+(selectedIds?.length??0)+")",()=>add(items.filter(t=>selectedIds?.includes(t.id)).map(t=>t.id))),
       button("Add PCs",()=>add(roster(items,{}).map(t=>t.id))),button("Pre-roll NPCs",run(async()=>{
-        const {checkNotation}=await import("./saving-throws.js?v=4.7.0");
-        const {scoreDice,parseDice}=await import("./dice.js?v=4.7.0");
+        const {checkNotation}=await import("./saving-throws.js?v=4.7.1");
+        const {scoreDice,parseDice}=await import("./dice.js?v=4.7.1");
         const groups=new Map();
         for(const t of items) {
           const m=draft.members[t.id];
@@ -125,16 +129,41 @@ export function setupPlanner(obr,initial) {
         if(!t.name.toLowerCase().includes(search.value.toLowerCase())) continue;
         const box = el("div",null,{className:"plan-member"}), m=draft.members[t.id];
         rows.append(box);
-        field(box,(t.name||"Character")+(t.visible?"":" · hidden")+" · "+t.id.slice(0,4),!!m,"checkbox",v=>{
-          if(v) draft.members[t.id]={};else delete draft.members[t.id];render();
+        const heading = el("div", null, { className: "plan-member-heading" });
+        box.append(heading);
+        const name = t.name || "Character";
+        field(heading, name + (t.visible ? "" : " · hidden") + " · " + t.id.slice(0,4), !!m, "checkbox", included => {
+          if (included) draft.members[t.id] = {};
+          else delete draft.members[t.id];
+          collapsed.delete(t.id);
+          render();
         });
-        if(!m) continue;
-        field(box,"Group",m.group,"text",v=>m.group=v.trim().toLowerCase());
-        field(box,"Fixed initiative",m.fixed,"number",v=>m.fixed=v);
-        field(box,"Reveal on entry",m.reveal,"checkbox",v=>m.reveal=v);
-        field(box,"Reserve",m.reserve,"checkbox",v=>m.reserve=v);
-        field(box,"Selection sound",m.sound,sounds,v=>m.sound=v);
-        if(state.active && !roster(items,state).some(x=>x.id===t.id)) box.append(button("Join now",run(async()=>{
+        if (!m) continue;
+
+        const details = el("div", null, { id: "plan-settings-" + t.id });
+        const toggle = button("", () => {
+          if (collapsed.has(t.id)) collapsed.delete(t.id);
+          else collapsed.add(t.id);
+          updateDisclosure();
+        });
+        toggle.setAttribute("aria-controls", details.id);
+        function updateDisclosure() {
+          details.hidden = collapsed.has(t.id);
+          toggle.textContent = details.hidden ? "▸" : "▾";
+          const label = (details.hidden ? "Expand settings for " : "Collapse settings for ") + name;
+          toggle.title = label;
+          toggle.setAttribute("aria-label", label);
+          toggle.setAttribute("aria-expanded", String(!details.hidden));
+        }
+        updateDisclosure();
+        heading.append(toggle);
+        box.append(details);
+        field(details,"Group",m.group,"text",v=>m.group=v.trim().toLowerCase());
+        field(details,"Fixed initiative",m.fixed,"number",v=>m.fixed=v);
+        field(details,"Reveal on entry",m.reveal,"checkbox",v=>m.reveal=v);
+        field(details,"Reserve",m.reserve,"checkbox",v=>m.reserve=v);
+        field(details,"Selection sound",m.sound,sounds,v=>m.sound=v);
+        if(state.active && !roster(items,state).some(x=>x.id===t.id)) details.append(button("Join now",run(async()=>{
           await request(obr,"include",{ids:[t.id],value:true});await refresh();
         })));
       }
@@ -142,6 +171,6 @@ export function setupPlanner(obr,initial) {
     render();
   }
   for(const page of ["Library","Combat planner","Settings"]) tabs.append(button(page,run(()=>show(page))));
-  obr.scene.onReadyChange(ready=>{version++; root.replaceChildren();if(ready) run(()=>show(tab))();});
+  obr.scene.onReadyChange(ready=>{version++; collapsedByProfile.clear(); root.replaceChildren();if(ready) run(()=>show(tab))();});
   run(()=>show(initial==="settings"?"Settings":initial==="planner"?"Combat planner":"Library"))();
 }
