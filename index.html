@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=4.7.15">
-  <link rel="stylesheet" href="./facing-control.css?v=4.7.15">
-  <link rel="stylesheet" href="./combat-log.css?v=4.7.15">
-  <script type="module" src="./chat.js?v=4.7.15"></script>
-  <link rel="stylesheet" href="./roll-inbox.css?v=4.7.15">
-  <link rel="stylesheet" href="./action-groups.css?v=4.7.15">
-  <link rel="stylesheet" href="./generic-buttons.css?v=4.7.15">
+  <link rel="stylesheet" href="./chat.css?v=4.7.16">
+  <link rel="stylesheet" href="./facing-control.css?v=4.7.16">
+  <link rel="stylesheet" href="./combat-log.css?v=4.7.16">
+  <script type="module" src="./chat.js?v=4.7.16"></script>
+  <link rel="stylesheet" href="./roll-inbox.css?v=4.7.16">
+  <link rel="stylesheet" href="./action-groups.css?v=4.7.16">
+  <link rel="stylesheet" href="./generic-buttons.css?v=4.7.16">
 </head>
 <body>
   <main tabindex="-1">
@@ -41,14 +41,16 @@
       <option value="combat-log" hidden disabled>Combat log</option>
     </select>
     <div class="chat-transcript-frame">
-      <button type="button" id="initiative-open" title="Toggle initiative list" hidden>
-        <span class="initiative-round-badge" aria-hidden="true"></span>
-        <span class="initiative-turns">
-          <span class="initiative-current"></span>
-          <span class="initiative-next"></span>
-        </span>
-      </button>
-      <div id="roll-inbox" class="roll-inbox" role="group" aria-label="Pending dice rolls" hidden></div>
+      <div class="chat-overlays">
+        <div id="roll-inbox" class="roll-inbox" role="group" aria-label="Pending dice rolls" hidden></div>
+        <button type="button" id="initiative-open" title="Toggle initiative list" hidden>
+          <span class="initiative-round-badge" aria-hidden="true"></span>
+          <span class="initiative-turns">
+            <span class="initiative-current"></span>
+            <span class="initiative-next"></span>
+          </span>
+        </button>
+      </div>
       <section id="transcript" aria-label="session chat" role="log" tabindex="0">
         <button type="button" id="older-messages" hidden>load older messages</button>
         <p id="empty">No messages yet.</p>

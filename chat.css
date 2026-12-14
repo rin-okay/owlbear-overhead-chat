@@ -370,12 +370,26 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 .stats-save-menu button { display: block; width: 100%; min-height: 26px; text-align: left; white-space: nowrap; font-size: 12px; }
 
 
-.chat-transcript-frame:has(#initiative-open:not([hidden])) #roll-inbox { inset-block-start: 43px; }
-#initiative-open {
+.chat-overlays {
   position: absolute;
-  inset-block-start: 4px;
-  inset-inline-end: 5px;
+  inset: 0 5px auto 8px;
   z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 0 12px;
+  pointer-events: none;
+}
+.chat-overlays > #roll-inbox {
+  position: relative;
+  inset: auto;
+  margin-inline-end: auto;
+  pointer-events: auto;
+}
+#initiative-open {
+  margin-block-start: 4px;
+  pointer-events: auto;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
