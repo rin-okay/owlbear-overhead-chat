@@ -1,40 +1,40 @@
-import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.7.11";
-import { genericAnimationSources } from "./generic-animation.js?v=4.7.11";
-import { writeGenericActions } from "./generic-action-profile.js?v=4.7.11";
-import { setupFormulaEditor } from "./formula-editor.js?v=4.7.11";
-import { chronicleTokenLabel, chronicleTokenTag, matchesGrantFilters } from "./chronicle-source.js?v=4.7.11";
-import { splitTokenCombat } from "./token-imports.js?v=4.7.11";
-import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=4.7.11";
-import { setupGameplayPanel } from "./gameplay-panel.js?v=4.7.11";
-import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.7.11";
-import { setupChronicleImport } from "./chronicle-panel.js?v=4.7.11";
-import { gmScene } from "./gm-actions.js?v=4.7.11";
-import { setupHostingPanel } from "./hosting-panel.js?v=4.7.11";
-import { setupDiscordPanel } from "./discord-panel.js?v=4.7.11";
-import { callHost } from "./hosting-rpc.js?v=4.7.11";
-import { hostingRecord } from "./hosting-state.js?v=4.7.11";
-import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.7.11";
-import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=4.7.11";
-import { setupCharacterAssignment } from "./character-assignment.js?v=4.7.11";
-import { CHARACTER_ID, characterLibraryKey } from "./player-characters.js?v=4.7.11";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.7.11";
-import { setupPlayerRoster } from "./profile-roster.js?v=4.7.11";
+import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.7.12";
+import { genericAnimationSources } from "./generic-animation.js?v=4.7.12";
+import { writeGenericActions } from "./generic-action-profile.js?v=4.7.12";
+import { setupFormulaEditor } from "./formula-editor.js?v=4.7.12";
+import { chronicleTokenLabel, chronicleTokenTag, matchesGrantFilters } from "./chronicle-source.js?v=4.7.12";
+import { splitTokenCombat } from "./token-imports.js?v=4.7.12";
+import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=4.7.12";
+import { setupGameplayPanel } from "./gameplay-panel.js?v=4.7.12";
+import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.7.12";
+import { setupChronicleImport } from "./chronicle-panel.js?v=4.7.12";
+import { gmScene } from "./gm-actions.js?v=4.7.12";
+import { setupHostingPanel } from "./hosting-panel.js?v=4.7.12";
+import { setupDiscordPanel } from "./discord-panel.js?v=4.7.12";
+import { callHost } from "./hosting-rpc.js?v=4.7.12";
+import { hostingRecord } from "./hosting-state.js?v=4.7.12";
+import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.7.12";
+import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=4.7.12";
+import { setupCharacterAssignment } from "./character-assignment.js?v=4.7.12";
+import { CHARACTER_ID, characterLibraryKey } from "./player-characters.js?v=4.7.12";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.7.12";
+import { setupPlayerRoster } from "./profile-roster.js?v=4.7.12";
 import OBR from "./obr.js";
-import { importToken, readTokenBackup, restoredConditions, saveTokenBackup, tokenSnapshot } from "./assignment-backup.js?v=4.7.11";
-import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.7.11";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.7.11";
-import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.7.11";
-import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.7.11";
-import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.7.11";
-import { spellTemplate } from "./spell-template.js?v=4.7.11";
-import { areaSound, motifSoundEffects } from "./motif-cues.js?v=4.7.11";
+import { importToken, readTokenBackup, restoredConditions, saveTokenBackup, tokenSnapshot } from "./assignment-backup.js?v=4.7.12";
+import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.7.12";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.7.12";
+import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.7.12";
+import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.7.12";
+import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.7.12";
+import { spellTemplate } from "./spell-template.js?v=4.7.12";
+import { areaSound, motifSoundEffects } from "./motif-cues.js?v=4.7.12";
 import {
   DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SPELLS, TEAMS, WEAPONS, canCloneSpell,
   readSkills, skillConnections, skillsStorageKey, spellParameter, tokenTeams, validSpellParameter, writeSkills,
-} from "./skills.js?v=4.7.11";
-import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=4.7.11";
-import { addedQuickbarGrants, fillQuickbar, isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenEquipment, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.7.11";
-import { setupStatsEditor } from "./stats-panel.js?v=4.7.11";
+} from "./skills.js?v=4.7.12";
+import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=4.7.12";
+import { addedQuickbarGrants, fillQuickbar, isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenEquipment, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.7.12";
+import { setupStatsEditor } from "./stats-panel.js?v=4.7.12";
 
 const labels = { spell: "Spell", weapon: "Weapon", "ranged-weapon": "Ranged weapon", skill: "Skill", ability: "Special ability" };
 const byId = (id) => document.getElementById(id);
@@ -172,7 +172,7 @@ function initialize(obr) {
   const openDiscordPanel = setupDiscordPanel(byId("discord-settings"));
   setupGameplayPanel(obr, byId);
   const editLoadout = setupTokenLoadout(obr, byId, async (action, data) => {
-    await delegate(action, { ...data, tokenId: token.value });
+    await delegate(action, data);
     await refresh();
   });
   const statsForm = byId("stats").querySelector("form");
@@ -224,8 +224,8 @@ function initialize(obr) {
     const pane = byId("token-generic-actions");
     pane.textContent = "Loading Generic Actions…";
     loadingGenericEditor = Promise.all([
-      import("./generic-actions-panel.js?v=4.7.11"),
-      fetch(new URL("./generic-actions.html?v=4.7.11", import.meta.url), { signal: AbortSignal.timeout(10_000) }).then(response => {
+      import("./generic-actions-panel.js?v=4.7.12"),
+      fetch(new URL("./generic-actions.html?v=4.7.12", import.meta.url), { signal: AbortSignal.timeout(10_000) }).then(response => {
         if (!response.ok) throw Error("Couldn’t load the Generic Actions editor.");
         return response.text();
       }),
@@ -335,7 +335,7 @@ function initialize(obr) {
     }
     byId("save-definition").disabled = byId("save-spell-sounds").disabled = saving || !allowed;
     showStats(tokens.get(token.value), allowed);
-    editLoadout(tokens.get(token.value), config, allowed && !saving && Boolean(hostEditor?.scene));
+    editLoadout(tokens.get(token.value) ?? null, config, allowed && !saving && Boolean(hostEditor?.scene));
     for (const input of customize.elements) input.disabled = saving || !allowed;
     const storage = byId("assignment-storage");
     if (storage) {
@@ -1203,9 +1203,9 @@ function initialize(obr) {
     const genericChanged = profileChanged("genericActions");
     if (genericChanged || equipmentChanged || statsChanged) showGenericActions();
     if (conditionsChanged || statsChanged) showStats(selected, allowed);
-    if (equipmentChanged || genericChanged || profileChanged("quickbar") || conditionsChanged ||
-        conditionCatalogChanged || statsChanged) {
-      editLoadout(selected, config, !saving && Boolean(hostEditor?.scene));
+    if (equipmentChanged || oldEquipment.facing !== newEquipment.facing || previous?.image?.url !== selected?.image?.url ||
+        genericChanged || profileChanged("quickbar") || conditionsChanged || conditionCatalogChanged || statsChanged) {
+      editLoadout(selected ?? null, config, !saving && Boolean(hostEditor?.scene));
     }
     if (conditionsChanged || conditionCatalogChanged) {
       gmConditions.render(selected, !saving);

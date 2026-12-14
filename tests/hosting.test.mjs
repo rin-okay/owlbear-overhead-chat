@@ -175,12 +175,17 @@ test("co-GM edits use the host scene and persist grants, stats, quickbar, equipm
   assert.equal(slots[3], null);
   assert.deepEqual(slots[9], { kind: "spell", skill: "sleep" });
   await send("equipment", { field: "weapon", value: "maul" });
+  await send("equipment", { field: "facing", value: 225 });
+  await assert.rejects(send("equipment", { field: "facing", value: 15 }), /valid facing direction/);
+  assert.equal(token.metadata[TOKEN_PROFILE].equipment.facing, 225);
+  await send("equipment", { field: "facing", value: 0 });
   await send("quickbar", { index: 0, value: { kind: "spell", skill: "missile" } });
   await send("set-entry", {});
   await send("register-character", { owner: "b" });
   const stats = readTokenStats(token);
   await send("stats", { scores: stats.scores, details: { ...stats.details, ac: 17 }, editable: true, expected: JSON.stringify(stats) });
   assert.equal(token.metadata[TOKEN_PROFILE].equipment.weapon, "maul");
+  assert.equal(token.metadata[TOKEN_PROFILE].equipment.facing, 0);
   assert.equal(token.metadata[TOKEN_PROFILE].quickbar[0].skill, "missile");
   assert.equal(token.metadata[TOKEN_STATS].details.ac, 17);
   assert.equal(token.createdUserId, "b");

@@ -1,41 +1,37 @@
-import { quickbarActions } from "./quickbar-actions.js?v=4.7.11";
-import { genericActions } from "./generic-actions.js?v=4.7.11";
-import { groupedActions, setActionLabel } from "./action-groups.js?v=4.7.11";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.7.11";
-import { GAMEPLAY } from "./gameplay-format.js?v=4.7.11";
-import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.11";
-import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.7.11";
+import { quickbarActions } from "./quickbar-actions.js?v=4.7.12";
+import { genericActions } from "./generic-actions.js?v=4.7.12";
+import { groupedActions, setActionLabel } from "./action-groups.js?v=4.7.12";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.7.12";
+import { GAMEPLAY } from "./gameplay-format.js?v=4.7.12";
+import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.12";
+import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.7.12";
 import {
   KEY_ACTIONS, actionForChord, assignBinding, bindingLabel, bindingStorageKey,
   eventChord, keyboardProfile, keyIdentity, syncConditionActions, syncWeaponActions, weaponActionId, writeKeyboard,
-} from "./key-bindings.js?v=4.7.11";
-import { isProjectileToken } from "./projectile-collision.js?v=4.7.11";
-import { eldritchBeamCount } from "./spell-damage.js?v=4.7.11";
-import { readTokenStats } from "./stats.js?v=4.7.11";
+} from "./key-bindings.js?v=4.7.12";
+import { isProjectileToken } from "./projectile-collision.js?v=4.7.12";
+import { eldritchBeamCount } from "./spell-damage.js?v=4.7.12";
+import { readTokenStats } from "./stats.js?v=4.7.12";
+import { facingFor, setupFacingControl } from "./facing-control.js?v=4.7.12";
 import {
-  DEFAULT_WEAPON, FACINGS, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, WEAPONS,
+  DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, WEAPONS,
   aimsAtLocation, rememberCustomSkills, skillConnections, syncClientSkills,
-} from "./skills.js?v=4.7.11";
+} from "./skills.js?v=4.7.12";
 
 function characterLabel(token) {
   return token.name || "unnamed character";
-}
-
-function facingFor(token) {
-  const facing = tokenEquipment(token).facing;
-  return FACINGS.some(([angle]) => angle === facing) ? facing : 0;
 }
 
 export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onBindingsChanged) {
   const playerPanel = document.querySelector("#player-skills");
   const playerStatus = document.querySelector("#skill-settings-status");
   const castStatus = document.querySelector("#skill-cast-status");
-  const facing = document.querySelector("#skill-facing");
   const weapon = document.querySelector("#skill-weapon");
   const rangedWeapon = document.querySelector("#skill-ranged-weapon");
-  const preview = document.querySelector("#skill-avatar-preview");
-  const portrait = preview.querySelector("img");
-  const arrow = preview.querySelector("span");
+  const renderFacing = setupFacingControl(document.querySelector("#skill-facing"),
+    document.querySelector("#skill-avatar-preview"), facing => {
+      if (avatar?.image?.url) void saveEquipment({ facing });
+    });
   const bindingsList = playerPanel.querySelector("#skill-key-summary");
   const bindingStatus = playerPanel.querySelector("#skill-binding-status");
   const renderGroups = bindingsList && groupedActions(bindingsList);
@@ -79,9 +75,7 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
   }
 
   function render() {
-    facing.disabled = !avatar;
-    facing.value = String(facingFor(avatar));
-    arrow.style.transform = `rotate(${facing.value}deg)`;
+    renderFacing(avatar);
     const options = weapons.length ? weapons : [DEFAULT_WEAPON];
     weapon.replaceChildren(...options.map((id) => new Option(weaponLabels[id] ?? WEAPONS[id], id)));
     weapon.value = selectedWeapon(avatar?.id);
@@ -205,10 +199,6 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
     }, true);
   }
 
-  for (const [angle, label] of FACINGS) facing.add(new Option(label, angle));
-  facing.addEventListener("change", () => {
-    if (avatar?.image?.url) void saveEquipment({ facing: Number(facing.value) });
-  });
   weapon.addEventListener("change", () => {
     if (avatar && weapons.includes(weapon.value)) void saveEquipment({ weapon: weapon.value });
   });
@@ -335,10 +325,6 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
       weaponLabels = {};
       enabled = false;
     }
-    const url = avatar?.image?.url;
-    preview.hidden = !url;
-    if (url && portrait.getAttribute("src") !== url) portrait.src = url;
-    if (!url) portrait.removeAttribute("src");
     render();
     if (!avatar) {
       playerStatus.textContent = "Choose an avatar to view its skills.";
@@ -462,6 +448,6 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
   return {
     refresh, cast, interact, toggleCondition, hasWeapon, hasSkill: (id) => available.includes(id),
     whenLoadoutReady: () => loadoutReady,
-    facingFor: (token) => facingFor(token),
+    facingFor,
   };
 }

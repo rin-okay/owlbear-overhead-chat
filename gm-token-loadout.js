@@ -1,9 +1,10 @@
-import { conditionCatalog } from "./conditions.js?v=4.7.11";
-import { gmQuickbarActions, QUICKBAR_TYPES, quickbarActionKey, quickbarActionName } from "./quickbar-actions.js?v=4.7.11";
-import { BUILTIN_EMOTES } from "./emotes.js?v=4.7.11";
-import { catalogEntries, grantedIds } from "./gm-combat.js?v=4.7.11";
-import { DEFAULT_WEAPON } from "./skills.js?v=4.7.11";
-import { quickbarSlots, tokenEquipment, tokenProfile } from "./token-profile.js?v=4.7.11";
+import { conditionCatalog } from "./conditions.js?v=4.7.12";
+import { gmQuickbarActions, QUICKBAR_TYPES, quickbarActionKey, quickbarActionName } from "./quickbar-actions.js?v=4.7.12";
+import { BUILTIN_EMOTES } from "./emotes.js?v=4.7.12";
+import { catalogEntries, grantedIds } from "./gm-combat.js?v=4.7.12";
+import { DEFAULT_WEAPON } from "./skills.js?v=4.7.12";
+import { setupFacingControl } from "./facing-control.js?v=4.7.12";
+import { quickbarSlots, tokenEquipment, tokenProfile } from "./token-profile.js?v=4.7.12";
 
 export function setupTokenLoadout(obr, byId, send) {
   const melee = byId("gm-melee"), ranged = byId("gm-ranged"), slot = byId("gm-quickbar-slot");
@@ -11,6 +12,8 @@ export function setupTokenLoadout(obr, byId, send) {
   const status = byId("gm-loadout-status");
   const controls = [melee, ranged, slot, action, artwork, image];
   let item, config, enabled, pending = false;
+  const renderFacing = setupFacingControl(byId("gm-facing"), byId("gm-facing-preview"),
+    value => void save("equipment", { field: "facing", value }));
   let effects = conditionCatalog();
   let availableActions = [];
   const options = (select, entries, value) => {
@@ -24,6 +27,7 @@ export function setupTokenLoadout(obr, byId, send) {
     config = settings;
     enabled = allowed;
     for (const control of controls) control.disabled = !enabled || !item || pending;
+    renderFacing(item, enabled && !pending);
     if (!item) return;
     const entries = catalogEntries(config);
     const weapons = kind => entries.filter(entry => entry.kind === kind && grantedIds(config, kind, item.id).includes(entry.id))
@@ -54,9 +58,11 @@ export function setupTokenLoadout(obr, byId, send) {
         data.value = chooseImage === "avatar" ? { kind: "avatar", artwork: asset } :
           { kind: "emote", emote: { image: asset.image }, name: asset.name };
       }
-      await send(kind, data);
-      status.textContent = "Saved.";
-    } catch (error) { status.textContent = error.message || "Couldn’t save the loadout."; }
+      await send(kind, { ...data, tokenId: id });
+      if (item?.id === id) status.textContent = "Saved.";
+    } catch (error) {
+      if (item?.id === id) status.textContent = error.message || "Couldn’t save the loadout.";
+    }
     finally { pending = false; render(); }
   }
   for (const [field, control] of [["weapon", melee], ["rangedWeapon", ranged]]) {

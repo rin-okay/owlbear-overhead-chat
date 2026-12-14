@@ -1,0 +1,6 @@
+.skill-facing-controls { display: flex; align-items: center; gap: 7px; margin: 8px 0; }
+.skill-facing-controls label { margin: 0; }
+.skill-facing-controls select { display: block; margin-top: 2px; }
+.facing-preview { position: relative; width: 38px; height: 38px; flex: none; }
+.facing-preview img { width: 100%; height: 100%; object-fit: contain; }
+.facing-preview span { position: absolute; inset: 0; text-align: center; line-height: 38px; color: #fff; text-shadow: 0 0 3px #17121f; }

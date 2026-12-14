@@ -239,12 +239,6 @@ select { font: inherit; background: #181321; color: inherit; border: 1px solid #
 .stats-form button { min-height: 32px; }
 #gm-skills > p { margin: 0 0 8px; color: #ab9dbb; font-size: 11px; }
 #gm-skills > p:empty { display: none; }
-.skill-facing-controls { display: flex; align-items: center; gap: 7px; margin: 8px 0; }
-.skill-facing-controls label { margin: 0; }
-#skill-facing { display: block; margin-top: 2px; }
-#skill-avatar-preview { position: relative; width: 38px; height: 38px; flex: none; }
-#skill-avatar-preview img { width: 100%; height: 100%; object-fit: contain; }
-#skill-avatar-preview span { position: absolute; inset: 0; text-align: center; line-height: 38px; color: #fff; text-shadow: 0 0 3px #17121f; }
 .skill-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; }
 #skill-spell-parameter, #skill-spell-target-limit { width: 6em; min-height: 28px; }
 .skill-token-row { display: flex; align-items: center; gap: 8px; }

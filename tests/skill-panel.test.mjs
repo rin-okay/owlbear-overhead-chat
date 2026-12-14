@@ -4,6 +4,8 @@ import test from "node:test";
 import { SKILLS } from "../skills.js";
 import { KEY_ACTIONS, resolveBindings } from "../key-bindings.js";
 import { setupSkillPanel } from "../skill-panel.js";
+import { setupFacingControl } from "../facing-control.js";
+import { TOKEN_PROFILE } from "../token-profile.js";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(([, id]) => id);
@@ -49,4 +51,28 @@ test("the loadout initializes with the new keyboard summary", (t) => {
 
 test("older popover markup without a keyboard summary can still initialize", (t) => {
   assert.equal(typeof startPanel(t, ids.filter((id) => id !== "skill-key-summary")).refresh, "function");
+});
+
+test("the shared facing editor shows and saves the selected token's direction", t => {
+  Object.defineProperty(globalThis, "Option", { value: function (label, value) { return { label, value }; }, configurable: true });
+  t.after(() => delete globalThis.Option);
+  const select = new EventTarget();
+  const options = [], saved = [];
+  select.add = option => options.push(option);
+  const portrait = { getAttribute: () => portrait.src, removeAttribute: () => delete portrait.src };
+  const arrow = { style: {} };
+  const preview = { querySelector: tag => tag === "img" ? portrait : arrow };
+  const render = setupFacingControl(select, preview, value => saved.push(value));
+  render({ image: { url: "token.png" }, metadata: { [TOKEN_PROFILE]: { equipment: { facing: 225 } } } });
+  assert.equal(options.length, 8);
+  assert.equal(select.value, "225");
+  assert.equal(arrow.style.transform, "rotate(225deg)");
+  assert.equal(portrait.src, "token.png");
+  select.value = "0";
+  select.dispatchEvent(new Event("change"));
+  render(null);
+  select.dispatchEvent(new Event("change"));
+  assert.equal(preview.hidden, true);
+  assert.equal(select.disabled, true);
+  assert.deepEqual(saved, [0]);
 });

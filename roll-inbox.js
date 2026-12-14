@@ -1,6 +1,6 @@
-import { AVATAR, PLAYER_CHARACTER_MARKER, ROLL_DAMAGE_FROM_COMBAT_LOG, canSpeak, roomToggle } from "./rules.js?v=4.7.11";
+import { AVATAR, PLAYER_CHARACTER_MARKER, ROLL_DAMAGE_FROM_COMBAT_LOG, canSpeak, roomToggle } from "./rules.js?v=4.7.12";
 
-import { isOfferTarget, offerLabel } from "./roll-offers.js?v=4.7.11";
+import { isOfferTarget, offerLabel } from "./roll-offers.js?v=4.7.12";
 
 export const rollLabel = kind => ({attack:"hit", damage:"dmg", save:"save", concentration:"save", "offer-save":"save", "offer-check":"check"})[kind];
 

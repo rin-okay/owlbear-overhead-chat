@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=4.7.11">
-  <link rel="stylesheet" href="./combat-log.css?v=4.7.11">
-  <script type="module" src="./chat.js?v=4.7.11"></script>
-  <link rel="stylesheet" href="./roll-inbox.css?v=4.7.11">
-  <link rel="stylesheet" href="./action-groups.css?v=4.7.11">
-  <link rel="stylesheet" href="./generic-buttons.css?v=4.7.11">
+  <link rel="stylesheet" href="./chat.css?v=4.7.12">
+  <link rel="stylesheet" href="./facing-control.css?v=4.7.12">
+  <link rel="stylesheet" href="./combat-log.css?v=4.7.12">
+  <script type="module" src="./chat.js?v=4.7.12"></script>
+  <link rel="stylesheet" href="./roll-inbox.css?v=4.7.12">
+  <link rel="stylesheet" href="./action-groups.css?v=4.7.12">
+  <link rel="stylesheet" href="./generic-buttons.css?v=4.7.12">
 </head>
 <body>
   <main tabindex="-1">
@@ -179,7 +180,7 @@
       <section id="player-stats" aria-label="avatar stats">
         <section class="stats-card" aria-label="Facing and weapons">
           <div class="skill-facing-controls">
-            <div id="skill-avatar-preview" hidden aria-hidden="true"><img alt=""><span>➜</span></div>
+            <div id="skill-avatar-preview" class="facing-preview" hidden aria-hidden="true"><img alt=""><span>➜</span></div>
             <label>forward at zero rotation <select id="skill-facing" disabled></select></label>
           </div>
           <label class="skill-field">melee weapon <select id="skill-weapon" disabled></select></label>

@@ -4,10 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=4.7.11">
-  <link rel="stylesheet" href="./generic-buttons.css?v=4.7.11">
-  <link rel="stylesheet" href="./generic-editor.css?v=4.7.11">
-  <script type="module" src="./assignment.js?v=4.7.11"></script>
+  <link rel="stylesheet" href="./assignment.css?v=4.7.12">
+  <link rel="stylesheet" href="./facing-control.css?v=4.7.12">
+  <link rel="stylesheet" href="./generic-buttons.css?v=4.7.12">
+  <link rel="stylesheet" href="./generic-editor.css?v=4.7.12">
+  <script type="module" src="./assignment.js?v=4.7.12"></script>
 </head>
 <body>
 <main>
@@ -132,6 +133,10 @@
         </section>
         <section class="assignment-card" aria-labelledby="token-loadout-heading">
           <h2 id="token-loadout-heading">Equipment and quickbar</h2>
+          <div class="skill-facing-controls">
+            <div id="gm-facing-preview" class="facing-preview" hidden aria-hidden="true"><img alt=""><span>➜</span></div>
+            <label>Forward at zero rotation <select id="gm-facing" disabled></select></label>
+          </div>
           <div class="editor">
             <label>Melee weapon <select id="gm-melee"></select></label>
             <label>Ranged weapon <select id="gm-ranged"></select></label>
