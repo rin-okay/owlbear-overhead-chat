@@ -1,11 +1,11 @@
-import { canSpeak, isPublicToken } from "./rules.js?v=4.7.3";
-import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.7.3";
-import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.7.3";
-import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.7.3";
-import { activeConditions, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.3";
-import { openConditions } from "./token-menu.js?v=4.7.3";
-import { centerCombatant } from "./avatar-viewport.js?v=4.7.3";
-import { isCharacter } from "./token-profile.js?v=4.7.3";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.7.4";
+import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.7.4";
+import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.7.4";
+import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.7.4";
+import { activeConditions, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.4";
+import { openConditions } from "./token-menu.js?v=4.7.4";
+import { centerCombatant } from "./avatar-viewport.js?v=4.7.4";
+import { isCharacter } from "./token-profile.js?v=4.7.4";
 
 export function setupInitiative(OBR, trigger, rollInitiative) {
   const drawer = document.getElementById("initiative-drawer");

@@ -1,7 +1,7 @@
-import { BATTLE, SETTINGS, defaults, roster, allegiance, appearance, fraction } from "./encounter.js?v=4.7.3";
-import { health, LAST_HIT } from "./combat-health.js?v=4.7.3";
-import { callHost } from "./hosting-rpc.js?v=4.7.3";
-import { isCharacter } from "./token-profile.js?v=4.7.3";
+import { BATTLE, SETTINGS, defaults, roster, allegiance, appearance, fraction } from "./encounter.js?v=4.7.4";
+import { health, LAST_HIT } from "./combat-health.js?v=4.7.4";
+import { callHost } from "./hosting-rpc.js?v=4.7.4";
+import { isCharacter } from "./token-profile.js?v=4.7.4";
 
 export function setupBattleMap(obr, shape, announce) {
   let tokens = [], state = {}, settings = defaults, gm = false, dpi = 150, epoch = 0;
@@ -33,8 +33,8 @@ export function setupBattleMap(obr, shape, announce) {
     }});
     menuKey = key;
   }
-  function pieces(t, style, size, active, show) {
-    const out = [], {hp,max,temp} = health(t), origin = t.position;
+  function pieces(t, bounds, style, size, active, show) {
+    const out = [], {hp,max,temp} = health(t), origin = bounds?.center ?? t.position;
     const add = (name,w,h,x,y,color,opacity=1,circle=false,stroke=0) => {
       if (!(w>0 && h>0)) return;
       const piece = shape().shapeType(circle ? "CIRCLE":"RECTANGLE").width(w).height(h)
@@ -59,7 +59,10 @@ export function setupBattleMap(obr, shape, announce) {
     }
     if (show && max > 0 && hp != null && style.mode !== "hidden" && !(settings.hideFull && hp >= max && !temp)) {
       const w = size*.84, h = dpi*settings.thickness/100*Math.sqrt(size/dpi);
-      const y = (style.position === "above" ? -1:1)*(size*.56+h);
+      const above = style.position === "above";
+      const edge = above ? bounds?.min?.y : bounds?.max?.y;
+      const direction = above ? -1 : 1;
+      const y = Number.isFinite(edge) ? edge - origin.y + direction * (size * .06 + h) : direction * (size * .56 + h);
       const width = n => w*fraction(n,max,style.mode);
       const alpha = settings.opacity/100, fill = width(hp);
       const hit = t.metadata[LAST_HIT];
@@ -77,7 +80,7 @@ export function setupBattleMap(obr, shape, announce) {
   async function draw(version) {
     if (version !== epoch) return;
     if (gm) await menu().catch(report);
-    const side = allegiance(tokens), next = new Map(), remove = [], add = [];
+    const side = allegiance(tokens), next = new Map(), remove = [], add = [], rebuild = [];
     for (const t of tokens) {
       if (!t.visible) continue;
       const kind = side(t), style = appearance(t,kind,settings,gm), {hp,max} = health(t);
@@ -86,11 +89,19 @@ export function setupBattleMap(obr, shape, announce) {
         settings.outside === "injured" && kind === "pc" && hp < max;
       if (hover!==t.id && !active && hp !== 0 && !(show && max)) continue;
       const size = dpi*Math.max(1,Math.round((t.image?.width/t.grid?.dpi || 1)*Math.abs(t.scale?.x ?? 1)));
-      const key = JSON.stringify([size,dpi,active,hover===t.id,show,style,health(t),t.metadata[LAST_HIT],settings]);
+      // Attached shapes follow translation. Changes to the artwork transform can shift its center.
+      const key = JSON.stringify([size,dpi,t.image?.width,t.image?.height,t.grid,t.scale,t.rotation,
+        active,hover===t.id,show,style,health(t),t.metadata[LAST_HIT],settings]);
       if (drawn.get(t.id)?.key === key) { next.set(t.id,drawn.get(t.id)); continue; }
-      const list = pieces(t,style,size,active,show);
+      rebuild.push({ token: t, key, style, size, active, show });
+    }
+    const bounds = await Promise.all(rebuild.map(({ token }) =>
+      obr.scene.items.getItemBounds([token.id]).catch(() => null)));
+    if (version !== epoch) return;
+    for (const [index, { token, key, style, size, active, show }] of rebuild.entries()) {
+      const list = pieces(token,bounds[index],style,size,active,show);
       add.push(...list);
-      next.set(t.id,{key,ids:list.map(i => i.id)});
+      next.set(token.id,{key,ids:list.map(i => i.id)});
     }
     for (const [id,old] of drawn) if (next.get(id)!==old) remove.push(...old.ids);
     if (version !== epoch) return;

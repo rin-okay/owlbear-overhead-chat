@@ -1,4 +1,4 @@
-import { HOTBAR_PLACEMENT, HOTBAR_PLACEMENT_ERROR, HOTBAR_PLACEMENT_OUTLINE, sendHotbarCommand } from "./hotbar.js?v=4.7.3";
+import { HOTBAR_PLACEMENT, HOTBAR_PLACEMENT_ERROR, HOTBAR_PLACEMENT_OUTLINE, sendHotbarCommand } from "./hotbar.js?v=4.7.4";
 
 export function setupHotbarPlacement(obr, button, initialFrame, {
   placementChannel = HOTBAR_PLACEMENT, errorChannel = HOTBAR_PLACEMENT_ERROR,

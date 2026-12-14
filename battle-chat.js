@@ -1,12 +1,12 @@
-import { setupInitiative } from "./initiative.js?v=4.7.3";
-import { BATTLE, PLANS, SETTINGS, defaults, playerId } from "./encounter.js?v=4.7.3";
-import { centerCombatant } from "./avatar-viewport.js?v=4.7.3";
-import { sendHotbarCommand } from "./hotbar.js?v=4.7.3";
-import { AVATAR } from "./rules.js?v=4.7.3";
-import { saveAvatar, saveAvatarMode } from "./session.js?v=4.7.3";
-import { request, report } from "./battle-ui.js?v=4.7.3";
-import { playCombatSounds } from "./motif-cues.js?v=4.7.3";
-import { toggleTokenLibrary } from "./token-library.js?v=4.7.3";
+import { setupInitiative } from "./initiative.js?v=4.7.4";
+import { BATTLE, PLANS, SETTINGS, defaults, playerId } from "./encounter.js?v=4.7.4";
+import { centerCombatant } from "./avatar-viewport.js?v=4.7.4";
+import { sendHotbarCommand } from "./hotbar.js?v=4.7.4";
+import { AVATAR } from "./rules.js?v=4.7.4";
+import { saveAvatar, saveAvatarMode } from "./session.js?v=4.7.4";
+import { request, report } from "./battle-ui.js?v=4.7.4";
+import { playCombatSounds } from "./motif-cues.js?v=4.7.4";
+import { toggleTokenLibrary } from "./token-library.js?v=4.7.4";
 
 const command=/^\/(start\s+combat|stop\s+combat|next|prev|o\s+initiative)(?:\s+(.+))?$/i;
 export const battleCommand=text=>command.test(text);

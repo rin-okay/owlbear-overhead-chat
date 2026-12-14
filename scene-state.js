@@ -1,7 +1,7 @@
-import { sameData } from "./same-data.js?v=4.7.3";
-import { tokenProfile } from "./token-profile.js?v=4.7.3";
-import { TOKEN_CONDITIONS } from "./conditions.js?v=4.7.3";
-import { TOKEN_STATS } from "./stats.js?v=4.7.3";
+import { sameData } from "./same-data.js?v=4.7.4";
+import { tokenProfile } from "./token-profile.js?v=4.7.4";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.7.4";
+import { TOKEN_STATS } from "./stats.js?v=4.7.4";
 
 export function avatarChanges(before, after) {
   const identity = ["id", "name", "visible", "locked", "type", "layer", "createdUserId"]

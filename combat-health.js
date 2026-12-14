@@ -1,6 +1,6 @@
-import { isPublicToken } from "./rules.js?v=4.7.3";
+import { isPublicToken } from "./rules.js?v=4.7.4";
 
-import { TOKEN_STATS } from "./stats.js?v=4.7.3";
+import { TOKEN_STATS } from "./stats.js?v=4.7.4";
 export const LAST_HIT = "chat.overhead.last-hit";
 export const COMBAT_APPLICATIONS = "chat.overhead.hp-receipts.v2";
 const changesByToken = new WeakMap();
