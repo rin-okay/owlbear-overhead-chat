@@ -1,8 +1,8 @@
-import { isShieldGraphic } from "./shield.js?v=4.7.21";
-import { TOKEN_STATS } from "./stats.js?v=4.7.21";
-import { TOKEN_CONDITIONS } from "./conditions.js?v=4.7.21";
-import { COMBAT_APPLICATIONS } from "./combat-health.js?v=4.7.21";
-import { sameData } from "./same-data.js?v=4.7.21";
+import { isShieldGraphic } from "./shield.js?v=4.7.22";
+import { TOKEN_STATS } from "./stats.js?v=4.7.22";
+import { TOKEN_CONDITIONS } from "./conditions.js?v=4.7.22";
+import { COMBAT_APPLICATIONS } from "./combat-health.js?v=4.7.22";
+import { sameData } from "./same-data.js?v=4.7.22";
 
 function controlState(token) {
   if (!token) return null;

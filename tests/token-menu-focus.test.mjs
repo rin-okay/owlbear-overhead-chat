@@ -104,11 +104,29 @@ test("the native Set as avatar button assigns directly and leaves an existing av
     const avatar = menus.find(menu => menu.icons[0].label === "Set as avatar");
     const trays = menus.filter(menu => menu.icons[0].label === "Overhead Chat");
     assert.deepEqual(trays.map(menu => [menu.icons[0].filter.roles[0], menu.embed.height]),
-      [["GM", 137], ["PLAYER", 104]]);
+      [["GM", 170], ["PLAYER", 104]]);
     assert.equal(avatar.embed, undefined);
     await avatar.onClick({ items: [{ id: "chosen" }] });
     assert.deepEqual(events, existing ?
       [["deselect", "chosen"], ["focus", "move"]] :
       [["deselect", "chosen"], ["avatar", "chosen"], ["bar", "open-quickbar"], ["focus", "move"]]);
+  }
+});
+
+
+test("only GMs can set or remove the room's speaking avatar without changing their controlled token", async () => {
+  const key = "chat.overhead.gm-avatar.v1";
+  const action = { action: "gm-avatar", tokenId: "chosen" };
+  const player = fixture();
+  await assert.rejects(runTokenAction(player.obr, action, player.focus), /GM access/);
+  assert.deepEqual(player.events, []);
+
+  for (const existing of [null, "chosen"]) {
+    const { obr, events, focus } = fixture();
+    obr.player.getRole = async () => "GM";
+    obr.room.getMetadata = async () => ({ [key]: existing });
+    obr.room.setMetadata = async value => { events.push(["gm-avatar", value[key]]); };
+    await runTokenAction(obr, action, focus);
+    assert.deepEqual(events, [["deselect", "chosen"], ["gm-avatar", existing ? null : "chosen"], ["focus", "move"]]);
   }
 });

@@ -57,3 +57,19 @@ test("the browser keeps only the latest 20 completed chat entries for this GM an
   assert.deepEqual(readSavedChat(gm, null, storage), []);
   assert.deepEqual(readSavedChat(gm, cleared, storage), []);
 });
+
+test("tokenless GM speech can be recovered and does not accept a supplied bubble token", async () => {
+  const { parseSpeech } = await import("../rules.js");
+  const { recoveryPackets } = await import("../chat-recovery.js");
+  const speech = parseSpeech({ gmSpeech: true, text: "  The door opens.  " });
+  assert.deepEqual(speech, { gmSpeech: true, text: "The door opens.", roomId: "general" });
+  assert.equal(parseSpeech({ text: "No token" }), null);
+  assert.equal(parseSpeech({ gmSpeech: true, tokenId: "other-token", text: "Wrong speaker" }), null);
+  const now = 1000;
+  const [snapshot] = recoveryPackets([{
+    id: "message", name: "GM", senderId: "gm", roomId: speech.roomId,
+    text: speech.text, parts: [speech.text], receivedAt: now,
+  }], {}, now);
+  assert.equal(snapshot.entries[0].name, "GM");
+  assert.equal(snapshot.entries[0].tokenId, undefined);
+});

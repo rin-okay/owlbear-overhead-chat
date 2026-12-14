@@ -1,11 +1,11 @@
 import OBR from "./obr.js";
-import { openAssignment } from "./assignment-window.js?v=4.7.21";
-import { mayControlConditions } from "./conditions.js?v=4.7.21";
-import { toggleGenericActions } from "./generic-window.js?v=4.7.21";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.7.21";
-import { AVATAR, canSpeak } from "./rules.js?v=4.7.21";
-import { sendHotbarCommand } from "./hotbar.js?v=4.7.21";
-import { savedAvatar, saveAvatar, saveAvatarMode } from "./session.js?v=4.7.21";
+import { openAssignment } from "./assignment-window.js?v=4.7.22";
+import { mayControlConditions } from "./conditions.js?v=4.7.22";
+import { toggleGenericActions } from "./generic-window.js?v=4.7.22";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.7.22";
+import { AVATAR, GM_AVATAR, canSpeak } from "./rules.js?v=4.7.22";
+import { sendHotbarCommand } from "./hotbar.js?v=4.7.22";
+import { savedAvatar, saveAvatar, saveAvatarMode } from "./session.js?v=4.7.22";
 
 export const CONDITION_PICKER = "chat.overhead.condition-picker";
 const TOKEN_MENU = "chat.overhead.token-menu";
@@ -39,13 +39,13 @@ export function setupTokenMenu(obr, focus) {
         label: "Overhead Chat",
         filter: { min: 1, max: 1, roles: [role], every: character },
       }],
-      embed: { url: new URL("./token-menu.html?v=4.7.21", import.meta.url).href, height: role === "GM" ? 137 : 104 },
+      embed: { url: new URL("./token-menu.html?v=4.7.22", import.meta.url).href, height: role === "GM" ? 170 : 104 },
     })),
   ]);
 }
 
 export async function openConditions(obr, tokenId) {
-  const url = new URL("./condition-picker.html?v=4.7.21", import.meta.url);
+  const url = new URL("./condition-picker.html?v=4.7.22", import.meta.url);
   url.searchParams.set("token", tokenId);
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   return obr.modal.open({
@@ -62,8 +62,9 @@ async function selectedToken(obr) {
   const [item] = selection?.length === 1 && await obr.scene.isReady() ? await obr.scene.items.getItems(selection) : [];
   const token = item?.type === "IMAGE" && item.layer === "CHARACTER" ? item : undefined;
   const actor = { id: obr.player.id, role };
+  const gmAvatar = role === "GM" ? (await obr.room.getMetadata())[GM_AVATAR] : undefined;
   return {
-    token, role,
+    token, role, gmAvatar: Boolean(token && gmAvatar === token.id), gmAvatarId: gmAvatar ?? null,
     avatar: (metadata[AVATAR]?.tokenId ?? savedAvatar()) === token?.id && Boolean(token),
     canSpeak: canSpeak(actor, token, permissions),
     canApply: mayControlConditions(actor, token, permissions),
@@ -71,7 +72,7 @@ async function selectedToken(obr) {
 }
 
 export async function runTokenAction(obr, { action, tokenId } = {}, focus) {
-  if (!["avatar", "set-avatar", "conditions", "saves", "actions", "assign"].includes(action) || typeof tokenId !== "string") return;
+  if (!["avatar", "set-avatar", "gm-avatar", "conditions", "saves", "actions", "assign"].includes(action) || typeof tokenId !== "string") return;
   const state = await selectedToken(obr);
   if (state.token?.id !== tokenId) throw Error("The selected character changed.");
   if ((action === "set-avatar" || action === "avatar" && !state.avatar) && !state.canSpeak || action === "saves" && !state.canSpeak ||
@@ -79,13 +80,17 @@ export async function runTokenAction(obr, { action, tokenId } = {}, focus) {
     throw Error("Choose a visible character token you can update.");
   }
   if (action === "conditions" && !state.canApply) throw Error("Choose a character you own.");
-  if (action === "assign" && state.role !== "GM") throw Error("GM access is required.");
+  if ((action === "assign" || action === "gm-avatar") && state.role !== "GM") throw Error("GM access is required.");
+  if (action === "gm-avatar" && !state.gmAvatar && !state.canSpeak) throw Error("Choose a visible character token.");
 
   // Deselecting closes Owlbear's context menu and removes its iframe.
   await obr.player.deselect([tokenId]);
   const modal = action === "conditions" || action === "assign" || action === "actions" && !state.avatar;
   if (modal) await focus("move").catch(console.error);
   switch (action) {
+    case "gm-avatar":
+      await obr.room.setMetadata({ [GM_AVATAR]: state.gmAvatar ? null : tokenId });
+      break;
     case "avatar":
     case "set-avatar": {
       const removing = action === "avatar" && state.avatar;
@@ -125,8 +130,9 @@ if (row) OBR.onReady(() => {
   const saves = row.querySelector("#menu-saves");
   const generic = row.querySelector("#menu-generic");
   const assign = row.querySelector("#menu-assign");
+  const gmAvatar = row.querySelector("#menu-gm-avatar");
   const report = error => void OBR.notification.show(error.message).catch(console.error);
-  let tokenId;
+  let tokenId, gmAvatarId;
   let revision = 0;
 
   async function refresh() {
@@ -135,17 +141,21 @@ if (row) OBR.onReady(() => {
       const state = await selectedToken(OBR);
       if (revision !== reading) return;
       tokenId = state.token?.id;
+      gmAvatarId = state.gmAvatarId;
       avatar.hidden = avatar.disabled = !state.avatar;
       conditions.disabled = !state.canApply;
       saves.disabled = !state.canSpeak;
       generic.disabled = !state.canSpeak || state.token.locked;
       assign.hidden = state.role !== "GM";
       assign.disabled = !tokenId;
+      gmAvatar.hidden = state.role !== "GM";
+      gmAvatar.disabled = !state.gmAvatar && !state.canSpeak;
+      gmAvatar.textContent = state.gmAvatar ? "Remove GM avatar" : "Set GM avatar";
     } catch (error) { if (revision === reading) report(error); }
   }
 
   for (const [button, action] of [[avatar, "avatar"], [conditions, "conditions"], [saves, "saves"],
-    [generic, "actions"], [assign, "assign"]]) {
+    [generic, "actions"], [gmAvatar, "gm-avatar"], [assign, "assign"]]) {
     button.onclick = async () => {
       if (!tokenId) return;
       try { await OBR.broadcast.sendMessage(TOKEN_ACTION, { action, tokenId }, { destination: "LOCAL" }); }
@@ -154,5 +164,8 @@ if (row) OBR.onReady(() => {
   }
   OBR.player.onChange(() => void refresh());
   OBR.room.onPermissionsChange(() => void refresh());
+  if (gmAvatar) OBR.room.onMetadataChange(metadata => {
+    if (!gmAvatar.hidden && (metadata[GM_AVATAR] ?? null) !== gmAvatarId) void refresh();
+  });
   void refresh();
 });

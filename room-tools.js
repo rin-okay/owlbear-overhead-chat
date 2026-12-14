@@ -1,8 +1,8 @@
-import { toggleTokenLibrary } from "./token-library.js?v=4.7.21";
-import { setupAssignmentTool } from "./assignment-window.js?v=4.7.21";
-import { toggleGenericActionPanel } from "./generic-window.js?v=4.7.21";
-import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.7.21";
-import { registerSavingThrowTool } from "./saving-throw-window.js?v=4.7.21";
+import { toggleTokenLibrary } from "./token-library.js?v=4.7.22";
+import { setupAssignmentTool } from "./assignment-window.js?v=4.7.22";
+import { toggleGenericActionPanel } from "./generic-window.js?v=4.7.22";
+import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.7.22";
+import { registerSavingThrowTool } from "./saving-throw-window.js?v=4.7.22";
 
 export async function registerRoomTools(obr, openChat, toggleCameraFollow, report) {
   const add = (id, shortcut, label, icon, run, filter) => obr.tool.create({
@@ -21,6 +21,7 @@ export async function registerRoomTools(obr, openChat, toggleCameraFollow, repor
     () => add("generic-actions", "F4", "Generic Actions", "./toolbar-actions.svg", () => toggleGenericActionPanel(obr)),
     () => add("token-library", "F5", "Token Library", "./toolbar-token-library.svg", () => toggleTokenLibrary(obr), { roles: ["GM"] }),
     () => add("camera-follow", "F6", "Camera Follow", "./toolbar-camera-follow.svg", toggleCameraFollow),
+    () => add("gm-speech", "F7", "Speak as GM", "./toolbar-chat.svg", () => openChat("gm-speech"), { roles: ["GM"] }),
     () => setupAssignmentTool(obr),
     () => registerKeyboardTool(obr),
   ];

@@ -1,5 +1,5 @@
-import { RANGED_WEAPONS, SKILLS, SPELLS, WEAPONS, weaponEffect } from "./skills.js?v=4.7.21";
-import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=4.7.21";
+import { RANGED_WEAPONS, SKILLS, SPELLS, WEAPONS, weaponEffect } from "./skills.js?v=4.7.22";
+import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=4.7.22";
 
 export function skillAnimationSource(kind, id) {
   if (kind === "spell") return SPELLS.includes(id) && SKILLS[id].effect ? SKILLS[id].name : undefined;

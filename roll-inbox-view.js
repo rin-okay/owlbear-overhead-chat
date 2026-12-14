@@ -1,5 +1,5 @@
-import { openCombatChannel } from "./combat-log.js?v=4.7.21";
-import { rollLabel, visibleTabs } from "./roll-inbox.js?v=4.7.21";
+import { openCombatChannel } from "./combat-log.js?v=4.7.22";
+import { rollLabel, visibleTabs } from "./roll-inbox.js?v=4.7.22";
 
 export function setupRollInboxView(obr,root,execute,preview,restoreFocus,report,onOffers){
   const client=crypto.randomUUID();

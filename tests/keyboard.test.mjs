@@ -255,13 +255,14 @@ test("global tools are registered in function-key order with plain labels", asyn
   await registerRoomTools(sdk, async mode => { calls.push(mode); }, async () => { calls.push("follow"); }, assert.fail);
   assert.deepEqual(tools.map(tool => [tool.shortcut, tool.icons[0].label]), [
     ["F1", "Overhead Chat"], ["F2", "Move Token"], ["F3", "Saves and Checks"], ["F4", "Generic Actions"],
-    ["F5", "Token Library"], ["F6", "Camera Follow"], ["F8", "GM Assign"], ["F10", "Keyboard Controls"],
+    ["F5", "Token Library"], ["F6", "Camera Follow"], ["F7", "Speak as GM"], ["F8", "GM Assign"], ["F10", "Keyboard Controls"],
   ]);
-  for (const key of ["F1", "F2", "F3", "F4", "F4", "F6"]) {
+  assert.deepEqual(tools.find(tool => tool.shortcut === "F7").icons[0].filter.roles, ["GM"]);
+  for (const key of ["F1", "F2", "F3", "F4", "F4", "F6", "F7"]) {
     assert.equal(tools.find(tool => tool.shortcut === key).onClick(), false);
     await new Promise(resolve => setImmediate(resolve));
   }
-  assert.deepEqual(calls, ["chat", "move", "saving-throw.html", "generic-buttons.html", "close", "follow"]);
+  assert.deepEqual(calls, ["chat", "move", "saving-throw.html", "generic-buttons.html", "close", "follow", "gm-speech"]);
 });
 
 test("the new room shortcuts also dispatch inside an extension panel", t => {
