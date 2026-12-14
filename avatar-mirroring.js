@@ -1,5 +1,5 @@
-import { artworkFacingAngle, turnToHeading } from "./skills.js?v=4.7.27";
-import { forwardOffset, stepAvatar } from "./movement.js?v=4.7.27";
+import { artworkFacingAngle, turnToHeading } from "./skills.js?v=4.7.28";
+import { forwardOffset, stepAvatar } from "./movement.js?v=4.7.28";
 
 export function movementFacing(token, offset, facing, { style, x = style === "top-down" || style === "side-facing", y = style === "top-down" }) {
   const [dx, dy] = offset ?? [];

@@ -1,11 +1,11 @@
-import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.7.27";
+import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.7.28";
 import OBR from "./obr.js";
 import {
-  activeConditions, applyManualConditions, conditionCatalog, manualConditionChoices, mayControlConditions,
+  activeConditions, applyManualConditions, conditionCatalog, conditionTiming, manualConditionChoices, mayControlConditions,
   removeActiveCondition, TOKEN_CONDITIONS,
-} from "./conditions.js?v=4.7.27";
-import { CONDITION_PICKER } from "./token-menu.js?v=4.7.27";
-import { TOKEN_PROFILE } from "./token-profile.js?v=4.7.27";
+} from "./conditions.js?v=4.7.28";
+import { CONDITION_PICKER } from "./token-menu.js?v=4.7.28";
+import { TOKEN_PROFILE } from "./token-profile.js?v=4.7.28";
 
 OBR.onReady(() => {
   resumeMoveWhenClosed(OBR);
@@ -59,7 +59,7 @@ OBR.onReady(() => {
       }));
       choiceSignature = nextChoices;
     }
-    const nextActive = JSON.stringify([busy, active.map(({ instance, remaining, definition }) => [instance, remaining, definition.name])]);
+    const nextActive = JSON.stringify([busy, active.map(entry => [entry.instance, entry.remaining, entry.definition.name, conditionTiming(entry)])]);
     if (nextActive !== activeSignature) {
       activeSignature = nextActive;
       menu.hidePopover();
@@ -70,7 +70,7 @@ OBR.onReady(() => {
         button.className = "active-condition";
         button.disabled = busy;
         const remaining = document.createElement("small");
-        remaining.textContent = entry.remaining + " remaining";
+        remaining.textContent = conditionTiming(entry) === "manual" ? "Until removed" : entry.remaining + " remaining";
         button.append(entry.definition.name, remaining);
         const openMenu = event => {
           event.preventDefault();
@@ -127,9 +127,10 @@ OBR.onReady(() => {
     event.preventDefault();
     if (!checks.size) return;
     const selected = [...checks];
-    const turns = duration.valueAsNumber;
+    const turns = duration.value === "" ? undefined : duration.valueAsNumber;
     void run(current => applyManualConditions(OBR, tokenId, selected, turns, current), async () => {
       checks.clear();
+      duration.value = "";
       choiceSignature = undefined;
       if (event.submitter === get("apply-close")) await close();
     });

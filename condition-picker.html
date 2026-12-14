@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Apply conditions · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=4.7.27">
-  <link rel="stylesheet" href="./condition-picker.css?v=4.7.27">
-  <script type="module" src="./condition-picker.js?v=4.7.27"></script>
+  <link rel="stylesheet" href="./assignment.css?v=4.7.28">
+  <link rel="stylesheet" href="./condition-picker.css?v=4.7.28">
+  <script type="module" src="./condition-picker.js?v=4.7.28"></script>
 </head>
 <body>
   <main>
@@ -20,9 +20,9 @@
         <fieldset id="condition-form" disabled>
           <legend>Available conditions</legend>
           <div id="condition-choices" class="condition-list"></div>
-          <label for="condition-duration">Duration in turns</label>
+          <label for="condition-duration">Duration in turns (optional)</label>
           <div class="apply-footer">
-            <input id="condition-duration" type="number" min="1" max="999" step="1" value="1" required>
+            <input id="condition-duration" type="number" min="1" max="999" step="1">
             <button id="apply" type="submit" disabled>Apply</button>
             <button id="apply-close" type="submit" disabled>Apply and close</button>
           </div>

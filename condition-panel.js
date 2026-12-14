@@ -1,12 +1,12 @@
-import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=4.7.27";
-import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.7.27";
+import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=4.7.28";
+import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.7.28";
 import {
   ABILITY_CHECK_MODES, INCOMING_ATTACK_MODES, activeConditions, activateCondition, linkedSpellCondition, CONDITION_MARKERS, CONDITION_TEXT_MARKER, CONDITION_MODES, CONDITION_SCOPES,
-  conditionCatalog, conditionGrants, decrementCondition, formatConditionDice, grantCondition, mayControlConditions,
+  conditionCatalog, conditionGrants, conditionTiming, decrementCondition, formatConditionDice, grantCondition, mayControlConditions, removeActiveCondition,
   normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition,
-} from "./conditions.js?v=4.7.27";
-import { SKILLS, SPELLS } from "./skills.js?v=4.7.27";
-import { ABILITIES } from "./stats.js?v=4.7.27";
+} from "./conditions.js?v=4.7.28";
+import { SKILLS, SPELLS } from "./skills.js?v=4.7.28";
+import { ABILITIES } from "./stats.js?v=4.7.28";
 
 const capitalize = text => text[0].toUpperCase() + text.slice(1);
 const element = (tag, text) => {
@@ -78,11 +78,14 @@ export function setupConditionControls(obr, container) {
     start.disabled = busy || !selectedGrant;
     activeList.replaceChildren(...active.map(entry => {
       const row = element("li");
-      row.append(element("span", entry.definition.name + " · " + entry.definition.kind + " · " + entry.remaining + " remaining"));
+      const manual = conditionTiming(entry) === "manual";
+      row.append(element("span", entry.definition.name + " · " + entry.definition.kind + " · " +
+        (manual ? "Until removed" : entry.remaining + " remaining")));
       if (permitted) {
-        const down = button("−1", () => run((id, current) => decrementCondition(obr, id, entry.instance, current)));
+        const change = manual ? removeActiveCondition : decrementCondition;
+        const down = button(manual ? "Remove" : "−1", () => run((id, current) => change(obr, id, entry.instance, current)));
         down.disabled = busy;
-        down.setAttribute("aria-label", "Decrement " + entry.definition.name + " duration");
+        down.setAttribute("aria-label", manual ? "Remove " + entry.definition.name : "Decrement " + entry.definition.name + " duration");
         row.append(down);
       }
       return row;
@@ -287,6 +290,7 @@ export function setupGMConditionPanel(obr, { onCreate, current, report, findToke
   const bindings = document.querySelector("#effect-spell-binding");
   const assigned = bindings.elements.namedItem("condition");
   const recipients = bindings.elements.namedItem("target");
+  const spellDuration = bindings.elements.namedItem("duration");
   const recipientLabel = recipients.closest("label");
   let spell;
   const menu = document.querySelector("#condition-menu");
@@ -378,7 +382,8 @@ export function setupGMConditionPanel(obr, { onCreate, current, report, findToke
       const id = assigned.value;
       const spellId = spell;
       if (!spellId) return;
-      await saveSpellCondition(obr, spellId, id, spellId === "bless" ? "bless" : recipients.value, current());
+      await saveSpellCondition(obr, spellId, id, spellId === "bless" ? "bless" : recipients.value, current(),
+        spellDuration.value === "" ? undefined : spellDuration.valueAsNumber);
       report(id ? capitalize(SKILLS[spellId].name) + " now applies " + catalog[id].name + "."
         : "Effect link removed from " + SKILLS[spellId].name + ".");
     });
@@ -392,6 +397,8 @@ export function setupGMConditionPanel(obr, { onCreate, current, report, findToke
     assigned.replaceChildren(...(bless ? [] : [new Option("No effect", "")]),
       ...Object.entries(catalog).map(([id, def]) => new Option(def.name, id)));
     assigned.value = link?.id ?? "";
+    spellDuration.value = link?.duration ?? "";
+    spellDuration.disabled = !enabled;
     recipients.value = link?.target === "hit" ? "hit" : "caster";
     const hitOption = recipients.querySelector('[value="hit"]');
     const skill = SKILLS[spell];
@@ -413,7 +420,7 @@ export function setupGMConditionPanel(obr, { onCreate, current, report, findToke
       .map(([id, def]) => [id, def, chronicleTokenLabel(def.chronicleToken, findToken)]);
     const signature = JSON.stringify([rows, catalog, [...grants], token?.id, enabled, SPELLS.map(id => {
       const link = linkedSpellCondition(metadata, id, catalog);
-      return [link?.id, link?.target];
+      return [link?.id, link?.target, link?.duration];
     })]);
     if (signature === last) return;
     last = signature;

@@ -6,7 +6,7 @@ import {
   abilityCheckAdjustment, activeConditions, activateCondition, attackBlockingCondition, applyConditionDamage, applyManualConditions, applySpellCondition, conditionAdjustment, conditionCatalog, conditionChatChanges, CONDITION_ANIMATION,
   conditionGrants, d20Notation, decrementCondition, grantCondition, linkedSpellCondition, resolveHitDamageConditions,
   manualConditionChoices, normalizeCondition, parseConditionDice, removeActiveCondition, saveCondition, saveSpellCondition, toggleGrantedCondition, TOKEN_CONDITIONS,
-  combatConditionActive, setCombatCondition,
+  combatConditionActive, conditionTiming, endConcentration, setCombatCondition,
 } from "../conditions.js";
 import { rollAttackDamage } from "../combat-catalog.js";
 import { parseDice, scoreDice } from "../dice.js";
@@ -40,6 +40,7 @@ test("token owners can apply regular conditions and granted effects as one durat
   assert.deepEqual(activeConditions(token), []);
   const active = await applyManualConditions(obr, token.id, ["prone", "rage"], 3);
   assert.deepEqual(active.map(({ id, remaining }) => [id, remaining]), [["prone", 3], ["rage", 3]]);
+  assert.deepEqual(active.map(conditionTiming), ["end", "end"]);
   assert.equal(active[1].definition.damage.flat, 5);
   assert.deepEqual(activeConditions(token), active);
   await assert.rejects(applyManualConditions(obr, token.id, ["prone"], 99), /already active/);
@@ -149,6 +150,21 @@ test("Bless is a linked effect, and later edits leave active rolls and durations
   await saveSpellCondition(obr, "shield", "condition-greater-bless", "caster");
   await applySpellCondition(obr, "shield", token.id, [], 0, () => true);
   assert.equal(activeConditions(token).find(entry => entry.spell === "shield").remaining, 4);
+});
+
+test("Concentrating has a timer only when a duration is set and can still be ended early", async () => {
+  const { obr, token } = fixture();
+  const cast = () => applySpellCondition(obr, "fire-bolt", token.id, [], 0, () => true);
+  await saveSpellCondition(obr, "fire-bolt", "concentrating", "caster");
+  await cast();
+  assert.equal(conditionTiming(activeConditions(token)[0]), "manual");
+  await saveSpellCondition(obr, "fire-bolt", "concentrating", "caster", () => true, 4);
+  await cast();
+  const [effect] = activeConditions(token);
+  assert.equal(effect.remaining, 4);
+  assert.equal(conditionTiming(effect), "end");
+  await endConcentration(obr, token.id);
+  assert.deepEqual(activeConditions(token), []);
 });
 
 test("advantage cancels disadvantage and penalties work in rolled and formula damage", () => {

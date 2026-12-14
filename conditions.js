@@ -1,9 +1,9 @@
-import { sameData } from "./same-data.js?v=4.7.27";
-import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.7.27";
-import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.7.27";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.7.27";
-import { ABILITIES } from "./stats.js?v=4.7.27";
-import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.7.27";
+import { sameData } from "./same-data.js?v=4.7.28";
+import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.7.28";
+import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.7.28";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.7.28";
+import { ABILITIES } from "./stats.js?v=4.7.28";
+import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.7.28";
 
 export const CONDITION_KEY = "chat.overhead.condition-definition.v1/";
 const SPELL_CONDITION = "chat.overhead.spell-condition.v1/";
@@ -138,20 +138,22 @@ export function linkedSpellCondition(metadata, spell, catalog) {
   if (!link && spell !== "bless") return;
   catalog ??= conditionCatalog(metadata);
   if (typeof link?.id === "string" && Object.hasOwn(catalog, link.id) && ["caster", "hit", "bless"].includes(link.target)) {
-    return { ...link, definition: catalog[link.id] };
+    return { id: link.id, target: link.target, definition: catalog[link.id],
+      ...(bounded(link.duration, 1, 999) ? { duration: link.duration } : {}) };
   }
   if (spell === "bless") return { id: "bless", target: "bless", definition: catalog.bless };
 }
 
-export async function saveSpellCondition(obr, spell, id, target, current = () => true) {
+export async function saveSpellCondition(obr, spell, id, target, current = () => true, duration) {
   if (await obr.player.getRole() !== "GM" || !current()) throw Error("GM access is required.");
   if (!textId.test(spell) || !(spell === "bless" ? target === "bless" && id : ["caster", "hit"].includes(target))) {
     throw Error("Choose a recipient for this spell.");
   }
+  if (id && duration !== undefined && !bounded(duration, 1, 999)) throw Error("Enter a duration from 1 to 999 turns.");
   const metadata = await obr.room.getMetadata();
   if (id && !Object.hasOwn(conditionCatalog(metadata), id)) throw Error("This effect is unavailable.");
   if (!current()) throw Error("The room changed. Open the editor again.");
-  await obr.room.setMetadata({ [SPELL_CONDITION + spell]: id ? { id, target } : undefined });
+  await obr.room.setMetadata({ [SPELL_CONDITION + spell]: id ? { id, target, ...(duration === undefined ? {} : { duration }) } : undefined });
 }
 
 export async function saveCondition(obr, id, value, { current = () => true, token } = {}) {
@@ -263,6 +265,14 @@ export function activeConditions(token) {
   });
 }
 
+export function conditionTiming({ id, timing, definition }) {
+  if (["manual", "start", "end", "source"].includes(timing)) return timing;
+  if (id === "reckless") return "start";
+  // Older entries stored an explicitly chosen duration on the definition itself.
+  if (regularConditions.includes(id) && (id === "prone" || definition.duration === builtinConditions[id].duration)) return "manual";
+  return "end";
+}
+
 const statusWords = {
   prone: "prone", blinded: "blinded", restrained: "restrained", paralyzed: "paralyzed",
   unconscious: "unconscious", incapacitated: "incapacitated", reckless: "attacking recklessly",
@@ -357,10 +367,11 @@ export async function grantCondition(obr, tokenId, id, settings, current, import
   }, current);
 }
 
-function makeActive(entries, id, definition, source, visualAt, spell) {
+function makeActive(entries, id, definition, source, visualAt, spell, duration) {
   const active = entries.filter(entry => entry.id !== id);
   if (active.length >= maxActive) throw Error("This token already has eight active effects.");
-  const entry = { id, definition, source, remaining: definition.duration, instance: crypto.randomUUID(), visualAt, ...(spell ? { spell } : {}) };
+  const entry = { id, definition, source, remaining: duration ?? definition.duration, instance: crypto.randomUUID(), visualAt,
+    ...(spell ? { spell } : {}), ...(duration === undefined ? {} : { timing: id === "reckless" ? "start" : "end" }) };
   const next = [...active, entry];
   const dice = value => value?.dice.reduce((sum, die) => sum + die.count, 0) ?? 0;
   if (["attack", "damage", ...abilityKeys].some(field => next.reduce((sum, { definition: def }) =>
@@ -395,8 +406,8 @@ export function toggleGrantedCondition(obr, tokenId, id, current) {
 }
 
 export async function applyManualConditions(obr, tokenId, ids, duration, current) {
-  if (!Array.isArray(ids) || !ids.length || ids.length > maxActive || !bounded(duration, 1, 999)) {
-    throw Error("Select up to eight conditions and enter a duration from 1 to 999.");
+  if (!Array.isArray(ids) || !ids.length || ids.length > maxActive || duration !== undefined && !bounded(duration, 1, 999)) {
+    throw Error("Select up to eight conditions. If you set a duration, enter 1 to 999 turns.");
   }
   const catalog = conditionCatalog(await obr.room.getMetadata());
   let applied;
@@ -407,7 +418,7 @@ export async function applyManualConditions(obr, tokenId, ids, duration, current
       const definition = choices.get(id);
       if (!definition) throw Error("This token does not have access to one of the selected conditions.");
       if (active.some(entry => entry.id === id)) throw Error(definition.name + " is already active.");
-      active = makeActive(active, id, { ...definition, duration }, token.id, 0);
+      active = makeActive(active, id, definition, token.id, 0, undefined, duration);
     }
     replaceState(token, { active });
     applied = active;
@@ -468,6 +479,7 @@ export async function applySpellCondition(obr, spell, casterId, targets, visualA
   const link = selection ? { ...selection, definition: conditionCatalog(metadata,
     await obr.scene.items.getItems([casterId]))[selection.id] } : linkedSpellCondition(metadata, spell);
   if (!link?.definition || !current()) return;
+  const duration = bounded(link.duration, 1, 999) ? link.duration : undefined;
   const ids = [...new Set(link.target === "caster" ? [casterId] : targets)];
   if (!ids.length) return;
   await obr.scene.items.updateItems(ids, (items) => {
@@ -475,7 +487,7 @@ export async function applySpellCondition(obr, spell, casterId, targets, visualA
       throw Error("The effect’s targets changed.");
     }
     if (actor && items.some(token => !mayControlConditions(actor, token, permissions))) return;
-    const staged = items.map(token => [token, makeActive(activeConditions(token), link.id, link.definition, casterId, visualAt, spell)]);
+    const staged = items.map(token => [token, makeActive(activeConditions(token), link.id, link.definition, casterId, visualAt, spell, duration)]);
     for (const [token, active] of staged) replaceState(token, { active });
   });
 }

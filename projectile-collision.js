@@ -1,4 +1,4 @@
-import { canSpeak } from "./rules.js?v=4.7.27";
+import { canSpeak } from "./rules.js?v=4.7.28";
 
 const SMOKE = "com.battle-system.smoke/";
 const EPSILON = 1e-7;

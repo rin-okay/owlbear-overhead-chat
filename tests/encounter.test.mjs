@@ -58,6 +58,21 @@ test("turn advancement warns once, expires effects, skips fallen NPCs and restor
   assert.equal(a.metadata[TOKEN_CONDITIONS].active[0].remaining,1);
   assert.equal(state.round,2);
 });
+test("regular conditions survive initiative unless timed, and Reckless expires at turn start", () => {
+  const a = token("a", true), b = token("b");
+  const items = [a, b];
+  const catalog = conditionCatalog();
+  const regular = ["prone", "blinded", "restrained", "paralyzed", "unconscious", "incapacitated", "concentrating", "flanking"];
+  const effect = (id, timing) => ({ id, instance: id, source: a.id, definition: catalog[id], remaining: 1, timing });
+  a.metadata[TOKEN_CONDITIONS] = { active: regular.map(id => effect(id)) };
+  b.metadata[TOKEN_CONDITIONS] = { active: [effect("reckless"), effect("restrained", "end")] };
+  const state = { active: true, ids: [b.id], rolls: { a: 17, b: 10 }, turn: b.id, round: 1 };
+  const first = step(state, items, 1, defaults);
+  assert.deepEqual(first.changes.map(({ instance }) => instance), ["restrained"]);
+  updateTimers(b, first.changes);
+  const second = step(state, items, 1, defaults);
+  assert.deepEqual(second.changes.map(({ instance }) => instance), ["reckless"]);
+});
 test("the chat preview follows turn eligibility, round wrap and visibility", () => {
   const hero = token("Hero", true), fallen = token("Fallen"), hidden = token("Hidden"), ally = token("Ally"), unrolled = token("Unrolled");
   hidden.visible = false;

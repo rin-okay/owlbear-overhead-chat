@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=4.7.27">
-  <link rel="stylesheet" href="./facing-control.css?v=4.7.27">
-  <link rel="stylesheet" href="./generic-buttons.css?v=4.7.27">
-  <link rel="stylesheet" href="./generic-editor.css?v=4.7.27">
-  <script type="module" src="./assignment.js?v=4.7.27"></script>
+  <link rel="stylesheet" href="./assignment.css?v=4.7.28">
+  <link rel="stylesheet" href="./facing-control.css?v=4.7.28">
+  <link rel="stylesheet" href="./generic-buttons.css?v=4.7.28">
+  <link rel="stylesheet" href="./generic-editor.css?v=4.7.28">
+  <script type="module" src="./assignment.js?v=4.7.28"></script>
 </head>
 <body>
 <main>
@@ -278,6 +278,7 @@
             <div class="editor">
               <label>Effect <select name="condition"></select></label>
               <label>Recipient <select name="target"><option value="caster">Caster</option><option value="hit">Tokens hit</option></select></label>
+              <label>Duration in turns (optional) <input name="duration" type="number" min="1" max="999" step="1"></label>
             </div>
             <div class="form-actions"><button type="submit">Save effect link</button></div>
           </form>
