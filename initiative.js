@@ -187,7 +187,8 @@ function setupInitiative() {
     control.hidden = !gm;
     header.append(control);
   }
-  const move = button(placementFrame ? "Cancel" : "Move", null, "Move initiative panel");
+  const move = button(placementFrame ? "Cancel" : "⠿", null, "Move initiative panel");
+  move.setAttribute("aria-label", placementFrame ? "Cancel placement" : "Move initiative panel");
   if (placementFrame) {
     const instruction = drawer.querySelector(".initiative-round");
     instruction.textContent = "Drag frame";
