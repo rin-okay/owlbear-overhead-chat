@@ -58,6 +58,24 @@ test("turn advancement warns once, expires effects, skips fallen NPCs and restor
   assert.equal(a.metadata[TOKEN_CONDITIONS].active[0].remaining,1);
   assert.equal(state.round,2);
 });
+test("previous turn uses the current order after a round reset or late initiative roll", () => {
+  const hero = token("hero", true), monster = token("monster"), down = token("down");
+  down.metadata[TOKEN_STATS].details.currentHP = 0;
+  const items = [hero, down, monster];
+  const state = { active: true, ids: [down.id, monster.id], rolls: { down: 14, monster: 10 }, turn: null, round: 1 };
+  step(state, items, 1, defaults);
+  assert.equal(state.turn, monster.id);
+  setRoll(state, hero.id, 18);
+  assert.deepEqual(step(state, items, -1, defaults), { restore: [] });
+  assert.equal(state.turn, hero.id);
+  assert.equal(state.round, 1);
+
+  Object.assign(state, { turn: monster.id, history: [] });
+  assert.deepEqual(step(state, items, -1, defaults), { restore: [] });
+  assert.equal(state.turn, hero.id);
+  assert.equal(state.round, 1);
+  assert.throws(() => step(state, items, -1, defaults), /first turn/);
+});
 test("regular conditions survive initiative unless timed, and Reckless expires at turn start", () => {
   const a = token("a", true), b = token("b");
   const items = [a, b];

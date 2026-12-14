@@ -1,8 +1,8 @@
-import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.7.28";
-import { readTokenStats } from "./stats.js?v=4.7.28";
-import { tokenProfile, isCharacter } from "./token-profile.js?v=4.7.28";
-import { health } from "./combat-health.js?v=4.7.28";
-import { activeConditions, conditionTiming, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.28";
+import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.7.29";
+import { readTokenStats } from "./stats.js?v=4.7.29";
+import { tokenProfile, isCharacter } from "./token-profile.js?v=4.7.29";
+import { health } from "./combat-health.js?v=4.7.29";
+import { activeConditions, conditionTiming, TOKEN_CONDITIONS } from "./conditions.js?v=4.7.29";
 
 export const BATTLE = "chat.overhead.encounter.v1";
 export const PLANS = BATTLE + "/plans";
@@ -85,9 +85,13 @@ export function start(state, plan, items) {
   return { resume, tokens: roster(items,state) };
 }
 
-function nextInitiativeTurn(rows, current, settings) {
-  const eligible = ({ token, roll }) => roll != null &&
+function eligibleTurn({ token, roll }, settings) {
+  return roll != null &&
     !(settings.skip && !playerId(token) && health(token).hp === 0);
+}
+
+function nextInitiativeTurn(rows, current, settings) {
+  const eligible = row => eligibleTurn(row, settings);
   const index = rows.findIndex(row => row.id === current);
   const after = rows.find((row, i) => i > index && eligible(row));
   return { next: after ?? rows.find(eligible), wrapped: !after && Boolean(current) };
@@ -107,11 +111,18 @@ export function step(state, items, direction, settings) {
   const old = state.turn;
   state.history ??= [];
   if (direction < 0) {
-    const last = state.history.pop();
-    if (!last) throw Error("Already at the first turn.");
-    state.turn = last.turn;
-    state.round = last.round;
-    return { restore: last.changes ?? [] };
+    const last = state.history.at(-1);
+    let previous = last?.turn;
+    if (!previous) {
+      // A late roll or a round reset can leave an earlier combatant without a recorded turn.
+      const index = rows.findIndex(row => row.id === old);
+      if (index > 0) previous = rows.slice(0, index).findLast(row => eligibleTurn(row, settings))?.id;
+    }
+    if (!last && !previous) throw Error("Already at the first turn.");
+    state.history.pop();
+    state.turn = previous ?? null;
+    if (last) state.round = last.round;
+    return { restore: last?.changes ?? [] };
   }
   const { next, wrapped } = nextInitiativeTurn(rows, old, settings);
   if (!next) throw Error("Roll initiative or set a score first.");
