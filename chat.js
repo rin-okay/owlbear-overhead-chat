@@ -1,64 +1,64 @@
-import { executeChatRoll } from "./chat-roll.js?v=4.7.26";
-import { battleCommand, runBattleCommand, setupBattleChat } from "./battle-chat.js?v=4.7.26";
+import { executeChatRoll } from "./chat-roll.js?v=4.7.27";
+import { battleCommand, runBattleCommand, setupBattleChat } from "./battle-chat.js?v=4.7.27";
 let battleProfiles;
-import { startChat } from "./chat-startup.js?v=4.7.26";
-import { createRoster } from "./chat-roster.js?v=4.7.26";
-import { avatarChanges } from "./scene-state.js?v=4.7.26";
-import { insertActivity, mergeActivity, visibleCombatEntry } from "./activity-view.js?v=4.7.26";
-import { playerActionsView } from "./player-actions-view.js?v=4.7.26";
-import { requestTokenAction } from "./token-menu.js?v=4.7.26";
-import { toggleTokenLibrary } from "./token-library.js?v=4.7.26";
-import { isGMCombatCommand, parseGMCombatCommand } from "./gm-combat-commands.js?v=4.7.26";
-import { setupChatCommandHistory } from "./chat-command-history.js?v=4.7.26";
-import { ROLL_OFFER, isOfferTarget, isRollOfferCommand, offerLabel, parseRollOffer } from "./roll-offers.js?v=4.7.26";
-import { setupRollInboxView } from "./roll-inbox-view.js?v=4.7.26";
-import { DEFAULT_TOKEN_STYLE, TOKEN_STYLES, previousTokenStyle } from "./token-style.js?v=4.7.26";
-import { namedChatCheck, namedChatSave, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.7.26";
-import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.7.26";
-import { applyAvatarStep } from "./avatar-mirroring.js?v=4.7.26";
-import { createRollQueue, rollNotationLabel } from "./roll-presentation.js?v=4.7.26";
-import { quickbarAttack } from "./quickbar-actions.js?v=4.7.26";
-import { genericActions } from "./generic-actions.js?v=4.7.26";
-import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.7.26";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.7.26";
-import { effectiveTokenMovement, tokenProfile } from "./token-profile.js?v=4.7.26";
-import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.7.26";
-import { bindSaveOptions, checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.7.26";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.7.26";
-import { callHost } from "./hosting-rpc.js?v=4.7.26";
-import { CHARACTER_CHANNEL } from "./player-characters.js?v=4.7.26";
-import { preferenceKeys } from "./player-profiles.js?v=4.7.26";
-import { setupChatWindowSize } from "./chat-window-size.js?v=4.7.26";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.7.26";
+import { startChat } from "./chat-startup.js?v=4.7.27";
+import { createRoster } from "./chat-roster.js?v=4.7.27";
+import { avatarChanges } from "./scene-state.js?v=4.7.27";
+import { insertActivity, mergeActivity, visibleCombatEntry } from "./activity-view.js?v=4.7.27";
+import { playerActionsView } from "./player-actions-view.js?v=4.7.27";
+import { requestTokenAction } from "./token-menu.js?v=4.7.27";
+import { toggleTokenLibrary } from "./token-library.js?v=4.7.27";
+import { isGMCombatCommand, parseGMCombatCommand } from "./gm-combat-commands.js?v=4.7.27";
+import { setupChatCommandHistory } from "./chat-command-history.js?v=4.7.27";
+import { ROLL_OFFER, isOfferTarget, isRollOfferCommand, offerLabel, parseRollOffer } from "./roll-offers.js?v=4.7.27";
+import { setupRollInboxView } from "./roll-inbox-view.js?v=4.7.27";
+import { DEFAULT_TOKEN_STYLE, TOKEN_STYLES, previousTokenStyle } from "./token-style.js?v=4.7.27";
+import { namedChatCheck, namedChatSave, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.7.27";
+import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.7.27";
+import { applyAvatarStep } from "./avatar-mirroring.js?v=4.7.27";
+import { createRollQueue, rollNotationLabel } from "./roll-presentation.js?v=4.7.27";
+import { quickbarAttack } from "./quickbar-actions.js?v=4.7.27";
+import { genericActions } from "./generic-actions.js?v=4.7.27";
+import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.7.27";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.7.27";
+import { effectiveTokenMovement, tokenProfile } from "./token-profile.js?v=4.7.27";
+import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.7.27";
+import { bindSaveOptions, checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.7.27";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.7.27";
+import { callHost } from "./hosting-rpc.js?v=4.7.27";
+import { CHARACTER_CHANNEL } from "./player-characters.js?v=4.7.27";
+import { preferenceKeys } from "./player-profiles.js?v=4.7.27";
+import { setupChatWindowSize } from "./chat-window-size.js?v=4.7.27";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.7.27";
 import OBR from "./obr.js";
 import {
   AVATAR, GENERAL_CHAT_ROOM, HABBO_SCALE, SPEECH,
   canSpeak, isPublicToken, normalizeHabboScale, parseSpeech, roomToggle,
-} from "./rules.js?v=4.7.26";
+} from "./rules.js?v=4.7.27";
 
 import {
   openSessionChannel, savedAvatar, saveAvatar, savedAvatarSlots, savedAvatarMode, saveAvatarMode, savedQuickbarSlots,
   savedAppearance, saveAppearance,
-} from "./session.js?v=4.7.26";
+} from "./session.js?v=4.7.27";
 
-import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.7.26";
-import { setupGMTab } from "./discord-panel.js?v=4.7.26";
-import { attackD20Face, hasCriticalDamage, prepareCombatAttack, damageFormulaForRoll, damageNotation } from "./combat-log.js?v=4.7.26";
-import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, skillsStorageKey, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.7.26";
-import { ABILITIES, checkLabel } from "./stats.js?v=4.7.26";
-import { setupSkillPanel } from "./skill-panel.js?v=4.7.26";
-import { EMOTE } from "./emotes.js?v=4.7.26";
-import { setupTargeting } from "./targeting.js?v=4.7.26";
-import { clearHudInteraction, listenForChatShortcut, recentHudInteraction, requestChatShortcut, setHudMoveActive } from "./chat-shortcut.js?v=4.7.26";
-import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.7.26";
+import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.7.27";
+import { setupGMTab } from "./discord-panel.js?v=4.7.27";
+import { attackD20Face, hasCriticalDamage, prepareCombatAttack, damageFormulaForRoll, damageNotation } from "./combat-log.js?v=4.7.27";
+import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, skillsStorageKey, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.7.27";
+import { ABILITIES, checkLabel } from "./stats.js?v=4.7.27";
+import { setupSkillPanel } from "./skill-panel.js?v=4.7.27";
+import { EMOTE } from "./emotes.js?v=4.7.27";
+import { setupTargeting } from "./targeting.js?v=4.7.27";
+import { clearHudInteraction, listenForChatShortcut, recentHudInteraction, requestChatShortcut, setHudMoveActive } from "./chat-shortcut.js?v=4.7.27";
+import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.7.27";
 
-import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=4.7.26";
-import { concentrationBatchSize, rollSpans, validateRollSpans } from "./dice.js?v=4.7.26";
-import { dieFaceClass } from "./roll-display.js?v=4.7.26";
-import { rollDetailsButton } from "./roll-details.js?v=4.7.26";
-import { activeTargetBar, hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.7.26";
-import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.7.26";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.7.26";
+import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=4.7.27";
+import { concentrationBatchSize, rollSpans, validateRollSpans } from "./dice.js?v=4.7.27";
+import { dieFaceClass } from "./roll-display.js?v=4.7.27";
+import { rollDetailsButton } from "./roll-details.js?v=4.7.27";
+import { activeTargetBar, hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.7.27";
+import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.7.27";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.7.27";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -118,7 +118,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.7.26";
+const RUNNING_VERSION = "4.7.27";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -290,7 +290,7 @@ function scrollToLatest() {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.7.26");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.7.27");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -2048,7 +2048,7 @@ function setupSettings() {
     return refreshTalkSlots?.(items, playerRole);
   };
   function loadAvatarView() {
-    avatarView ??= import("./avatar-panel.js?v=4.7.26").then(({ setupAvatarPanel }) => {
+    avatarView ??= import("./avatar-panel.js?v=4.7.27").then(({ setupAvatarPanel }) => {
       const controller = setupAvatarPanel({ quickbarPanel, hotbarPanel, creatorPanel, talkPanel }, openPanelDialog, playerMovement);
       updateQuickbarToken = controller.setQuickbarToken;
       refreshTalkSlots = controller.refresh;
@@ -2120,7 +2120,7 @@ function setupSettings() {
   editorButton.addEventListener("click", () => { if (avatar && !avatar.locked) openEditor(avatar.id); });
   let statsView;
   function loadStatsView() {
-    statsView ??= import("./stats-panel.js?v=4.7.26")
+    statsView ??= import("./stats-panel.js?v=4.7.27")
       .then(({ setupStatsEditor }) => {
         showPlayerStats = setupStatsEditor(OBR, stats.querySelector("form"), { rollSave: rollStatSave });
         showPlayerStats(avatar);

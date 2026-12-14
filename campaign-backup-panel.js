@@ -1,7 +1,7 @@
-import { setupCloudBackupPanel } from "./cloud-backup-panel.js?v=4.7.26";
-import { BACKUP_PARTS } from "./cloud-backup-format.js?v=4.7.26";
-import { acceptRestoredCloudRevisions, requestCloudCheck } from "./cloud-backup.js?v=4.7.26";
-import { applyChatPlan, availableRestoreParts, captureCampaign, makeRestorePlan, MAX_BACKUP_BYTES, readCampaignBackup, RESTORE_PARTS, samePreview, SECTIONS } from "./campaign-backup.js?v=4.7.26";
+import { setupCloudBackupPanel } from "./cloud-backup-panel.js?v=4.7.27";
+import { BACKUP_PARTS } from "./cloud-backup-format.js?v=4.7.27";
+import { acceptRestoredCloudRevisions, requestCloudCheck } from "./cloud-backup.js?v=4.7.27";
+import { applyChatPlan, availableRestoreParts, captureCampaign, makeRestorePlan, MAX_BACKUP_BYTES, readCampaignBackup, RESTORE_PARTS, samePreview, SECTIONS } from "./campaign-backup.js?v=4.7.27";
 
 const byId = (id) => document.getElementById(id);
 const checks = (id) => [...byId(id).querySelectorAll("input[type=checkbox]")];
