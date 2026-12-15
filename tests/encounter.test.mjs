@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BATTLE, PLANS, defaults, roster, ordered, include, initiativeTurnPreview, step, start, setRoll, updateTimers, fraction, allegiance } from "../encounter.js";
+import { BATTLE, PLANS, combatSpeakers, defaults, roster, ordered, include, initiativeTurnPreview, nextCombatSpeaker, step, start, setRoll, updateTimers, fraction, allegiance } from "../encounter.js";
 import { changeEncounter } from "../encounter-host.js";
 import { PLAYER_CHARACTER_MARKER } from "../rules.js";
 import { TOKEN_PROFILE } from "../token-profile.js";
@@ -16,6 +16,19 @@ function token(id,pc=false) {
     [TOKEN_STATS]:{ scores:{dex:14},details:{currentHP:8,initiative:3} }
   }};
 }
+test("GM speaking voices follow the visible combat roster and wrap in either direction outside combat", () => {
+  const npc = token("npc"), pc = token("pc", true), hidden = token("hidden"), reserve = token("reserve");
+  hidden.visible = false;
+  const items = [pc, npc, hidden, reserve];
+  const state = { active: false, ids: [npc.id, hidden.id], order: [npc.id, hidden.id, pc.id] };
+  const speakers = combatSpeakers(items, state);
+  assert.deepEqual(speakers.map(({ id }) => id), [npc.id, pc.id]);
+  assert.equal(nextCombatSpeaker(speakers, undefined, 1), npc);
+  assert.equal(nextCombatSpeaker(speakers, npc.id, 1), pc);
+  assert.equal(nextCombatSpeaker(speakers, pc.id, 1), npc);
+  assert.equal(nextCombatSpeaker(speakers, npc.id, -1), pc);
+  assert.deepEqual(combatSpeakers(items, { ...state, active: true }), []);
+});
 test("pre-combat rolls, links, group overrides, reserves and pause survive a scene round trip",()=>{
   const a=token("pc",true), b=token("g1"), c=token("g2"), boss=token("boss");
   const items=[a,{...a,id:"copy"},b,c,boss];

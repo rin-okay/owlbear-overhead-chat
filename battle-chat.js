@@ -1,13 +1,13 @@
-import { sendInitiativeCommand } from "./initiative-window.js?v=4.8.3";
-import { BATTLE, PLANS, SETTINGS, defaults, initiativeTurnPreview, playerId } from "./encounter.js?v=4.8.3";
-import { centerCombatant } from "./avatar-viewport.js?v=4.8.3";
-import { sendHotbarCommand } from "./hotbar.js?v=4.8.3";
-import { AVATAR } from "./rules.js?v=4.8.3";
-import { saveAvatar, saveAvatarMode } from "./session.js?v=4.8.3";
-import { request, report } from "./battle-ui.js?v=4.8.3";
-import { playCombatSounds } from "./motif-cues.js?v=4.8.3";
-import { toggleTokenLibrary } from "./token-library.js?v=4.8.3";
-import { isCharacter } from "./token-profile.js?v=4.8.3";
+import { sendInitiativeCommand } from "./initiative-window.js?v=4.8.4";
+import { BATTLE, PLANS, SETTINGS, combatSpeakers, defaults, initiativeTurnPreview, playerId, roster } from "./encounter.js?v=4.8.4";
+import { centerCombatant } from "./avatar-viewport.js?v=4.8.4";
+import { sendHotbarCommand } from "./hotbar.js?v=4.8.4";
+import { AVATAR, isPublicToken } from "./rules.js?v=4.8.4";
+import { saveAvatar, saveAvatarMode } from "./session.js?v=4.8.4";
+import { request, report } from "./battle-ui.js?v=4.8.4";
+import { playCombatSounds } from "./motif-cues.js?v=4.8.4";
+import { toggleTokenLibrary } from "./token-library.js?v=4.8.4";
+import { isCharacter } from "./token-profile.js?v=4.8.4";
 
 const command=/^\/(start\s+combat|stop\s+combat|next|prev|o\s+initiative)(?:\s+(.+))?$/i;
 const resetCommand = /^\/reset(?:\s|$)/i;
@@ -23,7 +23,7 @@ export function runBattleCommand(obr,text) {
   if(op==="next" || op==="prev") return request(obr,"turn",{value:op==="next"?1:-1});
   return request(obr,op==="o"?"offer":op,{value:argument??""});
 }
-export function setupBattleChat(obr,{action,blocked,activate}) {
+export function setupBattleChat(obr,{action,blocked,activate,onSpeakersChanged}) {
   const toggle=document.querySelector("#initiative-open");
   const roundBadge = toggle.querySelector(".initiative-round-badge");
   const currentLabel = toggle.querySelector(".initiative-current");
@@ -32,7 +32,8 @@ export function setupBattleChat(obr,{action,blocked,activate}) {
   const resetRound = document.querySelector("#initiative-reset-round");
   const catchError=error=>report(obr,error);
   let state={}, plans=[], transition=Promise.resolve(), controlled=false;
-  let settings = defaults, items = [], gm = false, itemRevision = 0, roleUpdated = false;
+  let settings = defaults, items = [], gm = false, sceneRevision = 0, roleUpdated = false;
+  const speakers = () => combatSpeakers(items, state);
   const panel = command => void sendInitiativeCommand(obr, command).catch(catchError);
   toggle.onclick = () => panel("toggle");
   function openOptions(event) {
@@ -107,12 +108,10 @@ export function setupBattleChat(obr,{action,blocked,activate}) {
     toggle.title = preview.join("\n");
     toggle.setAttribute("aria-label", preview.join(", "));
   }
-  async function loadItems() {
-    const revision = ++itemRevision;
-    const tokens = await obr.scene.items.getItems(isCharacter);
-    if (revision !== itemRevision || !state.active) return;
-    items = tokens;
+  function setItems(tokens) {
+    items = tokens.filter(isCharacter);
     updatePreview();
+    onSpeakersChanged();
   }
   function update(metadata,initial=false) {
     const old=state;
@@ -120,26 +119,21 @@ export function setupBattleChat(obr,{action,blocked,activate}) {
     plans=metadata[PLANS]??[];
     settings = { ...defaults, ...metadata[SETTINGS] };
     updatePreview();
+    onSpeakersChanged();
     if (!old.active && state.active) {
       panel("open");
-      void loadItems().catch(catchError);
-    } else if (old.active && !state.active) {
-      itemRevision++;
-      items = [];
     }
     if(!initial && (old.transition!==state.transition || old.active!==state.active || old.turn!==state.turn)) {
       const snapshot=state;
       transition=transition.then(()=>focus(snapshot,{...defaults,...metadata[SETTINGS]})).catch(catchError);
     }
   }
-  async function ready(open) { update(open?await obr.scene.getMetadata():{},true); }
-  obr.scene.onMetadataChange(data=>update(data));
-  obr.scene.items.onChange(tokens => {
-    if (!state.active) return;
-    itemRevision++;
-    items = tokens.filter(isCharacter);
-    updatePreview();
-  });
+  async function ready(open) {
+    const revision = ++sceneRevision;
+    const metadata = open ? await obr.scene.getMetadata() : {};
+    if (revision === sceneRevision) update(metadata, true);
+  }
+  obr.scene.onMetadataChange(data => { sceneRevision++; update(data); });
   obr.player.onChange(player => {
     roleUpdated = true;
     const next = player.role === "GM";
@@ -164,5 +158,6 @@ export function setupBattleChat(obr,{action,blocked,activate}) {
     else if(key==="turn-center") {if(state.turn)void centerCombatant(obr,state.turn).catch(catchError);}
     else void request(obr,"turn",{value:key==="turn-next"?1:-1}).catch(catchError);
   },true);
-  return ()=>plans.map(p=>p.name);
+  return { setItems, speakers, profiles: () => plans.map(plan => plan.name),
+    speaker: id => state.active ? undefined : roster(items, state).find(token => token.id === id && isPublicToken(token)) };
 }

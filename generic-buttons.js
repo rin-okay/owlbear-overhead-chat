@@ -1,16 +1,16 @@
-import { hudMoveActive, markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.3";
+import { hudMoveActive, markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.4";
 import OBR from "./obr.js";
-import { handleRoomKey } from "./keyboard-shortcuts.js?v=4.8.3";
-import { requestBarAction } from "./bar-actions.js?v=4.8.3";
-import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.8.3";
-import { genericActions } from "./generic-actions.js?v=4.8.3";
+import { handleRoomKey } from "./keyboard-shortcuts.js?v=4.8.4";
+import { requestBarAction } from "./bar-actions.js?v=4.8.4";
+import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.8.4";
+import { genericActions } from "./generic-actions.js?v=4.8.4";
 import {
   ACTION_PANEL_PLACEMENT, closeGenericActionWindow, GENERIC_PANEL, openGenericActionEditor, sendActionPanelCommand, watchGenericActionWindow,
-} from "./generic-window.js?v=4.8.3";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.3";
-import { AVATAR, canSpeak } from "./rules.js?v=4.8.3";
-import { savedAvatar } from "./session.js?v=4.8.3";
-import { tokenProfile } from "./token-profile.js?v=4.8.3";
+} from "./generic-window.js?v=4.8.4";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.4";
+import { AVATAR, canSpeak } from "./rules.js?v=4.8.4";
+import { savedAvatar } from "./session.js?v=4.8.4";
+import { tokenProfile } from "./token-profile.js?v=4.8.4";
 
 const list = document.getElementById("actions");
 const status = document.getElementById("status");

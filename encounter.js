@@ -1,8 +1,8 @@
-import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.3";
-import { readTokenStats } from "./stats.js?v=4.8.3";
-import { tokenProfile, isCharacter } from "./token-profile.js?v=4.8.3";
-import { health } from "./combat-health.js?v=4.8.3";
-import { activeConditions, conditionTiming, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.3";
+import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.4";
+import { readTokenStats } from "./stats.js?v=4.8.4";
+import { tokenProfile, isCharacter } from "./token-profile.js?v=4.8.4";
+import { health } from "./combat-health.js?v=4.8.4";
+import { activeConditions, conditionTiming, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.4";
 
 export const BATTLE = "chat.overhead.encounter.v1";
 export const PLANS = BATTLE + "/plans";
@@ -36,6 +36,16 @@ export function ordered(items, state) {
   return roster(items,state).map(token => ({ token, id: token.id, roll: rolls[token.id], dex: readTokenStats(token).scores.dex }))
     .sort((a,b) => (priority.get(a.id) ?? Infinity) - (priority.get(b.id) ?? Infinity) ||
       (b.roll ?? -Infinity) - (a.roll ?? -Infinity) || b.dex - a.dex || a.id.localeCompare(b.id));
+}
+
+export function combatSpeakers(items, state) {
+  return state.active ? [] : ordered(items, state).map(({ token }) => token).filter(isPublicToken);
+}
+
+export function nextCombatSpeaker(speakers, currentId, direction) {
+  const index = speakers.findIndex(token => token.id === currentId);
+  if (index === -1) return direction < 0 ? speakers.at(-1) : speakers[0];
+  return speakers[(index + direction + speakers.length) % speakers.length];
 }
 export function setRoll(state, id, value) {
   if (!Number.isSafeInteger(value)) throw Error("Enter a whole initiative value.");
