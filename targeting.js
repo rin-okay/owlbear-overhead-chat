@@ -1,6 +1,6 @@
 import { buildPath, Command } from "./obr.js";
-import { fetchSpellTargets, genericTargetAt, genericTargets, nextTarget, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.8.5";
-import { areaSpell, spellAreaAt } from "./spell-area.js?v=4.8.5";
+import { fetchSpellTargets, genericTargetAt, genericTargets, nextTarget, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.8.6";
+import { areaSpell, spellAreaAt } from "./spell-area.js?v=4.8.6";
 
 const report = (error) => console.warn("Overhead Chat target selection", error);
 const validPoint = (point) => Number.isFinite(point?.x) && Number.isFinite(point?.y);
@@ -164,8 +164,9 @@ export function setupTargeting(obr, onChange) {
     place(state, snapped);
   }
 
-  function place(state, point) {
+  function place(state, point, targetId) {
     state.point = point;
+    state.targetId = targetId;
     state.feedback = undefined;
     draw(state, point);
     if (state.pendingCast?.previewArea) drawArea(state);
@@ -200,7 +201,7 @@ export function setupTargeting(obr, onChange) {
         }
         state.cycleOrigin = origin;
         state.snappedTarget = target.id;
-        place(state, target.center);
+        place(state, target.center, target.id);
       } catch (error) {
         if (current !== state || !state.editing || state.pendingCast !== cast) return;
         state.feedback = error.message || "couldn’t check reachable targets";
@@ -272,9 +273,14 @@ export function setupTargeting(obr, onChange) {
         const preview = await previewAt(state, point);
         if (current !== state || !preview?.area) return;
       }
+      const aim = locationAim(state);
       clear();
-      return point;
+      return aim;
     } finally { state.consuming = false; }
+  }
+
+  function locationAim(state) {
+    return state.point ? { targetLocation: state.point, ...(state.targetId ? { targetId: state.targetId } : {}) } : undefined;
   }
 
   function start(tokenId, heading, pendingCast) {
@@ -352,7 +358,7 @@ export function setupTargeting(obr, onChange) {
     feedback: () => current?.feedback,
     editing: () => Boolean(current?.editing),
     pendingCast: () => current?.pendingCast,
-    location: () => current && !current.editing ? current.point : undefined,
+    location: () => current && !current.editing ? locationAim(current) : undefined,
     move(offset) {
       const state = current;
       if (!state?.editing || state.consuming) return;

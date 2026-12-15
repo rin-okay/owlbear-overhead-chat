@@ -1,47 +1,44 @@
-import { genericAnimationSources } from "./generic-animation.js?v=4.8.5";
-import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.8.5";
-import { activeConditions, attackBlockingCondition, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions } from "./conditions.js?v=4.8.5";
-import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.8.5";
-import { tokenProfile, withTokenGrants } from "./token-profile.js?v=4.8.5";
-import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.8.5";
-import { reachableTargets, resolveGenericDestination, targetGeometry } from "./target-cycle.js?v=4.8.5";
-import { addHeartEffects } from "./heart-spells.js?v=4.8.5";
-import { setupBless } from "./bless.js?v=4.8.5";
-import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.8.5";
-import { isShieldGraphic, readShieldGraphics, setupShield, shieldArmorBonus } from "./shield.js?v=4.8.5";
-import { setupSleep } from "./sleep.js?v=4.8.5";
-import { canSpeak, hitConfirmMode, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.8.5";
+import { genericAnimationSources } from "./generic-animation.js?v=4.8.6";
+import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.8.6";
+import { activeConditions, attackBlockingCondition, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions } from "./conditions.js?v=4.8.6";
+import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.8.6";
+import { tokenProfile, withTokenGrants } from "./token-profile.js?v=4.8.6";
+import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.8.6";
+import { reachableTargets, resolveGenericDestination, targetGeometry } from "./target-cycle.js?v=4.8.6";
+import { addHeartEffects } from "./heart-spells.js?v=4.8.6";
+import { setupBless } from "./bless.js?v=4.8.6";
+import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.8.6";
+import { isShieldGraphic, readShieldGraphics, setupShield, shieldArmorBonus } from "./shield.js?v=4.8.6";
+import { setupSleep } from "./sleep.js?v=4.8.6";
+import { canSpeak, hitConfirmMode, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.8.6";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
   toggleNearbySmokeDoor,
-} from "./projectile-collision.js?v=4.8.5";
-import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.8.5";
-import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.8.5";
-import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage, validCombatFormulas } from "./combat-catalog.js?v=4.8.5";
-import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=4.8.5";
-import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=4.8.5";
-import { cloneSkillAnimation } from "./skill-animation.js?v=4.8.5";
-import { BLANK_ROLL_DURATION, hideMonsterRoll, publicDamage } from "./monster-rolls.js?v=4.8.5";
-import { readTokenStats } from "./stats.js?v=4.8.5";
+} from "./projectile-collision.js?v=4.8.6";
+import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.8.6";
+import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.8.6";
+import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage, validCombatFormulas } from "./combat-catalog.js?v=4.8.6";
+import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=4.8.6";
+import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=4.8.6";
+import { cloneSkillAnimation } from "./skill-animation.js?v=4.8.6";
+import { BLANK_ROLL_DURATION, hideMonsterRoll, publicDamage } from "./monster-rolls.js?v=4.8.6";
+import { readTokenStats } from "./stats.js?v=4.8.6";
 import {
   BLOCKED_MAGIC_MISSILE, eldritchBeamCount, MAGIC_MISSILE_INTERVAL, rollAdjustedMagicMissile, rollMagicMissileDart, spellDamageFormula,
-} from "./spell-damage.js?v=4.8.5";
+} from "./spell-damage.js?v=4.8.6";
 import {
   DEFAULT_WEAPON, EMBERS_EFFECTS, MAX_CAST_LEVEL, SKILLS, SKILL_REQUEST, SKILL_RESULT,
   artworkFacingAngle, availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, friendlyFireMode,
   readSkills, skillEffect, spellParameter, tokenTeams, turnToHeading,
-} from "./skills.js?v=4.8.5";
+} from "./skills.js?v=4.8.6";
 
-function aimAtTarget(source, target, range = 0, passThrough = false, maxRange = Infinity) {
+function aimAtTarget(source, target, maxRange = Infinity) {
   if (![target?.center?.x, target?.center?.y].every(Number.isFinite)) return;
   const dx = target.center.x - source.x;
   const dy = target.center.y - source.y;
   const distance = Math.hypot(dx, dy);
   if (!Number.isFinite(distance) || distance <= 1e-7) return;
-  const width = target.max?.x - target.min?.x;
-  const height = target.max?.y - target.min?.y;
-  const radius = passThrough && Number.isFinite(width) && Number.isFinite(height) ? Math.hypot(width, height) / 2 : 0;
-  const reach = Math.min(maxRange, Math.max(distance + radius, range));
+  const reach = Math.min(maxRange, distance);
   return {
     heading: Math.atan2(dy, dx) * 180 / Math.PI,
     destination: { x: source.x + dx / distance * reach, y: source.y + dy / distance * reach },
@@ -582,7 +579,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           }
           const aims = await Promise.all(selectedBeams.map(async (selected) => {
             const bounds = await obr.scene.items.getItemBounds([selected.id]).catch(() => null);
-            return aimAtTarget(source, bounds, 0, false, (skill.targetRange ?? skill.range) * dpi);
+            return aimAtTarget(source, bounds, (skill.targetRange ?? skill.range) * dpi);
           }));
           if (version !== sceneVersion) return;
           if (aims.some((aimed) => !aimed)) {
@@ -670,18 +667,17 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
         } else {
           const maxRange = eldritch || ranged || skill.heartMarker || skill.custom
             ? (skill.meleeReach ?? skill.range ?? (skill.cone ? parameter : Infinity)) * dpi : Infinity;
-          const projectileSpell = projectile && (Number.isInteger(skill.spellLevel) || skill.custom && !ranged);
           const targetId = selectedBeams[0]?.id ?? data.targetId;
-          const pointAim = aimAtTarget(source, { center: data.targetLocation }, 0, false, maxRange);
+          const hasSelectedTarget = typeof targetId === "string" && targetId !== token.id;
+          const pointAim = aimAtTarget(source, { center: data.targetLocation }, maxRange);
           let aimed = pointAim;
-          if (!aimed && typeof targetId === "string" && targetId !== token.id) {
+          if (hasSelectedTarget) {
             const selected = items.find((item) => item.id === targetId && isProjectileToken(item));
-            if (selected) {
-              logSelected = selected;
+            logSelected = selected;
+            if (selected && !aimed) {
               const target = await obr.scene.items.getItemBounds([selected.id]).catch(() => null);
               if (version !== sceneVersion) return;
-              const minimumReach = projectileSpell ? 0 : (skill.range ?? 0) * dpi;
-              aimed = aimAtTarget(source, target, minimumReach, !projectileSpell && mode !== "enabled" && isAlly(selected), maxRange);
+              aimed = aimAtTarget(source, target, maxRange);
             }
           }
           if (aimed) {
@@ -697,10 +693,10 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           } else if (projectile) {
             const blastRadius = skill.impact ? parameter * dpi : 0;
             let canIntercept;
-            if (projectileSpell && aimed) {
+            if (hasSelectedTarget || data.targetLocation !== undefined) {
               if (skill.impact) canIntercept = () => false;
-              else if (pointAim) canIntercept = (item) => projectileTokenContainsPoint(item, data.targetLocation, dpi);
-              else canIntercept = (item) => item.id === logSelected?.id;
+              else if (hasSelectedTarget) canIntercept = item => item.id === targetId;
+              else canIntercept = item => Boolean(pointAim) && projectileTokenContainsPoint(item, data.targetLocation, dpi);
             } else if (mode === "aoe" && skill.impact) {
               // In AoE mode an ally can be caught in the blast without stopping its projectile.
               canIntercept = (item) => !isAlly(item);

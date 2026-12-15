@@ -420,6 +420,35 @@ test("player hosting resolves hidden monster damage and only shares the final hi
   assert.equal(records[0].damageFormula, undefined);
 });
 
+test("ranged attacks pass through other tokens when aimed, while walls and forward collisions still apply", async () => {
+  for (const { aim, wall, hits } of [
+    { aim: { targetId: "protected" }, hits: ["protected"] },
+    { aim: { targetLocation: { x: 400, y: 0 } }, hits: ["overlap"] },
+    { aim: { targetId: "protected", targetLocation: { x: 400, y: 0 } }, hits: ["protected"] },
+    { aim: { targetLocation: { x: 600, y: 0 } }, hits: [] },
+    { aim: { targetId: "protected" }, wall: true, hits: [] },
+    { aim: {}, hits: ["intervening"] },
+  ]) {
+    const share = await shareFixture();
+    const caster = harness(share.party[1], share);
+    caster.token.metadata[TOKEN_PROFILE].grants.rangedWeapons = ["arrow.green"];
+    caster.other.position = { x: 400, y: 0 };
+    caster.items.splice(1, 0, { ...caster.other, id: "intervening", position: { x: 150, y: 0 } },
+      { ...caster.other, id: "overlap", position: { x: 375, y: 0 } });
+    if (wall) caster.items.push({ type: "WALL", blocking: true, position: { x: 270, y: 0 },
+      points: [{ x: 0, y: -100 }, { x: 0, y: 100 }] });
+    caster.obr.scene.items.getItemBounds = async ([id]) => ({ center: caster.items.find(item => item.id === id)?.position });
+    const records = [];
+    setupSkillHost(caster.obr, undefined, entry => records.push(entry));
+    await caster.handlers.get(SKILL_REQUEST)({ connectionId: "b", data: {
+      requestId: crypto.randomUUID(), type: "cast", skill: "ranged", weapon: "arrow.green", facing: 0,
+      tokenId: "caster", executor: "b", gameplayRevision: revision, ...aim,
+    } });
+    assert.ok(records.length, caster.sends.find(entry => entry.type === SKILL_RESULT)?.data.error);
+    assert.deepEqual(records[0].hits.map(token => token.id), hits);
+  }
+});
+
 test("custom skill targeting and cloned animations keep separate gameplay and visual behavior", async () => {
   const id = "custom-00000000-0000-4000-8000-000000000001";
   const base = { kind: "skill", name: "Custom attack", uses: "none", toHit: "",

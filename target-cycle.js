@@ -1,9 +1,9 @@
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.8.5";
-import { withTokenGrants } from "./token-profile.js?v=4.8.5";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.8.6";
+import { withTokenGrants } from "./token-profile.js?v=4.8.6";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, projectileImpact, projectileTokenContainsPoint, tokenCircle,
-} from "./projectile-collision.js?v=4.8.5";
-import { SKILLS, SKILL_REQUEST, SKILL_RESULT, friendlyFireMode, spellParameter, tokenTeams } from "./skills.js?v=4.8.5";
+} from "./projectile-collision.js?v=4.8.6";
+import { SKILLS, SKILL_REQUEST, SKILL_RESULT, friendlyFireMode, spellParameter, tokenTeams } from "./skills.js?v=4.8.6";
 
 export async function targetGeometry(obr, tokenId) {
   const [bounds, dpi, shared, local] = await Promise.all([
@@ -40,12 +40,12 @@ export function reachableTargets({ source, dpi, items }, tokenId, skillId, confi
       const heading = Math.atan2(dy, dx) * 180 / Math.PI;
       if (!coneHits(source, heading, range * dpi, targets, tokenId, dpi).includes(item.id)) return [];
     } else if (skill?.meleeReach || (skill?.range && !skill.impact && !skill.location)) {
-      const reachesPoint = skill.meleeReach ? undefined : (other) => projectileTokenContainsPoint(other, center, dpi);
+      const intercept = skill.meleeReach ? undefined : (other) => other.id === item.id;
       const angle = Math.atan2(dy, dx);
       const destination = skill.meleeReach
         ? { x: source.x + Math.cos(angle) * range * dpi, y: source.y + Math.sin(angle) * range * dpi }
         : center;
-      if (!projectileImpact(source, destination, targets, tokenId, dpi, 0, reachesPoint).hitTokenIds.includes(item.id)) return [];
+      if (!projectileImpact(source, destination, targets, tokenId, dpi, 0, intercept).hitTokenIds.includes(item.id)) return [];
     }
     return [{ id: item.id, center }];
   });

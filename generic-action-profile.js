@@ -1,5 +1,5 @@
-import { cleanGenericAction, GENERIC_ID, genericActions } from "./generic-actions.js?v=4.8.5";
-import { fillQuickbar, updateTokenProfile } from "./token-profile.js?v=4.8.5";
+import { cleanGenericAction, GENERIC_ID, genericActions } from "./generic-actions.js?v=4.8.6";
+import { fillQuickbar, updateTokenProfile } from "./token-profile.js?v=4.8.6";
 
 export async function writeGenericActions(obr, tokenId, changes, { allowDelete = true, order, ...options } = {}) {
   if (!Array.isArray(changes) || changes.length > 100) throw Error("Choose up to 100 actions.");

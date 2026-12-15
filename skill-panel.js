@@ -1,22 +1,22 @@
-import { quickbarActions } from "./quickbar-actions.js?v=4.8.5";
-import { genericActions } from "./generic-actions.js?v=4.8.5";
-import { groupedActions, setActionLabel } from "./action-groups.js?v=4.8.5";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.8.5";
-import { GAMEPLAY } from "./gameplay-format.js?v=4.8.5";
-import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.5";
-import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.8.5";
+import { quickbarActions } from "./quickbar-actions.js?v=4.8.6";
+import { genericActions } from "./generic-actions.js?v=4.8.6";
+import { groupedActions, setActionLabel } from "./action-groups.js?v=4.8.6";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.8.6";
+import { GAMEPLAY } from "./gameplay-format.js?v=4.8.6";
+import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.6";
+import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.8.6";
 import {
   KEY_ACTIONS, actionForChord, assignBinding, bindingLabel, bindingStorageKey,
   eventChord, keyboardProfile, keyIdentity, syncConditionActions, syncWeaponActions, weaponActionId, writeKeyboard,
-} from "./key-bindings.js?v=4.8.5";
-import { isProjectileToken } from "./projectile-collision.js?v=4.8.5";
-import { eldritchBeamCount } from "./spell-damage.js?v=4.8.5";
-import { readTokenStats } from "./stats.js?v=4.8.5";
-import { facingFor, setupFacingControl } from "./facing-control.js?v=4.8.5";
+} from "./key-bindings.js?v=4.8.6";
+import { isProjectileToken } from "./projectile-collision.js?v=4.8.6";
+import { eldritchBeamCount } from "./spell-damage.js?v=4.8.6";
+import { readTokenStats } from "./stats.js?v=4.8.6";
+import { facingFor, setupFacingControl } from "./facing-control.js?v=4.8.6";
 import {
   DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, WEAPONS,
   aimsAtLocation, friendlyFireMode, rememberCustomSkills, skillConnections, syncClientSkills,
-} from "./skills.js?v=4.8.5";
+} from "./skills.js?v=4.8.6";
 
 function characterLabel(token) {
   return token.name || "unnamed character";
@@ -229,7 +229,7 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
     pending.delete(type);
   }
 
-  async function request(type, token, id, revision, location, spellLevel, { chooseCounts, openTarget, weapon: directWeapon } = {}) {
+  async function request(type, token, id, revision, location, spellLevel, { chooseCounts, openTarget, targetId: aimedTarget, weapon: directWeapon } = {}) {
     const [authority, selection] = await Promise.all([
       gameplayConnections(obr), type === "cast" ? obr.player.getSelection().catch(() => undefined) : undefined,
     ]);
@@ -254,7 +254,7 @@ export function setupSkillPanel(obr, getAvatar, showActions, showChatNotice, onB
         if (!projectileCounts) return;
       }
     }
-    const targetId = candidates?.length === 1 ? candidates[0] : undefined;
+    const targetId = location && aimsAtLocation(id) ? aimedTarget : candidates?.length === 1 ? candidates[0] : undefined;
     if (type === "list" && revision !== listRevision) return;
     const showStatus = type === "list" ? (text) => { playerStatus.textContent = text; }
       : type === "interact" ? setInteractStatus : setCastStatus;

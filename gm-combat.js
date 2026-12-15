@@ -1,7 +1,7 @@
-import { readChronicleToken } from "./chronicle-source.js?v=4.8.5";
-import { CUSTOM_ID } from "./combat-catalog.js?v=4.8.5";
+import { readChronicleToken } from "./chronicle-source.js?v=4.8.6";
+import { CUSTOM_ID } from "./combat-catalog.js?v=4.8.6";
 import { DEFAULT_WEAPON, SKILLS, SPELLS, availableCustomSkills, availableRangedWeapons, availableSpells,
-  availableWeapons, configuredSkill, weaponNames } from "./skills.js?v=4.8.5";
+  availableWeapons, configuredSkill, weaponNames } from "./skills.js?v=4.8.6";
 
 const parameterFields = ["parameter", "targetLimit"];
 const catalogFields = { spell: "spellsByToken", weapon: "weaponsByToken", "ranged-weapon": "rangedWeaponsByToken",

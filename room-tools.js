@@ -1,8 +1,8 @@
-import { toggleTokenLibrary } from "./token-library.js?v=4.8.5";
-import { setupAssignmentTool } from "./assignment-window.js?v=4.8.5";
-import { toggleGenericActionPanel } from "./generic-window.js?v=4.8.5";
-import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.8.5";
-import { registerSavingThrowTool } from "./saving-throw-window.js?v=4.8.5";
+import { toggleTokenLibrary } from "./token-library.js?v=4.8.6";
+import { setupAssignmentTool } from "./assignment-window.js?v=4.8.6";
+import { toggleGenericActionPanel } from "./generic-window.js?v=4.8.6";
+import { registerKeyboardTool } from "./keyboard-shortcuts.js?v=4.8.6";
+import { registerSavingThrowTool } from "./saving-throw-window.js?v=4.8.6";
 
 export async function registerRoomTools(obr, openChat, toggleCameraFollow, report) {
   const add = (id, shortcut, label, icon, run, filter) => obr.tool.create({

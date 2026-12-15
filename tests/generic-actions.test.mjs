@@ -302,7 +302,7 @@ test("a generic action can aim through empty tiles and retry after an invalid ca
   assert.equal(await aiming.consumeLocation(true), undefined);
   assert.equal(aiming.editing(), true);
   aiming.move([1, 0]);
-  assert.deepEqual(await aiming.consumeLocation(true), { x: 10, y: 0 });
+  assert.deepEqual(await aiming.consumeLocation(true), { targetLocation: { x: 10, y: 0 } });
   await flush();
   assert.equal(drawings.size, 0);
 
