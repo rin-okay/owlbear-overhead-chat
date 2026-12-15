@@ -211,11 +211,12 @@ test("a generic action can aim through empty tiles and retry after an invalid ca
     resolve(specifier, context, next) {
       if (specifier !== "./obr.js" || !context.parentURL.endsWith("/targeting.js")) return next(specifier, context);
       const sdk = `export const Command = { MOVE: "M", LINE: "L" };
+        let next = 0;
         export function buildPath() {
-          let position;
+          const item = { id: String(++next), style: {} };
           const builder = new Proxy({}, { get(_, key) {
-            if (key === "build") return () => ({ id: "marker", position });
-            return value => { if (key === "position") position = value; return builder; };
+            if (key === "build") return () => item;
+            return value => { item[key] = value; return builder; };
           } });
           return builder;
         }`;
@@ -224,11 +225,14 @@ test("a generic action can aim through empty tiles and retry after an invalid ca
   });
   t.after(() => mock.deregister());
   const original = Object.getOwnPropertyDescriptor(globalThis, "window");
-  Object.defineProperty(globalThis, "window", { configurable: true, value: new EventTarget() });
+  Object.defineProperty(globalThis, "window", { configurable: true, value: Object.assign(new EventTarget(), {
+    matchMedia: () => ({ matches: true }),
+  }) });
   t.after(() => original ? Object.defineProperty(globalThis, "window", original) : delete globalThis.window);
   const { setupTargeting } = await import("../targeting.js");
   const items = [item("Rin"), item("near", 10), item("hidden", 20, { visible: false }), item("far", 30)];
-  let marker;
+  const drawings = new Map();
+  const marker = () => [...drawings.values()].find(item => item.name === "Spell target");
   let targetReads = 0;
   const sdk = {
     player: { getRole: () => "PLAYER" },
@@ -241,9 +245,9 @@ test("a generic action can aim through empty tiles and retry after an invalid ca
       },
       local: {
         getItems: () => [],
-        addItems: ([next]) => { marker = next; },
-        updateItems: (_, update) => update([marker]),
-        deleteItems: () => { marker = undefined; },
+        addItems: items => { for (const item of items) drawings.set(item.id, item); },
+        updateItems: (ids, update) => update(ids.map(id => drawings.get(id)).filter(Boolean)),
+        deleteItems: ids => { for (const id of ids) drawings.delete(id); },
       },
     },
   };
@@ -251,26 +255,26 @@ test("a generic action can aim through empty tiles and retry after an invalid ca
   const aiming = setupTargeting(sdk, () => {});
   aiming.start("Rin", undefined, { generic: action });
   await flush();
-  assert.deepEqual(marker.position, { x: 10, y: 0 });
+  assert.deepEqual(marker().position, { x: 10, y: 0 });
   const readsBeforeMove = targetReads;
   aiming.move([1, 0]);
   await flush();
-  assert.deepEqual(marker.position, { x: 20, y: 0 });
+  assert.deepEqual(marker().position, { x: 20, y: 0 });
   assert.equal(targetReads, readsBeforeMove);
   assert.equal(await aiming.consumeGenericTarget(), undefined);
   assert.match(aiming.feedback(), /Invalid target/);
   assert.equal(aiming.editing(), true);
-  assert.deepEqual(marker.position, { x: 20, y: 0 });
+  assert.deepEqual(marker().position, { x: 20, y: 0 });
 
   aiming.move([1, 0]);
   assert.equal((await aiming.consumeGenericTarget()).token.id, "far");
   assert.equal(aiming.editing(), false);
   await flush();
-  assert.equal(marker, undefined);
+  assert.equal(marker(), undefined);
 
   aiming.start("Rin", 90, { generic: action, targetMode: "any" });
   await flush();
-  assert.deepEqual(marker.position, { x: 0, y: 10 });
+  assert.deepEqual(marker().position, { x: 0, y: 10 });
   assert.deepEqual(await aiming.consumeGenericTarget(), { point: { x: 0, y: 10 } });
   assert.equal(aiming.editing(), false);
 
@@ -288,6 +292,19 @@ test("a generic action can aim through empty tiles and retry after an invalid ca
   assert.equal(aiming.editing(), true);
   assert.deepEqual(await aiming.consumeGenericTarget("any"), { point: { x: 0, y: 10 } });
   assert.equal(aiming.editing(), false);
+
+  aiming.start("Rin", 0, { skill: "burning-hands", previewArea: true });
+  await flush();
+  const previewItems = () => [...drawings.values()].filter(item => item.name !== "Spell target");
+  assert.deepEqual(previewItems().map(item => item.fillColor), ["#ffde54", "#ff303e", "#ff303e"]);
+  aiming.move([-1, 0]);
+  await flush();
+  assert.equal(await aiming.consumeLocation(true), undefined);
+  assert.equal(aiming.editing(), true);
+  aiming.move([1, 0]);
+  assert.deepEqual(await aiming.consumeLocation(true), { x: 10, y: 0 });
+  await flush();
+  assert.equal(drawings.size, 0);
 });
 
 test("the Generic Actions panel opens at the vertical center of the left edge", async () => {

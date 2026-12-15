@@ -1,6 +1,6 @@
-import { TOKEN_STYLES, tokenStyleFromMirrors } from "./token-style.js?v=4.8.0";
-import { parseEmote } from "./emotes.js?v=4.8.0";
-import { canSpeak } from "./rules.js?v=4.8.0";
+import { TOKEN_STYLES, tokenStyleFromMirrors } from "./token-style.js?v=4.8.1";
+import { parseEmote } from "./emotes.js?v=4.8.1";
+import { canSpeak } from "./rules.js?v=4.8.1";
 
 export const TOKEN_PROFILE = "chat.overhead.token-profile.v1";
 const grantKeys = {
@@ -63,7 +63,8 @@ export function normalizeTokenMovement(value) {
   const { override, mode } = value;
   const style = value.style === undefined && typeof value.x === "boolean" && typeof value.y === "boolean"
     ? tokenStyleFromMirrors(value.x, value.y) : value.style;
-  if (TOKEN_STYLES.includes(style)) return { override, mode, style };
+  if (TOKEN_STYLES.includes(style)) return { override, mode, style,
+    ...(typeof value.areaPreview === "boolean" ? { areaPreview: value.areaPreview } : {}) };
 }
 
 export function tokenMovement(item) {

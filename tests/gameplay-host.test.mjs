@@ -11,6 +11,7 @@ import { damageNotation } from "../combat-log.js";
 import { HIT_MARKERS, setupHitMarkers } from "../hit-markers.js";
 import { MOTIF_EFFECTS } from "../motif-cues.js";
 import { spellTemplate } from "../spell-template.js";
+import { spellAreaAt } from "../spell-area.js";
 import { HOSTING } from "../hosting-state.js?v=3.5.0";
 import { EMBERS_EFFECTS, SKILL_REQUEST, SKILL_RESULT } from "../skills.js?v=3.6.28";
 
@@ -22,6 +23,22 @@ const player = connectionId => ({ id: connectionId, connectionId, role: "PLAYER"
   metadata: { [GAMEPLAY_MEMBER]: connectionId } });
 const gm = { id: "gm", connectionId: "gm", role: "GM", metadata: {} };
 const noOp = () => () => {};
+
+test("area previews use the spell radius, friendly-fire rules, and wall impact", () => {
+  const at = (id, x, team) => ({ id, type: "IMAGE", layer: "CHARACTER", visible: true, position: { x, y: 0 },
+    metadata: { [TOKEN_PROFILE]: { grants: { teams: team ? [team] : [],
+      ...(id === "caster" ? { spellParameters: { fireball: { parameter: 2 } } } : {}) } } } });
+  const source = { x: 0, y: 0 };
+  const wall = { type: "WALL", blocking: true, position: { x: 300, y: 0 }, points: [{ x: 0, y: -100 }, { x: 0, y: 100 }] };
+  const items = [at("caster", 0, "red"), at("ally", 220, "red"), at("enemy", 250), at("behind", 350), wall];
+  const geometry = { source, dpi: 100, items };
+  const point = { x: 500, y: 0 };
+  const preview = mode => spellAreaAt(geometry, { skill: "fireball", friendlyFire: mode }, "caster", point);
+  assert.deepEqual(preview("disabled").area[0], { x: 500, y: 0 });
+  assert.deepEqual(preview("disabled").tokens.map(({ id }) => id), ["enemy"]);
+  assert.deepEqual(preview("aoe").tokens.map(({ id }) => id), ["ally", "enemy"]);
+  assert.match(spellAreaAt(geometry, { skill: "shatter" }, "caster", point).error, /wall blocks/);
+});
 
 function harness(self, share) {
   const handlers = new Map();

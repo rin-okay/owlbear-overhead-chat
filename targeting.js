@@ -1,5 +1,6 @@
 import { buildPath, Command } from "./obr.js";
-import { fetchSpellTargets, genericTargetAt, genericTargets, nextTarget, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.8.0";
+import { fetchSpellTargets, genericTargetAt, genericTargets, nextTarget, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.8.1";
+import { areaSpell, spellAreaAt } from "./spell-area.js?v=4.8.1";
 
 const report = (error) => console.warn("Overhead Chat target selection", error);
 const validPoint = (point) => Number.isFinite(point?.x) && Number.isFinite(point?.y);
@@ -14,6 +15,101 @@ function forwardPoint(center, dpi, heading, square) {
 export function setupTargeting(obr, onChange) {
   let current;
   let markerWork = Promise.resolve();
+  let areaWork = Promise.resolve();
+  let paintRevision = 0;
+  const overlays = new Map();
+  let pulse, pulsing = false;
+
+  async function previewGeometry(state) {
+    const [geometry, role, fog, fogItems] = await Promise.all([
+      targetGeometry(obr, state.tokenId), obr.player.getRole(), obr.scene.fog?.getFilled?.(),
+      obr.scene.items.getItems(item => item.layer === "FOG" && item.visible !== false),
+    ]);
+    const selected = role !== "GM" && (fog || fogItems.length) ? new Set(await obr.player.getSelection()) : undefined;
+    return { geometry, selected };
+  }
+
+  async function previewAt(state, point) {
+    const snapshot = state.geometry ??= previewGeometry(state);
+    const { geometry, selected } = await snapshot.catch(error => {
+      if (state.geometry === snapshot) state.geometry = undefined;
+      throw error;
+    });
+    const preview = spellAreaAt(geometry, state.pendingCast, state.tokenId, point);
+    if (preview?.tokens && selected) preview.tokens = preview.tokens.filter(({ id }) => id === state.tokenId || selected.has(id));
+    return preview;
+  }
+
+  function pulseTargets() {
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (reduce || overlays.size < 2) {
+      clearInterval(pulse);
+      pulse = undefined;
+    } else if (!pulse) {
+      pulse = setInterval(() => {
+        if (pulsing || !current?.editing || !current.pendingCast?.previewArea) return;
+        const ids = [...overlays].filter(([key]) => key !== "area").map(([, entry]) => entry.id);
+        if (!ids.length) return;
+        const opacity = 0.33 + 0.19 * Math.sin(Date.now() / 180);
+        pulsing = true;
+        void obr.scene.local.updateItems(ids, items => {
+          for (const item of items) item.style.fillOpacity = opacity;
+        }).catch(report).finally(() => { pulsing = false; });
+      }, 150);
+    }
+  }
+
+  function drawArea(state) {
+    const revision = ++paintRevision;
+    const point = state?.point;
+    const cast = state?.pendingCast;
+    areaWork = areaWork.catch(report).then(async () => {
+      if (revision !== paintRevision) return;
+      const preview = point && cast?.previewArea ? await previewAt(state, point) : undefined;
+      if (revision !== paintRevision) return;
+      const shapes = new Map(preview?.area ? [["area", preview.area],
+        ...preview.tokens.map(({ id, points }) => ["target:" + id, points])] : []);
+      const obsolete = [...overlays].filter(([key]) => !shapes.has(key));
+      if (obsolete.length) {
+        await obr.scene.local.deleteItems(obsolete.map(([, { id }]) => id));
+        for (const [key] of obsolete) overlays.delete(key);
+      }
+      if (revision !== paintRevision) return;
+      const add = [], update = new Map();
+      for (const [key, points] of shapes) {
+        const signature = JSON.stringify(points);
+        const before = overlays.get(key);
+        if (before?.signature === signature) continue;
+        const position = points[0];
+        const commands = [[Command.MOVE, 0, 0], ...points.slice(1).map(point =>
+          [Command.LINE, point.x - position.x, point.y - position.y]), [Command.LINE, 0, 0]];
+        if (before) {
+          update.set(before.id, { commands, position });
+          before.signature = signature;
+        } else {
+          const area = key === "area";
+          const color = area ? "#ffde54" : "#ff303e";
+          const item = buildPath().name(area ? "Spell area preview" : "Affected spell target")
+            .layer(area ? "DRAWING" : "ATTACHMENT").locked(true).disableHit(true).position(position).commands(commands)
+            .fillColor(color).fillOpacity(area ? 0.29 : 0.33).strokeColor(color).strokeWidth(state.dpi * 0.025).build();
+          add.push({ key, item, signature });
+        }
+      }
+      if (update.size) await obr.scene.local.updateItems([...update.keys()], items => {
+        for (const item of items) Object.assign(item, update.get(item.id));
+      });
+      if (revision !== paintRevision) return;
+      if (add.length) {
+        await obr.scene.local.addItems(add.map(({ item }) => item));
+        for (const { key, item, signature } of add) overlays.set(key, { id: item.id, signature });
+      }
+      if (state && state.feedback !== preview?.error && cast?.previewArea && revision === paintRevision) {
+        state.feedback = preview?.error;
+        onChange();
+      }
+      pulseTargets();
+    }).catch(report);
+  }
 
   function draw(state, position) {
     markerWork = markerWork.catch(report).then(async () => {
@@ -47,8 +143,11 @@ export function setupTargeting(obr, onChange) {
     const state = current;
     if (!state) return;
     current = undefined;
+    clearInterval(pulse);
+    pulse = undefined;
     onChange();
     draw(state);
+    drawArea();
   }
 
   function enqueue(state, task) {
@@ -69,6 +168,7 @@ export function setupTargeting(obr, onChange) {
     state.point = point;
     state.feedback = undefined;
     draw(state, point);
+    if (state.pendingCast?.previewArea) drawArea(state);
     onChange();
   }
 
@@ -160,15 +260,21 @@ export function setupTargeting(obr, onChange) {
     onChange();
   }
 
-  async function consumeLocation() {
+  async function consumeLocation(validateArea = false) {
     const state = current;
     if (!state?.editing || state.consuming) return;
     state.consuming = true;
-    await state.work;
-    if (current !== state || !state.editing) return;
-    const point = state.point;
-    clear();
-    return point;
+    try {
+      await state.work;
+      if (current !== state || !state.editing) return;
+      const point = state.point;
+      if (validateArea && point && state.pendingCast?.previewArea) {
+        const preview = await previewAt(state, point);
+        if (current !== state || !preview?.area) return;
+      }
+      clear();
+      return point;
+    } finally { state.consuming = false; }
   }
 
   function start(tokenId, heading, pendingCast) {
@@ -194,7 +300,7 @@ export function setupTargeting(obr, onChange) {
           await pickGeneric(state, 1);
           return;
         }
-        if (!ahead) {
+        if (!ahead || pendingCast?.previewArea && areaSpell(pendingCast.skill)?.areaOrigin === "caster") {
           await setPoint(state, bounds.center);
           return;
         }
@@ -215,12 +321,13 @@ export function setupTargeting(obr, onChange) {
   }
 
   function aim(tokenId, heading, pendingCast) {
-    if (current && !current.consuming) {
+    if (current?.tokenId === tokenId && !current.consuming) {
       current.pendingCast = pendingCast;
       current.feedback = undefined;
       current.cycleOrigin = undefined;
       current.snappedTarget = undefined;
       current.editing = true;
+      drawArea(current);
       onChange();
       return;
     }
@@ -229,6 +336,14 @@ export function setupTargeting(obr, onChange) {
   }
 
   obr.scene.onReadyChange((ready) => { if (!ready) clear(); });
+  const refreshArea = () => {
+    if (!current?.editing || !current.pendingCast?.previewArea) return;
+    current.geometry = undefined;
+    drawArea(current);
+  };
+  obr.scene.items.onChange?.(refreshArea);
+  obr.scene.fog?.onChange?.(refreshArea);
+  obr.player?.onChange?.(refreshArea);
   window.addEventListener("pagehide", clear, { once: true });
 
   return {

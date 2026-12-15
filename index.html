@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=4.8.0">
-  <link rel="stylesheet" href="./facing-control.css?v=4.8.0">
-  <link rel="stylesheet" href="./combat-log.css?v=4.8.0">
-  <script type="module" src="./chat.js?v=4.8.0"></script>
-  <link rel="stylesheet" href="./roll-inbox.css?v=4.8.0">
-  <link rel="stylesheet" href="./action-groups.css?v=4.8.0">
-  <link rel="stylesheet" href="./generic-buttons.css?v=4.8.0">
+  <link rel="stylesheet" href="./chat.css?v=4.8.1">
+  <link rel="stylesheet" href="./facing-control.css?v=4.8.1">
+  <link rel="stylesheet" href="./combat-log.css?v=4.8.1">
+  <script type="module" src="./chat.js?v=4.8.1"></script>
+  <link rel="stylesheet" href="./roll-inbox.css?v=4.8.1">
+  <link rel="stylesheet" href="./action-groups.css?v=4.8.1">
+  <link rel="stylesheet" href="./generic-buttons.css?v=4.8.1">
 </head>
 <body>
   <main tabindex="-1">
@@ -120,6 +120,7 @@
         </label>
         <label class="discord-enabled"><input id="follow-camera" type="checkbox" aria-keyshortcuts="F6"> camera follow mode</label>
         <label class="discord-enabled"><input id="quickcast" type="checkbox" checked> quickcast at target marker</label>
+        <label class="discord-enabled"><input id="area-preview" type="checkbox" checked> preview area spells before casting</label>
         <div class="settings-actions">
           <button id="center-chat-avatar" type="button">center avatar</button>
           <button id="open-tutorial" type="button" aria-controls="tutorial-panel">movement tutorial</button>
@@ -245,6 +246,7 @@
               <option value="face">Face</option>
             </select>
           </label>
+          <label class="discord-enabled"><input id="token-area-preview" type="checkbox" checked disabled> Preview area spells before casting</label>
           <p class="skill-feedback" role="status"></p>
         </section>
         <section class="settings-group" aria-labelledby="avatar-create-heading">

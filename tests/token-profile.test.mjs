@@ -171,11 +171,11 @@ test("equipment is per token and respects native ownership in normal use", async
 });
 
 test("token movement controls save and retain an override while disabled, including through backup", async () => {
-  const keys = ["#token-movement-override", "#token-movement-mode", "#token-style", "[role=status]"];
+  const keys = ["#token-movement-override", "#token-movement-mode", "#token-style", "#token-area-preview", "[role=status]"];
   const nodes = new Map(keys.map(key => [key, {
     addEventListener(_, listener) { this.change = listener; },
   }]));
-  const [override, mode, style] = keys.map(key => nodes.get(key));
+  const [override, mode, style, areaPreview] = keys.map(key => nodes.get(key));
   const a = token("a");
   const b = token("b");
   const { sdk } = fakeSDK([a, b]);
@@ -194,6 +194,10 @@ test("token movement controls save and retain an override while disabled, includ
   await save(override);
   assert.deepEqual(tokenMovement(a), { ...playerSettings, override: true });
   assert.equal(mode.disabled, false);
+  assert.equal(areaPreview.checked, true);
+  areaPreview.checked = false;
+  await save(areaPreview);
+  assert.equal(effectiveTokenMovement(a, playerSettings).areaPreview, false);
 
   style.value = "side-facing";
   await save(style);
@@ -209,7 +213,7 @@ test("token movement controls save and retain an override while disabled, includ
   assert.equal(effectiveTokenMovement(a, playerSettings), playerSettings);
   const snapshot = tokenSnapshot({}, a);
   const restored = importToken({}, "restored", snapshot);
-  assert.deepEqual(restored.setup.movement, { mode: "forward", style: "side-facing", override: false });
+  assert.deepEqual(restored.setup.movement, { mode: "forward", style: "side-facing", override: false, areaPreview: false });
   const oldBackup = { ...snapshot, setup: { ...snapshot.setup, movement: { mode: "directional", x: false, y: true, override: true } } };
   assert.deepEqual(importToken({}, "old-token", oldBackup).setup.movement, { mode: "directional", style: "top-down", override: true });
   assert.throws(() => importToken({}, "invalid", { ...snapshot, setup: { ...snapshot.setup, movement: { override: true } } }), /invalid movement/);

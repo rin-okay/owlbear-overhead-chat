@@ -1,4 +1,4 @@
-import { appendRollDetails, rollResultClass } from "./roll-display.js?v=4.8.0";
+import { appendRollDetails, rollResultClass } from "./roll-display.js?v=4.8.1";
 
 let nextDetailsId = 0;
 
