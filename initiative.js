@@ -1,22 +1,22 @@
-import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.6";
+import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.7";
 import OBR from "./obr.js";
-import { normalizeAppearance } from "./appearance.js?v=4.8.6";
-import { executeChatRoll } from "./chat-roll.js?v=4.8.6";
-import { savedAppearance } from "./session.js?v=4.8.6";
-import { checkNotation } from "./saving-throws.js?v=4.8.6";
-import { createRollQueue } from "./roll-presentation.js?v=4.8.6";
-import { parseSpeech, GENERAL_CHAT_ROOM } from "./rules.js?v=4.8.6";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.6";
-import { INITIATIVE_PLACEMENT, sendInitiativeCommand, talkSpeakerKey } from "./initiative-window.js?v=4.8.6";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.8.6";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.8.6";
-import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.8.6";
-import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.8.6";
-import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.8.6";
-import { activeConditions, conditionTiming, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.6";
-import { openConditions } from "./token-menu.js?v=4.8.6";
-import { centerCombatant } from "./avatar-viewport.js?v=4.8.6";
-import { isCharacter } from "./token-profile.js?v=4.8.6";
+import { normalizeAppearance } from "./appearance.js?v=4.8.7";
+import { executeChatRoll } from "./chat-roll.js?v=4.8.7";
+import { savedAppearance } from "./session.js?v=4.8.7";
+import { checkNotation } from "./saving-throws.js?v=4.8.7";
+import { createRollQueue } from "./roll-presentation.js?v=4.8.7";
+import { parseSpeech, GENERAL_CHAT_ROOM } from "./rules.js?v=4.8.7";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.7";
+import { INITIATIVE_PLACEMENT, sendInitiativeCommand, talkSpeakerKey } from "./initiative-window.js?v=4.8.7";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.8.7";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.8.7";
+import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.8.7";
+import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.8.7";
+import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.8.7";
+import { activeConditions, conditionTiming, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.7";
+import { openConditions } from "./token-menu.js?v=4.8.7";
+import { centerCombatant } from "./avatar-viewport.js?v=4.8.7";
+import { isCharacter } from "./token-profile.js?v=4.8.7";
 
 function setupInitiative() {
   const params = new URL(location.href).searchParams;
@@ -26,19 +26,26 @@ function setupInitiative() {
   try { placementFrame = JSON.parse(params.get("placement")) ?? undefined; } catch {}
   const send = (command, data) => sendInitiativeCommand(OBR, command, instance, data);
   const queueRoll = createRollQueue();
-  const rollInitiative = tokenId => {
+  async function rollInitiative(tokenId, reroll = false) {
+    if (rolling.has(tokenId) || !reroll && state.rolls?.[tokenId] != null) return;
     const epoch = revision;
-    return queueRoll(() => executeChatRoll(OBR, tokenId, (token, role) => {
-      const notation = checkNotation(token, "initiative");
-      return {
-        message: { ...parseSpeech({ tokenId, text: "/r " + notation, roomId: GENERAL_CHAT_ROOM }),
-          // Chat uses the rolling token's name when there is no display-name override.
-          appearance: normalizeAppearance({ ...savedAppearance(), name: "" }, role), messageId: crypto.randomUUID(),
-          abilityCheck: "initiative" },
-        spans: [{ notation }],
-      };
-    }, () => epoch === revision && Boolean(state.active), { initiative: true }));
-  };
+    rolling.add(tokenId);
+    try {
+      await queueRoll(() => executeChatRoll(OBR, tokenId, (token, role) => {
+        if (reroll && role !== "GM") throw Error("Only the GM can re-roll initiative.");
+        const notation = checkNotation(token, "initiative");
+        return {
+          message: { ...parseSpeech({ tokenId, text: "/r " + notation, roomId: GENERAL_CHAT_ROOM }),
+            // Chat uses the rolling token's name when there is no display-name override.
+            appearance: normalizeAppearance({ ...savedAppearance(), name: "" }, role), messageId: crypto.randomUUID(),
+            abilityCheck: "initiative" },
+          spans: [{ notation }],
+        };
+      }, () => epoch === revision && Boolean(state.active), { initiative: true }));
+    } finally {
+      rolling.delete(tokenId);
+    }
+  }
   const drawer = document.getElementById("initiative-drawer");
   const main = drawer.querySelector(".initiative-rows");
   const header = drawer.querySelector("header");
@@ -175,12 +182,9 @@ function setupInitiative() {
       row.classList.toggle("ghost",!t.visible);
       row.classList.toggle("active",id===state.turn);
       const canRoll = roll == null && (gm || canSpeak({ role: "PLAYER", id: OBR.player.id }, t, permissions));
-      const score = button(roll ?? "·", run(async () => {
-        if (!canRoll || rolling.has(id) || state.rolls?.[id] != null) return;
-        rolling.add(id);
-        try { await rollInitiative(id); }
-        finally { rolling.delete(id); }
-      }), canRoll ? "Roll initiative for " + (t.name || "character") : gm ? "Right-click to set initiative" : "Initiative");
+      const score = button(roll ?? "·", run(() => {
+        if (canRoll) return rollInitiative(id);
+      }), canRoll ? "Roll initiative for " + (t.name || "character") : gm ? "Right-click for initiative options" : "Initiative");
       if (canRoll) score.setAttribute("aria-label", score.title);
       const name=button(t.name||"Character",run(()=>centerCombatant(OBR,id)));
       if(gm && state.members?.[id]?.group) name.title+=" · group "+state.members[id].group;
@@ -205,8 +209,12 @@ function setupInitiative() {
         context(score,()=>menu(t.name,()=>{
           let value=roll;
           field(dialog,"Initiative",roll,"number",v=>value=v);
-          dialog.append(button("Set",run(async()=>{await request(OBR,"roll",{id,value});dialog.close();})),
-            button("Remove",run(async()=>{await request(OBR,"include",{ids:[id],value:false});dialog.close();})));
+          dialog.append(button("Set",run(async()=>{await request(OBR,"roll",{id,value});dialog.close();})));
+          if (roll != null) dialog.append(button("Re-roll", run(() => {
+            dialog.close();
+            return rollInitiative(id, true);
+          })));
+          dialog.append(button("Remove",run(async()=>{await request(OBR,"include",{ids:[id],value:false});dialog.close();})));
         }));
         row.ondragstart=e=>{dragging=id;e.dataTransfer.setData("text/plain",id);};
         row.ondragover=e=>e.preventDefault();
