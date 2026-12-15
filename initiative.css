@@ -56,6 +56,10 @@ body.dragging-bar { cursor: grabbing; }
 #initiative-drawer .row button:nth-child(2) { text-align: left; }
 #initiative-drawer .row button:nth-child(3) { font-size: 12px; }
 #initiative-drawer .row.active { background: #c5a6f51c; border-color: #dfc0ff; }
+#initiative-drawer.talk-list .row { grid-template-columns: 29px minmax(0, 1fr); min-height: 27px; }
+#initiative-drawer.talk-list .row span:first-child { text-align: center; }
+#initiative-drawer .talk-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#initiative-drawer .row.speaking { background: #c5a6f535; border-color: #dfc0ff; }
 #initiative-drawer .row.down button:nth-child(2) { text-decoration: line-through; opacity: .65; }
 #initiative-drawer .row.ghost { opacity: .62; }
 #initiative-drawer .bar { display: block; height: 5px; background: #0c0a11; border-radius: 2px; overflow: hidden; margin: 3px 2px; }

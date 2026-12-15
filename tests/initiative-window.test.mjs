@@ -64,3 +64,42 @@ test("initiative opens on the left and remembers a placement made with the share
   await sendInitiativeCommand(obr, "open");
   assert.deepEqual(opened.at(-1).anchorPosition, moved.anchorPosition);
 });
+
+test("the GM can open a private talk list outside combat and it closes on loss of the GM role", async t => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { setItem() {} } });
+  t.after(() => previous ? Object.defineProperty(globalThis, "sessionStorage", previous) : delete globalThis.sessionStorage);
+  let handle, roleChanged, sceneChanged, role = "PLAYER", chatOpened = 0;
+  const opened = [], closed = [];
+  const obr = {
+    room: { id: "room" }, player: { id: "user", getConnectionId: async () => "socket", getRole: async () => role,
+      onChange: listener => { roleChanged = listener; } },
+    viewport: { getWidth: async () => 1000, getHeight: async () => 700 },
+    scene: { isReady: async () => true, getMetadata: async () => ({ [BATTLE]: { active: false } }),
+      onReadyChange() {}, onMetadataChange: listener => { sceneChanged = listener; } },
+    broadcast: { onMessage: (_, listener) => { handle = listener; },
+      sendMessage: (_, data, { destination }) => {
+        assert.equal(destination, "LOCAL");
+        return handle({ data, connectionId: "socket" });
+      } },
+    popover: { open: async options => { opened.push(options); }, close: async id => { closed.push(id); } },
+    action: { async open() { chatOpened++; } },
+  };
+  setupInitiativeWindow(obr);
+  await sendInitiativeCommand(obr, "talklist");
+  assert.equal(opened.length, 0);
+  role = "GM";
+  await sendInitiativeCommand(obr, "open");
+  assert.equal(opened.length, 0);
+  await sendInitiativeCommand(obr, "talklist");
+  assert.equal(new URL(opened[0].url).searchParams.get("talklist"), "1");
+  assert.equal(chatOpened, 1);
+  sceneChanged({ [BATTLE]: { active: false } });
+  await sendInitiativeCommand(obr, "talklist");
+  assert.equal(opened.length, 1);
+  assert.deepEqual(closed, []);
+  role = "PLAYER";
+  roleChanged({ role });
+  await sendInitiativeCommand(obr, "talklist");
+  assert.deepEqual(closed, [opened[0].id]);
+});

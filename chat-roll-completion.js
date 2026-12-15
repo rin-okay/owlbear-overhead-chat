@@ -1,6 +1,6 @@
-import { gmCombatCompletions, isGMCombatCommand } from "./gm-combat-commands.js?v=4.8.4";
-import { isRollOfferCommand, rollOfferCompletions, rollOfferRecipient } from "./roll-offers.js?v=4.8.4";
-import { ABILITIES, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.8.4";
+import { gmCombatCompletions, isGMCombatCommand } from "./gm-combat-commands.js?v=4.8.5";
+import { isRollOfferCommand, rollOfferCompletions, rollOfferRecipient } from "./roll-offers.js?v=4.8.5";
+import { ABILITIES, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.8.5";
 
 const abilitiesByName = new Map(Object.entries(ABILITIES).map(([key, name]) => [name, key]));
 const abilityRollNames = name => [name + " save", name + " check"];
@@ -52,8 +52,8 @@ export function setupChatRollCompletion(input, preview, offerNames = () => undef
     input.selectionStart === input.value.length && input.selectionEnd === input.value.length;
 
   function completions(value) {
-    if (/^\/(?:s|n|p|re)/i.test(value) && combatNames()) {
-      return ["/start combat", "/stop combat", "/next", "/prev", "/reset combat", "/reset initiative", ...profiles().map(name => "/start combat " + name)]
+    if (/^\/(?:s|n|p|re|t)/i.test(value) && combatNames()) {
+      return ["/start combat", "/stop combat", "/next", "/prev", "/reset combat", "/reset initiative", "/talklist", ...profiles().map(name => "/start combat " + name)]
         .filter(name => name.length > value.length && name.toLowerCase().startsWith(value.toLowerCase()));
     }
     if (isGMCombatCommand(value)) {

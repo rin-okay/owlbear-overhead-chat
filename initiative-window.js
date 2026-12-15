@@ -1,7 +1,7 @@
-import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.4";
-import { BATTLE } from "./encounter.js?v=4.8.4";
-import { cleanHotbarPlacement } from "./hotbar.js?v=4.8.4";
-import { openHotbarOutline } from "./hotbar-outline.js?v=4.8.4";
+import { markHudInteraction, requestChatShortcut, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.5";
+import { BATTLE } from "./encounter.js?v=4.8.5";
+import { cleanHotbarPlacement } from "./hotbar.js?v=4.8.5";
+import { openHotbarOutline } from "./hotbar-outline.js?v=4.8.5";
 
 const panel = "chat.overhead.initiative-panel";
 const topic = panel + "/command";
@@ -14,6 +14,7 @@ export const INITIATIVE_PLACEMENT = {
   errorChannel: panel + "/placement-error",
 };
 const positionKey = obr => JSON.stringify([panel, obr.room.id, obr.player.id]);
+export const talkSpeakerKey = obr => JSON.stringify([panel, obr.room.id, obr.player.id, "talk-speaker"]);
 export const sendInitiativeCommand = (obr, command, instance, data) =>
   obr.broadcast.sendMessage(topic, { command, instance, data }, { destination: "LOCAL" });
 
@@ -62,16 +63,17 @@ export function setupInitiativeWindow(obr, buildOutline) {
     await obr.popover.close(actualId(instance));
   }
 
-  async function show(position, placementFrame, fixedGeometry) {
+  async function show(position, placementFrame, fixedGeometry, talkList = false) {
     const geometry = fixedGeometry ?? initiativeGeometry(await viewport(), height, position);
     const instance = crypto.randomUUID();
     const previous = open;
     const id = actualId(instance);
-    const url = new URL("./initiative.html?v=4.8.4", import.meta.url);
+    const url = new URL("./initiative.html?v=4.8.5", import.meta.url);
     url.searchParams.set("window", instance);
+    if (talkList) url.searchParams.set("talklist", "1");
     if (placementFrame) url.searchParams.set("placement", JSON.stringify(placementFrame));
     markHudInteraction(obr);
-    open = { instance, geometry, position, editing: false };
+    open = { instance, geometry, position, editing: false, talkList };
     try {
       await obr.popover.open({ id, url: url.href, ...geometry.size, hidePaper: true, disableClickAway: true,
         anchorReference: "POSITION", anchorPosition: { left: geometry.left, top: geometry.top },
@@ -85,18 +87,27 @@ export function setupInitiativeWindow(obr, buildOutline) {
   }
 
   async function handle({ command, instance, data }) {
-    if (command === "open" || command === "toggle" || command === "close") {
-      if (command === "close" || command === "toggle" && open) return close();
-      if (open || !await obr.scene.isReady() || !(await obr.scene.getMetadata())[BATTLE]?.active) return;
+    if (["open", "toggle", "close", "talklist"].includes(command)) {
+      if (command === "close" || command === "toggle" && open && !open.talkList) return close();
+      const talkList = command === "talklist";
+      if (talkList && await obr.player.getRole() !== "GM") return;
+      if (open?.talkList === talkList || !await obr.scene.isReady() || !talkList && !(await obr.scene.getMetadata())[BATTLE]?.active) return;
       let position;
       try { position = cleanHotbarPlacement(JSON.parse(localStorage.getItem(positionKey(obr)))); } catch {}
-      return show(position);
+      clearPlacement();
+      await show(position, undefined, undefined, talkList);
+      if (talkList) {
+        await obr.action.open();
+        requestChatShortcut(obr, "chat");
+      }
+      return;
     }
     if (!open || instance !== open.instance) return;
     if (command === "closed") { open = undefined; clearPlacement(); return; }
     if (command === "dismiss") {
+      const { talkList } = open;
       await close();
-      return restoreHudMoveFocus(obr);
+      return talkList ? undefined : restoreHudMoveFocus(obr);
     }
     if (command === "edit" && !placement && typeof data === "boolean" && data !== open.editing) {
       const area = await viewport();
@@ -121,7 +132,7 @@ export function setupInitiativeWindow(obr, buildOutline) {
       }
       return;
     }
-    if (command === "place" && !placement && !open.editing) {
+    if (command === "place" && !placement && !open.editing && !open.talkList) {
       const { size, ...frame } = open.geometry;
       frame.id = crypto.randomUUID();
       placement = { id: frame.id, dispose: openHotbarOutline(obr, INITIATIVE_PLACEMENT.outlineChannel + "/" + frame.id, size, buildOutline) };
@@ -161,8 +172,11 @@ export function setupInitiativeWindow(obr, buildOutline) {
   obr.scene.onMetadataChange(metadata => {
     const wasActive = combatActive;
     combatActive = Boolean(metadata[BATTLE]?.active);
-    if (!combatActive && open) void run(close).catch(console.error);
+    if (!combatActive && open && !open.talkList) void run(close).catch(console.error);
     else if (combatActive && !wasActive) void run(() => handle({ command: "open" })).catch(console.error);
+  });
+  obr.player.onChange?.(player => {
+    if (player.role !== "GM" && open?.talkList) void run(() => { if (open?.talkList) return close(); }).catch(console.error);
   });
   // An already-running encounter opens when the chat action is opened.
   void obr.scene.isReady().then(async ready => {

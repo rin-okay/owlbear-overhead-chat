@@ -1,6 +1,6 @@
-import { DAMAGE_TYPES, parseCombatFormula } from "./combat-catalog.js?v=4.8.4";
-import { isPublicToken } from "./rules.js?v=4.8.4";
-import { ABILITIES } from "./stats.js?v=4.8.4";
+import { DAMAGE_TYPES, parseCombatFormula } from "./combat-catalog.js?v=4.8.5";
+import { isPublicToken } from "./rules.js?v=4.8.5";
+import { ABILITIES } from "./stats.js?v=4.8.5";
 
 const commandPattern = /^\/(dmg|heal)(?:\s|$)/i;
 const saves = new Map(Object.entries(ABILITIES).flatMap(([key, label]) => [[key, key], [label, key]]));

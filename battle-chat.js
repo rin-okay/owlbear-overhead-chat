@@ -1,18 +1,24 @@
-import { sendInitiativeCommand } from "./initiative-window.js?v=4.8.4";
-import { BATTLE, PLANS, SETTINGS, combatSpeakers, defaults, initiativeTurnPreview, playerId, roster } from "./encounter.js?v=4.8.4";
-import { centerCombatant } from "./avatar-viewport.js?v=4.8.4";
-import { sendHotbarCommand } from "./hotbar.js?v=4.8.4";
-import { AVATAR, isPublicToken } from "./rules.js?v=4.8.4";
-import { saveAvatar, saveAvatarMode } from "./session.js?v=4.8.4";
-import { request, report } from "./battle-ui.js?v=4.8.4";
-import { playCombatSounds } from "./motif-cues.js?v=4.8.4";
-import { toggleTokenLibrary } from "./token-library.js?v=4.8.4";
-import { isCharacter } from "./token-profile.js?v=4.8.4";
+import { sendInitiativeCommand } from "./initiative-window.js?v=4.8.5";
+import { BATTLE, PLANS, SETTINGS, combatSpeakers, defaults, initiativeTurnPreview, playerId, roster } from "./encounter.js?v=4.8.5";
+import { centerCombatant } from "./avatar-viewport.js?v=4.8.5";
+import { sendHotbarCommand } from "./hotbar.js?v=4.8.5";
+import { AVATAR, isPublicToken } from "./rules.js?v=4.8.5";
+import { saveAvatar, saveAvatarMode } from "./session.js?v=4.8.5";
+import { request, report } from "./battle-ui.js?v=4.8.5";
+import { playCombatSounds } from "./motif-cues.js?v=4.8.5";
+import { toggleTokenLibrary } from "./token-library.js?v=4.8.5";
+import { isCharacter } from "./token-profile.js?v=4.8.5";
 
 const command=/^\/(start\s+combat|stop\s+combat|next|prev|o\s+initiative)(?:\s+(.+))?$/i;
 const resetCommand = /^\/reset(?:\s|$)/i;
-export const battleCommand = text => command.test(text) || resetCommand.test(text);
-export function runBattleCommand(obr,text) {
+export const isTalkListCommand = text => /^\/talklist$/i.test(text);
+export const battleCommand = text => command.test(text) || resetCommand.test(text) || isTalkListCommand(text);
+export async function runBattleCommand(obr,text) {
+  if (isTalkListCommand(text)) {
+    if (await obr.player.getRole() !== "GM") throw Error("Only the GM can open the talk list.");
+    if (!await obr.scene.isReady()) throw Error("Open a scene to see the talk list.");
+    return sendInitiativeCommand(obr, "talklist");
+  }
   if (resetCommand.test(text)) {
     const subject = /^\/reset\s+(combat|initiative)$/i.exec(text)?.[1].toLowerCase();
     if (!subject) throw Error("Use /reset combat or /reset initiative.");

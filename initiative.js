@@ -1,26 +1,27 @@
-import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.4";
+import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.5";
 import OBR from "./obr.js";
-import { normalizeAppearance } from "./appearance.js?v=4.8.4";
-import { executeChatRoll } from "./chat-roll.js?v=4.8.4";
-import { savedAppearance } from "./session.js?v=4.8.4";
-import { checkNotation } from "./saving-throws.js?v=4.8.4";
-import { createRollQueue } from "./roll-presentation.js?v=4.8.4";
-import { parseSpeech, GENERAL_CHAT_ROOM } from "./rules.js?v=4.8.4";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.4";
-import { INITIATIVE_PLACEMENT, sendInitiativeCommand } from "./initiative-window.js?v=4.8.4";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.8.4";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.8.4";
-import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.8.4";
-import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.8.4";
-import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.8.4";
-import { activeConditions, conditionTiming, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.4";
-import { openConditions } from "./token-menu.js?v=4.8.4";
-import { centerCombatant } from "./avatar-viewport.js?v=4.8.4";
-import { isCharacter } from "./token-profile.js?v=4.8.4";
+import { normalizeAppearance } from "./appearance.js?v=4.8.5";
+import { executeChatRoll } from "./chat-roll.js?v=4.8.5";
+import { savedAppearance } from "./session.js?v=4.8.5";
+import { checkNotation } from "./saving-throws.js?v=4.8.5";
+import { createRollQueue } from "./roll-presentation.js?v=4.8.5";
+import { parseSpeech, GENERAL_CHAT_ROOM } from "./rules.js?v=4.8.5";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.5";
+import { INITIATIVE_PLACEMENT, sendInitiativeCommand, talkSpeakerKey } from "./initiative-window.js?v=4.8.5";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.8.5";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.8.5";
+import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.8.5";
+import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.8.5";
+import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.8.5";
+import { activeConditions, conditionTiming, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.5";
+import { openConditions } from "./token-menu.js?v=4.8.5";
+import { centerCombatant } from "./avatar-viewport.js?v=4.8.5";
+import { isCharacter } from "./token-profile.js?v=4.8.5";
 
 function setupInitiative() {
   const params = new URL(location.href).searchParams;
   const instance = params.get("window");
+  const talkList = params.get("talklist") === "1";
   let placementFrame;
   try { placementFrame = JSON.parse(params.get("placement")) ?? undefined; } catch {}
   const send = (command, data) => sendInitiativeCommand(OBR, command, instance, data);
@@ -42,6 +43,30 @@ function setupInitiative() {
   const main = drawer.querySelector(".initiative-rows");
   const header = drawer.querySelector("header");
   const dialog = document.getElementById("initiative-dialog");
+  const talkRows = new Map();
+  let highlighted;
+  function highlightSpeaker() {
+    let speaker;
+    try { speaker = talkRows.get(sessionStorage.getItem(talkSpeakerKey(OBR))); } catch {}
+    if (speaker === highlighted) return;
+    highlighted?.classList.remove("speaking");
+    highlighted?.removeAttribute("aria-current");
+    highlighted = speaker;
+    if (highlighted) {
+      highlighted.classList.add("speaking");
+      highlighted.setAttribute("aria-current", "true");
+      highlighted.scrollIntoView({ block: "nearest" });
+    }
+  }
+  if (talkList) {
+    drawer.hidden = true;
+    drawer.classList.add("talk-list");
+    drawer.setAttribute("aria-label", "Talk list");
+    const key = talkSpeakerKey(OBR);
+    window.addEventListener("storage", event => {
+      if (event.storageArea === sessionStorage && (event.key === key || event.key === null)) highlightSpeaker();
+    });
+  }
   const rolling = new Set();
   let permissions = [];
   let items = [], state = {}, settings = defaults, gm = false, previous, dragging;
@@ -111,8 +136,29 @@ function setupInitiative() {
   function hover(id) {
     void OBR.broadcast.sendMessage(BATTLE+"/hover",{id},{destination:"LOCAL"}).catch(console.warn);
   }
-  window.addEventListener("pagehide", () => hover(null));
+  if (!talkList) window.addEventListener("pagehide", () => hover(null));
   function render() {
+    if (talkList) {
+      if (!gm) return;
+      const rows = ordered(items, state);
+      const key = JSON.stringify(rows.map(({ token, roll }) => [token.id, token.name, token.visible, roll]));
+      if (key === previous) return;
+      previous = key;
+      drawer.querySelector(".initiative-round").textContent = "Talk list";
+      main.replaceChildren();
+      talkRows.clear();
+      if (!rows.length) main.append(el("p", "Add tokens to combat to build your talk list."));
+      for (const { token, id, roll } of rows) {
+        const row = el("div", null, { className: "row" });
+        row.classList.toggle("ghost", !isPublicToken(token));
+        row.append(el("span", roll ?? "·"), el("span", token.name || "Character", { className: "talk-name" }));
+        main.append(row);
+        talkRows.set(id, row);
+      }
+      highlightSpeaker();
+      fit();
+      return;
+    }
     if (!state.active) return;
     const rows=ordered(items,state).filter(({ token }) => gm || isPublicToken(token));
     const key=JSON.stringify([settings,gm,permissions,state.turn,state.round,rows.map(({token:t,roll})=>[t.id,t.name,t.visible,t.locked,t.createdUserId,roll,health(t),t.metadata])]);
@@ -180,10 +226,11 @@ function setupInitiative() {
   }
   function setGM(role) {
     gm = role === "GM";
+    if (talkList) drawer.hidden = !gm;
     header.querySelectorAll("[data-gm-turn]").forEach(control => { control.hidden = !gm; });
     render();
   }
-  for (const [label, direction, title] of [["‹", -1, "Previous turn"], ["›", 1, "Next turn"]]) {
+  for (const [label, direction, title] of talkList ? [] : [["‹", -1, "Previous turn"], ["›", 1, "Next turn"]]) {
     const control = button(label, run(() => turn(direction)), title);
     control.dataset.gmTurn = "";
     control.hidden = !gm;
@@ -196,14 +243,16 @@ function setupInitiative() {
     instruction.textContent = "Drag frame";
     instruction.title = "Drag here to reposition the initiative panel";
   }
-  header.prepend(move);
-  setupHotbarPlacement(OBR, move, placementFrame, { ...INITIATIVE_PLACEMENT, send, moveLabel: "Move initiative panel" });
-  const dismiss = button("×", run(() => send("dismiss")), "Close initiative");
+  if (!talkList) {
+    header.prepend(move);
+    setupHotbarPlacement(OBR, move, placementFrame, { ...INITIATIVE_PLACEMENT, send, moveLabel: "Move initiative panel" });
+  }
+  const dismiss = button("×", run(() => send("dismiss")), talkList ? "Close talk list" : "Close initiative");
   header.append(dismiss);
   document.addEventListener("keydown", event => {
     if (event.defaultPrevented || dialog.open) return;
     const action = actionForEvent(keyboardProfile(OBR, null).bindings, event)?.id;
-    if (gm && ["turn-prev", "turn-next"].includes(action)) {
+    if (!talkList && gm && ["turn-prev", "turn-next"].includes(action)) {
       event.preventDefault();
       if (!event.repeat) run(() => turn(action === "turn-next" ? 1 : -1))();
     } else if (event.key === "Escape") {
@@ -213,7 +262,7 @@ function setupInitiative() {
   });
   let lastHeight;
   const fit = () => {
-    if (dialog.open || placementFrame) return;
+    if (dialog.open || placementFrame || talkList && !gm) return;
     const height = Math.max(72, Math.min(320, Math.ceil(header.offsetHeight + main.scrollHeight + 2)));
     if (height !== lastHeight) {
       lastHeight = height;
@@ -224,10 +273,10 @@ function setupInitiative() {
   const restoreMove = () => void restoreHudMoveFocus(OBR).catch(console.error);
   document.addEventListener("pointerdown", () => markHudInteraction(OBR), true);
   drawer.addEventListener("click", event => {
-    if (placementFrame || move.contains(event.target) || dismiss.contains(event.target)) return;
+    if (talkList || placementFrame || move.contains(event.target) || dismiss.contains(event.target)) return;
     requestAnimationFrame(() => { if (!dialog.open) restoreMove(); });
   });
-  const focusHeartbeat = setInterval(() => {
+  const focusHeartbeat = talkList ? undefined : setInterval(() => {
     if (document.hasFocus() && (dialog.open || placementFrame)) markHudInteraction(OBR);
   }, 500);
   dialog.addEventListener("close", () => {
@@ -241,7 +290,7 @@ function setupInitiative() {
     state = meta[BATTLE] ?? {};
     settings = { ...defaults, ...meta[SETTINGS] };
     render();
-    if (state.active) fit();
+    if (state.active || talkList && gm) fit();
   };
   let revision = 0;
   async function load(ready) {
