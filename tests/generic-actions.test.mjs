@@ -305,6 +305,22 @@ test("a generic action can aim through empty tiles and retry after an invalid ca
   assert.deepEqual(await aiming.consumeLocation(true), { x: 10, y: 0 });
   await flush();
   assert.equal(drawings.size, 0);
+
+  aiming.start("Rin", 0, { skill: "burning-hands", previewArea: true });
+  await flush();
+  assert.equal(aiming.active(), true);
+  aiming.clear();
+  await flush();
+  assert.equal(aiming.active(), false);
+  assert.equal(aiming.pendingCast(), undefined);
+  assert.equal(drawings.size, 0);
+
+  aiming.start("Rin", 0);
+  await aiming.confirm();
+  assert.equal(aiming.editing(), false);
+  assert.equal(aiming.active(), true);
+  aiming.clear();
+  assert.equal(aiming.location(), undefined);
 });
 
 test("the Generic Actions panel opens at the vertical center of the left edge", async () => {
