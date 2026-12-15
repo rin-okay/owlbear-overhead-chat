@@ -9,7 +9,7 @@ test("the battle map centers the health track on the artwork and anchors its fil
   let notify, updateSettings, nextId = 0, lookups = 0;
   const token = {
     id: "shifted", type: "IMAGE", layer: "CHARACTER", visible: true,
-    position: { x: 200, y: 50 }, rotation: 0, image: { width: 150, height: 150 }, grid: { dpi: 150 },
+    position: { x: 200, y: 50 }, rotation: 0, image: { width: 150, height: 150 }, grid: { dpi: 150, offset: { x: 115, y: 45 } },
     metadata: { [LAST_HIT]: { hp: 5, previous: 8 }, [TOKEN_STATS]: { details: { currentHP: 5, maxHP: 10 } } },
   };
   let bounds = { center: { x: 160, y: 80 }, min: { x: 85, y: 5 }, max: { x: 235, y: 155 } };
@@ -54,18 +54,29 @@ test("the battle map centers the health track on the artwork and anchors its fil
   assert.ok(left < -63);
   assert.ok(find("HP track").position.y + find("HP track").commands[0][2] > 155);
   assert.equal(find("HP track").attachedTo, token.id);
+  assert.ok(find("HP track").disableAttachmentBehavior.includes("ROTATION"));
 
+  const initialTrack = find("HP track");
   token.position.x += 40;
   notify([token]);
   await settled();
-  assert.equal(lookups, 1);
+  assert.equal(find("HP track"), initialTrack);
+  assert.equal(lookups, 0);
 
-  bounds = { ...bounds, center: { x: 210, y: 90 } };
-  token.rotation = 90;
+  bounds = { center: { x: 210, y: 90 }, min: { x: 104, y: -16 }, max: { x: 316, y: 196 } };
+  token.rotation = 45;
+  token.scale = { x: -1, y: 1 };
   notify([token]);
   await settled();
-  assert.equal(find("HP track").position.x, 210);
-  assert.equal(lookups, 2);
+  assert.equal(find("HP track"), initialTrack);
+  assert.equal(lookups, 0);
+
+  updateSettings({ [BATTLE]: { active: true, turn: token.id }, [SETTINGS]: { enemy: "bar", pulse: false } });
+  await settled();
+  assert.deepEqual(find("Current turn").position, bounds.center);
+  assert.deepEqual(find("HP track").position, { x: 200, y: 80 });
+  assert.deepEqual(find("HP track").commands, initialTrack.commands);
+  assert.equal(lookups, 1);
 
   token.metadata[TOKEN_STATS].details.currentHP = 0;
   token.metadata[TOKEN_STATS].details.tempHP = 3;

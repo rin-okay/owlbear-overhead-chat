@@ -1,4 +1,4 @@
-import { acceptGameplayCast } from "./gameplay.js?v=4.8.2";
+import { acceptGameplayCast } from "./gameplay.js?v=4.8.3";
 
 export const PROJECTILE_PLAYBACK = "chat.overhead.projectile-playback.v1";
 

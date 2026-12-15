@@ -1,4 +1,4 @@
-import { skillConnections } from "./skills.js?v=4.8.2";
+import { skillConnections } from "./skills.js?v=4.8.3";
 
 export const HOST_REQUEST = "chat.overhead.hosting.v1/rpc";
 const SESSION_MS = 20000;

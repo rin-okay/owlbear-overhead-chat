@@ -1,10 +1,10 @@
-import { saveScenePlanner, scenePlannerData } from "./planner-storage.js?v=4.8.2";
-import { BATTLE, SETTINGS, PLANS, defaults, playerId, roster, ordered, include, start, step, setRoll, updateTimers } from "./encounter.js?v=4.8.2";
-import { isCharacter } from "./token-profile.js?v=4.8.2";
-import { ROLL_OFFER } from "./roll-offers.js?v=4.8.2";
-import { playCombatSounds } from "./motif-cues.js?v=4.8.2";
-import { health, setHealth } from "./combat-health.js?v=4.8.2";
-import { skillConnections } from "./skills.js?v=4.8.2";
+import { saveScenePlanner, scenePlannerData } from "./planner-storage.js?v=4.8.3";
+import { BATTLE, SETTINGS, PLANS, defaults, playerId, roster, ordered, include, start, step, setRoll, updateTimers } from "./encounter.js?v=4.8.3";
+import { isCharacter } from "./token-profile.js?v=4.8.3";
+import { ROLL_OFFER } from "./roll-offers.js?v=4.8.3";
+import { playCombatSounds } from "./motif-cues.js?v=4.8.3";
+import { health, setHealth } from "./combat-health.js?v=4.8.3";
+import { skillConnections } from "./skills.js?v=4.8.3";
 
 let pending = Promise.resolve();
 export function changeEncounter(obr, data, current, receivedAt) {

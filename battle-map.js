@@ -1,7 +1,7 @@
-import { BATTLE, SETTINGS, defaults, roster, allegiance, appearance, fraction } from "./encounter.js?v=4.8.2";
-import { health, LAST_HIT } from "./combat-health.js?v=4.8.2";
-import { callHost } from "./hosting-rpc.js?v=4.8.2";
-import { isCharacter } from "./token-profile.js?v=4.8.2";
+import { BATTLE, SETTINGS, defaults, roster, allegiance, appearance, fraction } from "./encounter.js?v=4.8.3";
+import { health, LAST_HIT } from "./combat-health.js?v=4.8.3";
+import { callHost } from "./hosting-rpc.js?v=4.8.3";
+import { isCharacter } from "./token-profile.js?v=4.8.3";
 
 export function setupBattleMap(obr, shape, buildPath, command, announce) {
   let tokens = [], state = {}, settings = defaults, gm = false, dpi = 150, epoch = 0;
@@ -49,14 +49,6 @@ export function setupBattleMap(obr, shape, buildPath, command, announce) {
         .strokeColor(color).strokeWidth(stroke).strokeOpacity(stroke ? 1 : 0);
       return attach(builder, name, { x: origin.x + x, y: origin.y + y }, color, opacity);
     }
-    function segment(name, left, right, top, bottom, color, opacity) {
-      if (right <= left) return;
-      const builder = buildPath().commands([
-        [command.MOVE, left, top], [command.LINE, right, top],
-        [command.LINE, right, bottom], [command.LINE, left, bottom], [command.CLOSE],
-      ]).strokeOpacity(0);
-      attach(builder, name, origin, color, opacity);
-    }
     if (hover===t.id) add("Initiative preview",size*1.2,size*1.2,0,0,"#ddc9fa",0,true,dpi*.018);
     if (active) {
       const d = size * 1.11;
@@ -74,9 +66,27 @@ export function setupBattleMap(obr, shape, buildPath, command, announce) {
     if (show && max > 0 && hp != null && style.mode !== "hidden" && !(settings.hideFull && hp >= max && !temp)) {
       const w = size*.84, h = dpi*settings.thickness/100*Math.sqrt(size/dpi);
       const above = style.position === "above";
-      const edge = above ? bounds?.min?.y : bounds?.max?.y;
       const direction = above ? -1 : 1;
-      const y = Number.isFinite(edge) ? edge - origin.y + direction * (size * .06 + h) : direction * (size * .56 + h);
+      // Use the artwork's unrotated footprint rather than its changing world bounds.
+      const { width: artWidth, height: artHeight } = t.image ?? {};
+      const { dpi: artDpi, offset } = t.grid ?? {};
+      const validArt = [artWidth, artHeight, artDpi].every(value => Number.isFinite(value) && value > 0);
+      const scaleX = dpi / artDpi * Math.abs(t.scale?.x ?? 1);
+      const scaleY = dpi / artDpi * Math.abs(t.scale?.y ?? 1);
+      const anchor = validArt ? {
+        x: t.position.x + (artWidth / 2 - (offset?.x ?? artWidth / 2)) * scaleX,
+        y: t.position.y + (artHeight / 2 - (offset?.y ?? artHeight / 2)) * scaleY,
+      } : t.position;
+      const halfHeight = validArt ? artHeight * scaleY / 2 : size / 2;
+      const y = direction * (halfHeight + size * .06 + h);
+      function segment(name, left, right, top, bottom, color, opacity) {
+        if (right <= left) return;
+        const builder = buildPath().commands([
+          [command.MOVE, left, top], [command.LINE, right, top],
+          [command.LINE, right, bottom], [command.LINE, left, bottom], [command.CLOSE],
+        ]).strokeOpacity(0);
+        attach(builder, name, anchor, color, opacity);
+      }
       const width = n => w*fraction(n,max,style.mode);
       const alpha = settings.opacity/100, fill = width(hp);
       const hit = t.metadata[LAST_HIT];
@@ -107,14 +117,16 @@ export function setupBattleMap(obr, shape, buildPath, command, announce) {
         settings.outside === "injured" && kind === "pc" && hp < max;
       if (hover!==t.id && !active && hp !== 0 && !(show && max)) continue;
       const size = dpi*Math.max(1,Math.round((t.image?.width/t.grid?.dpi || 1)*Math.abs(t.scale?.x ?? 1)));
-      // Attached shapes follow translation. Changes to the artwork transform can shift its center.
-      const key = JSON.stringify([size,dpi,t.image?.width,t.image?.height,t.grid,t.scale,t.rotation,
+      const needsBounds = hover === t.id || active || hp === 0;
+      // Attached shapes follow translation. Only artwork-centered markers depend on rotation.
+      const transform = needsBounds ? [t.scale, t.rotation] : [Math.abs(t.scale?.x ?? 1), Math.abs(t.scale?.y ?? 1)];
+      const key = JSON.stringify([size,dpi,t.image?.width,t.image?.height,t.grid,transform,
         active,hover===t.id,show,style,health(t),t.metadata[LAST_HIT],settings]);
       if (drawn.get(t.id)?.key === key) { next.set(t.id,drawn.get(t.id)); continue; }
-      rebuild.push({ token: t, key, style, size, active, show });
+      rebuild.push({ token: t, key, style, size, active, show, needsBounds });
     }
-    const bounds = await Promise.all(rebuild.map(({ token }) =>
-      obr.scene.items.getItemBounds([token.id]).catch(() => null)));
+    const bounds = await Promise.all(rebuild.map(({ token, needsBounds }) => needsBounds ?
+      obr.scene.items.getItemBounds([token.id]).catch(() => null) : undefined));
     if (version !== epoch) return;
     for (const [index, { token, key, style, size, active, show }] of rebuild.entries()) {
       const list = pieces(token,bounds[index],style,size,active,show);
