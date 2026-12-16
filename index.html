@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>overhead chat</title>
-  <link rel="stylesheet" href="./chat.css?v=4.9.7">
-  <link rel="stylesheet" href="./facing-control.css?v=4.9.7">
-  <link rel="stylesheet" href="./combat-log.css?v=4.9.7">
-  <script type="module" src="./chat.js?v=4.9.7"></script>
-  <link rel="stylesheet" href="./roll-inbox.css?v=4.9.7">
-  <link rel="stylesheet" href="./action-groups.css?v=4.9.7">
-  <link rel="stylesheet" href="./generic-buttons.css?v=4.9.7">
+  <link rel="stylesheet" href="./chat.css?v=4.9.8">
+  <link rel="stylesheet" href="./facing-control.css?v=4.9.8">
+  <link rel="stylesheet" href="./combat-log.css?v=4.9.8">
+  <script type="module" src="./chat.js?v=4.9.8"></script>
+  <link rel="stylesheet" href="./roll-inbox.css?v=4.9.8">
+  <link rel="stylesheet" href="./action-groups.css?v=4.9.8">
+  <link rel="stylesheet" href="./generic-buttons.css?v=4.9.8">
 </head>
 <body>
   <main tabindex="-1">
@@ -313,7 +313,6 @@
     <section id="gm-panel" aria-label="gm settings" hidden>
       <section class="gm-settings-card" aria-labelledby="gm-combat-heading">
         <h2 id="gm-combat-heading">Combat</h2>
-        <button type="button" id="planner-settings">Initiative & health settings · F5</button>
         <div class="gm-setting gm-select-row">
           <div class="gm-option-row">
             <label for="friendly-fire">Friendly fire</label>
@@ -370,6 +369,9 @@
           </div>
           <p id="monster-roll-help" hidden>Shows players blank dice and final results for recurring NPCs and other tokens without player-character registration.</p>
           <p role="status"></p>
+        </div>
+        <div class="gm-setting">
+          <button type="button" id="planner-settings">Initiative & health settings · F5</button>
         </div>
         <div class="gm-setting">
           <button type="button" id="gm-clear-combat">Clear combat log history</button>

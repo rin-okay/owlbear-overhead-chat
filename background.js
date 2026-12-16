@@ -1,59 +1,59 @@
-import { setupDiceDuel } from "./knucklebones-window.js?v=4.9.7";
-import { setupInitiativeWindow } from "./initiative-window.js?v=4.9.7";
-import { setupPlannerStorage } from "./planner-storage.js?v=4.9.7";
-import { recordInitiative } from "./encounter-host.js?v=4.9.7";
-import { setupBattleMap } from "./battle-map.js?v=4.9.7";
-import { isCharacter as battleCharacter } from "./token-profile.js?v=4.9.7";
+import { setupDiceDuel } from "./knucklebones-window.js?v=4.9.8";
+import { setupInitiativeWindow } from "./initiative-window.js?v=4.9.8";
+import { setupPlannerStorage } from "./planner-storage.js?v=4.9.8";
+import { recordInitiative } from "./encounter-host.js?v=4.9.8";
+import { setupBattleMap } from "./battle-map.js?v=4.9.8";
+import { isCharacter as battleCharacter } from "./token-profile.js?v=4.9.8";
 import { buildShape as battleShape } from "./obr.js";
-import { normalizeChatWindowSize } from "./chat-window-size.js?v=4.9.7";
-import { setupTokenLibrarySync } from "./token-library.js?v=4.9.7";
-import { canRollOffer, CANCEL_ROLL_OFFER, ROLL_OFFER, conditionOfferDetails, isOfferTarget, offerLabel, validOfferedRoll } from "./roll-offers.js?v=4.9.7";
-import { resetGenericActionWindows, setupActionPanelPlacement } from "./generic-window.js?v=4.9.7";
-import { setupTokenMenu } from "./token-menu.js?v=4.9.7";
-import { rollBubbleText, combatRollAction, rollNotationLabel, savingThrowBubbleText } from "./roll-presentation.js?v=4.9.7";
-import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.9.7";
-import { setupGameplayHosting } from "./gameplay.js?v=4.9.7";
-import { setupFallbackAudio } from "./gameplay-audio.js?v=4.9.7";
-import { setupCloudBackup } from "./cloud-backup.js?v=4.9.7";
-import { CONDITION_MODES, conditionChatChanges } from "./conditions.js?v=4.9.7";
-import { setupConcentration } from "./concentration.js?v=4.9.7";
-import { checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.9.7";
-import { registerRoomTools } from "./room-tools.js?v=4.9.7";
-import { setupConditionVisuals } from "./condition-visuals.js?v=4.9.7";
-import { setupGMActions } from "./gm-actions.js?v=4.9.7";
-import { setupHosting } from "./hosting.js?v=4.9.7";
-import { observeRoomActivity } from "./room-activity.js?v=4.9.7";
-import { setupCharacterPlacement } from "./player-characters.js?v=4.9.7";
-import { setupPlayerProfiles } from "./player-profiles.js?v=4.9.7";
-import { openAssignment } from "./assignment-window.js?v=4.9.7";
+import { normalizeChatWindowSize } from "./chat-window-size.js?v=4.9.8";
+import { setupTokenLibrarySync } from "./token-library.js?v=4.9.8";
+import { canRollOffer, CANCEL_ROLL_OFFER, ROLL_OFFER, conditionOfferDetails, isOfferTarget, offerLabel, validOfferedRoll } from "./roll-offers.js?v=4.9.8";
+import { resetGenericActionWindows, setupActionPanelPlacement } from "./generic-window.js?v=4.9.8";
+import { setupTokenMenu } from "./token-menu.js?v=4.9.8";
+import { rollBubbleText, combatRollAction, rollNotationLabel, savingThrowBubbleText } from "./roll-presentation.js?v=4.9.8";
+import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.9.8";
+import { setupGameplayHosting } from "./gameplay.js?v=4.9.8";
+import { setupFallbackAudio } from "./gameplay-audio.js?v=4.9.8";
+import { setupCloudBackup } from "./cloud-backup.js?v=4.9.8";
+import { CONDITION_MODES, conditionChatChanges } from "./conditions.js?v=4.9.8";
+import { setupConcentration } from "./concentration.js?v=4.9.8";
+import { checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.9.8";
+import { registerRoomTools } from "./room-tools.js?v=4.9.8";
+import { setupConditionVisuals } from "./condition-visuals.js?v=4.9.8";
+import { setupGMActions } from "./gm-actions.js?v=4.9.8";
+import { setupHosting } from "./hosting.js?v=4.9.8";
+import { observeRoomActivity } from "./room-activity.js?v=4.9.8";
+import { setupCharacterPlacement } from "./player-characters.js?v=4.9.8";
+import { setupPlayerProfiles } from "./player-profiles.js?v=4.9.8";
+import { openAssignment } from "./assignment-window.js?v=4.9.8";
 import OBR, { buildImage, buildLabel, buildPath, buildShape, Command } from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, GM_AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
   canSpeak, isChatRoom, isPublicToken, normalizeHabboScale, parseSpeech, roomToggle,
-} from "./rules.js?v=4.9.7";
+} from "./rules.js?v=4.9.8";
 
-import { BUBBLE_LINE_HEIGHT, drawBubble, drawFloatingBubble, fonts, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.9.7";
-import { canvasPaths } from "./bubble-paths.js?v=4.9.7";
-import { FLOAT_LINE, placeFloatingBubbles } from "./floating-layout.js?v=4.9.7";
-import { ABILITIES, checkLabel, isCheck } from "./stats.js?v=4.9.7";
-import { openSessionChannel, saveAvatar } from "./session.js?v=4.9.7";
-import { chatParts, concentrationBatchSize, isRollCommand, rollSpans } from "./dice.js?v=4.9.7";
-import { queueDiscord } from "./discord.js?v=4.9.7";
-import { parseTray } from "./dice-replay.js?v=4.9.7";
-import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=4.9.7";
-import { setupSkillHost } from "./skill-host.js?v=4.9.7";
-import { setupProjectilePlayback } from "./projectile-playback.js?v=4.9.7";
-import { setupHotbar } from "./hotbar.js?v=4.9.7";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.9.7";
-import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=4.9.7";
-import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=4.9.7";
-import { setupHeartProjectiles } from "./heart-spells.js?v=4.9.7";
-import { setupHitMarkers } from "./hit-markers.js?v=4.9.7";
-import { syncKeyboardLayout } from "./key-bindings.js?v=4.9.7";
-import { listenForMoveAfterClose, requestChatShortcut } from "./chat-shortcut.js?v=4.9.7";
-import { canSaveChat, chatClearRevision, readSavedChat, SAVED_CHAT_LIMIT, setupChatRecovery, writeSavedChat } from "./chat-recovery.js?v=4.9.7";
-import { setupCameraFollow } from "./avatar-viewport.js?v=4.9.7";
-import { hiddenRollText, MONSTER_ROLL, readDiceSizes, validRollTotal } from "./monster-rolls.js?v=4.9.7";
+import { BUBBLE_LINE_HEIGHT, drawBubble, drawFloatingBubble, fonts, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.9.8";
+import { canvasPaths } from "./bubble-paths.js?v=4.9.8";
+import { FLOAT_LINE, placeFloatingBubbles } from "./floating-layout.js?v=4.9.8";
+import { ABILITIES, checkLabel, isCheck } from "./stats.js?v=4.9.8";
+import { openSessionChannel, saveAvatar } from "./session.js?v=4.9.8";
+import { chatParts, concentrationBatchSize, isRollCommand, rollSpans } from "./dice.js?v=4.9.8";
+import { queueDiscord } from "./discord.js?v=4.9.8";
+import { parseTray } from "./dice-replay.js?v=4.9.8";
+import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=4.9.8";
+import { setupSkillHost } from "./skill-host.js?v=4.9.8";
+import { setupProjectilePlayback } from "./projectile-playback.js?v=4.9.8";
+import { setupHotbar } from "./hotbar.js?v=4.9.8";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.9.8";
+import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=4.9.8";
+import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=4.9.8";
+import { setupHeartProjectiles } from "./heart-spells.js?v=4.9.8";
+import { setupHitMarkers } from "./hit-markers.js?v=4.9.8";
+import { syncKeyboardLayout } from "./key-bindings.js?v=4.9.8";
+import { listenForMoveAfterClose, requestChatShortcut } from "./chat-shortcut.js?v=4.9.8";
+import { canSaveChat, chatClearRevision, readSavedChat, SAVED_CHAT_LIMIT, setupChatRecovery, writeSavedChat } from "./chat-recovery.js?v=4.9.8";
+import { setupCameraFollow } from "./avatar-viewport.js?v=4.9.8";
+import { hiddenRollText, MONSTER_ROLL, readDiceSizes, validRollTotal } from "./monster-rolls.js?v=4.9.8";
 
 const HISTORY_LIMIT = 1000;
 const HISTORY_PAGE_SIZE = 100;
@@ -987,7 +987,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=4.9.7&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=4.9.8&welcome=1", import.meta.url).href,
         ...normalizeChatWindowSize(),
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

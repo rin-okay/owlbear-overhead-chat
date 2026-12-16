@@ -1,6 +1,6 @@
-import { areaHits, clearSpellPath, coneHits, isProjectileToken, projectileImpact, tokenCircle } from "./projectile-collision.js?v=4.9.7";
-import { SKILLS, spellParameter, tokenTeams } from "./skills.js?v=4.9.7";
-import { withTokenGrants } from "./token-profile.js?v=4.9.7";
+import { areaHits, clearSpellPath, coneHits, isProjectileToken, projectileImpact, tokenCircle } from "./projectile-collision.js?v=4.9.8";
+import { SKILLS, spellParameter, tokenTeams } from "./skills.js?v=4.9.8";
+import { withTokenGrants } from "./token-profile.js?v=4.9.8";
 
 export function areaSpell(skillId) {
   const skill = SKILLS[skillId];

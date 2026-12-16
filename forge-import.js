@@ -1,8 +1,8 @@
-import { DAMAGE_TYPES, MAX_DAMAGE_ROWS, parseCombatFormula } from "./combat-catalog.js?v=4.9.7";
-import { detectChronicleEffect } from "./chronicle-effects.js?v=4.9.7";
-import { parseConditionDice } from "./conditions.js?v=4.9.7";
-import { ABILITIES, COMBAT_STATS, SKILL_ABILITIES, validAbilitySave, validAbilityScore } from "./stats.js?v=4.9.7";
-import { readNamedBonuses } from "./imported-bonuses.js?v=4.9.7";
+import { DAMAGE_TYPES, MAX_DAMAGE_ROWS, parseCombatFormula } from "./combat-catalog.js?v=4.9.8";
+import { detectChronicleEffect } from "./chronicle-effects.js?v=4.9.8";
+import { parseConditionDice } from "./conditions.js?v=4.9.8";
+import { ABILITIES, COMBAT_STATS, SKILL_ABILITIES, validAbilitySave, validAbilityScore } from "./stats.js?v=4.9.8";
+import { readNamedBonuses } from "./imported-bonuses.js?v=4.9.8";
 
 const prefix = "com.battle-system.forge/";
 const sections = ["Z034", "Z035", "Z036", "Z037", "Z038", "Z039"];

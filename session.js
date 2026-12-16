@@ -1,7 +1,7 @@
 import OBR from "./obr.js";
-import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=4.9.7";
-import { normalizeQuickbar, quickbarSlots, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.9.7";
-import { avatarStorageKey, readSavedAvatar } from "./rules.js?v=4.9.7";
+import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=4.9.8";
+import { normalizeQuickbar, quickbarSlots, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.9.8";
+import { avatarStorageKey, readSavedAvatar } from "./rules.js?v=4.9.8";
 
 export function avatarKey() {
   return avatarStorageKey(OBR);
