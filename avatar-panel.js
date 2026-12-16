@@ -1,16 +1,16 @@
-import { tokenMovement, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.8.17";
+import { tokenMovement, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.8.18";
 import OBR from "./obr.js";
-import { setupAvatarCreator } from "./avatar-creator.js?v=4.8.17";
-import { BUILTIN_EMOTES } from "./emotes.js?v=4.8.17";
-import { QUICKBAR_TYPES, quickbarActionKey, quickbarActionName, quickbarActionType } from "./quickbar-actions.js?v=4.8.17";
-import { isPublicToken } from "./rules.js?v=4.8.17";
-import { bindingStorageKey, eventChord } from "./key-bindings.js?v=4.8.17";
-import { hudHotbarSlots } from "./hud-hotbar-slots.js?v=4.8.17";
-import { hotbarSlotKeysStorageKey, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, resizeHotbarSlotLayout, setHotbarSlotKey } from "./hotbar-slot-layout.js?v=4.8.17";
+import { setupAvatarCreator } from "./avatar-creator.js?v=4.8.18";
+import { BUILTIN_EMOTES } from "./emotes.js?v=4.8.18";
+import { QUICKBAR_TYPES, quickbarActionKey, quickbarActionName, quickbarActionType } from "./quickbar-actions.js?v=4.8.18";
+import { isPublicToken } from "./rules.js?v=4.8.18";
+import { bindingStorageKey, eventChord } from "./key-bindings.js?v=4.8.18";
+import { hudHotbarSlots } from "./hud-hotbar-slots.js?v=4.8.18";
+import { hotbarSlotKeysStorageKey, MAX_HOTBAR_SLOTS, MIN_HOTBAR_SLOTS, resizeHotbarSlotLayout, setHotbarSlotKey } from "./hotbar-slot-layout.js?v=4.8.18";
 import {
   savedAvatarSlots, saveAvatarSlot,
   savedQuickbarSlots, saveQuickbarSlot,
-} from "./session.js?v=4.8.17";
+} from "./session.js?v=4.8.18";
 
 export function setupAvatarPanel({ quickbarPanel, hotbarPanel, creatorPanel, talkPanel }, openDialog, playerMovement) {
   const list = talkPanel.querySelector("#avatar-slots");
