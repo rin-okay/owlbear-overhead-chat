@@ -1,18 +1,18 @@
-import { indexCombatScene } from "./combat-scene.js?v=4.8.19";
-import { SHIELD_AC_BONUS } from "./shield.js?v=4.8.19";
-import { adjustmentHeading } from "./gm-combat-commands.js?v=4.8.19";
-import { normalizeAppearance } from "./appearance.js?v=4.8.19";
-import { ABILITIES, armorClassText, armorClassTotal, readTokenStats } from "./stats.js?v=4.8.19";
-import { GENERIC_ID } from "./generic-actions.js?v=4.8.19";
-import { canSpeak, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.8.19";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.8.19";
+import { indexCombatScene } from "./combat-scene.js?v=4.8.20";
+import { SHIELD_AC_BONUS } from "./shield.js?v=4.8.20";
+import { adjustmentHeading } from "./gm-combat-commands.js?v=4.8.20";
+import { normalizeAppearance } from "./appearance.js?v=4.8.20";
+import { ABILITIES, armorClassText, armorClassTotal, readTokenStats } from "./stats.js?v=4.8.20";
+import { GENERIC_ID } from "./generic-actions.js?v=4.8.20";
+import { canSpeak, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.8.20";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.8.20";
 import OBR from "./obr.js";
-import { attackD20Face, attackMissedOnMap, attackOutcomeText, canRollCombatAttack, mayReadTargetAC, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, concentrationSaveDC, damageFormulaForRoll, damageNotation, formatCombatDamage, hasCriticalDamage, isCriticalAttack, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.8.19";
-import { appliedCombatDamage, applyCombatDamage, health, undoCombatDamage } from "./combat-health.js?v=4.8.19";
-import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition } from "./conditions.js?v=4.8.19";
-import { validAppliedEffect } from "./combat-catalog.js?v=4.8.19";
-import { rollDetailsButton } from "./roll-details.js?v=4.8.19";
-import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.8.19";
+import { attackD20Face, attackMissedOnMap, attackOutcomeText, canRollCombatAttack, mayReadTargetAC, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, concentrationSaveDC, damageFormulaForRoll, damageNotation, formatCombatDamage, hasCriticalDamage, isCriticalAttack, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.8.20";
+import { appliedCombatDamage, applyCombatDamage, health, undoCombatDamage } from "./combat-health.js?v=4.8.20";
+import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition } from "./conditions.js?v=4.8.20";
+import { validAppliedEffect } from "./combat-catalog.js?v=4.8.20";
+import { rollDetailsButton } from "./roll-details.js?v=4.8.20";
+import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.8.20";
 
 let focusRoot;
 let transcript;
@@ -632,7 +632,7 @@ function createEntry(entry, inline) {
   const adjustment = entry.adjustment && entry.hits[0];
   const headingLine = adjustment ? paragraph("", "action")
     : inline ? chatRollHeading(entry.actor, uses) : paragraph(heading, "action");
-  if (!adjustment && !generic && entry.hits.length) {
+  if (!adjustment && !generic && entry.hits.length === 1) {
     const targeting = document.createElement("span");
     targeting.className = "combat-entry-targets";
     targeting.textContent = "targeting: " + entry.hits.map(({ name }) => name).join(", ");
@@ -738,6 +738,15 @@ function createEntry(entry, inline) {
   if (attackMissedOnMap(entry)) details.append(paragraph("it misses!", "outcome"));
   if (combatOutcomesReady(entry)) {
     const hasDamageLine = entry.damage || entry.damageFormula;
+    const canApplyDamage = (adjustment || entry.attack || (generic || multiple) && hasDamageLine) && !entry.damage?.blocked;
+    const damageRow = hasDamageLine && (entry.hits.length || entry.untargeted) ? damageLine(entry) : undefined;
+    function applicationRow(hit) {
+      const { row, content } = combatControlRow("gm");
+      row.classList.add("damage-target");
+      controls.push(...damageApplicationControls(entry, hit, content));
+      return row;
+    }
+    if (multiple && damageRow) details.append(damageRow);
     for (const hit of entry.hits) {
       const hitSection = document.createElement("section");
       if (multiple) hitSection.className = "target-line";
@@ -759,34 +768,22 @@ function createEntry(entry, inline) {
         controls.push(updateRemove);
         hitSection.append(...rows);
       }
+      if (multiple && canApplyDamage) hitSection.append(applicationRow(hit));
       if (hitSection.childElementCount) details.append(hitSection);
     }
-    if (hasDamageLine && (entry.hits.length || entry.untargeted)) {
-      const row = damageLine(entry);
+    if (damageRow && !multiple) {
       if (adjustment) {
         const update = () => {
           const applied = appliedCombatDamage(tokens.get(adjustment.id), entry.id);
           headingLine.textContent = adjustmentHeading(entry, applied);
-          row.hidden = applied !== undefined && role !== "GM";
+          damageRow.hidden = applied !== undefined && role !== "GM";
         };
         update();
         controls.push(update);
       }
-      details.append(row);
+      details.append(damageRow);
     }
-    for (const hit of entry.hits) {
-      if ((adjustment || entry.attack || generic && hasDamageLine) && !entry.damage?.blocked) {
-        const { row, content } = combatControlRow("gm");
-        if (multiple) {
-          const recipient = document.createElement("span");
-          recipient.textContent = hit.name;
-          content.append(recipient);
-        }
-        row.classList.add("damage-target");
-        controls.push(...damageApplicationControls(entry, hit, content));
-        details.append(row);
-      }
-    }
+    if (!multiple && canApplyDamage && entry.hits[0]) details.append(applicationRow(entry.hits[0]));
   }
 
   let toggle;

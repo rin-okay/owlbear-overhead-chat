@@ -1,5 +1,5 @@
 import OBR from "./obr.js";
-import { discordSettings, normalizeWebhook, saveDiscordSettings, sendDiscord } from "./discord.js?v=4.8.19";
+import { discordSettings, normalizeWebhook, saveDiscordSettings, sendDiscord } from "./discord.js?v=4.8.20";
 
 function isNewerRelease(published, running) {
   if (typeof published !== "string" || !/^\d+\.\d+\.\d+$/.test(published)) return false;
@@ -134,7 +134,7 @@ export function setupDiscordPanel(discord) {
   return () => {
     load();
     status.textContent = "";
-    connection ??= import("./session.js?v=4.8.19").then(({ openSessionChannel }) => openSessionChannel()).then(channel => {
+    connection ??= import("./session.js?v=4.8.20").then(({ openSessionChannel }) => openSessionChannel()).then(channel => {
       if (closed) {
         channel.close();
         return;

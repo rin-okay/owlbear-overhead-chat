@@ -1,5 +1,5 @@
 import OBR from "./obr.js";
-import { GENERAL_CHAT_ROOM } from "./rules.js?v=4.8.19";
+import { GENERAL_CHAT_ROOM } from "./rules.js?v=4.8.20";
 
 function storageKey() {
   return JSON.stringify(["chat.overhead.discord.v1", OBR.room.id, OBR.player.id]);
