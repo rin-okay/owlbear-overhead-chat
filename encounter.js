@@ -1,8 +1,8 @@
-import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.35";
-import { readTokenStats } from "./stats.js?v=4.8.35";
-import { tokenProfile, isCharacter } from "./token-profile.js?v=4.8.35";
-import { health } from "./combat-health.js?v=4.8.35";
-import { activeConditions, conditionTiming, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.35";
+import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.36";
+import { readTokenStats } from "./stats.js?v=4.8.36";
+import { tokenProfile, isCharacter } from "./token-profile.js?v=4.8.36";
+import { health } from "./combat-health.js?v=4.8.36";
+import { activeConditions, conditionTiming, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.36";
 
 export const BATTLE = "chat.overhead.encounter.v1";
 export const PLANS = BATTLE + "/plans";
@@ -39,7 +39,7 @@ export function ordered(items, state) {
 }
 
 export function combatSpeakers(items, state) {
-  return state.active ? [] : ordered(items, state).map(({ token }) => token).filter(isPublicToken);
+  return ordered(items, state).map(({ token }) => token).filter(isPublicToken);
 }
 
 export function nextCombatSpeaker(speakers, currentId, direction) {

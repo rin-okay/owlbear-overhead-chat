@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import { applyAvatarStep, movementFacing } from "../avatar-mirroring.js";
-import { artworkFacingAngle } from "../skills.js";
+import { artworkFacingAngle, turnToHeading } from "../skills.js";
 import { effectiveTokenMovement, TOKEN_PROFILE } from "../token-profile.js";
 import { avatarMovementAction, turnAvatar, turnGridHeading } from "../movement.js";
 
@@ -52,6 +52,18 @@ test("the first directional press only turns even when switching axes without a 
     assert.deepEqual(token.position, { x: 0, y: 0 });
     assert.deepEqual(applyAvatarStep(token, { offset }, grid, 0, both), destination);
     assert.deepEqual(token.position, destination);
+  }
+});
+
+test("after aiming straight up or down, horizontal keys face upright before stepping", () => {
+  for (const facing of [0, 180]) for (const heading of [90, 270]) for (const dx of [-1, 1]) {
+    const token = { rotation: 0, scale: { x: 2, y: -3 }, position: { x: 0, y: 0 } };
+    turnToHeading(token, facing, heading);
+    assert.equal(applyAvatarStep(token, { offset: [dx, 0] }, grid, facing, both), undefined);
+    assert.equal(token.rotation, 0);
+    assert.equal(token.scale.y, 3);
+    assert.equal(token.scale.x, dx * (facing === 0 ? 2 : -2));
+    assert.deepEqual(applyAvatarStep(token, { offset: [dx, 0] }, grid, facing, both), { x: dx * 100, y: 0 });
   }
 });
 

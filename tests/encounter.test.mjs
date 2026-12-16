@@ -16,7 +16,7 @@ function token(id,pc=false) {
     [TOKEN_STATS]:{ scores:{dex:14},details:{currentHP:8,initiative:3} }
   }};
 }
-test("GM speaking voices follow the visible combat roster and wrap in either direction outside combat", () => {
+test("GM speaking voices follow the visible combat roster and wrap in either direction during and outside combat", () => {
   const npc = token("npc"), pc = token("pc", true), hidden = token("hidden"), reserve = token("reserve");
   hidden.visible = false;
   const items = [pc, npc, hidden, reserve];
@@ -27,7 +27,9 @@ test("GM speaking voices follow the visible combat roster and wrap in either dir
   assert.equal(nextCombatSpeaker(speakers, npc.id, 1), pc);
   assert.equal(nextCombatSpeaker(speakers, pc.id, 1), npc);
   assert.equal(nextCombatSpeaker(speakers, npc.id, -1), pc);
-  assert.deepEqual(combatSpeakers(items, { ...state, active: true }), []);
+  const activeSpeakers = combatSpeakers(items, { ...state, active: true });
+  assert.deepEqual(activeSpeakers, speakers);
+  assert.equal(nextCombatSpeaker(activeSpeakers, npc.id, 1), pc);
 });
 test("pre-combat rolls, links, group overrides, reserves and pause survive a scene round trip",()=>{
   const a=token("pc",true), b=token("g1"), c=token("g2"), boss=token("boss");

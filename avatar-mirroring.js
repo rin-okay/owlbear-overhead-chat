@@ -1,5 +1,5 @@
-import { artworkFacingAngle, turnToHeading } from "./skills.js?v=4.8.35";
-import { forwardOffset, stepAvatar } from "./movement.js?v=4.8.35";
+import { artworkFacingAngle, turnToHeading } from "./skills.js?v=4.8.36";
+import { forwardOffset, stepAvatar } from "./movement.js?v=4.8.36";
 
 export function movementFacing(token, offset, facing, { style, x = style === "top-down" || style === "side-facing", y = style === "top-down" }) {
   const [dx, dy] = offset ?? [];
@@ -7,6 +7,7 @@ export function movementFacing(token, offset, facing, { style, x = style === "to
   if (!axis) return;
   const next = { ...token, scale: { ...token.scale } };
   if (axis === "x") {
+    if (next.scale.y < 0) next.scale.y = -next.scale.y;
     turnToHeading(next, facing, dx < 0 ? 180 : 0);
   } else {
     const direction = Math.sin((next.rotation + artworkFacingAngle(next, facing)) * Math.PI / 180);
@@ -14,7 +15,7 @@ export function movementFacing(token, offset, facing, { style, x = style === "to
     const heading = dy < 0 ? 270 : 90;
     next.rotation = ((heading - artworkFacingAngle(next, facing)) % 360 + 360) % 360;
   }
-  const mirrored = next.scale[axis] !== token.scale[axis];
+  const mirrored = next.scale.x !== token.scale.x || next.scale.y !== token.scale.y;
   const delta = ((next.rotation - token.rotation) % 360 + 360) % 360;
   if (mirrored || Math.min(delta, 360 - delta) > 1e-7) return { rotation: next.rotation, scale: next.scale, mirrored };
 }

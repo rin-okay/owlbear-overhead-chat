@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { recentHudInteraction, setHudMoveActive } from "../chat-shortcut.js";
 import { BATTLE } from "../encounter.js";
-import { sendInitiativeCommand, setupInitiativeWindow } from "../initiative-window.js";
+import { sendInitiativeCommand, setupInitiativeWindow, talkListOpen } from "../initiative-window.js";
 
 test("initiative opens on the left and remembers a placement made with the shared drag protocol", async t => {
   for (const key of ["localStorage", "sessionStorage"]) {
@@ -67,7 +67,10 @@ test("initiative opens on the left and remembers a placement made with the share
 
 test("the GM can open a private talk list outside combat and it closes on loss of the GM role", async t => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
-  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { setItem() {} } });
+  const storage = new Map();
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
+    setItem: (key, value) => storage.set(key, value), getItem: key => storage.get(key), removeItem: key => storage.delete(key),
+  } });
   t.after(() => previous ? Object.defineProperty(globalThis, "sessionStorage", previous) : delete globalThis.sessionStorage);
   let handle, roleChanged, sceneChanged, role = "PLAYER", chatOpened = 0;
   const opened = [], closed = [];
@@ -94,6 +97,7 @@ test("the GM can open a private talk list outside combat and it closes on loss o
   await sendInitiativeCommand(obr, "talklist");
   assert.equal(new URL(opened[0].url).searchParams.get("talklist"), "1");
   assert.equal(chatOpened, 1);
+  assert.equal(talkListOpen(obr), true);
   sceneChanged({ [BATTLE]: { active: false } });
   await sendInitiativeCommand(obr, "talklist");
   assert.equal(opened.length, 1);
@@ -102,4 +106,5 @@ test("the GM can open a private talk list outside combat and it closes on loss o
   roleChanged({ role });
   await sendInitiativeCommand(obr, "talklist");
   assert.deepEqual(closed, [opened[0].id]);
+  assert.equal(talkListOpen(obr), false);
 });

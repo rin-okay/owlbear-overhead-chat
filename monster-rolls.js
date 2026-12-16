@@ -1,7 +1,7 @@
-import { HIDE_MONSTER_ROLLS, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.35";
-import { concentrationBatchSize, parseDice, rollSpans } from "./dice.js?v=4.8.35";
-import { isPhysicalDie, MAX_DICE_SHOWN } from "./dice-replay.js?v=4.8.35";
-import { isCheck } from "./stats.js?v=4.8.35";
+import { HIDE_MONSTER_ROLLS, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.36";
+import { concentrationBatchSize, parseDice, rollSpans } from "./dice.js?v=4.8.36";
+import { isPhysicalDie, MAX_DICE_SHOWN } from "./dice-replay.js?v=4.8.36";
+import { isCheck } from "./stats.js?v=4.8.36";
 
 export const MONSTER_ROLL = "chat.overhead.monster-roll.v1";
 export const BLANK_ROLL_DURATION = 1400;

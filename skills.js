@@ -1,5 +1,5 @@
-import { connectedHost, hostingRecord } from "./hosting-state.js?v=4.8.35";
-import { CUSTOM_ID, DAMAGE_TYPES, customSkill, validCombatFormulas, validDice } from "./combat-catalog.js?v=4.8.35";
+import { connectedHost, hostingRecord } from "./hosting-state.js?v=4.8.36";
+import { CUSTOM_ID, DAMAGE_TYPES, customSkill, validCombatFormulas, validDice } from "./combat-catalog.js?v=4.8.36";
 
 export const SKILL_REQUEST = "chat.overhead.skills/request.v1";
 export const SKILL_RESULT = "chat.overhead.skills/result.v1";
@@ -375,14 +375,22 @@ export function aimsAtLocation(skillId) {
 }
 
 export function turnToHeading(token, facing, heading) {
-  const horizontal = (angle) => {
-    const x = Math.cos(angle * Math.PI / 180);
-    return Math.abs(x) < 1e-7 ? 0 : Math.sign(x);
-  };
-  const current = token.rotation + artworkFacingAngle(token, facing);
-  if (horizontal(current) * horizontal(heading) === -1) token.scale.x = -token.scale.x;
-  const angle = heading - artworkFacingAngle(token, facing);
-  token.rotation = ((angle % 360) + 360) % 360;
+  const wrap = angle => ((angle % 360) + 360) % 360;
+  const rotation = item => wrap(heading - artworkFacingAngle(item, facing));
+  const distanceFromUpright = angle => Math.min(angle, 360 - angle);
+  const upright = rotation(token);
+  if (!Number.isFinite(token.scale?.x)) {
+    token.rotation = upright;
+    return;
+  }
+  const flipped = { ...token, scale: { ...token.scale, x: -token.scale.x } };
+  const mirrored = rotation(flipped);
+  if (distanceFromUpright(mirrored) + 1e-7 < distanceFromUpright(upright)) {
+    token.scale.x = flipped.scale.x;
+    token.rotation = mirrored;
+  } else {
+    token.rotation = upright;
+  }
 }
 
 export function weaponEffect(kind, id) {

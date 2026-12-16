@@ -1,13 +1,13 @@
-import { sendInitiativeCommand } from "./initiative-window.js?v=4.8.35";
-import { BATTLE, PLANS, SETTINGS, combatSpeakers, defaults, initiativeTurnPreview, playerId, roster } from "./encounter.js?v=4.8.35";
-import { centerCombatant } from "./avatar-viewport.js?v=4.8.35";
-import { sendHotbarCommand } from "./hotbar.js?v=4.8.35";
-import { AVATAR, isPublicToken } from "./rules.js?v=4.8.35";
-import { saveAvatar, saveAvatarMode } from "./session.js?v=4.8.35";
-import { request, report } from "./battle-ui.js?v=4.8.35";
-import { playCombatSounds } from "./motif-cues.js?v=4.8.35";
-import { toggleTokenLibrary } from "./token-library.js?v=4.8.35";
-import { isCharacter } from "./token-profile.js?v=4.8.35";
+import { sendInitiativeCommand } from "./initiative-window.js?v=4.8.36";
+import { BATTLE, PLANS, SETTINGS, combatSpeakers, defaults, initiativeTurnPreview, playerId, roster } from "./encounter.js?v=4.8.36";
+import { centerCombatant } from "./avatar-viewport.js?v=4.8.36";
+import { sendHotbarCommand } from "./hotbar.js?v=4.8.36";
+import { AVATAR, isPublicToken } from "./rules.js?v=4.8.36";
+import { saveAvatar, saveAvatarMode } from "./session.js?v=4.8.36";
+import { request, report } from "./battle-ui.js?v=4.8.36";
+import { playCombatSounds } from "./motif-cues.js?v=4.8.36";
+import { toggleTokenLibrary } from "./token-library.js?v=4.8.36";
+import { isCharacter } from "./token-profile.js?v=4.8.36";
 
 const command=/^\/(start\s+combat|stop\s+combat|next|prev|o\s+initiative)(?:\s+(.+))?$/i;
 const resetCommand = /^\/reset(?:\s|$)/i;
@@ -164,6 +164,6 @@ export function setupBattleChat(obr,{action,blocked,activate,onSpeakersChanged})
     else if(key==="turn-center") {if(state.turn)void centerCombatant(obr,state.turn).catch(catchError);}
     else void request(obr,"turn",{value:key==="turn-next"?1:-1}).catch(catchError);
   },true);
-  return { setItems, speakers, profiles: () => plans.map(plan => plan.name),
-    speaker: id => state.active ? undefined : roster(items, state).find(token => token.id === id && isPublicToken(token)) };
+  return { setItems, speakers, active: () => state.active === true, profiles: () => plans.map(plan => plan.name),
+    speaker: id => roster(items, state).find(token => token.id === id && isPublicToken(token)) };
 }

@@ -1,4 +1,4 @@
-import { percentileTerms } from "./percentile.js?v=4.8.35";
+import { percentileTerms } from "./percentile.js?v=4.8.36";
 
 const MAX_NOTATION = 80;
 

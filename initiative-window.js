@@ -1,7 +1,7 @@
-import { markHudInteraction, requestChatShortcut, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.35";
-import { BATTLE } from "./encounter.js?v=4.8.35";
-import { cleanHotbarPlacement } from "./hotbar.js?v=4.8.35";
-import { openHotbarOutline } from "./hotbar-outline.js?v=4.8.35";
+import { markHudInteraction, requestChatShortcut, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.36";
+import { BATTLE } from "./encounter.js?v=4.8.36";
+import { cleanHotbarPlacement } from "./hotbar.js?v=4.8.36";
+import { openHotbarOutline } from "./hotbar-outline.js?v=4.8.36";
 
 const panel = "chat.overhead.initiative-panel";
 const topic = panel + "/command";
@@ -14,6 +14,11 @@ export const INITIATIVE_PLACEMENT = {
   errorChannel: panel + "/placement-error",
 };
 const positionKey = obr => JSON.stringify([panel, obr.room.id, obr.player.id]);
+export const talkListKey = obr => JSON.stringify([panel, obr.room.id, obr.player.id, "talk-list-open"]);
+export function talkListOpen(obr) {
+  try { return sessionStorage.getItem(talkListKey(obr)) === "1"; }
+  catch { return false; }
+}
 export const talkSpeakerKey = obr => JSON.stringify([panel, obr.room.id, obr.player.id, "talk-speaker"]);
 export const sendInitiativeCommand = (obr, command, instance, data) =>
   obr.broadcast.sendMessage(topic, { command, instance, data }, { destination: "LOCAL" });
@@ -36,6 +41,13 @@ export function setupInitiativeWindow(obr, buildOutline) {
   const connection = obr.player.getConnectionId();
   let open, placement, pending = Promise.resolve();
   let height = 146;
+  const setTalkListOpen = active => {
+    try {
+      if (active) sessionStorage.setItem(talkListKey(obr), "1");
+      else sessionStorage.removeItem(talkListKey(obr));
+    } catch {}
+  };
+  setTalkListOpen(false);
   const notify = (channel, data) => obr.broadcast.sendMessage(channel, data, { destination: "LOCAL" });
   const actualId = instance => panel + "/" + instance;
 
@@ -60,6 +72,7 @@ export function setupInitiativeWindow(obr, buildOutline) {
     if (!open) return;
     const { instance } = open;
     open = undefined;
+    setTalkListOpen(false);
     await obr.popover.close(actualId(instance));
   }
 
@@ -68,7 +81,7 @@ export function setupInitiativeWindow(obr, buildOutline) {
     const instance = crypto.randomUUID();
     const previous = open;
     const id = actualId(instance);
-    const url = new URL("./initiative.html?v=4.8.35", import.meta.url);
+    const url = new URL("./initiative.html?v=4.8.36", import.meta.url);
     url.searchParams.set("window", instance);
     if (talkList) url.searchParams.set("talklist", "1");
     if (placementFrame) url.searchParams.set("placement", JSON.stringify(placementFrame));
@@ -83,6 +96,7 @@ export function setupInitiativeWindow(obr, buildOutline) {
       open = previous;
       throw error;
     }
+    setTalkListOpen(talkList);
     if (previous) await obr.popover.close(actualId(previous.instance)).catch(console.error);
   }
 
@@ -103,7 +117,7 @@ export function setupInitiativeWindow(obr, buildOutline) {
       return;
     }
     if (!open || instance !== open.instance) return;
-    if (command === "closed") { open = undefined; clearPlacement(); return; }
+    if (command === "closed") { open = undefined; setTalkListOpen(false); clearPlacement(); return; }
     if (command === "dismiss") {
       const { talkList } = open;
       await close();
