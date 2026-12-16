@@ -1,18 +1,18 @@
-import { indexCombatScene } from "./combat-scene.js?v=4.9.1";
-import { SHIELD_AC_BONUS } from "./shield.js?v=4.9.1";
-import { adjustmentHeading } from "./gm-combat-commands.js?v=4.9.1";
-import { normalizeAppearance } from "./appearance.js?v=4.9.1";
-import { ABILITIES, armorClassText, armorClassTotal, readTokenStats } from "./stats.js?v=4.9.1";
-import { GENERIC_ID } from "./generic-actions.js?v=4.9.1";
-import { canSpeak, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.9.1";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.9.1";
+import { indexCombatScene } from "./combat-scene.js?v=4.9.2";
+import { SHIELD_AC_BONUS } from "./shield.js?v=4.9.2";
+import { adjustmentHeading } from "./gm-combat-commands.js?v=4.9.2";
+import { normalizeAppearance } from "./appearance.js?v=4.9.2";
+import { ABILITIES, armorClassText, armorClassTotal, readTokenStats } from "./stats.js?v=4.9.2";
+import { GENERIC_ID } from "./generic-actions.js?v=4.9.2";
+import { canSpeak, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.9.2";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.9.2";
 import OBR from "./obr.js";
-import { attackD20Face, attackMissedOnMap, attackOutcomeText, canRollCombatAttack, mayReadTargetAC, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, concentrationSaveDC, damageFormulaForRoll, damageNotation, formatCombatDamage, hasCriticalDamage, isCriticalAttack, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.9.1";
-import { appliedCombatDamage, applyCombatDamage, health, undoCombatDamage } from "./combat-health.js?v=4.9.1";
-import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition } from "./conditions.js?v=4.9.1";
-import { validAppliedEffect } from "./combat-catalog.js?v=4.9.1";
-import { rollDetailsButton } from "./roll-details.js?v=4.9.1";
-import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.9.1";
+import { attackD20Face, attackMissedOnMap, attackOutcomeText, canRollCombatAttack, mayReadTargetAC, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, concentrationSaveDC, damageFormulaForRoll, damageNotation, formatCombatDamage, hasCriticalDamage, isCriticalAttack, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.9.2";
+import { appliedCombatDamage, applyCombatDamage, health, undoCombatDamage } from "./combat-health.js?v=4.9.2";
+import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition } from "./conditions.js?v=4.9.2";
+import { validAppliedEffect } from "./combat-catalog.js?v=4.9.2";
+import { rollDetailsButton } from "./roll-details.js?v=4.9.2";
+import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.9.2";
 
 let focusRoot;
 let transcript;
@@ -518,7 +518,7 @@ function damageLine(entry) {
   const critical = hasCriticalDamage(entry.attackRoll);
   const mode = critical ? "critical" : "normal";
   const { bonus = [], ...base } = damageFormulaForRoll(entry, mode);
-  button.textContent = [base, ...bonus].map(formula => damageNotation(formula, true) + " " + formula.type).join(" · ");
+  button.textContent = [base, ...bonus].map(formula => damageNotation(formula, true) + " " + formula.type).join(" + ");
   button.setAttribute("aria-label", "Roll " + (critical ? "critical damage " : "damage ") + button.textContent);
   if (critical) {
     styleCombatRollBubble(button, entry.attackRoll.palette);
