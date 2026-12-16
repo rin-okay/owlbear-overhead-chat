@@ -1,6 +1,6 @@
-import { areaHits, clearSpellPath, coneHits, isProjectileToken, projectileImpact, tokenCircle } from "./projectile-collision.js?v=4.8.7";
-import { SKILLS, spellParameter, tokenTeams } from "./skills.js?v=4.8.7";
-import { withTokenGrants } from "./token-profile.js?v=4.8.7";
+import { areaHits, clearSpellPath, coneHits, isProjectileToken, projectileImpact, tokenCircle } from "./projectile-collision.js?v=4.8.8";
+import { SKILLS, spellParameter, tokenTeams } from "./skills.js?v=4.8.8";
+import { withTokenGrants } from "./token-profile.js?v=4.8.8";
 
 export function areaSpell(skillId) {
   const skill = SKILLS[skillId];
@@ -14,9 +14,32 @@ function circlePoints(center, radius) {
   });
 }
 
+export function squareSpellArea({ source, dpi, items }, skill, point, includeHidden = false) {
+  const corner = { x: point.x - dpi / 2, y: point.y - dpi / 2 };
+  if (Math.hypot(corner.x - source.x, corner.y - source.y) > skill.range * dpi + 1e-7) {
+    return { error: `Target is beyond ${skill.range} cells.` };
+  }
+  if (!clearSpellPath(source, corner, items)) return { error: "A wall blocks the target point." };
+  const width = skill.square * dpi;
+  const east = corner.x + width, south = corner.y + width;
+  const area = [corner, { x: east, y: corner.y }, { x: east, y: south }, { x: corner.x, y: south }];
+  const tokens = items.flatMap(item => {
+    if (!isProjectileToken(includeHidden ? { ...item, visible: true } : item)) return [];
+    const circle = tokenCircle(item, dpi);
+    if (!circle) return [];
+    const { center, radius } = circle;
+    const x = Math.max(corner.x, Math.min(east, center.x));
+    const y = Math.max(corner.y, Math.min(south, center.y));
+    if (Math.hypot(x - center.x, y - center.y) >= radius || !clearSpellPath(corner, center, items)) return [];
+    return [{ id: item.id, points: circlePoints(center, radius) }];
+  });
+  return { area, tokens, center: { x: corner.x + width / 2, y: corner.y + width / 2 }, width };
+}
+
 export function spellAreaAt({ source, dpi, items }, { skill: id, friendlyFire }, casterId, point) {
   const skill = areaSpell(id);
   if (!skill || ![source?.x, source?.y, point?.x, point?.y, dpi].every(Number.isFinite) || dpi <= 0) return;
+  if (skill.square) return squareSpellArea({ source, dpi, items }, skill, point);
   const config = withTokenGrants({}, items);
   const size = (skill.radius ?? skill.spellArea ?? spellParameter(config, casterId, id)) * dpi;
   if (!Number.isFinite(size) || size <= 0) return;

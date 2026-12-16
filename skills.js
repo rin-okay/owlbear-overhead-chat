@@ -1,5 +1,5 @@
-import { connectedHost, hostingRecord } from "./hosting-state.js?v=4.8.7";
-import { CUSTOM_ID, DAMAGE_TYPES, customSkill, validCombatFormulas, validDice } from "./combat-catalog.js?v=4.8.7";
+import { connectedHost, hostingRecord } from "./hosting-state.js?v=4.8.8";
+import { CUSTOM_ID, DAMAGE_TYPES, customSkill, validCombatFormulas, validDice } from "./combat-catalog.js?v=4.8.8";
 
 export const SKILL_REQUEST = "chat.overhead.skills/request.v1";
 export const SKILL_RESULT = "chat.overhead.skills/result.v1";
@@ -128,6 +128,10 @@ export const SKILLS = {
     saveAbility: "con", effect: "shatter", location: "area", range: 12, hitDelay: 650,
     parameter: { label: "radius (in cells)", min: 1, defaultValue: 2 },
   },
+  entangle: {
+    name: "entangle", key: "", spellLevel: 1, saveAbility: "str", range: 18,
+    location: "area", square: 4, effect: "entangle.transparent.complete",
+  },
   fireball: {
     name: "fireball", key: "k", spellLevel: 3, upcast: true, damage: { dice: 8, sides: 6, type: "fire" }, saveAbility: "dex", effect: "fireball.beam", range: 30,
     // The visible blast has a radius of roughly 320 px in the 800 px Embers frame.
@@ -154,7 +158,7 @@ function resolveCustomSkill(definition) {
     ...(inherited ? {
       nativeSpell: id, effect: base.effect, damage: base.damage,
       range: base.range ? skill.range : undefined, location: base.location, cone: base.cone,
-      impact: base.impact, heartMarker: base.heartMarker, hitDelay: base.hitDelay,
+      impact: base.impact, square: base.square, heartMarker: base.heartMarker, hitDelay: base.hitDelay,
       spellArea: definition.spellArea ?? base.parameter?.defaultValue,
       spellTargets: definition.spellTargets ?? base.targetLimit?.defaultValue,
     } : {}),

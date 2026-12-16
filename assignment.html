@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=4.8.7">
-  <link rel="stylesheet" href="./facing-control.css?v=4.8.7">
-  <link rel="stylesheet" href="./generic-buttons.css?v=4.8.7">
-  <link rel="stylesheet" href="./generic-editor.css?v=4.8.7">
-  <script type="module" src="./assignment.js?v=4.8.7"></script>
+  <link rel="stylesheet" href="./assignment.css?v=4.8.8">
+  <link rel="stylesheet" href="./facing-control.css?v=4.8.8">
+  <link rel="stylesheet" href="./generic-buttons.css?v=4.8.8">
+  <link rel="stylesheet" href="./generic-editor.css?v=4.8.8">
+  <script type="module" src="./assignment.js?v=4.8.8"></script>
 </head>
 <body>
 <main>
@@ -293,6 +293,9 @@
               <label>Type <select name="kind"><option value="buff">Buff</option><option value="debuff">Debuff</option></select></label>
               <label>Duration <input name="duration" type="number" min="1" max="999" step="1" required></label>
               <label>Loop animation <select name="marker"></select></label>
+              <label>Repeat save <select name="repeat-timing"><option value="">None</option><option value="start">Turn start</option><option value="end">Turn end</option></select></label>
+              <label>Repeat save ability <select name="repeat-ability"></select></label>
+              <label>Repeat save DC <input name="repeat-dc" type="number" min="0" max="99" step="1" value="10"></label>
             </div>
             <fieldset class="condition-effects">
               <legend>Effect applies to</legend>

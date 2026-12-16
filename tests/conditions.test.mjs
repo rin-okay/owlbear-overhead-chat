@@ -6,7 +6,7 @@ import {
   abilityCheckAdjustment, activeConditions, activateCondition, attackBlockingCondition, applyConditionDamage, applyManualConditions, applySpellCondition, conditionAdjustment, conditionCatalog, conditionChatChanges, CONDITION_ANIMATION,
   conditionGrants, d20Notation, decrementCondition, grantCondition, linkedSpellCondition, resolveHitDamageConditions,
   manualConditionChoices, normalizeCondition, parseConditionDice, removeActiveCondition, saveCondition, saveSpellCondition, toggleGrantedCondition, TOKEN_CONDITIONS,
-  combatConditionActive, conditionTiming, endConcentration, setCombatCondition,
+  combatConditionActive, conditionTiming, clearEndedConcentration, endConcentration, setCombatCondition, setEntangleRestraint, startConcentration,
 } from "../conditions.js";
 import { rollAttackDamage } from "../combat-catalog.js";
 import { parseDice, scoreDice } from "../dice.js";
@@ -15,6 +15,7 @@ import { abilitySaveModifier, readTokenStats, TOKEN_STATS } from "../stats.js";
 import { tokenProfile } from "../token-profile.js";
 import { applyChronicle, readChronicle } from "../chronicle-import.js";
 import { importToken, tokenSnapshot } from "../assignment-backup.js";
+import { conditionOfferDetails } from "../roll-offers.js";
 
 function fixture() {
   const token = { id: "token", name: "fighter", visible: true, type: "IMAGE", layer: "CHARACTER", createdUserId: "owner", metadata: {} };
@@ -165,6 +166,30 @@ test("Concentrating has a timer only when a duration is set and can still be end
   assert.equal(conditionTiming(effect), "end");
   await endConcentration(obr, token.id);
   assert.deepEqual(activeConditions(token), []);
+});
+
+test("Entangle restraint, Escape, and Bless are tied to their own concentration casts", async () => {
+  const { obr, token } = fixture();
+  const ally = { ...token, id: "ally", metadata: {} };
+  const tokens = [token, ally];
+  obr.scene.items.getItems = async query => tokens.filter(typeof query === "function" ? query : item => query.includes(item.id));
+  obr.scene.items.updateItems = async (ids, change) => change(tokens.filter(item => ids.includes(item.id)));
+  const current = () => true;
+  await startConcentration(obr, token.id, "entangle", "first", current, { dc: 13, zone: { targets: [ally.id] } });
+  await setEntangleRestraint(obr, ally.id, token.id, "first", true, current);
+  const escape = { purpose: "entangle-escape", castId: "first" };
+  assert.equal(conditionOfferDetails(escape, ally, token, "check", "str").dc, 13);
+  assert.equal(conditionAdjustment(ally, "save", "dex").mode, "disadvantage");
+  await setEntangleRestraint(obr, ally.id, token.id, "first", false, current);
+  assert.equal(conditionOfferDetails(escape, ally, token, "check", "str"), undefined);
+  await assert.rejects(setEntangleRestraint(obr, ally.id, token.id, "first", true, current), /no longer affects/);
+  await startConcentration(obr, token.id, "bless", "second", current);
+  await applySpellCondition(obr, "bless", token.id, [ally.id], 0, current, undefined, undefined, undefined, undefined, "second");
+  await clearEndedConcentration(obr, ["first", "second"], current);
+  assert.equal(activeConditions(ally)[0].id, "bless");
+  await endConcentration(obr, token.id, current);
+  await clearEndedConcentration(obr, ["second"], current);
+  assert.deepEqual(activeConditions(ally), []);
 });
 
 test("advantage cancels disadvantage and penalties work in rolled and formula damage", () => {

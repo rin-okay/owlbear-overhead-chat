@@ -1,8 +1,8 @@
-import { activeConditions, applySpellCondition, clearSpellConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.7";
-import { updateSpellLoop } from "./motif-cues.js?v=4.8.7";
-import { withTokenGrants } from "./token-profile.js?v=4.8.7";
-import { isProjectileToken } from "./projectile-collision.js?v=4.8.7";
-import { skillConnections, spellParameter, tokenTeams } from "./skills.js?v=4.8.7";
+import { activeConditions, applySpellCondition, clearSpellConditions, startConcentration, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.8";
+import { updateSpellLoop } from "./motif-cues.js?v=4.8.8";
+import { withTokenGrants } from "./token-profile.js?v=4.8.8";
+import { isProjectileToken } from "./projectile-collision.js?v=4.8.8";
+import { skillConnections, spellParameter, tokenTeams } from "./skills.js?v=4.8.8";
 
 const BLESS_CASTER = "chat.overhead.bless.caster.v1";
 const BLESS_SPELL = "chat.overhead.bless.spell.v1";
@@ -10,6 +10,7 @@ const BLESS_INTRO_END = "chat.overhead.bless.intro-end.v1";
 const BLESS_TARGETS = "chat.overhead.bless.targets.v1";
 const BLESS_INTRO_MS = 5000;
 const CONDITION_INTRO = "chat.overhead.bless.condition-intro.v1";
+const BLESS_CAST = "chat.overhead.bless.cast.v1";
 // These are the paired 400 × 400 Bless clips from the Embers catalog.
 const BLESS_IMAGE = {
   url: "https://jb2a-free.s3.eu-west-3.amazonaws.com/1st_Level/Bless/Bless_01_Regular_Yellow_Loop_400x400.webm",
@@ -81,15 +82,21 @@ export function setupBless(obr, buildImage) {
   }
 
   obr.scene.items.onChange(items => {
+    const tracked = new Set();
     const next = new Set(items.flatMap(item => !item.metadata?.[TOKEN_CONDITIONS]?.active?.length ? [] : activeConditions(item)
-      .filter(entry => entry.spell).map(entry => entry.spell + ":" + encodeURIComponent(entry.source))));
+      .filter(entry => entry.spell).map(entry => {
+        if (entry.id === "concentrating" && entry.castId) tracked.add(entry.castId);
+        return entry.spell + ":" + encodeURIComponent(entry.source);
+      })));
+    const obsolete = items.filter(item => item.metadata?.[BLESS_CAST] && !tracked.has(item.metadata[BLESS_CAST]) && blessGraphic(item));
     const ended = [...activeCasters].filter(id => !next.has(id));
     activeCasters = next;
-    if (!ended.length) return;
+    if (!ended.length && !obsolete.length) return;
     const version = sceneVersion;
     void skillConnections(obr).then(({ self, gm }) => {
       if (version !== sceneVersion || self.connectionId !== gm?.connectionId) return;
       for (const id of ended) if (!activeCasters.has(id)) updateSpellLoop(obr, id);
+      if (obsolete.length) return obr.scene.items.deleteItems(obsolete.map(item => item.id));
     }).catch(console.error);
   });
   obr.scene.onReadyChange((ready) => {
@@ -105,13 +112,16 @@ export function setupBless(obr, buildImage) {
     if (casting.has(caster.id)) return "Bless is still updating.";
     casting.add(caster.id);
     try {
+      const concentrating = activeConditions(caster).find(entry => entry.id === "concentrating")?.castId;
       const isActiveGraphic = (item) => blessGraphic(item) && item.metadata?.[BLESS_CASTER] === caster.id &&
+        (!item.metadata[BLESS_CAST] || item.metadata[BLESS_CAST] === concentrating) &&
         (item.metadata[BLESS_SPELL] ?? "bless") === spellId;
       const sceneItems = await obr.scene.items.getItems((item) => isActiveGraphic(item) || isProjectileToken(item) || item.metadata[TOKEN_CONDITIONS]);
       if (!current()) return;
       const active = sceneItems.filter(isActiveGraphic);
       const applications = sceneItems.flatMap(token => activeConditions(token)
-        .filter(entry => entry.spell === spellId && entry.source === caster.id).map(entry => ({ token: token.id, entry })));
+        .filter(entry => entry.spell === spellId && entry.source === caster.id && (!entry.castId || entry.castId === concentrating))
+        .map(entry => ({ token: token.id, entry })));
       if (active.length || applications.length) {
         await clearSpellConditions(obr, [...new Set(applications.map(({ token }) => token))], caster.id,
           applications.map(({ entry }) => entry.instance), current);
@@ -153,16 +163,27 @@ export function setupBless(obr, buildImage) {
       if (!current()) return;
       if (![bounds?.center?.x, bounds?.center?.y].every(Number.isFinite)) return "Couldn’t find the Bless caster.";
       const deadline = Date.now() + BLESS_INTRO_MS;
+      const castId = crypto.randomUUID();
       const intro = buildImage(BLESS_INTRO, { dpi: 200, offset: { x: 200, y: 200 } })
         .position(bounds.center).scale({ x: radius, y: radius }).layer("ATTACHMENT")
         .attachedTo(caster.id).disableHit(true).locked(true)
         .metadata({
           [BLESS_CASTER]: caster.id, [BLESS_INTRO_END]: deadline, [BLESS_TARGETS]: targets.map(({ id }) => id),
           [CONDITION_INTRO]: true,
+          [BLESS_CAST]: castId,
           ...(spellId !== "bless" ? { [BLESS_SPELL]: spellId } : {}),
         }).build();
       intro.disableAttachmentBehavior = ["COPY", "ROTATION"];
-      await applySpellCondition(obr, spellId, caster.id, targets.map(({ id }) => id), deadline, current, undefined, undefined, undefined, effect);
+      await startConcentration(obr, caster.id, spellId, castId, current);
+      try {
+        await applySpellCondition(obr, spellId, caster.id, targets.map(({ id }) => id), deadline,
+          current, undefined, undefined, undefined, effect, castId);
+      } catch (error) {
+        const [latest] = await obr.scene.items.getItems([caster.id]);
+        const own = activeConditions(latest).filter(entry => entry.castId === castId).map(entry => entry.instance);
+        await clearSpellConditions(obr, [caster.id], caster.id, own, current);
+        throw error;
+      }
       if (!current()) return;
       try { await obr.scene.items.addItems([intro]); }
       catch (error) { console.error("Couldn’t play the Bless cast animation", error); }

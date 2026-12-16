@@ -1,36 +1,38 @@
-import { genericAnimationSources } from "./generic-animation.js?v=4.8.7";
-import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.8.7";
-import { activeConditions, attackBlockingCondition, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions } from "./conditions.js?v=4.8.7";
-import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.8.7";
-import { tokenProfile, withTokenGrants } from "./token-profile.js?v=4.8.7";
-import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.8.7";
-import { reachableTargets, resolveGenericDestination, targetGeometry } from "./target-cycle.js?v=4.8.7";
-import { addHeartEffects } from "./heart-spells.js?v=4.8.7";
-import { setupBless } from "./bless.js?v=4.8.7";
-import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.8.7";
-import { isShieldGraphic, readShieldGraphics, setupShield, shieldArmorBonus } from "./shield.js?v=4.8.7";
-import { setupSleep } from "./sleep.js?v=4.8.7";
-import { canSpeak, hitConfirmMode, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.8.7";
+import { genericAnimationSources } from "./generic-animation.js?v=4.8.8";
+import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.8.8";
+import { activeConditions, attackBlockingCondition, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions, startConcentration } from "./conditions.js?v=4.8.8";
+import { squareSpellArea } from "./spell-area.js?v=4.8.8";
+import { sendConditionOffer } from "./roll-offers.js?v=4.8.8";
+import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.8.8";
+import { tokenProfile, withTokenGrants } from "./token-profile.js?v=4.8.8";
+import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.8.8";
+import { reachableTargets, resolveGenericDestination, targetGeometry } from "./target-cycle.js?v=4.8.8";
+import { addHeartEffects } from "./heart-spells.js?v=4.8.8";
+import { setupBless } from "./bless.js?v=4.8.8";
+import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.8.8";
+import { isShieldGraphic, readShieldGraphics, setupShield, shieldArmorBonus } from "./shield.js?v=4.8.8";
+import { setupSleep } from "./sleep.js?v=4.8.8";
+import { canSpeak, hitConfirmMode, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.8.8";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
   toggleNearbySmokeDoor,
-} from "./projectile-collision.js?v=4.8.7";
-import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.8.7";
-import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.8.7";
-import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage, validCombatFormulas } from "./combat-catalog.js?v=4.8.7";
-import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=4.8.7";
-import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=4.8.7";
-import { cloneSkillAnimation } from "./skill-animation.js?v=4.8.7";
-import { BLANK_ROLL_DURATION, hideMonsterRoll, publicDamage } from "./monster-rolls.js?v=4.8.7";
-import { readTokenStats } from "./stats.js?v=4.8.7";
+} from "./projectile-collision.js?v=4.8.8";
+import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.8.8";
+import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.8.8";
+import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage, validCombatFormulas } from "./combat-catalog.js?v=4.8.8";
+import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=4.8.8";
+import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=4.8.8";
+import { cloneSkillAnimation } from "./skill-animation.js?v=4.8.8";
+import { BLANK_ROLL_DURATION, hideMonsterRoll, publicDamage } from "./monster-rolls.js?v=4.8.8";
+import { readTokenStats } from "./stats.js?v=4.8.8";
 import {
   BLOCKED_MAGIC_MISSILE, eldritchBeamCount, MAGIC_MISSILE_INTERVAL, rollAdjustedMagicMissile, rollMagicMissileDart, spellDamageFormula,
-} from "./spell-damage.js?v=4.8.7";
+} from "./spell-damage.js?v=4.8.8";
 import {
   DEFAULT_WEAPON, EMBERS_EFFECTS, MAX_CAST_LEVEL, SKILLS, SKILL_REQUEST, SKILL_RESULT,
   artworkFacingAngle, availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, friendlyFireMode,
   readSkills, skillEffect, spellParameter, tokenTeams, turnToHeading,
-} from "./skills.js?v=4.8.7";
+} from "./skills.js?v=4.8.8";
 
 function aimAtTarget(source, target, maxRange = Infinity) {
   if (![target?.center?.x, target?.center?.y].every(Number.isFinite)) return;
@@ -402,7 +404,10 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
           const instances = activeConditions(token).filter(entry => entry.spell === data.skill && entry.source === token.id)
             .map(entry => entry.instance);
           if (instances.length) await clearSpellConditions(obr, [token.id], token.id, instances, current);
-          else await applySpellCondition(obr, data.skill, token.id, [token.id], 0, current, undefined, self, permissions, cloneEffect);
+          else {
+            await startConcentration(obr, token.id, data.skill, data.requestId, current);
+            await applySpellCondition(obr, data.skill, token.id, [token.id], 0, current, undefined, self, permissions, cloneEffect, data.requestId);
+          }
           await finishToggle({ active: !instances.length, targets: [token] }, current);
           await answer({ ...result, error: "With the GM away, Bless only changes your own token." });
           return;
@@ -425,6 +430,7 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       const projectile = Boolean(skill.range);
       const geometry = checksHit ? Promise.all([
         obr.scene.items.getItems((item) => isProjectileWall(item) ||
+          (nativeSpell === "entangle" && isProjectileToken({ ...item, visible: true })) ||
           (skill.location !== "teleport" && isProjectileToken(item)) ||
           (missile && isShieldGraphic(item))),
         obr.scene.local.getItems(isProjectileWall),
@@ -455,6 +461,44 @@ export function setupSkillHost(obr, buildImage, recordCombat) {
       }
       if (skill.custom && JSON.stringify(config.catalog[data.skill]) !== JSON.stringify(latest.catalog?.[data.skill])) {
         await answer({ ...latestLoadout, error: "This skill changed. Try again." });
+        return;
+      }
+      if (nativeSpell === "entangle") {
+        if (fallback) {
+          await answer({ ...latestLoadout, error: "Entangle needs a connected GM to offer saves." });
+          return;
+        }
+        const current = () => version === sceneVersion;
+        const items = obstacles?.flat();
+        const source = bounds?.center;
+        if (!items || ![source?.x, source?.y, dpi].every(Number.isFinite) || dpi <= 0) {
+          await answer({ ...latestLoadout, error: "Couldn’t read the scene for Entangle." });
+          return;
+        }
+        const point = await spellDestination(obr, data, items, true);
+        if (!current()) return;
+        if (!point) {
+          lastCast.delete(sender.id);
+          await answer({ ...latestLoadout, errorCode: "target-required", error: "Choose where to place Entangle." });
+          return;
+        }
+        const area = squareSpellArea({ source, dpi, items }, skill, point, true);
+        if (area.error) {
+          await answer({ ...latestLoadout, error: area.error });
+          return;
+        }
+        const targets = area.tokens.map(({ id }) => id);
+        const dc = readTokenStats(latestToken).details.spellDC;
+        await startConcentration(obr, token.id, data.skill, data.requestId, current, {
+          dc, zone: { center: area.center, width: area.width, dpi, difficultTerrain: true, targets },
+        });
+        if (!current()) return;
+        const effect = { purpose: "entangle-save", casterId: token.id, castId: data.requestId, dc };
+        const affected = new Set(targets);
+        await Promise.all(items.filter(item => affected.has(item.id))
+          .map(item => sendConditionOffer(obr, item, "save", "str", effect).catch(console.error)));
+        await logCast({ action: skill.name, hits: [] });
+        if (current()) await answer(latestLoadout);
         return;
       }
       const equipped = ranged || melee ? weaponDefinition(latest, ranged ? "ranged-weapon" : "weapon", weapon) : undefined;

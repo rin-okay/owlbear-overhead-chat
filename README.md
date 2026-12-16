@@ -238,6 +238,10 @@ Misty Step (**I**) moves your avatar to a map target within six cells and plays 
 
 Shatter (**O**) uses the map marker or a single selected token within 12 cells. Its radius defaults to two cells and can be changed per token in **GM Assign (F8)**. The blast rolls 3d8 thunder damage once at level 2, plus 1d8 per spell level above 2. Hold Shift and press its hotkey, then choose the spell level on the number row. The combat log offers a Constitution save for each hit token.
 
+**Entangle** is an assignable first-level spell using the 2014 rules. Place a four-cell square within 18 cells on a five-foot grid. Its vines mark difficult terrain and offer a Strength save to creatures in the square, including the caster and allies. Offers for hidden creatures go to the GM privately. The GM can apply Restrained after a failed save. The affected creature gets an **Escape** offer when restrained and a reminder at the start of its turns. Escape uses a Strength check, and the GM can remove that cast’s restraint after a success. Difficult terrain is flagged for future movement rules. Casting Entangle or Bless replaces the caster’s previous tracked concentration. End it from the caster’s Conditions menu or let it expire after ten of the caster’s initiative turns. Outside initiative, end it manually when its duration is up. The Entangle vines use Embers’ JB2A animation (CC BY-NC-SA 4.0).
+
+When creating an effect, **Repeat save** can offer a save at turn start or turn end. Choose its ability and DC. A successful roll adds a GM button to remove that instance of the effect.
+
 Shield (**L**) is a first-level spell that applies to your own avatar. Cast it once to play the intro and attach the looping blue shield, and cast it again to remove it. A token with Shield active when Magic Missile is cast takes zero damage from its darts and shows **blocked** for each impact.
 
 Sleep (AFK) is available to every token. In move mode, press 0 to toggle the sleeping symbol on your own avatar. Slot 0 can also be reassigned in the quickbar.

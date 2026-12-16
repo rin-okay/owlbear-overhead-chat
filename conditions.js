@@ -1,9 +1,9 @@
-import { sameData } from "./same-data.js?v=4.8.7";
-import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.8.7";
-import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.8.7";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.8.7";
-import { ABILITIES } from "./stats.js?v=4.8.7";
-import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.8.7";
+import { sameData } from "./same-data.js?v=4.8.8";
+import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.8.8";
+import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.8.8";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.8.8";
+import { ABILITIES } from "./stats.js?v=4.8.8";
+import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.8.8";
 
 export const CONDITION_KEY = "chat.overhead.condition-definition.v1/";
 const SPELL_CONDITION = "chat.overhead.spell-condition.v1/";
@@ -35,7 +35,7 @@ const builtinConditions = {
   blinded: { name: "Blinded", kind: "debuff", duration: 1, marker: CONDITION_TEXT_MARKER,
     attack: { mode: "disadvantage" }, incomingAttack: "advantage", abilityCheck: "fail-sight" },
   restrained: { name: "Restrained", kind: "debuff", duration: 1, marker: CONDITION_TEXT_MARKER,
-    attack: { mode: "disadvantage" }, incomingAttack: "advantage" },
+    attack: { mode: "disadvantage" }, incomingAttack: "advantage", saves: { dex: { mode: "disadvantage" } } },
   paralyzed: { name: "Paralyzed", kind: "debuff", duration: 1, marker: CONDITION_TEXT_MARKER,
     incomingAttack: "advantage", criticalNear: true, preventsAttacks: true },
   unconscious: { name: "Unconscious", kind: "debuff", duration: 1, marker: CONDITION_TEXT_MARKER,
@@ -94,10 +94,14 @@ export function normalizeCondition(value) {
   const saves = Object.fromEntries(["all", ...abilityKeys].flatMap(ability =>
     value.saves?.[ability] ? [[ability, adjustment(value.saves[ability])]] : []));
   const { incomingAttack, abilityCheck, criticalNear, preventsAttacks, strengthAttack } = value;
+  const repeat = value.repeatSave;
+  if (repeat !== undefined && (!abilityKeys.includes(repeat?.ability) || !["start", "end"].includes(repeat.timing) ||
+      !bounded(repeat.dc, 0, 99))) throw Error("Choose a repeat saving throw, turn timing, and DC from 0 to 99.");
   if (incomingAttack !== undefined && !INCOMING_ATTACK_MODES.includes(incomingAttack) ||
       abilityCheck !== undefined && !ABILITY_CHECK_MODES.includes(abilityCheck)) throw Error("Choose a valid roll mode.");
   const chronicleToken = readChronicleToken(value.chronicleToken);
   return { name, kind: value.kind, duration: value.duration, marker: value.marker,
+    ...(repeat ? { repeatSave: { ability: repeat.ability, timing: repeat.timing, dc: repeat.dc } } : {}),
     ...(chronicleToken ? { chronicleToken } : {}),
     ...(incomingAttack === undefined ? {} : { incomingAttack }),
     ...(abilityCheck === undefined ? {} : { abilityCheck }),
@@ -441,6 +445,61 @@ export function endConcentration(obr, tokenId, current) {
   }, current);
 }
 
+export function startConcentration(obr, casterId, spell, castId, current, details = {}) {
+  return editToken(obr, casterId, token => {
+    const previous = activeConditions(token);
+    const oldCast = previous.find(entry => entry.id === "concentrating")?.castId;
+    const remaining = oldCast ? previous.filter(entry => entry.castId !== oldCast) : previous;
+    const active = makeActive(remaining, "concentrating", conditionCatalog().concentrating,
+      casterId, 0, spell, 10);
+    Object.assign(active.at(-1), { castId, timing: "start", ...details });
+    replaceState(token, { active });
+  }, current);
+}
+
+export async function setEntangleRestraint(obr, tokenId, casterId, castId, apply, current) {
+  if (await obr.player.getRole() !== "GM") throw Error("Only the GM can manage this restraint.");
+  const [caster] = await obr.scene.items.getItems([casterId]);
+  const cast = activeConditions(caster).find(entry => entry.id === "concentrating" && entry.castId === castId);
+  if (!cast?.zone?.targets?.includes(tokenId) || apply && cast.zone.escaped?.includes(tokenId)) {
+    throw Error("That Entangle has ended or no longer affects this token.");
+  }
+  const instance = `entangle:${castId}:${tokenId}`;
+  if (!apply) await editToken(obr, casterId, token => {
+    const active = activeConditions(token);
+    const live = active.find(entry => entry.id === "concentrating" && entry.castId === castId);
+    if (!live) return;
+    live.zone = { ...live.zone, escaped: [...new Set([...(live.zone.escaped ?? []), tokenId])] };
+    replaceState(token, { active });
+  }, current);
+  await editToken(obr, tokenId, token => {
+    const active = activeConditions(token);
+    if (!apply) {
+      replaceState(token, { active: active.filter(entry => entry.instance !== instance) });
+    } else if (!active.some(entry => entry.instance === instance)) {
+      if (active.length >= maxActive) throw Error("This token already has eight active effects.");
+      active.push({ id: "restrained", definition: conditionCatalog().restrained, source: casterId, castId,
+        instance, remaining: 1, timing: "manual" });
+      replaceState(token, { active });
+    }
+  }, current);
+}
+
+export async function clearEndedConcentration(obr, ids, current) {
+  if (!ids.length || !current()) return;
+  const snapshot = await obr.scene.items.getItems(item => item.metadata?.[TOKEN_CONDITIONS]?.active?.some(entry => entry.castId));
+  const ended = new Set(ids);
+  for (const token of snapshot) for (const entry of activeConditions(token)) {
+    if (entry.id === "concentrating") ended.delete(entry.castId);
+  }
+  const affected = snapshot.filter(token => activeConditions(token).some(entry => ended.has(entry.castId)));
+  if (!affected.length || !current()) return;
+  await obr.scene.items.updateItems(affected.map(token => token.id), tokens => {
+    if (!current()) return;
+    for (const token of tokens) replaceState(token, { active: activeConditions(token).filter(entry => !ended.has(entry.castId)) });
+  });
+}
+
 export function decrementCondition(obr, tokenId, instance, current) {
   return editToken(obr, tokenId, (token) => {
     const active = activeConditions(token).flatMap(entry => entry.instance !== instance ? [entry]
@@ -473,7 +532,7 @@ export async function setCombatCondition(obr, { tokenId, casterId, entryId, id, 
   }, current);
 }
 
-export async function applySpellCondition(obr, spell, casterId, targets, visualAt, current, metadata, actor, permissions, selection) {
+export async function applySpellCondition(obr, spell, casterId, targets, visualAt, current, metadata, actor, permissions, selection, castId) {
   if (selection === null) return;
   metadata ??= await obr.room.getMetadata();
   const link = selection ? { ...selection, definition: conditionCatalog(metadata,
@@ -488,7 +547,10 @@ export async function applySpellCondition(obr, spell, casterId, targets, visualA
     }
     if (actor && items.some(token => !mayControlConditions(actor, token, permissions))) return;
     const staged = items.map(token => [token, makeActive(activeConditions(token), link.id, link.definition, casterId, visualAt, spell, duration)]);
-    for (const [token, active] of staged) replaceState(token, { active });
+    for (const [token, active] of staged) {
+      if (castId) Object.assign(active.at(-1), { castId, timing: "manual" });
+      replaceState(token, { active });
+    }
   });
 }
 

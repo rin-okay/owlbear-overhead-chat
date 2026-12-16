@@ -1,7 +1,7 @@
-import { HIDE_MONSTER_ROLLS, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.7";
-import { concentrationBatchSize, parseDice, rollSpans } from "./dice.js?v=4.8.7";
-import { isPhysicalDie, MAX_DICE_SHOWN } from "./dice-replay.js?v=4.8.7";
-import { isCheck } from "./stats.js?v=4.8.7";
+import { HIDE_MONSTER_ROLLS, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.8";
+import { concentrationBatchSize, parseDice, rollSpans } from "./dice.js?v=4.8.8";
+import { isPhysicalDie, MAX_DICE_SHOWN } from "./dice-replay.js?v=4.8.8";
+import { isCheck } from "./stats.js?v=4.8.8";
 
 export const MONSTER_ROLL = "chat.overhead.monster-roll.v1";
 export const BLANK_ROLL_DURATION = 1400;
@@ -56,6 +56,7 @@ export function hiddenRollPacket(message, result) {
   const diceSizes = describeDice(rollSpans(message.text, concentrationCount).flatMap(({ notation }) => parseDice(notation, critical)));
   return {
     tokenId, roomId, rollId, appearance, totals, diceSizes, standaloneSave, saveAbility,
+    ...(typeof message.offerId === "string" ? { offerId: message.offerId } : {}),
     ...(isCheck(abilityCheck) ? { abilityCheck } : {}),
     ...(["save", "concentration"].includes(combatRoll?.kind) ? { saveCastId: combatRoll.id } : {}),
     ...(combatRoll?.kind === "concentration" ? {

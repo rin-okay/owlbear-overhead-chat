@@ -1,7 +1,39 @@
-import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.7";
-import { ABILITIES, checkLabel, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.8.7";
+import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.8";
+import { ABILITIES, checkLabel, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.8.8";
+import { activeConditions } from "./conditions.js?v=4.8.8";
 
 export const ROLL_OFFER = "chat.overhead.roll-offer.v1";
+export const CANCEL_ROLL_OFFER = ROLL_OFFER + "/cancel";
+export function sendConditionOffer(obr, token, kind, key, effect, requestId = crypto.randomUUID()) {
+  const privateOffer = !token.visible;
+  return obr.broadcast.sendMessage(ROLL_OFFER, { requestId, tokenId: token.id, kind, key, effect, privateOffer },
+    { destination: privateOffer ? "LOCAL" : "ALL" });
+}
+
+export function conditionOfferDetails(effect, token, caster, kind, key) {
+  const active = activeConditions(token);
+  if (effect?.purpose === "repeat-save") {
+    const entry = active.find(entry => entry.instance === effect.instance);
+    const repeat = entry?.definition.repeatSave;
+    if (repeat && kind === "save" && key === repeat.ability) {
+      return { purpose: effect.purpose, instance: entry.instance, dc: repeat.dc, name: entry.definition.name };
+    }
+  } else if (effect?.purpose === "concentration-save") {
+    const cast = active.find(entry => entry.id === "concentrating" && entry.castId === effect.castId);
+    if (cast && kind === "save" && key === "con" && Number.isSafeInteger(effect.dc) && effect.dc >= 10) {
+      return { purpose: effect.purpose, castId: cast.castId, instance: cast.instance, dc: effect.dc, name: "Concentration" };
+    }
+  } else if (["entangle-save", "entangle-escape"].includes(effect?.purpose)) {
+    const cast = activeConditions(caster).find(entry => entry.id === "concentrating" && entry.castId === effect.castId &&
+      entry.zone?.targets?.includes(token.id) && !entry.zone.escaped?.includes(token.id));
+    if (!cast || key !== "str") return;
+    const instance = `entangle:${cast.castId}:${token.id}`;
+    const escape = effect.purpose === "entangle-escape";
+    if (kind === (escape ? "check" : "save") && (!escape || active.some(entry => entry.instance === instance))) {
+      return { purpose: effect.purpose, instance, castId: cast.castId, casterId: caster.id, dc: cast.dc, name: "Entangle" };
+    }
+  }
+}
 export const isRollOfferCommand = text => /^\/o(?:\s|$)/i.test(text);
 const order = ["perception", "persuasion"];
 const options = [...new Set([...order, ...[...Object.values(ABILITIES), ...Object.keys(SKILL_ABILITIES)].sort()])]

@@ -1,57 +1,58 @@
-import { setupInitiativeWindow } from "./initiative-window.js?v=4.8.7";
-import { setupPlannerStorage } from "./planner-storage.js?v=4.8.7";
-import { recordInitiative } from "./encounter-host.js?v=4.8.7";
-import { setupBattleMap } from "./battle-map.js?v=4.8.7";
-import { isCharacter as battleCharacter } from "./token-profile.js?v=4.8.7";
+import { setupInitiativeWindow } from "./initiative-window.js?v=4.8.8";
+import { setupPlannerStorage } from "./planner-storage.js?v=4.8.8";
+import { recordInitiative } from "./encounter-host.js?v=4.8.8";
+import { setupBattleMap } from "./battle-map.js?v=4.8.8";
+import { isCharacter as battleCharacter } from "./token-profile.js?v=4.8.8";
 import { buildShape as battleShape } from "./obr.js";
-import { normalizeChatWindowSize } from "./chat-window-size.js?v=4.8.7";
-import { setupTokenLibrarySync } from "./token-library.js?v=4.8.7";
-import { ROLL_OFFER, isOfferTarget, offerLabel, validOfferedRoll } from "./roll-offers.js?v=4.8.7";
-import { resetGenericActionWindows, setupActionPanelPlacement } from "./generic-window.js?v=4.8.7";
-import { setupTokenMenu } from "./token-menu.js?v=4.8.7";
-import { rollBubbleText, combatRollAction, rollNotationLabel, savingThrowBubbleText } from "./roll-presentation.js?v=4.8.7";
-import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.8.7";
-import { setupGameplayHosting } from "./gameplay.js?v=4.8.7";
-import { setupFallbackAudio } from "./gameplay-audio.js?v=4.8.7";
-import { setupCloudBackup } from "./cloud-backup.js?v=4.8.7";
-import { CONDITION_MODES, conditionChatChanges } from "./conditions.js?v=4.8.7";
-import { checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.8.7";
-import { registerRoomTools } from "./room-tools.js?v=4.8.7";
-import { setupConditionVisuals } from "./condition-visuals.js?v=4.8.7";
-import { setupGMActions } from "./gm-actions.js?v=4.8.7";
-import { setupHosting } from "./hosting.js?v=4.8.7";
-import { observeRoomActivity } from "./room-activity.js?v=4.8.7";
-import { setupCharacterPlacement } from "./player-characters.js?v=4.8.7";
-import { setupPlayerProfiles } from "./player-profiles.js?v=4.8.7";
-import { openAssignment } from "./assignment-window.js?v=4.8.7";
+import { normalizeChatWindowSize } from "./chat-window-size.js?v=4.8.8";
+import { setupTokenLibrarySync } from "./token-library.js?v=4.8.8";
+import { CANCEL_ROLL_OFFER, ROLL_OFFER, conditionOfferDetails, isOfferTarget, offerLabel, validOfferedRoll } from "./roll-offers.js?v=4.8.8";
+import { resetGenericActionWindows, setupActionPanelPlacement } from "./generic-window.js?v=4.8.8";
+import { setupTokenMenu } from "./token-menu.js?v=4.8.8";
+import { rollBubbleText, combatRollAction, rollNotationLabel, savingThrowBubbleText } from "./roll-presentation.js?v=4.8.8";
+import { createGameplayRelay, setupGameplayRelay } from "./gameplay-relay.js?v=4.8.8";
+import { setupGameplayHosting } from "./gameplay.js?v=4.8.8";
+import { setupFallbackAudio } from "./gameplay-audio.js?v=4.8.8";
+import { setupCloudBackup } from "./cloud-backup.js?v=4.8.8";
+import { CONDITION_MODES, conditionChatChanges, removeActiveCondition } from "./conditions.js?v=4.8.8";
+import { setupConcentration } from "./concentration.js?v=4.8.8";
+import { checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.8.8";
+import { registerRoomTools } from "./room-tools.js?v=4.8.8";
+import { setupConditionVisuals } from "./condition-visuals.js?v=4.8.8";
+import { setupGMActions } from "./gm-actions.js?v=4.8.8";
+import { setupHosting } from "./hosting.js?v=4.8.8";
+import { observeRoomActivity } from "./room-activity.js?v=4.8.8";
+import { setupCharacterPlacement } from "./player-characters.js?v=4.8.8";
+import { setupPlayerProfiles } from "./player-profiles.js?v=4.8.8";
+import { openAssignment } from "./assignment-window.js?v=4.8.8";
 import OBR, { buildImage, buildLabel, buildPath, buildShape, Command } from "./obr.js";
 import {
   ABOVE_FOG, AVATAR, GM_AVATAR, HABBO_MODE, HABBO_SCALE, SPEECH, BUBBLE_MS, GENERAL_CHAT_ROOM,
   canSpeak, isChatRoom, isPublicToken, normalizeHabboScale, parseSpeech, roomToggle,
-} from "./rules.js?v=4.8.7";
+} from "./rules.js?v=4.8.8";
 
-import { BUBBLE_LINE_HEIGHT, drawBubble, drawFloatingBubble, fonts, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.8.7";
-import { canvasPaths } from "./bubble-paths.js?v=4.8.7";
-import { FLOAT_LINE, placeFloatingBubbles } from "./floating-layout.js?v=4.8.7";
-import { ABILITIES, checkLabel, isCheck } from "./stats.js?v=4.8.7";
-import { openSessionChannel, saveAvatar } from "./session.js?v=4.8.7";
-import { chatParts, concentrationBatchSize, isRollCommand, rollSpans } from "./dice.js?v=4.8.7";
-import { queueDiscord } from "./discord.js?v=4.8.7";
-import { parseTray } from "./dice-replay.js?v=4.8.7";
-import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=4.8.7";
-import { setupSkillHost } from "./skill-host.js?v=4.8.7";
-import { setupProjectilePlayback } from "./projectile-playback.js?v=4.8.7";
-import { setupHotbar } from "./hotbar.js?v=4.8.7";
-import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.8.7";
-import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=4.8.7";
-import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=4.8.7";
-import { setupHeartProjectiles } from "./heart-spells.js?v=4.8.7";
-import { setupHitMarkers } from "./hit-markers.js?v=4.8.7";
-import { syncKeyboardLayout } from "./key-bindings.js?v=4.8.7";
-import { listenForMoveAfterClose, requestChatShortcut } from "./chat-shortcut.js?v=4.8.7";
-import { canSaveChat, chatClearRevision, readSavedChat, SAVED_CHAT_LIMIT, setupChatRecovery, writeSavedChat } from "./chat-recovery.js?v=4.8.7";
-import { setupCameraFollow } from "./avatar-viewport.js?v=4.8.7";
-import { hiddenRollText, MONSTER_ROLL, readDiceSizes, validRollTotal } from "./monster-rolls.js?v=4.8.7";
+import { BUBBLE_LINE_HEIGHT, drawBubble, drawFloatingBubble, fonts, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.8.8";
+import { canvasPaths } from "./bubble-paths.js?v=4.8.8";
+import { FLOAT_LINE, placeFloatingBubbles } from "./floating-layout.js?v=4.8.8";
+import { ABILITIES, checkLabel, isCheck } from "./stats.js?v=4.8.8";
+import { openSessionChannel, saveAvatar } from "./session.js?v=4.8.8";
+import { chatParts, concentrationBatchSize, isRollCommand, rollSpans } from "./dice.js?v=4.8.8";
+import { queueDiscord } from "./discord.js?v=4.8.8";
+import { parseTray } from "./dice-replay.js?v=4.8.8";
+import { queueDicePopup, resetDicePopups } from "./dice-popup.js?v=4.8.8";
+import { setupSkillHost } from "./skill-host.js?v=4.8.8";
+import { setupProjectilePlayback } from "./projectile-playback.js?v=4.8.8";
+import { setupHotbar } from "./hotbar.js?v=4.8.8";
+import { resetCombatLogPopover, setupCombatLog } from "./combat-log.js?v=4.8.8";
+import { SKILL_CHANGED, skillConnections, skillGrantLabel } from "./skills.js?v=4.8.8";
+import { EMOTE, floatEmote, parseEmote } from "./emotes.js?v=4.8.8";
+import { setupHeartProjectiles } from "./heart-spells.js?v=4.8.8";
+import { setupHitMarkers } from "./hit-markers.js?v=4.8.8";
+import { syncKeyboardLayout } from "./key-bindings.js?v=4.8.8";
+import { listenForMoveAfterClose, requestChatShortcut } from "./chat-shortcut.js?v=4.8.8";
+import { canSaveChat, chatClearRevision, readSavedChat, SAVED_CHAT_LIMIT, setupChatRecovery, writeSavedChat } from "./chat-recovery.js?v=4.8.8";
+import { setupCameraFollow } from "./avatar-viewport.js?v=4.8.8";
+import { hiddenRollText, MONSTER_ROLL, readDiceSizes, validRollTotal } from "./monster-rolls.js?v=4.8.8";
 
 const HISTORY_LIMIT = 1000;
 const HISTORY_PAGE_SIZE = 100;
@@ -286,6 +287,12 @@ function syncRollOffers() {
   combatLog?.updateOffers(offers.slice(-30).map(entry => entry.rollOffer));
 }
 
+const conditionOfferIds = new Set();
+function resolveConditionOffer(offer, items, token = items?.find(item => item.id === offer.tokenId)) {
+  if (!isPublicToken(token) && !(offer.privateOffer && role === "GM" && battleCharacter(token))) return;
+  return conditionOfferDetails(offer.effect, token, items?.find(item => item.id === offer.effect.casterId), offer.kind, offer.key);
+}
+
 async function acceptRollOffer(event, version, receivedAt) {
   await initialState;
   const sender = event.connectionId === connectionId ? { id: OBR.player.id, role } : party?.get(event.connectionId);
@@ -293,20 +300,37 @@ async function acceptRollOffer(event, version, receivedAt) {
   if (version !== sceneVersion || !sceneReady || sender?.role !== "GM" ||
       typeof requestId !== "string" || !/^[a-f0-9-]{36}$/i.test(requestId) ||
       typeof tokenId !== "string" || !tokenId || tokenId.length > 128 || !validOfferedRoll(kind, key)) return;
-  const [token] = await OBR.scene.items.getItems([tokenId]);
+  const supplied = event.data.effect;
+  const privateOffer = event.data.privateOffer === true && (key === "initiative" || Boolean(supplied));
+  const found = await OBR.scene.items.getItems(typeof supplied?.casterId === "string" ? [tokenId, supplied.casterId] : [tokenId]);
+  const token = found.find(item => item.id === tokenId);
+  const effect = supplied && resolveConditionOffer({ effect: supplied, tokenId, kind, key, privateOffer }, found, token);
   const id = "offer:" + requestId;
-  const privateOffer = key === "initiative" && event.data.privateOffer === true;
-  if (version !== sceneVersion || transcript.has(id) || (privateOffer
+  if (version !== sceneVersion || transcript.has(id) || supplied && !effect || (privateOffer
     ? role !== "GM" || event.connectionId !== connectionId || !battleCharacter(token)
-    : !isOfferTarget(token))) return;
+    : !effect && !isOfferTarget(token))) return;
   if (key === "initiative") {
     for (const old of transcript.values()) if (old.rollOffer?.tokenId === tokenId && old.rollOffer.key === key && !old.rollOffer.status)
       endRollOffer(old.id,{status:"expired"});
   }
   const label = offerLabel(kind, key);
-  const text = (token.name || "Character") + " must roll " + (/^[aeiou]/i.test(label) ? "an " : "a ") + label + ".";
+  const name = token.name || "Character";
+  const text = effect?.purpose === "entangle-escape" ? `${name} can use an action to escape Entangle (DC ${effect.dc}).`
+    : effect ? `${name} must roll a ${label} against ${effect.name} (DC ${effect.dc}).`
+    : name + " must roll " + (/^[aeiou]/i.test(label) ? "an " : "a ") + label + ".";
+  if (effect) {
+    if (effect.purpose === "entangle-escape") for (const previous of conditionOfferIds) {
+      const offer = transcript.get(previous)?.rollOffer;
+      if (offer?.effect?.instance === effect.instance && offer.effect.purpose === effect.purpose) {
+        if (offer.status === "rolled" && offer.total >= effect.dc) return;
+        endRollOffer(previous, { status: "expired" });
+      }
+    }
+    conditionOfferIds.add(id);
+  }
   storeEntry({ id, text, parts: [text], sequence: ++sequence, receivedAt, roomId: GENERAL_CHAT_ROOM,
-    senderId: sender.id, name: "GM", privateRoll:privateOffer, rollOffer: { id, tokenId, kind, key, privateOffer, name: token.name || "Character" } }, "line");
+    senderId: sender.id, name: "GM", privateRoll:privateOffer,
+    rollOffer: { id, tokenId, kind, key, privateOffer, name, ...(effect ? { effect } : {}) } }, "line");
   syncRollOffers();
 }
 
@@ -315,6 +339,18 @@ function endRollOffer(id, result) {
   if (!entry?.rollOffer || entry.rollOffer.status) return;
   storeEntry({ ...entry, rollOffer: { ...entry.rollOffer, ...result } }, "replace");
   syncRollOffers();
+}
+
+function completeOffer(offer, tokenId, total, version) {
+  endRollOffer(offer.id, { status: "rolled", total });
+  if (role === "GM" && offer.effect?.purpose === "concentration-save" && total < offer.effect.dc) {
+    void skillConnections(OBR).then(({ self, gm }) => {
+      const current = () => version === sceneVersion && sceneReady;
+      if (current() && self.connectionId === gm?.connectionId) {
+        return removeActiveCondition(OBR, tokenId, offer.effect.instance, current);
+      }
+    }).catch(report);
+  }
 }
 
 function publishHistory({ requestId, roomId = GENERAL_CHAT_ROOM, before = Infinity }) {
@@ -395,8 +431,10 @@ async function acceptSpeech(event, speech, version, receivedAt, masked = false) 
   const itemsBeforeLookup = sceneItems;
   const [fetchedToken] = await OBR.scene.items.getItems([speech.tokenId]);
   const token = sceneItems === itemsBeforeLookup ? fetchedToken : sceneItems?.find((item) => item.id === speech.tokenId);
+  const requestedPrivateOffer = typeof event.data.offerId === "string" && transcript.get(event.data.offerId)?.rollOffer;
   const hiddenInitiative = !token?.visible && battleCharacter(token) && sender?.role === "GM" &&
-    event.connectionId === connectionId && event.data.privateRoll && event.data.abilityCheck === "initiative";
+    event.connectionId === connectionId && event.data.privateRoll && (event.data.abilityCheck === "initiative" ||
+      requestedPrivateOffer?.privateOffer && requestedPrivateOffer.tokenId === token.id);
   if (version !== sceneVersion || !hiddenInitiative && !canSpeak(sender, token, permissions ?? [])) return;
   if (masked) return acceptHiddenRoll(event, speech, sender, token, version, receivedAt);
   const privateRoll = event.data.privateRoll === true;
@@ -430,7 +468,8 @@ async function acceptSpeech(event, speech, version, receivedAt, masked = false) 
   const offer = typeof requestedOfferId === "string" && transcript.get(requestedOfferId)?.rollOffer;
   const saveMode = phase === "pending" ? event.data.saveMode : previousRoll?.saveMode;
   let offerId;
-  if (offer && !offer.status && offer.tokenId === tokenId && (isOfferTarget(token) || offer.privateOffer && sender.role === "GM")) {
+  if (offer && !offer.status && offer.tokenId === tokenId && (offer.effect ? resolveConditionOffer(offer, sceneItems, token)
+    : isOfferTarget(token) || offer.privateOffer && sender.role === "GM")) {
     const mode = event.data.offerMode;
     const matches = offer.kind === "save" ? saveAbility === offer.key : abilityCheck === offer.key;
     if (matches && phase === "pending" && !combatRoll && roomId === GENERAL_CHAT_ROOM && CONDITION_MODES.includes(mode)) {
@@ -495,7 +534,7 @@ async function acceptSpeech(event, speech, version, receivedAt, masked = false) 
       if (settledRolls.size > HISTORY_LIMIT) settledRolls.delete(settledRolls.keys().next().value);
     }
     if (offerId && phase === "resolved" && Number.isFinite(parts[0]?.total)) {
-      endRollOffer(offerId, { status: "rolled", total: parts[0].total });
+      completeOffer(offer, tokenId, parts[0].total, version);
     }
     if (abilityCheck === "initiative" && phase === "resolved" && Number.isSafeInteger(parts[0]?.total)) {
       if (role === "GM")
@@ -546,7 +585,7 @@ function publicChatResult({ id, name, tokenId, senderId, roomId, receivedAt, seq
 }
 
 function acceptHiddenRoll(event, speech, sender, token, version, receivedAt) {
-  const { totals, rollId, saveAbility, saveCastId, standaloneSave, concentration,
+  const { totals, rollId, saveAbility, saveCastId, standaloneSave, concentration, offerId,
     concentrationIndex, concentrationCount, abilityCheck } = event.data;
   const id = `${event.connectionId}:${rollId}`;
   if (transcript.has(id) || animatingRolls.has(id) || settledRolls.has(id)) return;
@@ -568,6 +607,11 @@ function acceptHiddenRoll(event, speech, sender, token, version, receivedAt) {
       animatingRolls.delete(id);
       releaseRollBarrier(id);
       storeEntry(entry, "replace");
+      const offer = typeof offerId === "string" && transcript.get(offerId)?.rollOffer;
+      if (offer?.effect && !offer.status && offer.tokenId === token.id && totals.length === 1 &&
+          (offer.kind === "save" ? saveAbility : abilityCheck) === offer.key && resolveConditionOffer(offer, sceneItems, token)) {
+        completeOffer(offer, token.id, totals[0], version);
+      }
       if (ability) {
         if (standaloneSave === true && totals.length === 1) {
           combatLog?.recordPublicSave({ id, token, ability, total: totals[0] });
@@ -715,6 +759,7 @@ OBR.onReady(() => {
   combatLog = setupCombatLog(OBR, waitForRollReveal, (entry) => role !== "GM" &&
     queueDicePopup({ name: entry.actor }, { hidden: true, totals: [entry.damage.amount], diceSizes: readDiceSizes(entry.diceSizes) }));
   setupConditionVisuals(OBR, buildImage, buildShape);
+  setupConcentration(OBR, buildImage, buildShape);
   setupSkillHost(OBR, buildImage, combatLog.record);
   listenForMoveAfterClose(OBR, openFromShortcut);
   void setupTokenMenu(OBR, openFromShortcut).catch(report);
@@ -743,6 +788,7 @@ OBR.onReady(() => {
     sceneReady = ready;
     if (ready) { seedSceneItems(); return; }
     ++sceneVersion;
+    conditionOfferIds.clear();
     for (const entry of transcript.values()) {
       if (entry.rollOffer && !entry.rollOffer.status) endRollOffer(entry.id, { status: "expired" });
     }
@@ -764,6 +810,15 @@ OBR.onReady(() => {
     if (!sceneReady) return;
     const previous = sceneItems;
     sceneItems = items;
+    for (const id of conditionOfferIds) {
+      const entry = transcript.get(id);
+      if (!entry || entry.rollOffer.status === "expired") conditionOfferIds.delete(id);
+      else if (!resolveConditionOffer(entry.rollOffer, items)) {
+        conditionOfferIds.delete(id);
+        if (!entry.rollOffer.status) endRollOffer(id, { status: "expired" });
+        else storeEntry({ ...entry, rollOffer: { ...entry.rollOffer, closed: true } }, "replace");
+      }
+    }
     for (const notice of conditionChatChanges(previous, items)) {
       if (transcript.has(notice.id)) continue;
       storeEntry({ ...notice, sequence: ++sequence, roomId: GENERAL_CHAT_ROOM, receivedAt: Date.now(),
@@ -838,6 +893,14 @@ OBR.onReady(() => {
     }, mergeRecoveredEntries, () => clearRevision);
   }).catch(report);
   OBR.broadcast.onMessage(ROLL_OFFER, event => { void acceptRollOffer(event, sceneVersion, Date.now()).catch(report); });
+  OBR.broadcast.onMessage(CANCEL_ROLL_OFFER, ({ connectionId: senderId, data }) => {
+    const senderRole = senderId === connectionId ? role : party?.get(senderId)?.role;
+    if (senderRole !== "GM" || !Array.isArray(data?.ids)) return;
+    for (const requestId of data.ids) {
+      const id = "offer:" + requestId;
+      if (conditionOfferIds.has(id)) endRollOffer(id, { status: "expired" });
+    }
+  });
   OBR.broadcast.onMessage(SPEECH, queueSpeech);
   OBR.broadcast.onMessage(MONSTER_ROLL, queueHiddenRoll);
   OBR.broadcast.onMessage(SKILL_CHANGED, async ({ connectionId: sender, data }) => {
@@ -899,7 +962,7 @@ OBR.onReady(() => {
           !token.metadata?.["chat.overhead.discord-arrivals/token"]) return;
       await OBR.popover.open({
         id: "chat.overhead.arrival-guide.v1",
-        url: new URL("./index.html?v=4.8.7&welcome=1", import.meta.url).href,
+        url: new URL("./index.html?v=4.8.8&welcome=1", import.meta.url).href,
         ...normalizeChatWindowSize(),
         anchorReference: "POSITION", anchorPosition: { left: 12, top: 76 },
         anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

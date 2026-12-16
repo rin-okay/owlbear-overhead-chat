@@ -104,6 +104,24 @@ test("regular conditions survive initiative unless timed, and Reckless expires a
   const second = step(state, items, 1, defaults);
   assert.deepEqual(second.changes.map(({ instance }) => instance), ["reckless"]);
 });
+test("initiative offers repeat saves at the chosen boundary and withdraws them on rewind", async () => {
+  const hero = token("hero", true), enemy = token("enemy");
+  hero.metadata[TOKEN_CONDITIONS] = { active: [{ id: "condition-example", instance: "repeat", source: enemy.id,
+    remaining: 1, timing: "manual", definition: { ...conditionCatalog().restrained,
+      repeatSave: { ability: "str", timing: "start", dc: 14 } } }] };
+  const items = [hero, enemy];
+  const scene = { [BATTLE]: { active: true, ids: [enemy.id], rolls: { hero: 18, enemy: 10 }, round: 1 } };
+  const sent = [];
+  const obr = { scene: { getMetadata: async () => scene, setMetadata: async patch => Object.assign(scene, patch),
+    items: { getItems: async filter => items.filter(filter) } },
+    broadcast: { sendMessage: async (_channel, data) => sent.push(data) } };
+  await changeEncounter(obr, { op: "turn", value: 1 }, () => true);
+  assert.deepEqual(sent[0].effect, { purpose: "repeat-save", instance: "repeat" });
+  assert.equal(sent[0].key, "str");
+  await changeEncounter(obr, { op: "turn", value: -1 }, () => true);
+  assert.deepEqual(sent[1].ids, [sent[0].requestId]);
+});
+
 test("the chat preview follows turn eligibility, round wrap and visibility", () => {
   const hero = token("Hero", true), fallen = token("Fallen"), hidden = token("Hidden"), ally = token("Ally"), unrolled = token("Unrolled");
   hidden.visible = false;

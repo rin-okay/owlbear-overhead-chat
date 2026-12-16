@@ -1,5 +1,5 @@
-import { openCombatChannel } from "./combat-log.js?v=4.8.7";
-import { rollLabel, visibleTabs } from "./roll-inbox.js?v=4.8.7";
+import { openCombatChannel } from "./combat-log.js?v=4.8.8";
+import { rollLabel, visibleTabs } from "./roll-inbox.js?v=4.8.8";
 
 export function setupRollInboxView(obr,root,execute,preview,restoreFocus,report,onOffers){
   const client=crypto.randomUUID();
@@ -123,7 +123,7 @@ export function setupRollInboxView(obr,root,execute,preview,restoreFocus,report,
     b.type="button";
     b.className="roll-inbox-tab"+(index===0?" roll-inbox-next":"");
     if (item.critical) b.classList.add("roll-inbox-critical");
-    b.textContent=item.ability==="initiative"?"init":rollLabel(item.kind);
+    b.textContent=item.action==="Escape" && item.kind==="offer-check" ? "escape" : item.ability==="initiative"?"init":rollLabel(item.kind);
     const label=[item.tokenName,item.action,item.ability?.toUpperCase(),item.critical ? "critical damage" : rollLabel(item.kind),
       item.concentrationIndex===undefined?"":"concentration "+(item.concentrationIndex+1)].filter(Boolean).join(" · ");
     b.setAttribute("aria-label",label);

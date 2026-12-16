@@ -1,6 +1,6 @@
-import { AVATAR, PLAYER_CHARACTER_MARKER, ROLL_DAMAGE_FROM_COMBAT_LOG, canSpeak, roomToggle } from "./rules.js?v=4.8.7";
+import { AVATAR, PLAYER_CHARACTER_MARKER, ROLL_DAMAGE_FROM_COMBAT_LOG, canSpeak, roomToggle } from "./rules.js?v=4.8.8";
 
-import { isOfferTarget, offerLabel } from "./roll-offers.js?v=4.8.7";
+import { isOfferTarget, offerLabel } from "./roll-offers.js?v=4.8.8";
 
 export const rollLabel = kind => ({attack:"hit", damage:"dmg", save:"save", concentration:"save", "offer-save":"save", "offer-check":"check"})[kind];
 
@@ -94,9 +94,11 @@ export function setupRollInbox(obr, combat) {
   function sync(force=false) {
     const jobs = pendingRolls(entries, { ...combat, eligible, rollFromLog });
     for (const offer of offers) {
-      if (offer.privateOffer ? role !== "GM" || !tokens.has(offer.tokenId)
+      const token = tokens.get(offer.tokenId);
+      if (offer.privateOffer ? role !== "GM" || !token
+        : offer.effect ? !token?.visible || (role === "GM" ? !eligible(offer.tokenId) && isOfferTarget(token) : !eligible(offer.tokenId))
         : !eligible(offer.tokenId) || !isOfferTarget(tokens.get(offer.tokenId))) continue;
-      jobs.push({ key: offer.id, entry: { ...offer, action: offerLabel(offer.kind, offer.key) },
+      jobs.push({ key: offer.id, entry: { ...offer, action: offer.effect?.purpose === "entangle-escape" ? "Escape" : offerLabel(offer.kind, offer.key) },
         tokenId: offer.tokenId, kind: "offer-" + offer.kind, ability: offer.key });
     }
     inbox.reconcile(jobs);

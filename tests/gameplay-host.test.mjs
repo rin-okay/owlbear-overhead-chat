@@ -12,6 +12,7 @@ import { HIT_MARKERS, setupHitMarkers } from "../hit-markers.js";
 import { MOTIF_EFFECTS } from "../motif-cues.js";
 import { spellTemplate } from "../spell-template.js";
 import { spellAreaAt } from "../spell-area.js";
+import { ROLL_OFFER } from "../roll-offers.js";
 import { HOSTING } from "../hosting-state.js?v=3.5.0";
 import { EMBERS_EFFECTS, SKILL_REQUEST, SKILL_RESULT } from "../skills.js?v=3.6.28";
 
@@ -234,6 +235,33 @@ test("Bite centers its effect one square ahead while checking melee hits from th
   assert.equal(records[0].action, "bite");
   assert.equal(caster.token.metadata[TOKEN_PROFILE].equipment.weapon, "sword");
   assert.deepEqual(records[0].hits.map(token => token.id), ["protected"]);
+});
+
+test("2014 Entangle offers saves to its caster and allies and stores a four-cell terrain square", async context => {
+  const share = await shareFixture();
+  share.party.push(gm);
+  const host = harness(gm, share);
+  const oldStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => JSON.stringify(combat) } });
+  context.after(() => oldStorage ? Object.defineProperty(globalThis, "localStorage", oldStorage) : delete globalThis.localStorage);
+  host.token.metadata[TOKEN_PROFILE].grants = { spells: ["entangle"], teams: ["red"] };
+  host.other.metadata = { [TOKEN_PROFILE]: { grants: { teams: ["red"] } } };
+  host.other.position = { x: 200, y: 200 };
+  host.items.push({ ...host.other, id: "hidden", visible: false });
+  setupSkillHost(host.obr);
+  const requestId = crypto.randomUUID();
+  await host.handlers.get(SKILL_REQUEST)({ connectionId: "b", data: {
+    requestId, type: "cast", skill: "entangle", facing: 0, tokenId: "caster", executor: gm.connectionId,
+    targetLocation: { x: 0, y: 0 },
+  } });
+  const cast = activeConditions(host.token)[0];
+  assert.ok(cast, host.sends.find(({ type }) => type === SKILL_RESULT)?.data.error);
+  assert.equal(cast.castId, requestId);
+  assert.deepEqual(cast.zone, { center: { x: 150, y: 150 }, width: 400, dpi: 100, difficultTerrain: true,
+    targets: ["caster", "protected", "hidden"] });
+  const offers = host.sends.filter(({ type }) => type === ROLL_OFFER).map(({ data }) =>
+    [data.tokenId, data.kind, data.key, data.privateOffer]);
+  assert.deepEqual(offers, [["caster", "save", "str", false], ["protected", "save", "str", false], ["hidden", "save", "str", true]]);
 });
 
 test("a melee hit records damage and acknowledges the cast while its visuals are still pending", async context => {
