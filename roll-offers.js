@@ -1,6 +1,6 @@
-import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.11";
-import { ABILITIES, checkLabel, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.8.11";
-import { activeConditions } from "./conditions.js?v=4.8.11";
+import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.12";
+import { ABILITIES, checkLabel, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.8.12";
+import { activeConditions } from "./conditions.js?v=4.8.12";
 
 export const ROLL_OFFER = "chat.overhead.roll-offer.v1";
 export const CANCEL_ROLL_OFFER = ROLL_OFFER + "/cancel";
@@ -30,7 +30,9 @@ export function conditionOfferDetails(effect, token, caster, kind, key) {
     const instance = `entangle:${cast.castId}:${token.id}`;
     const escape = effect.purpose === "entangle-escape";
     if (kind === (escape ? "check" : "save") && (!escape || active.some(entry => entry.instance === instance))) {
-      return { purpose: effect.purpose, instance, castId: cast.castId, casterId: caster.id, dc: cast.dc, name: "Entangle" };
+      return { purpose: effect.purpose, instance, castId: cast.castId, casterId: caster.id,
+        casterName: caster.name || "Character", spellName: cast.spellName || "entangle", level: cast.level ?? 1,
+        dc: cast.dc, name: "Entangle" };
     }
   }
 }

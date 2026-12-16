@@ -1,68 +1,68 @@
-import { executeChatRoll } from "./chat-roll.js?v=4.8.11";
-import { battleCommand, isTalkListCommand, runBattleCommand, setupBattleChat } from "./battle-chat.js?v=4.8.11";
-import { nextCombatSpeaker } from "./encounter.js?v=4.8.11";
-import { talkSpeakerKey } from "./initiative-window.js?v=4.8.11";
+import { executeChatRoll } from "./chat-roll.js?v=4.8.12";
+import { battleCommand, isTalkListCommand, runBattleCommand, setupBattleChat } from "./battle-chat.js?v=4.8.12";
+import { nextCombatSpeaker } from "./encounter.js?v=4.8.12";
+import { talkSpeakerKey } from "./initiative-window.js?v=4.8.12";
 let battleChat;
-import { startChat } from "./chat-startup.js?v=4.8.11";
-import { createRoster } from "./chat-roster.js?v=4.8.11";
-import { avatarChanges } from "./scene-state.js?v=4.8.11";
-import { insertActivity, mergeActivity, visibleCombatEntry } from "./activity-view.js?v=4.8.11";
-import { playerActionsView } from "./player-actions-view.js?v=4.8.11";
-import { requestTokenAction } from "./token-menu.js?v=4.8.11";
-import { toggleTokenLibrary } from "./token-library.js?v=4.8.11";
-import { isGMCombatCommand, parseGMCombatCommand } from "./gm-combat-commands.js?v=4.8.11";
-import { setupChatCommandHistory } from "./chat-command-history.js?v=4.8.11";
-import { ROLL_OFFER, isOfferTarget, isRollOfferCommand, offerLabel, parseRollOffer, sendConditionOffer } from "./roll-offers.js?v=4.8.11";
-import { activeConditions, removeActiveCondition, setEntangleRestraint } from "./conditions.js?v=4.8.11";
-import { setupRollInboxView } from "./roll-inbox-view.js?v=4.8.11";
-import { DEFAULT_TOKEN_STYLE, TOKEN_STYLES, previousTokenStyle } from "./token-style.js?v=4.8.11";
-import { namedChatCheck, namedChatSave, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.8.11";
-import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.8.11";
-import { applyAvatarStep } from "./avatar-mirroring.js?v=4.8.11";
-import { createRollQueue, rollNotationLabel } from "./roll-presentation.js?v=4.8.11";
-import { quickbarAttack } from "./quickbar-actions.js?v=4.8.11";
-import { genericActions } from "./generic-actions.js?v=4.8.11";
-import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.8.11";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.8.11";
-import { effectiveTokenMovement, tokenProfile } from "./token-profile.js?v=4.8.11";
-import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.8.11";
-import { bindSaveOptions, checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.8.11";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.8.11";
-import { callHost } from "./hosting-rpc.js?v=4.8.11";
-import { CHARACTER_CHANNEL } from "./player-characters.js?v=4.8.11";
-import { preferenceKeys } from "./player-profiles.js?v=4.8.11";
-import { setupChatWindowSize } from "./chat-window-size.js?v=4.8.11";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.8.11";
+import { startChat } from "./chat-startup.js?v=4.8.12";
+import { createRoster } from "./chat-roster.js?v=4.8.12";
+import { avatarChanges } from "./scene-state.js?v=4.8.12";
+import { insertActivity, mergeActivity, visibleCombatEntry } from "./activity-view.js?v=4.8.12";
+import { playerActionsView } from "./player-actions-view.js?v=4.8.12";
+import { requestTokenAction } from "./token-menu.js?v=4.8.12";
+import { toggleTokenLibrary } from "./token-library.js?v=4.8.12";
+import { isGMCombatCommand, parseGMCombatCommand } from "./gm-combat-commands.js?v=4.8.12";
+import { setupChatCommandHistory } from "./chat-command-history.js?v=4.8.12";
+import { ROLL_OFFER, isOfferTarget, isRollOfferCommand, offerLabel, parseRollOffer, sendConditionOffer } from "./roll-offers.js?v=4.8.12";
+import { activeConditions, removeActiveCondition, setEntangleRestraint } from "./conditions.js?v=4.8.12";
+import { setupRollInboxView } from "./roll-inbox-view.js?v=4.8.12";
+import { DEFAULT_TOKEN_STYLE, TOKEN_STYLES, previousTokenStyle } from "./token-style.js?v=4.8.12";
+import { namedChatCheck, namedChatSave, setupChatRollCompletion } from "./chat-roll-completion.js?v=4.8.12";
+import { observeGenericActionPanel, openGenericActionEditor, openGenericActionPanel, toggleGenericActionPanel } from "./generic-window.js?v=4.8.12";
+import { applyAvatarStep } from "./avatar-mirroring.js?v=4.8.12";
+import { createRollQueue, rollNotationLabel } from "./roll-presentation.js?v=4.8.12";
+import { quickbarAttack } from "./quickbar-actions.js?v=4.8.12";
+import { genericActions } from "./generic-actions.js?v=4.8.12";
+import { setupGenericActionGrid } from "./generic-action-tile.js?v=4.8.12";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.8.12";
+import { effectiveTokenMovement, tokenProfile } from "./token-profile.js?v=4.8.12";
+import { barAlternateCasts, listenForBarActions } from "./bar-actions.js?v=4.8.12";
+import { bindSaveOptions, checkNotation, savingThrowNotation } from "./saving-throws.js?v=4.8.12";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.8.12";
+import { callHost } from "./hosting-rpc.js?v=4.8.12";
+import { CHARACTER_CHANNEL } from "./player-characters.js?v=4.8.12";
+import { preferenceKeys } from "./player-profiles.js?v=4.8.12";
+import { setupChatWindowSize } from "./chat-window-size.js?v=4.8.12";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.8.12";
 import OBR from "./obr.js";
 import {
   AVATAR, GENERAL_CHAT_ROOM, HABBO_SCALE, SPEECH,
   canSpeak, isPublicToken, normalizeHabboScale, parseSpeech, roomToggle,
-} from "./rules.js?v=4.8.11";
+} from "./rules.js?v=4.8.12";
 
 import {
   openSessionChannel, savedAvatar, saveAvatar, savedAvatarSlots, savedAvatarMode, saveAvatarMode, savedQuickbarSlots,
   savedAppearance, saveAppearance,
-} from "./session.js?v=4.8.11";
+} from "./session.js?v=4.8.12";
 
-import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.8.11";
-import { setupGMTab } from "./discord-panel.js?v=4.8.11";
-import { attackD20Face, hasCriticalDamage, prepareCombatAttack, damageFormulaForRoll, damageNotation } from "./combat-log.js?v=4.8.11";
-import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, skillsStorageKey, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.8.11";
-import { ABILITIES, checkLabel } from "./stats.js?v=4.8.11";
-import { setupSkillPanel } from "./skill-panel.js?v=4.8.11";
-import { EMOTE } from "./emotes.js?v=4.8.11";
-import { setupTargeting } from "./targeting.js?v=4.8.11";
-import { areaSpell } from "./spell-area.js?v=4.8.11";
-import { clearHudInteraction, listenForChatShortcut, recentHudInteraction, requestChatShortcut, setHudMoveActive } from "./chat-shortcut.js?v=4.8.11";
-import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.8.11";
+import { drawBubble, normalizeAppearance, prepareBubbleFont } from "./appearance.js?v=4.8.12";
+import { setupGMTab } from "./discord-panel.js?v=4.8.12";
+import { attackD20Face, hasCriticalDamage, prepareCombatAttack, damageFormulaForRoll, damageNotation } from "./combat-log.js?v=4.8.12";
+import { aimsAtLocation, artworkFacingAngle, friendlyFireMode, MAX_CAST_LEVEL, readSkills, skillsStorageKey, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, SKILLS, skillConnections, writeSkills } from "./skills.js?v=4.8.12";
+import { ABILITIES, checkLabel } from "./stats.js?v=4.8.12";
+import { setupSkillPanel } from "./skill-panel.js?v=4.8.12";
+import { EMOTE } from "./emotes.js?v=4.8.12";
+import { setupTargeting } from "./targeting.js?v=4.8.12";
+import { areaSpell } from "./spell-area.js?v=4.8.12";
+import { clearHudInteraction, listenForChatShortcut, recentHudInteraction, requestChatShortcut, setHudMoveActive } from "./chat-shortcut.js?v=4.8.12";
+import { cameraFollowPreference, centerAvatar, panCameraStep, prepareKeyboardPan } from "./avatar-viewport.js?v=4.8.12";
 
-import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=4.8.11";
-import { concentrationBatchSize, rollSpans, validateRollSpans } from "./dice.js?v=4.8.11";
-import { dieFaceClass } from "./roll-display.js?v=4.8.11";
-import { rollDetailsButton } from "./roll-details.js?v=4.8.11";
-import { activeTargetBar, hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.8.11";
-import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.8.11";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.8.11";
+import { avatarMovementAction, readMovementGrid, turnAvatar, turnGridHeading } from "./movement.js?v=4.8.12";
+import { concentrationBatchSize, rollSpans, validateRollSpans } from "./dice.js?v=4.8.12";
+import { dieFaceClass } from "./roll-display.js?v=4.8.12";
+import { rollDetailsButton } from "./roll-details.js?v=4.8.12";
+import { activeTargetBar, hotbarShowsLabels, sendHotbarCommand, setHotbarLabels } from "./hotbar.js?v=4.8.12";
+import { actionForChord, actionForEvent, bindingLabel, editableTarget, eventChord, keyIdentity, keyboardProfile, KEY_ACTIONS, modifierMask } from "./key-bindings.js?v=4.8.12";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.8.12";
 
 const combatView = new URLSearchParams(location.search).has("combat-log");
 const combatWindow = combatView ? document.querySelector("#combat-window") : null;
@@ -142,7 +142,7 @@ if (combatWindow) {
   document.body.classList.add("combat-view");
 }
 
-const RUNNING_VERSION = "4.8.11";
+const RUNNING_VERSION = "4.8.12";
 
 let avatar = null;
 let selectedAvatarId = null;
@@ -205,10 +205,16 @@ function appendOffer(line, entry) {
   title.textContent = entry.text;
   line.append(title);
   if (offer.status === "expired") return;
-  const label = offer.effect?.purpose === "entangle-escape" ? "Escape" :
-    offer.kind === "save" ? offer.key.toUpperCase() + " save" : offerLabel(offer.kind, offer.key);
   const details = document.createElement("div");
   details.className = "combat-entry-details";
+  details.append(offerRow(offer));
+  line.append(details);
+}
+
+function offerRow(offer) {
+  const entangle = offer.effect?.purpose === "entangle-save";
+  const label = entangle ? "str save" : offer.effect?.purpose === "entangle-escape" ? "Escape" :
+    offer.kind === "save" ? offer.key.toUpperCase() + " save" : offerLabel(offer.kind, offer.key);
   const row = document.createElement("div");
   row.className = "outcome combat-control-row";
   const name = document.createElement("span");
@@ -216,10 +222,13 @@ function appendOffer(line, entry) {
   name.textContent = name.title = offer.name;
   const controls = document.createElement("div");
   controls.className = "combat-row-controls";
-  if (offer.status === "rolled") {
+  if (offer.status === "expired") {
+    controls.textContent = label + " expired";
+  } else if (offer.status === "rolled") {
     const effect = offer.effect;
     const success = effect && offer.total >= effect.dc;
-    controls.textContent = label + ": " + offer.total + (effect ? ` vs DC ${effect.dc} (${success ? "success" : "failure"})` : "");
+    controls.textContent = label + ": " + offer.total + (entangle ? ` vs dc ${effect.dc}`
+      : effect ? ` vs DC ${effect.dc} (${success ? "success" : "failure"})` : "");
     const apply = effect?.purpose === "entangle-save" && !success;
     if (playerRole === "GM" && effect && !offer.closed && (apply || success && ["repeat-save", "entangle-escape"].includes(effect.purpose))) {
       const change = document.createElement("button");
@@ -260,8 +269,7 @@ function appendOffer(line, entry) {
     controls.append(button);
   }
   row.append(name, controls);
-  details.append(row);
-  line.append(details);
+  return row;
 }
 
 function appendLine(entry, target) {
@@ -344,7 +352,7 @@ function scrollToLatest() {
 }
 
 async function openCombatPanel(options) {
-  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.8.11");
+  const { setCombatRollers, setupCombatLogPanel } = await import("./combat-log-panel.js?v=4.8.12");
   setCombatRollers(rollCombatSave, rollCombatDamage, rollCombatAttack);
   return setupCombatLogPanel(options);
 }
@@ -363,6 +371,7 @@ function connectTranscript() {
     if (combatWindow) return;
     const older = document.querySelector("#older-messages");
     const rows = new Map();
+    const entangleGroups = new Map();
     let combatCount = 0;
     let combatPanel;
     let refreshCombat;
@@ -375,13 +384,57 @@ function connectTranscript() {
     const updateEmpty = () => { empty.hidden = rows.size + combatCount > 0; };
     const clearChatRows = () => {
       for (const row of rows.values()) row.remove();
+      for (const { item } of entangleGroups.values()) item.remove();
+      entangleGroups.clear();
       rows.clear();
       oldestDisplayed = undefined;
     };
     const sendRequest = () => channel.postMessage({ type: "request", ...request });
+    const insertLine = (row, target) => {
+      if (target) target.append(row);
+      else if (showCombat() || showAdjustments()) insertActivity(entries, row);
+      else entries.append(row);
+    };
+
+    function renderChatEntry(entry, target, previous) {
+      const offer = entry.rollOffer;
+      const effect = offer?.effect;
+      if (effect?.purpose === "entangle-save" && effect.casterName) {
+        let group = entangleGroups.get(effect.castId);
+        if (!group) {
+          const item = document.createElement("li");
+          item.className = "combat-log-entry combat-log-entry--inline";
+          item.dataset.activityAt = entry.receivedAt ?? 0;
+          const title = document.createElement("div");
+          title.className = "combat-entry-heading";
+          title.textContent = `${effect.casterName} uses ${effect.spellName} (level ${effect.level})`;
+          const details = document.createElement("div");
+          details.className = "combat-entry-details";
+          item.append(title, details);
+          group = { item, details };
+          entangleGroups.set(effect.castId, group);
+          insertLine(item, target);
+        }
+        const row = offerRow(offer);
+        row.dataset.sequence = entry.sequence;
+        row.dataset.activityAt = entry.receivedAt ?? 0;
+        row.dataset.entangleCast = effect.castId;
+        if (previous?.parentElement === group.details) previous.replaceWith(row);
+        else {
+          previous?.remove();
+          insertActivity(group.details, row);
+        }
+        rows.set(entry.id, row);
+        return;
+      }
+      const row = appendLine(entry);
+      if (previous) previous.replaceWith(row);
+      else insertLine(row, target);
+      rows.set(entry.id, row);
+    }
     const chatCombat = {
       transcript, entries, visible: showCombat,
-      entryVisible: entry => visibleCombatEntry(entry, rows),
+      entryVisible: entry => !entangleGroups.has(entry.id) && visibleCombatEntry(entry, rows),
       adjustmentsVisible: showAdjustments, inline: () => !combatRoomSelected(),
       collapseMode: () => collapseCombat.value,
       insert: row => insertActivity(entries, row),
@@ -458,7 +511,7 @@ function connectTranscript() {
         const fragment = document.createDocumentFragment();
         if (initial) clearChatRows();
         for (const entry of data.entries) {
-          if (!rows.has(entry.id)) rows.set(entry.id, appendLine(entry, fragment));
+          if (!rows.has(entry.id)) renderChatEntry(entry, fragment);
         }
         if (showCombat() || showAdjustments()) {
           mergeActivity(entries, fragment);
@@ -477,18 +530,9 @@ function connectTranscript() {
         const inSelectedRoom = (entry.roomId ?? GENERAL_CHAT_ROOM) === chatRoom.value;
         if (inSelectedRoom) {
           const previous = rows.get(entry.id);
-          if (previous) {
-            const fragment = document.createDocumentFragment();
-            rows.set(entry.id, appendLine(entry, fragment));
-            previous.replaceWith(fragment);
-          } else if (data.type === "line") {
-            const row = appendLine(entry);
-            rows.set(entry.id, row);
-            if (showCombat() || showAdjustments()) insertActivity(entries, row);
-            else entries.append(row);
-          }
+          if (previous || data.type === "line") renderChatEntry(entry, undefined, previous);
         }
-        let saveRowsChanged = inSelectedRoom && Boolean(entry.saveAbility);
+        let saveRowsChanged = inSelectedRoom && Boolean(entry.saveAbility || entry.rollOffer?.effect?.purpose === "entangle-save");
         if (oldestDisplayed !== oldestSequence) {
           oldestDisplayed = oldestSequence;
           for (const [id, row] of rows) {
@@ -498,6 +542,12 @@ function connectTranscript() {
             rows.delete(id);
             saveRowsChanged = true;
             row.remove();
+            const castId = row.dataset.entangleCast;
+            const group = entangleGroups.get(castId);
+            if (group && !group.details.childElementCount) {
+              group.item.remove();
+              entangleGroups.delete(castId);
+            }
           }
         }
         if (saveRowsChanged) refreshCombat?.();
@@ -2187,7 +2237,7 @@ function setupSettings() {
     return refreshTalkSlots?.(items, playerRole);
   };
   function loadAvatarView() {
-    avatarView ??= import("./avatar-panel.js?v=4.8.11").then(({ setupAvatarPanel }) => {
+    avatarView ??= import("./avatar-panel.js?v=4.8.12").then(({ setupAvatarPanel }) => {
       const controller = setupAvatarPanel({ quickbarPanel, hotbarPanel, creatorPanel, talkPanel }, openPanelDialog, playerMovement);
       updateQuickbarToken = controller.setQuickbarToken;
       refreshTalkSlots = controller.refresh;
@@ -2259,7 +2309,7 @@ function setupSettings() {
   editorButton.addEventListener("click", () => { if (avatar && !avatar.locked) openEditor(avatar.id); });
   let statsView;
   function loadStatsView() {
-    statsView ??= import("./stats-panel.js?v=4.8.11")
+    statsView ??= import("./stats-panel.js?v=4.8.12")
       .then(({ setupStatsEditor }) => {
         showPlayerStats = setupStatsEditor(OBR, stats.querySelector("form"), { rollSave: rollStatSave });
         showPlayerStats(avatar);
