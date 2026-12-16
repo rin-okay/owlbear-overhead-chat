@@ -17,13 +17,17 @@ button:enabled:hover, button:focus-visible { border-color: #c7b6f8; background: 
 :focus-visible { outline: 2px solid #e6daff; outline-offset: 2px; }
 #table { flex: 1; min-height: 0; overflow: auto; padding: 8px; display: flex; flex-direction: column; }
 #boards { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); flex: 1; gap: 9px; }
-.board { --slot-size: clamp(20px, 6.5dvh, 34px); display: flex; flex-direction: column; gap: 4px; }
-.board:first-child .roll-field { order: -1; }
+.board {
+  --slot-size: clamp(18px, 10.2dvh, 34px);
+  display: grid; grid-template-columns: minmax(0, 80fr) minmax(0, 126fr);
+  grid-template-rows: auto 1fr; grid-template-areas: "score score" "roll lanes";
+  align-items: center; gap: 4px 10px;
+}
 .player-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.player-score { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; min-width: 0; }
+.player-score { grid-area: score; display: flex; align-items: baseline; justify-content: space-between; gap: 4px; min-width: 0; }
 .player-score span { color: #c8bbd5; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .player-name.active { color: #dfc0ff; }
-.lanes { display: grid; grid-template-columns: repeat(3, minmax(0, var(--slot-size))); justify-content: center; gap: 12px; }
+.lanes { grid-area: lanes; display: grid; grid-template-columns: repeat(3, minmax(0, var(--slot-size))); justify-content: center; gap: 12px; }
 .lane { display: grid; gap: 3px; }
 .slot {
   width: 100%; height: auto; aspect-ratio: 1; min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center;
@@ -41,7 +45,7 @@ button:enabled:hover, button:focus-visible { border-color: #c7b6f8; background: 
 }
 .die i { width: 67%; aspect-ratio: 1; background: currentColor; border-radius: 50%; }
 .roll-field {
-  position: relative; min-height: 34px; flex: 1; display: grid; place-items: center; overflow: hidden;
+  grid-area: roll; align-self: stretch; position: relative; min-height: 34px; display: grid; place-items: center; overflow: hidden;
   border: 1px solid #544762; border-radius: 5px; background: #181321;
 }
 .roll-field.active { border-color: #8b75b5; }

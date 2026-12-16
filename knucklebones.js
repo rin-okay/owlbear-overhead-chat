@@ -1,5 +1,5 @@
-import { AVATAR } from "./rules.js?v=4.8.30";
-import { normalizeAppearance } from "./appearance.js?v=4.8.30";
+import { AVATAR } from "./rules.js?v=4.8.31";
+import { normalizeAppearance } from "./appearance.js?v=4.8.31";
 
 export const DUEL = "chat.overhead.knucklebones";
 export const DUEL_NETWORK = DUEL + "/match-v6";

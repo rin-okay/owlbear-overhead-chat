@@ -1,9 +1,9 @@
-import { randomFace } from "./dice.js?v=4.8.30";
-import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.30";
-import { cleanHotbarPlacement } from "./hotbar.js?v=4.8.30";
-import { openHotbarOutline } from "./hotbar-outline.js?v=4.8.30";
-import { normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=4.8.30";
-import { duelName, diceDuelStep, newDiceDuel, DUEL, DUEL_COMMAND, DUEL_NETWORK, DUEL_PLACEMENT, DUEL_VIEW } from "./knucklebones.js?v=4.8.30";
+import { randomFace } from "./dice.js?v=4.8.31";
+import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.31";
+import { cleanHotbarPlacement } from "./hotbar.js?v=4.8.31";
+import { openHotbarOutline } from "./hotbar-outline.js?v=4.8.31";
+import { normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=4.8.31";
+import { duelName, diceDuelStep, newDiceDuel, DUEL, DUEL_COMMAND, DUEL_NETWORK, DUEL_PLACEMENT, DUEL_VIEW } from "./knucklebones.js?v=4.8.31";
 
 export function setupDiceDuel(obr, buildOutline) {
   const connection = obr.player.getConnectionId();
@@ -29,7 +29,7 @@ export function setupDiceDuel(obr, buildOutline) {
 
   async function show(frame, fixed) {
     const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
-    const size = fixed?.size ?? { width: Math.min(144, width), height: Math.min(620, height) };
+    const size = fixed?.size ?? { width: Math.min(234, width), height: Math.min(336, height) };
     const travelX = Math.max(0, width - size.width), travelY = Math.max(0, height - size.height);
     const geometry = fixed ?? {
       size, travelX, travelY, left: position ? travelX * position.x : Math.max(0, travelX - 12),
@@ -37,7 +37,7 @@ export function setupDiceDuel(obr, buildOutline) {
     };
     const previous = view;
     const id = crypto.randomUUID();
-    const url = new URL("./knucklebones.html?v=4.8.30", import.meta.url);
+    const url = new URL("./knucklebones.html?v=4.8.31", import.meta.url);
     url.searchParams.set("window", id);
     if (frame) url.searchParams.set("placement", JSON.stringify(frame));
     markHudInteraction(obr);
@@ -70,7 +70,7 @@ export function setupDiceDuel(obr, buildOutline) {
       let settings;
       try { settings = JSON.parse(readAppearanceStorage(obr)); } catch {}
       try {
-        const { simulateTray } = await import("./native-dice.js?v=4.8.30");
+        const { simulateTray } = await import("./native-dice.js?v=4.8.31");
         const { values, replay, duration } = await simulateTray([6]);
         Object.assign(action, { face: values[0], replay, duration });
       } catch (error) {

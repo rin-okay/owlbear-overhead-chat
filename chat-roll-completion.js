@@ -1,7 +1,7 @@
-import { DICE_DUEL_COMMAND } from "./knucklebones.js?v=4.8.30";
-import { gmCombatCompletions, isGMCombatCommand } from "./gm-combat-commands.js?v=4.8.30";
-import { isRollOfferCommand, rollOfferCompletions, rollOfferRecipient } from "./roll-offers.js?v=4.8.30";
-import { ABILITIES, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.8.30";
+import { DICE_DUEL_COMMAND } from "./knucklebones.js?v=4.8.31";
+import { gmCombatCompletions, isGMCombatCommand } from "./gm-combat-commands.js?v=4.8.31";
+import { isRollOfferCommand, rollOfferCompletions, rollOfferRecipient } from "./roll-offers.js?v=4.8.31";
+import { ABILITIES, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.8.31";
 
 const abilitiesByName = new Map(Object.entries(ABILITIES).map(([key, name]) => [name, key]));
 const abilityRollNames = name => [name + " save", name + " check"];
