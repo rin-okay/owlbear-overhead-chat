@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { canRollCombatAttack, combatOutcomesReady, concentrationSaveCount, hasCriticalDamage } from "../combat-log.js";
 import { createInbox, pendingRolls, setupRollInbox, visibleTabs } from "../roll-inbox.js";
+import { AVATAR, avatarStorageKey, PLAYER_CHARACTER_MARKER } from "../rules.js";
 
 test("roll inbox caps at ten, discards oldest and does not reinsert discarded rolls", () => {
   const inbox = createInbox();
@@ -17,6 +18,15 @@ test("roll inbox caps at ten, discards oldest and does not reinsert discarded ro
   assert.equal(inbox.items().at(-1).key, "5");
   inbox.clear();
   assert.equal(inbox.items().length, 0);
+});
+
+test("a preferred player avatar keeps its rolls ahead of NPC rolls at the queue limit", () => {
+  const inbox = createInbox(3);
+  const avatar = { key: "avatar-save", tokenId: "pc" };
+  const npcJobs = Array.from({ length: 4 }, (_, index) => ({ tokenId: "npc", key: "npc-" + index }));
+  assert.deepEqual(inbox.reconcile([avatar, ...npcJobs], "pc"), ["npc-0", "npc-1"]);
+  assert.deepEqual(inbox.items(), [avatar, ...npcJobs.slice(2)]);
+  assert.equal(inbox.take(), avatar);
 });
 
 test("compact display shows six roll tabs and counts the rest in a seventh tab", () => {
@@ -189,6 +199,7 @@ test("the GM queues NPC rolls and can use player save buttons without showing th
   assert.deepEqual(state().availableOffers, ["offer:npc", "offer:pc"]);
   changePlayer({ role: "GM", metadata: { "chat.overhead.avatar.v1": { tokenId: pc.id } } });
   assert.equal(state().items.filter(({ tokenId }) => tokenId === "pc").length, 2);
+  assert.equal(state().items[0].tokenId, pc.id);
 
   inbox.updateOffers([escape, { ...repeat, status: "rolled", total: 17 }]);
   assert.ok(!state().items.some(({ key }) => key === repeat.id));
@@ -197,4 +208,49 @@ test("the GM queues NPC rolls and can use player save buttons without showing th
   const claim = messages.findLast(packet => packet.type === "roll-inbox-start");
   assert.equal(claim.job.entry.total, 17);
   assert.equal(claim.mode, "advantage");
+});
+
+test("the GM queues only the selected player avatar, including a restored local avatar", async context => {
+  let refreshAvatar, playerChanged;
+  const storage = new Map();
+  const globals = {
+    localStorage: { getItem: key => storage.get(key) ?? null },
+    window: { addEventListener(type, listener) { if (type === "storage") refreshAvatar = listener; } },
+  };
+  for (const [key, value] of Object.entries(globals)) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true });
+    context.after(() => previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]);
+  }
+  const base = { type: "IMAGE", layer: "CHARACTER", visible: true, createdUserId: "player" };
+  const pc = { ...base, id: "pc", metadata: { [PLAYER_CHARACTER_MARKER]: { id: "one" } } };
+  const other = { ...base, id: "other", metadata: { [PLAYER_CHARACTER_MARKER]: { id: "two" } } };
+  const npc = { ...base, id: "npc", metadata: {} };
+  const obr = {
+    player: { id: "gm", getRole: async () => "GM", getMetadata: async () => ({}),
+      onChange: listener => { playerChanged = listener; } },
+    room: { id: "room" },
+    scene: { isReady: async () => true, items: { getItems: async () => [pc, other, npc] } },
+  };
+  const key = avatarStorageKey(obr);
+  storage.set(key, pc.id);
+  const messages = [];
+  const inbox = setupRollInbox(obr, { outcomesReady: combatOutcomesReady, canRollAttack: canRollCombatAttack,
+    concentrationCount: concentrationSaveCount });
+  context.after(() => inbox.reset());
+  inbox.attach({ postMessage: packet => messages.push(packet) });
+  await new Promise(setImmediate);
+  inbox.update([{ id: "spell", casterId: "caster", saveAbility: "dex", hits: [npc, pc, other] }]);
+  const queued = () => messages.findLast(packet => packet.type === "roll-inbox-state").items.map(item => item.tokenId);
+  assert.deepEqual(queued(), ["pc", "npc"]);
+  storage.set(key, other.id);
+  refreshAvatar({ key });
+  assert.deepEqual(queued(), ["other", "npc"]);
+  playerChanged({ role: "GM", metadata: { [AVATAR]: { tokenId: "" } } });
+  assert.deepEqual(queued(), ["npc"]);
+  refreshAvatar({ key });
+  assert.deepEqual(queued(), ["npc"]);
+  playerChanged({ role: "GM", metadata: { [AVATAR]: { tokenId: pc.id } } });
+  inbox.handle({ type: "roll-inbox-take", client: "gm-view" });
+  assert.equal(messages.findLast(packet => packet.type === "roll-inbox-start").job.tokenId, pc.id);
 });

@@ -1,18 +1,14 @@
 import OBR from "./obr.js";
-import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=4.9.6";
-import { normalizeQuickbar, quickbarSlots, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.9.6";
-import { AVATAR } from "./rules.js?v=4.9.6";
+import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=4.9.7";
+import { normalizeQuickbar, quickbarSlots, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.9.7";
+import { avatarStorageKey, readSavedAvatar } from "./rules.js?v=4.9.7";
 
 export function avatarKey() {
-  return JSON.stringify([AVATAR, OBR.room.id, OBR.player.id]);
+  return avatarStorageKey(OBR);
 }
 
 export function savedAvatar() {
-  try {
-    return localStorage.getItem(avatarKey());
-  } catch {
-    return null;
-  }
+  return readSavedAvatar(OBR);
 }
 
 export function saveAvatar(tokenId) {

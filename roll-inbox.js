@@ -1,6 +1,6 @@
-import { AVATAR, PLAYER_CHARACTER_MARKER, ROLL_DAMAGE_FROM_COMBAT_LOG, canSpeak, roomToggle } from "./rules.js?v=4.9.6";
+import { AVATAR, avatarStorageKey, readSavedAvatar, PLAYER_CHARACTER_MARKER, ROLL_DAMAGE_FROM_COMBAT_LOG, canSpeak, roomToggle } from "./rules.js?v=4.9.7";
 
-import { canRollOffer, isOfferTarget, offerLabel } from "./roll-offers.js?v=4.9.6";
+import { canRollOffer, isOfferTarget, offerLabel } from "./roll-offers.js?v=4.9.7";
 
 export const rollLabel = kind => ({attack:"hit", damage:"dmg", save:"save", concentration:"save", "offer-save":"save", "offer-check":"check"})[kind];
 
@@ -33,13 +33,18 @@ export function createInbox(limit = 10) {
   let keys = [], candidates = new Map();
   const suppressed = new Set();
   return {
-    reconcile(jobs) {
+    reconcile(jobs, preferTokenId) {
       candidates = new Map(jobs.map(job => [job.key,job]));
       for (const key of suppressed) if (!candidates.has(key)) suppressed.delete(key);
       keys = keys.filter(key => candidates.has(key) && !suppressed.has(key));
       const retained = new Set(keys);
       for (const key of candidates.keys()) if (!retained.has(key) && !suppressed.has(key)) keys.push(key);
-      const dropped = keys.splice(0, Math.max(0,keys.length-limit));
+      const priority = preferTokenId ? keys.filter(key => candidates.get(key).tokenId === preferTokenId) : [];
+      const ordinary = priority.length ? keys.filter(key => candidates.get(key).tokenId !== preferTokenId) : keys;
+      const excess = Math.max(0, keys.length - limit);
+      const dropped = ordinary.splice(0, excess);
+      dropped.push(...priority.splice(0, excess - dropped.length));
+      keys = [...priority, ...ordinary];
       dropped.forEach(key => suppressed.add(key));
       return dropped;
     },
@@ -70,12 +75,12 @@ export function setupRollInbox(obr, combat) {
   const inbox = createInbox();
   const claims = new Map();
   const chatOffers = new Map();
-  let entries=[], offers=[], tokens=new Map(), role, permissions, avatarId, rollFromLog=false, channel, signature;
+  let entries=[], offers=[], tokens=new Map(), role, permissions, liveAvatarId, avatarId, rollFromLog=false, channel, signature;
   let itemRevision=0, roleRevision=0, permissionRevision=0, roomRevision=0;
   const id=obr.player.id;
   const eligible = tokenId => {
     const token=tokens.get(tokenId);
-    if (!permissions || !canSpeak({id,role},token,permissions)) return false;
+    if (!canSpeak({id,role},token,permissions ?? [])) return false;
     if (role === "GM") {
       const marker = token.metadata?.[PLAYER_CHARACTER_MARKER];
       return tokenId === avatarId || !marker?.id || marker.kind === "npc";
@@ -109,7 +114,8 @@ export function setupRollInbox(obr, combat) {
       chatOffers.set(offer.id, job);
       if (!offer.status && (offer.privateOffer || eligible(offer.tokenId))) jobs.push(job);
     }
-    inbox.reconcile(jobs);
+    const playerAvatar = role === "GM" && isOfferTarget(tokens.get(avatarId)) ? avatarId : undefined;
+    inbox.reconcile(jobs, playerAvatar);
     for (const [key, claim] of claims) if (!inbox.candidate(key) && !chatOffers.has(key)) {
       clearTimeout(claim.timer);
       claims.delete(key);
@@ -140,10 +146,20 @@ export function setupRollInbox(obr, combat) {
     if (revision===itemRevision) updateItems(items);
   }
   function updatePlayer(player) {
+    liveAvatarId = player.metadata?.[AVATAR]?.tokenId;
+    const next = liveAvatarId ?? readSavedAvatar(obr);
+    if (role === player.role && avatarId === next) return;
     role=player.role;
-    avatarId=player.metadata?.[AVATAR]?.tokenId;
+    avatarId=next;
     sync();
   }
+  globalThis.window?.addEventListener?.("storage", event => {
+    if (liveAvatarId != null || (event.key !== null && event.key !== avatarStorageKey(obr))) return;
+    const next = readSavedAvatar(obr);
+    if (avatarId === next) return;
+    avatarId = next;
+    sync();
+  });
   obr.player.onChange?.(player=>{roleRevision++;updatePlayer(player);});
   obr.room.onPermissionsChange?.(value=>{permissionRevision++;permissions=value;sync();});
   obr.room.onMetadataChange?.(value=>{roomRevision++;rollFromLog=roomToggle(value, ROLL_DAMAGE_FROM_COMBAT_LOG);sync();});
