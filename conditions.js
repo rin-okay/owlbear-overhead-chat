@@ -1,9 +1,9 @@
-import { sameData } from "./same-data.js?v=4.8.16";
-import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.8.16";
-import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.8.16";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.8.16";
-import { ABILITIES } from "./stats.js?v=4.8.16";
-import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.8.16";
+import { sameData } from "./same-data.js?v=4.8.17";
+import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.8.17";
+import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.8.17";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.8.17";
+import { ABILITIES } from "./stats.js?v=4.8.17";
+import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.8.17";
 
 export const CONDITION_KEY = "chat.overhead.condition-definition.v1/";
 const SPELL_CONDITION = "chat.overhead.spell-condition.v1/";
@@ -457,7 +457,7 @@ export function startConcentration(obr, casterId, spell, castId, current, detail
   }, current);
 }
 
-export async function setEntangleRestraint(obr, tokenId, casterId, castId, apply, current, { escaped = false } = {}) {
+export async function setEntangleRestraint(obr, tokenId, casterId, castId, apply, current) {
   if (await obr.player.getRole() !== "GM") throw Error("Only the GM can manage this restraint.");
   if (!await obr.scene.isReady() || !current()) throw Error("Open a scene to change an effect.");
   const instance = `entangle:${castId}:${tokenId}`;
@@ -469,14 +469,10 @@ export async function setEntangleRestraint(obr, tokenId, casterId, castId, apply
     const active = activeConditions(token);
     const casterActive = caster === token ? active : activeConditions(caster);
     const cast = casterActive.find(entry => entry.id === "concentrating" && entry.castId === castId);
-    if (!cast?.zone?.targets?.includes(tokenId) || apply && cast.zone.escaped?.includes(tokenId)) {
+    if (!cast?.zone?.targets?.includes(tokenId)) {
       throw Error("That Entangle has ended or no longer affects this token.");
     }
     if (!apply) {
-      if (escaped) {
-        cast.zone = { ...cast.zone, escaped: [...new Set([...(cast.zone.escaped ?? []), tokenId])] };
-        if (caster !== token) replaceState(caster, { active: casterActive });
-      }
       replaceState(token, { active: active.filter(entry => entry.instance !== instance) });
     } else if (!active.some(entry => entry.instance === instance)) {
       if (active.length >= maxActive) throw Error("This token already has eight active effects.");

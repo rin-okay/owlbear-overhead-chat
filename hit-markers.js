@@ -1,9 +1,9 @@
-import { acceptGameplayCast, gameplayConnections } from "./gameplay.js?v=4.8.16";
-import { hitSoundCues, playCombatSounds, validSoundOrigin } from "./motif-cues.js?v=4.8.16";
-import { isProjectileToken } from "./projectile-collision.js?v=4.8.16";
-import { validMeleeDamage } from "./melee-damage.js?v=4.8.16";
-import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.8.16";
-import { MAGIC_MISSILE_INTERVAL, MAGIC_MISSILE_MAX_LEVEL, validMagicMissileDamage, validSpellDamage } from "./spell-damage.js?v=4.8.16";
+import { acceptGameplayCast, gameplayConnections } from "./gameplay.js?v=4.8.17";
+import { hitSoundCues, playCombatSounds, validSoundOrigin } from "./motif-cues.js?v=4.8.17";
+import { isProjectileToken } from "./projectile-collision.js?v=4.8.17";
+import { validMeleeDamage } from "./melee-damage.js?v=4.8.17";
+import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.8.17";
+import { MAGIC_MISSILE_INTERVAL, MAGIC_MISSILE_MAX_LEVEL, validMagicMissileDamage, validSpellDamage } from "./spell-damage.js?v=4.8.17";
 
 export const HIT_MARKERS = "chat.overhead.skills/hits.v1";
 export const MELEE_HIT_CUE = "chat.overhead.skills/melee-hit-cue.v1";

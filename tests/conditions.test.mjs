@@ -175,7 +175,8 @@ test("Entangle restraint, Escape, and Bless are tied to their own concentration 
   obr.scene.items.getItems = async query => tokens.filter(typeof query === "function" ? query : item => query.includes(item.id));
   obr.scene.items.updateItems = async (ids, change) => change(tokens.filter(item => ids.includes(item.id)));
   const current = () => true;
-  await startConcentration(obr, token.id, "entangle", "first", current, { dc: 13, zone: { targets: [ally.id] } });
+  await startConcentration(obr, token.id, "entangle", "first", current,
+    { dc: 13, zone: { targets: [ally.id], escaped: [ally.id] } });
   await setEntangleRestraint(obr, ally.id, token.id, "first", true, current);
   const escape = { purpose: "entangle-escape", castId: "first" };
   const save = { purpose: "entangle-save", castId: "first" };
@@ -186,9 +187,11 @@ test("Entangle restraint, Escape, and Bless are tied to their own concentration 
   assert.equal(conditionOfferDetails(escape, ally, token, "check", "str"), undefined);
   assert.equal(conditionOfferDetails(save, ally, token, "save", "str").applied, false);
   await setEntangleRestraint(obr, ally.id, token.id, "first", true, current);
-  await setEntangleRestraint(obr, ally.id, token.id, "first", false, current, { escaped: true });
-  await assert.rejects(setEntangleRestraint(obr, ally.id, token.id, "first", true, current), /no longer affects/);
+  await setEntangleRestraint(obr, ally.id, token.id, "first", true, current);
+  assert.equal(conditionOfferDetails(escape, ally, token, "check", "str").dc, 13);
+  assert.equal(conditionOfferDetails(save, ally, token, "save", "str").applied, true);
   await startConcentration(obr, token.id, "bless", "second", current);
+  await assert.rejects(setEntangleRestraint(obr, ally.id, token.id, "first", true, current), /no longer affects/);
   await applySpellCondition(obr, "bless", token.id, [ally.id], 0, current, undefined, undefined, undefined, undefined, "second");
   await clearEndedConcentration(obr, ["first", "second"], current);
   assert.equal(activeConditions(ally)[0].id, "bless");

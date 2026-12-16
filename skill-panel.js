@@ -1,22 +1,22 @@
-import { quickbarActions } from "./quickbar-actions.js?v=4.8.16";
-import { genericActions } from "./generic-actions.js?v=4.8.16";
-import { groupedActions, setActionLabel } from "./action-groups.js?v=4.8.16";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.8.16";
-import { GAMEPLAY } from "./gameplay-format.js?v=4.8.16";
-import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.16";
-import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.8.16";
+import { quickbarActions } from "./quickbar-actions.js?v=4.8.17";
+import { genericActions } from "./generic-actions.js?v=4.8.17";
+import { groupedActions, setActionLabel } from "./action-groups.js?v=4.8.17";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.8.17";
+import { GAMEPLAY } from "./gameplay-format.js?v=4.8.17";
+import { conditionCatalog, conditionGrants, toggleGrantedCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.17";
+import { tokenEquipment, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.8.17";
 import {
   KEY_ACTIONS, actionForChord, assignBinding, bindingLabel, bindingStorageKey,
   eventChord, keyboardProfile, keyIdentity, syncConditionActions, syncWeaponActions, weaponActionId, writeKeyboard,
-} from "./key-bindings.js?v=4.8.16";
-import { isProjectileToken } from "./projectile-collision.js?v=4.8.16";
-import { eldritchBeamCount } from "./spell-damage.js?v=4.8.16";
-import { readTokenStats } from "./stats.js?v=4.8.16";
-import { facingFor, setupFacingControl } from "./facing-control.js?v=4.8.16";
+} from "./key-bindings.js?v=4.8.17";
+import { isProjectileToken } from "./projectile-collision.js?v=4.8.17";
+import { eldritchBeamCount } from "./spell-damage.js?v=4.8.17";
+import { readTokenStats } from "./stats.js?v=4.8.17";
+import { facingFor, setupFacingControl } from "./facing-control.js?v=4.8.17";
 import {
   DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, WEAPONS,
   aimsAtLocation, friendlyFireMode, rememberCustomSkills, skillConnections, syncClientSkills,
-} from "./skills.js?v=4.8.16";
+} from "./skills.js?v=4.8.17";
 
 function characterLabel(token) {
   return token.name || "unnamed character";

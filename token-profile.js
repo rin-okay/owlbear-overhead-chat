@@ -1,6 +1,6 @@
-import { TOKEN_STYLES, tokenStyleFromMirrors } from "./token-style.js?v=4.8.16";
-import { parseEmote } from "./emotes.js?v=4.8.16";
-import { canSpeak } from "./rules.js?v=4.8.16";
+import { TOKEN_STYLES, tokenStyleFromMirrors } from "./token-style.js?v=4.8.17";
+import { parseEmote } from "./emotes.js?v=4.8.17";
+import { canSpeak } from "./rules.js?v=4.8.17";
 
 export const TOKEN_PROFILE = "chat.overhead.token-profile.v1";
 const grantKeys = {
