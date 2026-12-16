@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GM assignment · Overhead Chat</title>
-  <link rel="stylesheet" href="./assignment.css?v=4.9.2">
-  <link rel="stylesheet" href="./facing-control.css?v=4.9.2">
-  <link rel="stylesheet" href="./generic-buttons.css?v=4.9.2">
-  <link rel="stylesheet" href="./generic-editor.css?v=4.9.2">
-  <script type="module" src="./assignment.js?v=4.9.2"></script>
+  <link rel="stylesheet" href="./assignment.css?v=4.9.3">
+  <link rel="stylesheet" href="./facing-control.css?v=4.9.3">
+  <link rel="stylesheet" href="./generic-buttons.css?v=4.9.3">
+  <link rel="stylesheet" href="./generic-editor.css?v=4.9.3">
+  <script type="module" src="./assignment.js?v=4.9.3"></script>
 </head>
 <body>
 <main>
@@ -291,7 +291,7 @@
             <div class="editor">
               <label>Name <input name="name" maxlength="60" required></label>
               <label>Type <select name="kind"><option value="buff">Buff</option><option value="debuff">Debuff</option></select></label>
-              <label>Duration <input name="duration" type="number" min="1" max="999" step="1" required></label>
+              <label>Duration in turns (0 = until removed) <input name="duration" type="number" min="0" max="999" step="1" required></label>
               <label>Loop animation <select name="marker"></select></label>
               <label>Repeat save <select name="repeat-timing"><option value="">None</option><option value="start">Turn start</option><option value="end">Turn end</option></select></label>
               <label>Repeat save ability <select name="repeat-ability"></select></label>

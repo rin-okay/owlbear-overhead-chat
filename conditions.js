@@ -1,9 +1,9 @@
-import { sameData } from "./same-data.js?v=4.9.2";
-import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.9.2";
-import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.9.2";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.9.2";
-import { ABILITIES } from "./stats.js?v=4.9.2";
-import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.9.2";
+import { sameData } from "./same-data.js?v=4.9.3";
+import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.9.3";
+import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.9.3";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.9.3";
+import { ABILITIES } from "./stats.js?v=4.9.3";
+import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.9.3";
 
 export const CONDITION_KEY = "chat.overhead.condition-definition.v1/";
 const SPELL_CONDITION = "chat.overhead.spell-condition.v1/";
@@ -84,9 +84,9 @@ function adjustment(value = {}) {
 
 export function normalizeCondition(value) {
   const name = typeof value?.name === "string" ? value.name.trim() : "";
-  if (!name || name.length > 60 || !["buff", "debuff"].includes(value.kind) || !bounded(value.duration, 1, 999) ||
+  if (!name || name.length > 60 || !["buff", "debuff"].includes(value.kind) || !bounded(value.duration, 0, 999) ||
       !(value.marker === "" || value.marker === "bless" || value.marker === CONDITION_TEXT_MARKER || Object.hasOwn(CONDITION_MARKERS, value.marker))) {
-    throw Error("Enter a name, effect type, and duration from 1 to 999.");
+    throw Error("Enter a name, an effect type, and a duration from 0 to 999 turns. Use 0 for an effect that lasts until removed.");
   }
   const { scope = "any", consume = false, type = "", ...damage } = value.damage ?? {};
   if (!Object.hasOwn(CONDITION_SCOPES, scope) || typeof consume !== "boolean") throw Error("Choose a valid damage trigger.");
@@ -382,8 +382,11 @@ export async function grantCondition(obr, tokenId, id, settings, current, import
 function makeActive(entries, id, definition, source, visualAt, spell, duration) {
   const active = id === "concentrating" ? entries.filter(entry => entry.id !== id) : entries;
   if (active.length >= maxActive) throw Error("This token already has eight active effects.");
-  const entry = { id, definition, source, remaining: duration ?? definition.duration, instance: crypto.randomUUID(), visualAt,
-    ...(spell ? { spell } : {}), ...(duration === undefined ? {} : { timing: id === "reckless" ? "start" : "end" }) };
+  const turns = duration ?? definition.duration;
+  const timing = turns === 0 ? "manual" : duration === undefined ? undefined : id === "reckless" ? "start" : "end";
+  // Active manual effects keep a positive remaining count and skip the turn timer.
+  const entry = { id, definition, source, remaining: turns === 0 ? 1 : turns, instance: crypto.randomUUID(), visualAt,
+    ...(spell ? { spell } : {}), ...(timing ? { timing } : {}) };
   const next = [...active, entry];
   const dice = value => value?.dice.reduce((sum, die) => sum + die.count, 0) ?? 0;
   if (["attack", "damage", ...abilityKeys].some(field => newestByCondition(next).reduce((sum, { definition: def }) =>

@@ -16,6 +16,7 @@ import { tokenProfile } from "../token-profile.js";
 import { applyChronicle, readChronicle } from "../chronicle-import.js";
 import { importToken, tokenSnapshot } from "../assignment-backup.js";
 import { conditionOfferDetails } from "../roll-offers.js";
+import { defaults, step, updateTimers } from "../encounter.js";
 
 function fixture() {
   const token = { id: "token", name: "fighter", visible: true, type: "IMAGE", layer: "CHARACTER", createdUserId: "owner", metadata: {} };
@@ -52,6 +53,35 @@ test("token owners can apply regular conditions and granted effects as one durat
   player();
   assert.deepEqual(await removeActiveCondition(obr, token.id, active[0].instance), [active[1], stacked.at(-1)]);
   assert.deepEqual(activeConditions(token), [active[1], stacked.at(-1)]);
+});
+
+test("zero-duration custom buffs and debuffs survive turns until removed", async () => {
+  const { obr, token, metadata, player } = fixture();
+  const buff = "condition-steadfast";
+  const debuff = "condition-hampered";
+  await saveCondition(obr, buff, { name: "Steadfast", kind: "buff", duration: 0, marker: "", attack: { flat: 2 } });
+  await saveCondition(obr, debuff, { name: "Hampered", kind: "debuff", duration: 0, marker: "", attack: { flat: -1 } });
+  await grantCondition(obr, token.id, buff);
+  await grantCondition(obr, token.id, debuff);
+  assert.equal(conditionCatalog(metadata)[buff].duration, 0);
+  player();
+  await activateCondition(obr, token.id, buff);
+  await applyManualConditions(obr, token.id, [debuff]);
+  await applyManualConditions(obr, token.id, ["prone"], 1);
+  const state = { active: true, ids: [token.id], rolls: { [token.id]: 10 }, turn: token.id, round: 1, history: [] };
+  for (let turn = 0; turn < 3; turn++) {
+    const { changes, notices } = step(state, [token], 1, defaults);
+    assert.deepEqual(changes.map(({ expired }) => expired.id), turn === 0 ? ["prone"] : []);
+    assert.deepEqual(notices, []);
+    updateTimers(token, changes, false);
+  }
+  const [activeBuff, activeDebuff] = activeConditions(token);
+  assert.deepEqual(activeConditions(token).map(entry => [entry.id, conditionTiming(entry)]), [[buff, "manual"], [debuff, "manual"]]);
+  assert.equal(conditionAdjustment(token, "attack").flat, 1);
+  await removeActiveCondition(obr, token.id, activeBuff.instance);
+  assert.equal(conditionAdjustment(token, "attack").flat, -1);
+  await removeActiveCondition(obr, token.id, activeDebuff.instance);
+  assert.deepEqual(activeConditions(token), []);
 });
 
 test("Flanking can be applied by the token owner and grants attack advantage until it ends", async () => {

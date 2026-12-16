@@ -1,12 +1,12 @@
-import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=4.9.2";
-import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.9.2";
+import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=4.9.3";
+import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.9.3";
 import {
   ABILITY_CHECK_MODES, INCOMING_ATTACK_MODES, activeConditions, activateCondition, linkedSpellCondition, CONDITION_MARKERS, CONDITION_TEXT_MARKER, CONDITION_MODES, CONDITION_SCOPES,
   conditionCatalog, conditionGrants, conditionTiming, decrementCondition, formatConditionDice, grantCondition, mayControlConditions, removeActiveCondition,
   normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition,
-} from "./conditions.js?v=4.9.2";
-import { SKILLS, SPELLS } from "./skills.js?v=4.9.2";
-import { ABILITIES } from "./stats.js?v=4.9.2";
+} from "./conditions.js?v=4.9.3";
+import { SKILLS, SPELLS } from "./skills.js?v=4.9.3";
+import { ABILITIES } from "./stats.js?v=4.9.3";
 
 const capitalize = text => text[0].toUpperCase() + text.slice(1);
 const element = (tag, text) => {
@@ -340,7 +340,7 @@ export function setupGMConditionPanel(obr, { onCreate, current, report, findToke
     const def = conditionGrants(token, catalog).find(entry => entry.id === id)?.definition ?? catalog[id];
     const header = element("h3", def.name + " grant");
     const panel = element("form");
-    const duration = labeled(panel, "Duration", number(1, 999));
+    const duration = labeled(panel, "Duration in turns (0 = until removed)", number(0, 999));
     duration.value = def.duration;
     const dose = adjustmentFields(panel, "Damage", false);
     dose.fill(def.damage);
