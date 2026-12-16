@@ -1,18 +1,18 @@
-import { indexCombatScene } from "./combat-scene.js?v=4.9.5";
-import { SHIELD_AC_BONUS } from "./shield.js?v=4.9.5";
-import { adjustmentHeading } from "./gm-combat-commands.js?v=4.9.5";
-import { normalizeAppearance } from "./appearance.js?v=4.9.5";
-import { ABILITIES, armorClassText, armorClassTotal, readTokenStats } from "./stats.js?v=4.9.5";
-import { GENERIC_ID } from "./generic-actions.js?v=4.9.5";
-import { canSpeak, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.9.5";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.9.5";
+import { indexCombatScene } from "./combat-scene.js?v=4.9.6";
+import { SHIELD_AC_BONUS } from "./shield.js?v=4.9.6";
+import { adjustmentHeading } from "./gm-combat-commands.js?v=4.9.6";
+import { normalizeAppearance } from "./appearance.js?v=4.9.6";
+import { ABILITIES, armorClassText, armorClassTotal, readTokenStats } from "./stats.js?v=4.9.6";
+import { GENERIC_ID } from "./generic-actions.js?v=4.9.6";
+import { canSpeak, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.9.6";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.9.6";
 import OBR from "./obr.js";
-import { attackD20Face, attackMissedOnMap, attackOutcomeText, canRollCombatAttack, mayReadTargetAC, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, concentrationSaveDC, damageFormulaForRoll, damageNotation, formatCombatDamage, hasCriticalDamage, isCriticalAttack, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.9.5";
-import { appliedCombatDamage, applyCombatDamage, health, undoCombatDamage } from "./combat-health.js?v=4.9.5";
-import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition } from "./conditions.js?v=4.9.5";
-import { validAppliedEffect } from "./combat-catalog.js?v=4.9.5";
-import { rollDetailsButton } from "./roll-details.js?v=4.9.5";
-import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.9.5";
+import { attackD20Face, attackMissedOnMap, attackOutcomeText, canRollCombatAttack, mayReadTargetAC, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, concentrationSaveDC, damageRollPreview, formatCombatDamage, hasCriticalDamage, isCriticalAttack, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.9.6";
+import { appliedCombatDamage, applyCombatDamage, health, undoCombatDamage } from "./combat-health.js?v=4.9.6";
+import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition } from "./conditions.js?v=4.9.6";
+import { validAppliedEffect } from "./combat-catalog.js?v=4.9.6";
+import { rollDetailsButton } from "./roll-details.js?v=4.9.6";
+import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.9.6";
 
 let focusRoot;
 let transcript;
@@ -517,16 +517,16 @@ function damageLine(entry) {
   button.className = "damage-roll";
   const critical = hasCriticalDamage(entry.attackRoll);
   const mode = critical ? "critical" : "normal";
-  const { bonus = [], ...base } = damageFormulaForRoll(entry, mode);
-  button.textContent = [base, ...bonus].map(formula => damageNotation(formula, true) + " " + formula.type).join(" + ");
+  const { notation, effects } = damageRollPreview(entry, mode);
+  button.textContent = notation;
   button.setAttribute("aria-label", "Roll " + (critical ? "critical damage " : "damage ") + button.textContent);
   if (critical) {
     styleCombatRollBubble(button, entry.attackRoll.palette);
     const reason = isCriticalAttack(entry.attackRoll) ? "Natural 20." : "The target takes critical damage if this attack hits.";
-    button.title = button.textContent + " · " + reason + " Click to roll critical damage. Right-click for roll options.";
+    button.title = [notation, ...effects, reason + " Click to roll critical damage. Right-click for roll options."].join("\n");
     bindRollModes(button, roll, { primary: "critical", choices: [["normal", "Roll normal damage"]] });
   } else {
-    button.title = "Roll damage · " + button.textContent;
+    button.title = ["Roll damage · " + notation, ...effects].join("\n");
     button.addEventListener("click", () => void roll("normal"));
   }
   async function roll(damageMode) {

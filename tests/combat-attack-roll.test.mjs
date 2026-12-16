@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
-import { armorOutcome, attackOutcomeText, mayReadTargetAC, attackCheck, attackD20Face, attackPreviewText, prepareCombatAttack, attackTargetContext, combatOutcomesReady, damageFormulaForRoll, damageNotation, hasCriticalDamage, isCriticalAttack, requestAttackControl, resolveAutomaticCombat, setupCombatLog } from "../combat-log.js";
+import { armorOutcome, attackOutcomeText, mayReadTargetAC, attackCheck, attackD20Face, attackPreviewText, prepareCombatAttack, attackTargetContext, combatOutcomesReady, damageFormulaForRoll, damageNotation, damageRollPreview, hasCriticalDamage, isCriticalAttack, requestAttackControl, resolveAutomaticCombat, setupCombatLog } from "../combat-log.js";
 import { combatRollAction, rollBubbleText, rollNotationLabel } from "../roll-presentation.js";
 import { chatParts, concentrationBatchSize, parseDice, rollSpans, scoreDice } from "../dice.js";
-import { activeConditions, conditionCatalog, endConcentration, TOKEN_CONDITIONS } from "../conditions.js";
+import { activeConditions, applyConditionDamage, conditionCatalog, endConcentration, resolveHitDamageConditions, TOKEN_CONDITIONS } from "../conditions.js";
+import { publicCombatRoll } from "../monster-rolls.js";
 import { HIDE_MONSTER_ROLLS, REQUIRE_HIT_CONFIRM } from "../rules.js";
 import { readTokenStats, TOKEN_STATS } from "../stats.js";
 
@@ -522,4 +523,35 @@ test("Roll to hit previews show the exact dice and both opposing condition sourc
   const preview = attackPreviewText(await prepareCombatAttack({}, entry, actor("bless")));
   assert.equal(preview, "1d20+1d4+4\nModifier: Bless (+1d4)");
   await assert.rejects(prepareCombatAttack({}, entry, actor("incapacitated")), /prevents this token from attacking/);
+});
+
+test("roll previews show resolved INC penalties and preserve consumed damage bonuses", async () => {
+  const rust = { id: "rust", instance: "rust-1", remaining: 1, source: "foe", stacks: 2,
+    definition: { name: "Rusted Weapon", kind: "debuff", duration: 0, marker: "",
+      attack: { inc: -1 }, damage: { inc: -1, scope: "weapon" } } };
+  const fire = { id: "fire", instance: "fire-1", remaining: 1, source: "caster",
+    definition: { name: "Flame Weapon", kind: "buff", duration: 1, marker: "",
+      damage: { type: "fire", scope: "weapon", consume: true, dice: [{ count: 1, sides: 4, factor: 1 }] } } };
+  const token = { id: "attacker", metadata: { [TOKEN_CONDITIONS]: { active: [
+    rust, { ...rust, instance: "rust-2", stacks: 1 }, fire,
+  ] } } };
+  assert.equal(attackPreviewText(attackCheck(5, token)), "1d20+2\nModifier: Rusted Weapon (-3)");
+  const obr = { scene: { items: { getItems: async () => [token], updateItems: async (_, edit) => edit([token]) } } };
+  const normal = { count: 1, sides: 8, type: "slashing", modifier: 4 };
+  const damageFormula = applyConditionDamage(normal, await resolveHitDamageConditions(obr, token.id, { weapon: "weapon" }, () => true));
+  assert.ok(!activeConditions(token).some(entry => entry.id === fire.id));
+  assert.deepEqual(damageRollPreview({ damageFormula }, "normal"), {
+    notation: "1d8 + 1 slashing + 1d4 fire",
+    effects: ["Rusted Weapon: -3", "Flame Weapon: +1d4 fire"],
+  });
+  assert.deepEqual(damageRollPreview({ damageFormula, attackRoll: { notation: "1d20", breakdown: [20] } }, "critical"), {
+    notation: "2d8 + 1 slashing + 2d4 fire",
+    effects: ["Rusted Weapon: -3", "Flame Weapon: +2d4 fire"],
+  });
+  const paralyzed = { ...rust, definition: conditionCatalog().paralyzed };
+  const target = { metadata: { [TOKEN_CONDITIONS]: { active: [paralyzed] } } };
+  const attackRoll = attackCheck(5, token, "normal", { target, withinFiveFeet: true });
+  assert.ok(damageRollPreview({ damageFormula, attackRoll }, "critical").effects.includes(
+    "Paralyzed (target): critical damage if the attack hits"));
+  assert.deepEqual(damageRollPreview(publicCombatRoll({ damageFormula }), "normal"), { notation: "", effects: [] });
 });

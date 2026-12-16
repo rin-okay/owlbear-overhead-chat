@@ -1,9 +1,9 @@
-import { sameData } from "./same-data.js?v=4.9.5";
-import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.9.5";
-import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.9.5";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.9.5";
-import { ABILITIES } from "./stats.js?v=4.9.5";
-import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.9.5";
+import { sameData } from "./same-data.js?v=4.9.6";
+import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.9.6";
+import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.9.6";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.9.6";
+import { ABILITIES } from "./stats.js?v=4.9.6";
+import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.9.6";
 
 export const CONDITION_KEY = "chat.overhead.condition-definition.v1/";
 const SPELL_CONDITION = "chat.overhead.spell-condition.v1/";
@@ -644,14 +644,19 @@ export function conditionAdjustment(token, type, context, choice = "normal", exc
   for (const entry of active) {
     if (!excluded?.has(entry.instance)) stackCounts.set(entry.id, (stackCounts.get(entry.id) ?? 0) + (entry.stacks ?? 1));
   }
+  const modifiers = [];
   const effects = newestByCondition(active).flatMap(({ id, definition, instance }) => {
     if (excluded?.has(instance)) return [];
     const stacks = stackCounts.get(id);
     const scaled = effect => ({ ...effect, flat: effect.flat + (effect.inc ?? 0) * stacks });
     if (type === "save") return [definition.saves.all, definition.saves[context]].filter(Boolean).map(scaled);
-    const effect = definition[type];
+    const effect = scaled(definition[type]);
     if (type === "damage" && !matchesScope(effect.scope, context)) return [];
-    return [{ ...scaled(effect), instance }];
+    if (effect.flat || effect.dice.length) {
+      const { flat, dice, type: damageType } = effect;
+      modifiers.push({ instance, name: definition.name, flat, dice, ...(damageType ? { type: damageType } : {}) });
+    }
+    return [{ ...effect, instance }];
   });
   const typed = type === "damage" ? effects.filter(effect => effect.type && (effect.flat || effect.dice.length)) : [];
   const base = typed.length ? effects.filter(effect => !effect.type) : effects;
@@ -662,11 +667,17 @@ export function conditionAdjustment(token, type, context, choice = "normal", exc
     mode: choice !== "normal" ? choice : advantage === disadvantage ? "normal" : advantage ? "advantage" : "disadvantage",
     dice: combineDice(base.flatMap(effect => effect.dice)),
     ...(typed.length ? { typed } : {}),
+    ...(modifiers.length ? { modifiers } : {}),
     consumed: effects.filter(effect => effect.consume).map(effect => effect.instance) };
 }
 
 export function formatConditionDice(groups) {
   return groups.map(({ factor, count, sides }) => (factor < 0 ? "-" : "+") + count + "d" + sides).join("");
+}
+
+export function conditionRollModifierText({ flat, dice }, critical = false) {
+  const groups = critical ? dice.map(group => ({ ...group, count: group.count * 2 })) : dice;
+  return formatConditionDice(groups) + (flat > 0 ? "+" + flat : flat || "");
 }
 
 export function d20Notation(base, { mode, flat, dice }) {
@@ -676,9 +687,15 @@ export function d20Notation(base, { mode, flat, dice }) {
 }
 
 export function applyConditionDamage(formula, effect) {
-  if (!formula || (!effect.flat && !effect.dice.length && !effect.typed?.length)) return formula;
-  return mergeDamage([formula, ...[effect, ...effect.typed ?? []].map(({ type = formula.type, flat, dice }) =>
-    ({ type, groups: dice, modifier: flat }))]);
+  if (!formula) return formula;
+  const result = effect.flat || effect.dice.length || effect.typed?.length
+    ? mergeDamage([formula, ...[effect, ...effect.typed ?? []].map(({ type = formula.type, flat, dice }) =>
+      ({ type, groups: dice, modifier: flat }))])
+    : formula;
+  const modifiers = (effect.modifiers ?? []).map(({ name, flat, dice, type }) =>
+    ({ name, flat, dice, ...(type ? { type } : {}) }));
+  const conditionModifiers = [...formula.conditionModifiers ?? [], ...modifiers];
+  return conditionModifiers.length ? { ...result, conditionModifiers } : result;
 }
 
 export async function resolveHitDamageConditions(obr, tokenId, context, current) {

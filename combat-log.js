@@ -1,23 +1,24 @@
-import { readShieldArmorBonus } from "./shield.js?v=4.9.5";
-import { adjustmentFormula } from "./gm-combat-commands.js?v=4.9.5";
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.9.5";
-import { GENERIC_ID } from "./generic-actions.js?v=4.9.5";
-import { normalizeAppearance } from "./appearance.js?v=4.9.5";
-import { parseDice, scoreDice } from "./dice.js?v=4.9.5";
-import { CUSTOM_ID, DAMAGE_TYPES, damageComponents, damageFromDice, damageModifier, diceGroups, rollAttackDamage, validAppliedEffect } from "./combat-catalog.js?v=4.9.5";
-import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, effectiveConditions, formatConditionDice } from "./conditions.js?v=4.9.5";
-import { MAX_CAST_LEVEL, SKILLS, skillConnections } from "./skills.js?v=4.9.5";
-import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.9.5";
-import { HIDE_MONSTER_ROLLS, hitConfirmMode, isPublicToken, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.9.5";
-import { ABILITIES, armorClassTotal, readTokenStats } from "./stats.js?v=4.9.5";
-import { savingThrowNotation } from "./saving-throws.js?v=4.9.5";
+import { readShieldArmorBonus } from "./shield.js?v=4.9.6";
+import { adjustmentFormula } from "./gm-combat-commands.js?v=4.9.6";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.9.6";
+import { GENERIC_ID } from "./generic-actions.js?v=4.9.6";
+import { normalizeAppearance } from "./appearance.js?v=4.9.6";
+import { parseDice, scoreDice } from "./dice.js?v=4.9.6";
+import { CUSTOM_ID, DAMAGE_TYPES, damageComponents, damageFromDice, damageModifier, diceGroups, rollAttackDamage, validAppliedEffect } from "./combat-catalog.js?v=4.9.6";
+import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, conditionRollModifierText, d20Notation, effectiveConditions } from "./conditions.js?v=4.9.6";
+import { MAX_CAST_LEVEL, SKILLS, skillConnections } from "./skills.js?v=4.9.6";
+import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.9.6";
+import { HIDE_MONSTER_ROLLS, hitConfirmMode, isPublicToken, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.9.6";
+import { ABILITIES, armorClassTotal, readTokenStats } from "./stats.js?v=4.9.6";
+import { savingThrowNotation } from "./saving-throws.js?v=4.9.6";
 
-import { setupRollInbox } from "./roll-inbox.js?v=4.9.5";
+import { setupRollInbox } from "./roll-inbox.js?v=4.9.6";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
 const COMBAT_EVENT = "chat.overhead.combat-event.v1";
 const LOG_LIMIT = 100;
 const ROLL_TIMEOUT = 70_000;
+const conditionCriticalNote = ": critical damage if the attack hits";
 const HISTORY_LIMIT = 20;
 export const COMBAT_HISTORY_SCENE = "chat.overhead.combat-history-scene.v1";
 export const COMBAT_HISTORY_CLEAR = "chat.overhead.combat-history-clear.v1";
@@ -158,7 +159,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.9.5&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.9.6&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -248,6 +249,20 @@ export function damageFormulaForRoll(entry, mode) {
   return bonus.length ? { ...base, bonus } : base;
 }
 
+export function damageRollPreview(entry, mode) {
+  const notation = damageComponents(damageFormulaForRoll(entry, mode))
+    .map(formula => damageNotation(formula, true) + " " + formula.type).join(" + ");
+  const modifiers = entry.damageFormula?.conditionModifiers;
+  const effects = Array.isArray(modifiers) ? modifiers.slice(0, 8).flatMap(modifier =>
+    typeof modifier?.name === "string" && Number.isInteger(modifier.flat) && Array.isArray(modifier.dice)
+      ? [modifier.name + ": " + conditionRollModifierText(modifier, mode === "critical") +
+        (modifier.type ? " " + modifier.type : "")] : []) : [];
+  if (mode === "critical" && entry.attackRoll?.criticalOnHit && Array.isArray(entry.attackRoll.effects)) {
+    effects.push(...entry.attackRoll.effects.filter(note => typeof note === "string" && note.endsWith(conditionCriticalNote)));
+  }
+  return { notation, effects };
+}
+
 export function attackD20Face(roll) {
   if (typeof roll?.notation !== "string" || !Array.isArray(roll.breakdown)) return;
   let terms;
@@ -304,10 +319,12 @@ export function validSavingThrowResult(expectedNotation, roll) {
 
 export function attackCheck(hitBonus, token, mode = "normal", { target, withinFiveFeet, ability } = {}) {
   const conditions = effectiveConditions(token);
+  const adjustment = conditionAdjustment(token, "attack");
+  const modifiers = new Map(adjustment.modifiers?.map(modifier => [modifier.instance, conditionRollModifierText(modifier)]));
   const modes = new Set(conditions.map(({ definition }) => definition.attack.mode));
   const sources = [];
-  const effects = conditions.flatMap(({ definition: { name, attack } }) => {
-    const modifier = formatConditionDice(attack.dice) + (attack.flat > 0 ? "+" + attack.flat : attack.flat || "");
+  const effects = conditions.flatMap(({ instance, definition: { name, attack } }) => {
+    const modifier = modifiers.get(instance);
     const parts = [attack.mode === "normal" ? "" : attack.mode, modifier].filter(Boolean);
     if (attack.mode !== "normal") sources.push({ kind: attack.mode, name });
     if (modifier) sources.push({ kind: "modifier", name: name + " (" + modifier + ")" });
@@ -332,10 +349,9 @@ export function attackCheck(hitBonus, token, mode = "normal", { target, withinFi
     }
     if (withinFiveFeet && criticalNear) {
       criticalOnHit = true;
-      effects.push(name + " (target): critical damage if the attack hits");
+      effects.push(name + " (target)" + conditionCriticalNote);
     }
   }
-  const adjustment = conditionAdjustment(token, "attack");
   const advantage = modes.has("advantage"), disadvantage = modes.has("disadvantage");
   adjustment.mode = advantage === disadvantage ? "normal" : advantage ? "advantage" : "disadvantage";
   if (mode === "advantage" || mode === "disadvantage") {
