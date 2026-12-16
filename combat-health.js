@@ -1,8 +1,6 @@
-import { isPublicToken } from "./rules.js?v=4.8.15";
+import { isPublicToken } from "./rules.js?v=4.8.16";
 
-import { TOKEN_STATS } from "./stats.js?v=4.8.15";
-import { activeConditions } from "./conditions.js?v=4.8.15";
-import { sendConditionOffer } from "./roll-offers.js?v=4.8.15";
+import { TOKEN_STATS } from "./stats.js?v=4.8.16";
 export const LAST_HIT = "chat.overhead.last-hit";
 export const COMBAT_APPLICATIONS = "chat.overhead.hp-receipts.v2";
 const changesByToken = new WeakMap();
@@ -63,7 +61,7 @@ async function changeDamage(obr, tokenId, entryId, current, amount, type) {
   if (role !== "GM") throw Error("Only the GM can change damage.");
   if (!ready || !current()) throw Error("This combat entry belongs to another scene.");
   let found = false;
-  let applied, concentration;
+  let applied;
   await obr.scene.items.updateItems([tokenId], ([token]) => {
     if (!current() || !isPublicToken(token)) throw Error("This target is unavailable.");
     found = true;
@@ -94,15 +92,8 @@ async function changeDamage(obr, tokenId, entryId, current, amount, type) {
     const application = byType ? (Object.keys(byType).length ? { byType } : undefined) : (undo ? undefined : result);
     if (application) receipts[entryId] = application;
     token.metadata[COMBAT_APPLICATIONS] = Object.fromEntries(Object.entries(receipts).slice(-200));
-    if (!undo) {
-      applied = amount;
-      const cast = amount > 0 && value > 0 && activeConditions(token).find(entry => entry.id === "concentrating" && entry.castId);
-      if (cast) concentration = { token, castId: cast.castId };
-    }
+    if (!undo) applied = amount;
   });
   if (!found) throw Error("This target is unavailable.");
-  if (concentration && current()) await sendConditionOffer(obr, concentration.token, "save", "con", {
-    purpose: "concentration-save", castId: concentration.castId, dc: Math.max(10, Math.floor(amount / 2)),
-  }).catch(console.warn);
   return applied;
 }

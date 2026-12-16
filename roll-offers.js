@@ -1,6 +1,6 @@
-import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.15";
-import { ABILITIES, checkLabel, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.8.15";
-import { activeConditions } from "./conditions.js?v=4.8.15";
+import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.16";
+import { ABILITIES, checkLabel, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.8.16";
+import { activeConditions } from "./conditions.js?v=4.8.16";
 
 export const ROLL_OFFER = "chat.overhead.roll-offer.v1";
 export const CANCEL_ROLL_OFFER = ROLL_OFFER + "/cancel";
@@ -17,11 +17,6 @@ export function conditionOfferDetails(effect, token, caster, kind, key) {
     const repeat = entry?.definition.repeatSave;
     if (repeat && kind === "save" && key === repeat.ability) {
       return { purpose: effect.purpose, instance: entry.instance, dc: repeat.dc, name: entry.definition.name };
-    }
-  } else if (effect?.purpose === "concentration-save") {
-    const cast = active.find(entry => entry.id === "concentrating" && entry.castId === effect.castId);
-    if (cast && kind === "save" && key === "con" && Number.isSafeInteger(effect.dc) && effect.dc >= 10) {
-      return { purpose: effect.purpose, castId: cast.castId, instance: cast.instance, dc: effect.dc, name: "Concentration" };
     }
   } else if (["entangle-save", "entangle-escape"].includes(effect?.purpose)) {
     const cast = activeConditions(caster).find(entry => entry.id === "concentrating" && entry.castId === effect.castId &&

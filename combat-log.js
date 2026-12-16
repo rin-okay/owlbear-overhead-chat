@@ -1,18 +1,18 @@
-import { readShieldArmorBonus } from "./shield.js?v=4.8.15";
-import { adjustmentFormula } from "./gm-combat-commands.js?v=4.8.15";
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.8.15";
-import { GENERIC_ID } from "./generic-actions.js?v=4.8.15";
-import { normalizeAppearance } from "./appearance.js?v=4.8.15";
-import { parseDice, scoreDice } from "./dice.js?v=4.8.15";
-import { CUSTOM_ID, DAMAGE_TYPES, damageComponents, damageFromDice, damageModifier, diceGroups, rollAttackDamage, validAppliedEffect } from "./combat-catalog.js?v=4.8.15";
-import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.8.15";
-import { MAX_CAST_LEVEL, SKILLS, skillConnections } from "./skills.js?v=4.8.15";
-import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.8.15";
-import { HIDE_MONSTER_ROLLS, hitConfirmMode, isPublicToken } from "./rules.js?v=4.8.15";
-import { ABILITIES, armorClassTotal, readTokenStats } from "./stats.js?v=4.8.15";
-import { savingThrowNotation } from "./saving-throws.js?v=4.8.15";
+import { readShieldArmorBonus } from "./shield.js?v=4.8.16";
+import { adjustmentFormula } from "./gm-combat-commands.js?v=4.8.16";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.8.16";
+import { GENERIC_ID } from "./generic-actions.js?v=4.8.16";
+import { normalizeAppearance } from "./appearance.js?v=4.8.16";
+import { parseDice, scoreDice } from "./dice.js?v=4.8.16";
+import { CUSTOM_ID, DAMAGE_TYPES, damageComponents, damageFromDice, damageModifier, diceGroups, rollAttackDamage, validAppliedEffect } from "./combat-catalog.js?v=4.8.16";
+import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.8.16";
+import { MAX_CAST_LEVEL, SKILLS, skillConnections } from "./skills.js?v=4.8.16";
+import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.8.16";
+import { HIDE_MONSTER_ROLLS, hitConfirmMode, isPublicToken } from "./rules.js?v=4.8.16";
+import { ABILITIES, armorClassTotal, readTokenStats } from "./stats.js?v=4.8.16";
+import { savingThrowNotation } from "./saving-throws.js?v=4.8.16";
 
-import { setupRollInbox } from "./roll-inbox.js?v=4.8.15";
+import { setupRollInbox } from "./roll-inbox.js?v=4.8.16";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
 const COMBAT_EVENT = "chat.overhead.combat-event.v1";
@@ -148,7 +148,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.8.15&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.8.16&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -407,7 +407,7 @@ export async function resolveAutomaticCombat(obr, {
   }
   if (defense !== "hit") return { attackRoll, defense };
   const save = target && compareArmor && saveAbility ? roll(savingThrowNotation(target, saveAbility, "normal")).total : undefined;
-  const concentration = target && compareArmor && isAttack && activeConditions(target).some(({ id, castId }) => id === "concentrating" && !castId)
+  const concentration = target && compareArmor && isAttack && activeConditions(target).some(({ id }) => id === "concentrating")
     ? roll(savingThrowNotation(target, "con", "normal")).total : undefined;
   const critical = compareArmor ? hasCriticalDamage(attackRoll) : isCriticalAttack(attackRoll);
   let damage = sharedDamage?.roll;
@@ -722,7 +722,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
     const targets = [...new Map(hits.map(token => [token.id, {
       id: token.id,
       name: name(token.name),
-      ...(!summary && damagingAttack && activeConditions(token).some(effect => effect.id === "concentrating" && !effect.castId) ? {
+      ...(!summary && damagingAttack && activeConditions(token).some(({ id }) => id === "concentrating") ? {
         concentration: true, ...(multipleDarts(dartCount) ? { concentrationCount: dartCount } : {}),
       } : {}),
     }])).values()];

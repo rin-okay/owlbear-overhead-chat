@@ -281,9 +281,14 @@ test("the host confirms hits, authorizes resets, and reports concentration saves
     [TOKEN_STATS]: { details: { ac: 17 } },
     [TOKEN_CONDITIONS]: { active: [bless, {
       id: "concentrating", instance: "concentration", source: "defender", remaining: 2,
+      castId: "bless-cast", spell: "bless",
       definition: conditionCatalog().concentrating,
     }] },
   } };
+  const automaticResult = await resolveAutomaticCombat({}, {
+    caster: attacker, target: defender, compareArmor: true,
+  }, () => 0.5);
+  assert.equal(automaticResult.concentration, 14);
   const tokens = new Map([attacker, defender].map(token => [token.id, token]));
   const obr = {
     room: { id: "room", getMetadata: async () => ({ [REQUIRE_HIT_CONFIRM]: mode, [HIDE_MONSTER_ROLLS]: hideArmor }),
