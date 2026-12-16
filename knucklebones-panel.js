@@ -1,9 +1,9 @@
 import OBR from "./obr.js";
-import { markHudInteraction } from "./chat-shortcut.js?v=4.8.25";
-import { d6Pips } from "./dice-faces.js?v=4.8.25";
-import { decodeReplay } from "./dice-replay.js?v=4.8.25";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.25";
-import { diceDuelScores, DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.25";
+import { markHudInteraction } from "./chat-shortcut.js?v=4.8.26";
+import { d6Pips } from "./dice-faces.js?v=4.8.26";
+import { decodeReplay } from "./dice-replay.js?v=4.8.26";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.26";
+import { canEditDiceDuelRules, diceDuelRules, diceDuelScores, DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.26";
 
 const params = new URLSearchParams(location.search);
 const windowId = params.get("window");
@@ -22,6 +22,11 @@ const views = [...boards.querySelectorAll(".board")].map(board => ({
 const status = document.querySelector("#status");
 const accept = document.querySelector("#accept");
 const captureNotice = document.querySelector("#capture");
+const move = document.querySelector("#move");
+const rulesMenu = document.querySelector("#rules-menu");
+const wildOnes = document.querySelector("#wild-ones");
+const captureBonus = document.querySelector("#capture-bonus");
+const rulesHelp = document.querySelector("#rules-help");
 const send = (command, data) => sendDiceDuelCommand(OBR, command, data, windowId);
 let current, ownSide, busy, animating;
 let lastRoll;
@@ -80,9 +85,21 @@ function slot(side, lane, index) {
   return button;
 }
 
+function renderRules() {
+  const { rules } = current;
+  const editable = !frame && canEditDiceDuelRules(current, ownSide);
+  wildOnes.checked = rules.wildOnes;
+  captureBonus.checked = rules.captureBonus;
+  wildOnes.disabled = !editable || !rules.captureBonus;
+  captureBonus.disabled = !editable || !rules.wildOnes;
+  rulesHelp.textContent = editable ? "Keep at least one rule enabled."
+    : current.phase === "invited" ? "The inviting player sets the rules before you accept." : "Rules are set for this match.";
+}
+
 function render() {
   if (!current) return;
   const { phase, names, turn, testing } = current;
+  renderRules();
   boards.hidden = phase === "invited";
   accept.hidden = phase !== "invited" || ownSide !== 1;
   accept.disabled = Boolean(busy || frame);
@@ -130,9 +147,11 @@ function render() {
   });
   const capture = current.lastCapture;
   captureNotice.hidden = !capture;
-  captureNotice.textContent = capture
-    ? `${names[capture.side]} captured ${capture.count === 1 ? "a " + capture.face : capture.count + " × " + capture.face} (+${capture.face} pts).`
-    : "";
+  if (capture) {
+    const event = capture.wild ? "cleared the opposing lane with three 1s"
+      : "captured " + (capture.count === 1 ? "a " + capture.face : capture.count + " × " + capture.face);
+    captureNotice.textContent = `${names[capture.side]} ${event}${capture.points ? " (+" + capture.points + " pts)" : ""}.`;
+  } else captureNotice.textContent = "";
   if (phase === "finished") status.textContent = current.winner === null
     ? `Draw at ${scores[0].total} points.`
     : `${names[current.winner]} wins ${scores[current.winner].total}–${scores[1 - current.winner].total}.`;
@@ -150,7 +169,7 @@ async function showRoll(game, key) {
   render();
   const { border, fill, color } = game.die.colors;
   try {
-    const { animateTray } = await import("./dice-render.js?v=4.8.25");
+    const { animateTray } = await import("./dice-render.js?v=4.8.26");
     if (animating === key) await animateTray(canvas, [{ sides: 6, kept: true }], frames, game.duration,
       { edge: border, fill, ink: color }, { background: "#181321", pips: true });
   } catch (error) { console.warn("Overhead Chat dice duel animation unavailable", error); }
@@ -176,14 +195,32 @@ OBR.onReady(() => {
       void showRoll(current, key);
     } else render();
   });
-  setupHotbarPlacement(OBR, document.querySelector("#move"), frame, {
-    ...DUEL_PLACEMENT, moveLabel: "Move dice duel",
+  setupHotbarPlacement(OBR, move, frame, {
+    ...DUEL_PLACEMENT, moveLabel: "Move dice duel. Right-click for rules.",
     send: (command, data) => send(command === "place" ? "place-window" : command, data),
   });
+  const openRules = event => {
+    if (!current || frame) return;
+    event.preventDefault();
+    renderRules();
+    if (!rulesMenu.matches(":popover-open")) rulesMenu.showPopover();
+  };
+  move.addEventListener("contextmenu", openRules);
+  move.addEventListener("keydown", event => {
+    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) openRules(event);
+  });
+  for (const input of [wildOnes, captureBonus]) input.onchange = () => {
+    const rules = diceDuelRules({ wildOnes: wildOnes.checked, captureBonus: captureBonus.checked });
+    if (!rules || !canEditDiceDuelRules(current, ownSide)) { renderRules(); return; }
+    void send("rules", rules).catch(error => {
+      renderRules();
+      status.textContent = error.message || "Couldn’t update the dice duel rules.";
+    });
+  };
   document.addEventListener("pointerdown", () => markHudInteraction(OBR), true);
   const dismiss = () => void send("dismiss").catch(console.error);
   document.querySelector("#close").onclick = dismiss;
-  document.addEventListener("keydown", event => { if (!frame && event.key === "Escape") dismiss(); });
+  document.addEventListener("keydown", event => { if (!frame && event.key === "Escape" && !rulesMenu.matches(":popover-open")) dismiss(); });
   accept.onclick = () => action("accept");
   void send("ready").catch(console.error);
 });

@@ -55,3 +55,12 @@ body.placing-bar { cursor: grab; touch-action: none; user-select: none; }
 body.placing-bar #table { pointer-events: none; }
 body.placing-bar main { outline: 2px dashed #dfc0ff; outline-offset: -3px; }
 body.dragging-bar { cursor: grabbing; }
+
+#rules-menu {
+  position: fixed; inset: 37px auto auto 7px; margin: 0; max-width: calc(100% - 14px);
+  padding: 9px; color: inherit; background: #211c2b; border: 1px solid #645775; border-radius: 6px;
+}
+#rules-menu label { display: flex; align-items: center; gap: 6px; }
+#rules-menu input { margin: 0; accent-color: #c7b6f8; }
+#rules-menu p { margin: 4px 0 7px; color: #c8bbd5; font-size: 12px; }
+#rules-help:last-child { margin-bottom: 0; }

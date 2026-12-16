@@ -1,16 +1,20 @@
-import { randomFace } from "./dice.js?v=4.8.25";
-import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.25";
-import { cleanHotbarPlacement } from "./hotbar.js?v=4.8.25";
-import { openHotbarOutline } from "./hotbar-outline.js?v=4.8.25";
-import { normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=4.8.25";
-import { duelName, diceDuelStep, newDiceDuel, DUEL, DUEL_COMMAND, DUEL_NETWORK, DUEL_PLACEMENT, DUEL_VIEW } from "./knucklebones.js?v=4.8.25";
+import { randomFace } from "./dice.js?v=4.8.26";
+import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.26";
+import { cleanHotbarPlacement } from "./hotbar.js?v=4.8.26";
+import { openHotbarOutline } from "./hotbar-outline.js?v=4.8.26";
+import { normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=4.8.26";
+import { canEditDiceDuelRules, duelName, diceDuelRules, diceDuelStep, newDiceDuel, DUEL, DEFAULT_DUEL_RULES, DUEL_COMMAND, DUEL_NETWORK, DUEL_PLACEMENT, DUEL_VIEW } from "./knucklebones.js?v=4.8.26";
 
 export function setupDiceDuel(obr, buildOutline) {
   const connection = obr.player.getConnectionId();
   const storageKey = JSON.stringify([DUEL, obr.room.id, obr.player.id]);
   let game, view, placement, pending = Promise.resolve();
   let position;
-  try { position = cleanHotbarPlacement(JSON.parse(localStorage.getItem(storageKey))); } catch {}
+  let preferredRules = DEFAULT_DUEL_RULES;
+  try {
+    position = cleanHotbarPlacement(JSON.parse(localStorage.getItem(storageKey)));
+    preferredRules = diceDuelRules(JSON.parse(localStorage.getItem(storageKey + "/rules"))) ?? preferredRules;
+  } catch {}
   const send = (topic, data, destination) => obr.broadcast.sendMessage(topic, data, { destination });
   const publish = async () => {
     if (view && game) await send(DUEL_VIEW, { window: view.id, game, self: game.testing ? game.connections[game.turn] : await connection }, "LOCAL");
@@ -37,7 +41,7 @@ export function setupDiceDuel(obr, buildOutline) {
     };
     const previous = view;
     const id = crypto.randomUUID();
-    const url = new URL("./knucklebones.html?v=4.8.25", import.meta.url);
+    const url = new URL("./knucklebones.html?v=4.8.26", import.meta.url);
     url.searchParams.set("window", id);
     if (frame) url.searchParams.set("placement", JSON.stringify(frame));
     markHudInteraction(obr);
@@ -70,7 +74,7 @@ export function setupDiceDuel(obr, buildOutline) {
       let settings;
       try { settings = JSON.parse(readAppearanceStorage(obr)); } catch {}
       try {
-        const { simulateTray } = await import("./native-dice.js?v=4.8.25");
+        const { simulateTray } = await import("./native-dice.js?v=4.8.26");
         const { values, replay, duration } = await simulateTray([6]);
         Object.assign(action, { face: values[0], replay, duration });
       } catch (error) {
@@ -98,7 +102,7 @@ export function setupDiceDuel(obr, buildOutline) {
       if (game && !["closed", "finished"].includes(game.phase)) throw Error("Close your current dice duel first.");
       const self = await connection;
       const previous = game;
-      game = { ...newDiceDuel(crypto.randomUUID(), [self, self + "/test"], ["Side 1", "Side 2"]),
+      game = { ...newDiceDuel(crypto.randomUUID(), [self, self + "/test"], ["Side 1", "Side 2"], preferredRules),
         phase: "playing", testing: true };
       try { await show(); }
       catch (error) { game = previous; throw error; }
@@ -113,12 +117,12 @@ export function setupDiceDuel(obr, buildOutline) {
       if (!opponent || opponent.id === obr.player.id) throw Error("That player is no longer connected.");
       const id = crypto.randomUUID();
       const names = [duelName(await obr.player.getName()), duelName(opponent.name)];
-      const next = newDiceDuel(id, [self, opponent.connectionId], names);
+      const next = newDiceDuel(id, [self, opponent.connectionId], names, preferredRules);
       const previous = game;
       game = next;
       try {
         await show();
-        await send(DUEL_NETWORK, { id, to: opponent.connectionId, type: "invite" }, "REMOTE");
+        await send(DUEL_NETWORK, { id, to: opponent.connectionId, type: "invite", rules: next.rules }, "REMOTE");
       } catch (error) {
         game = previous;
         await close();
@@ -128,6 +132,21 @@ export function setupDiceDuel(obr, buildOutline) {
     }
     if (!view || window !== view.id || !game) return;
     if (command === "ready") return publish();
+    if (command === "rules") {
+      const rules = diceDuelRules(data);
+      if (!rules) throw Error("Keep at least one dice duel rule enabled.");
+      if (placement || !canEditDiceDuelRules(game, game.connections.indexOf(await connection))) return;
+      if (game.testing) {
+        game = { ...game, rules };
+      } else {
+        const revision = game.revision + 1;
+        await send(DUEL_NETWORK, { id: game.id, to: game.connections[1], type: "rules", rules, revision }, "REMOTE");
+        game = { ...game, rules, revision };
+      }
+      preferredRules = rules;
+      try { localStorage.setItem(storageKey + "/rules", JSON.stringify(rules)); } catch {}
+      return publish();
+    }
     if (command === "dismiss") {
       try { await play({ type: "leave" }); }
       finally { game = undefined; await close(); await restoreHudMoveFocus(obr); }
@@ -160,8 +179,11 @@ export function setupDiceDuel(obr, buildOutline) {
       return;
     }
     if (command === "action" && !placement && data?.revision === game.revision && ["accept", "place"].includes(data.type)) {
-      try { await play({ type: data.type, lane: data.lane, slot: data.slot }); }
-      finally { await publish(); }
+      try {
+        if (data.type === "accept" && game.phase === "invited" && game.connections[1] === await connection) {
+          await send(DUEL_NETWORK, { id: game.id, to: game.connections[0], type: "accept-request", revision: game.revision }, "REMOTE");
+        } else if (data.type === "place") await play({ type: "place", lane: data.lane, slot: data.slot });
+      } finally { await publish(); }
     }
   }
 
@@ -170,12 +192,13 @@ export function setupDiceDuel(obr, buildOutline) {
     if (sender === self || packet?.to !== self || !/^[0-9a-f-]{36}$/i.test(packet.id ?? "")) return;
     if (packet.type === "invite") {
       const challenger = (await obr.party.getPlayers()).find(player => player.connectionId === sender && player.id !== obr.player.id);
-      if (!challenger || game?.id === packet.id) return;
+      const rules = diceDuelRules(packet.rules);
+      if (!challenger || !rules || game?.id === packet.id) return;
       if (game && !["closed", "finished"].includes(game.phase)) {
         await send(DUEL_NETWORK, { id: packet.id, to: sender, type: "leave", revision: 0 }, "REMOTE");
         return;
       }
-      game = newDiceDuel(packet.id, [sender, self], [duelName(challenger.name), duelName(await obr.player.getName())]);
+      game = newDiceDuel(packet.id, [sender, self], [duelName(challenger.name), duelName(await obr.player.getName())], rules);
       try { await show(); }
       catch (error) {
         await play({ type: "leave" }).catch(console.error);
@@ -185,7 +208,25 @@ export function setupDiceDuel(obr, buildOutline) {
       return publish();
     }
     if (game?.id !== packet.id || game.testing) return;
-    const next = diceDuelStep(game, sender, packet);
+    const [inviter, invitee] = game.connections;
+    if (game.phase === "invited" && packet.type === "rules" && sender === inviter && self === invitee) {
+      const rules = diceDuelRules(packet.rules);
+      if (!rules || !Number.isSafeInteger(packet.revision) || packet.revision <= game.revision) return;
+      game = { ...game, rules, revision: packet.revision };
+      return publish();
+    }
+    if (game.phase === "invited" && packet.type === "accept-request" && sender === invitee && self === inviter) {
+      if (packet.revision !== game.revision) return;
+      const acceptance = { type: "accept", revision: game.revision };
+      const next = diceDuelStep(game, invitee, acceptance);
+      await send(DUEL_NETWORK, { id: game.id, to: invitee, ...acceptance }, "REMOTE");
+      game = next;
+      await publish();
+      scheduleRoll();
+      return;
+    }
+    if (packet.type === "accept" && (sender !== inviter || self !== invitee)) return;
+    const next = diceDuelStep(game, packet.type === "accept" ? self : sender, packet);
     if (!next) return;
     game = next;
     await publish();

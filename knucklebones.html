@@ -4,16 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dice duel</title>
-  <link rel="stylesheet" href="./knucklebones.css?v=4.8.25">
-  <script type="module" src="./knucklebones-panel.js?v=4.8.25"></script>
+  <link rel="stylesheet" href="./knucklebones.css?v=4.8.26">
+  <script type="module" src="./knucklebones-panel.js?v=4.8.26"></script>
 </head>
 <body>
   <main id="duel">
     <header>
-      <button id="move" type="button" aria-label="Move dice duel" title="Move dice duel">⠿</button>
+      <button id="move" type="button" aria-label="Move dice duel. Right-click for rules." aria-haspopup="dialog" title="Move dice duel. Right-click for rules.">⠿</button>
       <h1>Dice duel</h1>
       <button id="close" type="button" aria-label="Close dice duel" title="Close dice duel">×</button>
     </header>
+    <div id="rules-menu" popover role="dialog" aria-label="Dice duel rules">
+      <label><input id="wild-ones" type="checkbox"> Wild 1s</label>
+      <p>Three 1s in one lane clear the opposing lane.</p>
+      <label><input id="capture-bonus" type="checkbox"> Award bonus points for captures</label>
+      <p id="rules-help"></p>
+    </div>
     <div id="table">
       <div id="boards" hidden>
         <section class="board">
