@@ -1,7 +1,7 @@
-import { conditionGrants, mayControlConditions } from "./conditions.js?v=4.8.27";
-import { canSpeak } from "./rules.js?v=4.8.27";
-import { tokenProfile } from "./token-profile.js?v=4.8.27";
-import { genericActions } from "./generic-actions.js?v=4.8.27";
+import { conditionGrants, mayControlConditions } from "./conditions.js?v=4.8.28";
+import { canSpeak } from "./rules.js?v=4.8.28";
+import { tokenProfile } from "./token-profile.js?v=4.8.28";
+import { genericActions } from "./generic-actions.js?v=4.8.28";
 
 export function avatarActionGrants(actor, token, permissions, catalog) {
   const skills = new Set(["spear", "sleep"]);

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dice duel</title>
-  <link rel="stylesheet" href="./knucklebones.css?v=4.8.27">
-  <script type="module" src="./knucklebones-panel.js?v=4.8.27"></script>
+  <link rel="stylesheet" href="./knucklebones.css?v=4.8.28">
+  <script type="module" src="./knucklebones-panel.js?v=4.8.28"></script>
 </head>
 <body>
   <main id="duel">
@@ -19,6 +19,10 @@
       <p>Three 1s in a lane become a star worth 6. It joins the earliest remaining die’s group for the multiplier. An opposing 6 can capture it.</p>
     </div>
     <div id="table">
+      <div id="lobby">
+        <p id="invite-message" role="status">Opening dice duel…</p>
+        <button id="accept" type="button" hidden>Accept</button>
+      </div>
       <div id="boards" hidden>
         <section class="board">
           <div class="player-score"></div>
@@ -37,11 +41,8 @@
           </div>
         </section>
       </div>
-      <p id="capture" aria-live="polite" hidden></p>
-      <footer>
-        <p id="status" role="status">Opening dice duel…</p>
-        <button id="accept" type="button" hidden>Accept</button>
-      </footer>
+      <p id="capture" class="visually-hidden" aria-live="polite"></p>
+      <p id="status" class="visually-hidden" role="status"></p>
     </div>
   </main>
   <dialog id="results" aria-labelledby="result-title">

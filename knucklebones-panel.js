@@ -1,9 +1,9 @@
 import OBR from "./obr.js";
-import { markHudInteraction } from "./chat-shortcut.js?v=4.8.27";
-import { d6Pips } from "./dice-faces.js?v=4.8.27";
-import { decodeReplay } from "./dice-replay.js?v=4.8.27";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.27";
-import { diceDuelScores, DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.27";
+import { markHudInteraction } from "./chat-shortcut.js?v=4.8.28";
+import { d6Pips } from "./dice-faces.js?v=4.8.28";
+import { decodeReplay } from "./dice-replay.js?v=4.8.28";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.28";
+import { diceDuelScores, DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.28";
 
 const params = new URLSearchParams(location.search);
 const windowId = params.get("window");
@@ -20,6 +20,8 @@ const views = [...boards.querySelectorAll(".board")].map(board => ({
   die: board.querySelector(".rolled-die"),
 }));
 const status = document.querySelector("#status");
+const lobby = document.querySelector("#lobby");
+const inviteMessage = document.querySelector("#invite-message");
 const accept = document.querySelector("#accept");
 const captureNotice = document.querySelector("#capture");
 const move = document.querySelector("#move");
@@ -59,7 +61,9 @@ function action(type, fields = {}) {
   void send("action", { type, revision: current.revision, ...fields }).catch(error => {
     busy = false;
     render();
-    status.textContent = error.message || "Couldn’t update the dice duel.";
+    const message = error.message || "Couldn’t update the dice duel.";
+    if (current.phase === "invited") inviteMessage.textContent = message;
+    else void OBR.notification.show(message).catch(console.error);
   });
 }
 
@@ -95,12 +99,14 @@ function render() {
   if (!current) return;
   const { phase, names, turn, testing } = current;
   boards.hidden = phase === "invited";
+  lobby.hidden = phase !== "invited";
   if (phase !== "finished" && results.open) results.close();
   accept.hidden = phase !== "invited" || ownSide !== 1;
   accept.disabled = Boolean(busy || frame);
-  header.textContent = frame ? "Drag the frame to move" : testing ? "Dice duel · GM test" : "Dice duel";
+  header.textContent = frame ? "Drag to move" : phase === "closed" ? "Duel closed" : testing ? "GM test" : "Dice duel";
+  header.title = phase === "closed" ? names[current.left] + " left the dice duel." : header.textContent;
   if (phase === "invited") {
-    status.textContent = ownSide === 0 ? `Waiting for ${names[1]} to accept…` : `${names[0]} invited you to a dice duel.`;
+    inviteMessage.textContent = ownSide === 0 ? `Waiting for ${names[1]} to accept…` : `${names[0]} invited you to a dice duel.`;
     return;
   }
   const scores = diceDuelScores(current);
@@ -144,7 +150,6 @@ function render() {
   const notices = [];
   if (current.lastStar !== undefined) notices.push(`${names[current.lastStar]} turned three 1s into a star.`);
   if (capture) notices.push(`${names[capture.side]} captured ${capture.count === 1 ? "a " + capture.face : capture.count + " × " + capture.face}.`);
-  captureNotice.hidden = !notices.length;
   captureNotice.textContent = notices.join(" ");
   if (phase === "finished") {
     const { winner, departed } = current;
@@ -171,7 +176,7 @@ async function showRoll(game, key) {
   render();
   const { border, fill, color } = game.die.colors;
   try {
-    const { animateTray } = await import("./dice-render.js?v=4.8.27");
+    const { animateTray } = await import("./dice-render.js?v=4.8.28");
     if (animating === key) await animateTray(canvas, [{ sides: 6, kept: true }], frames, game.duration,
       { edge: border, fill, ink: color }, { background: "#181321", pips: true });
   } catch (error) { console.warn("Overhead Chat dice duel animation unavailable", error); }

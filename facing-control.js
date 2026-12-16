@@ -1,5 +1,5 @@
-import { FACINGS } from "./skills.js?v=4.8.27";
-import { tokenEquipment } from "./token-profile.js?v=4.8.27";
+import { FACINGS } from "./skills.js?v=4.8.28";
+import { tokenEquipment } from "./token-profile.js?v=4.8.28";
 
 export function facingFor(token) {
   return tokenEquipment(token).facing ?? 0;
