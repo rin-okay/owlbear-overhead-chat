@@ -1,6 +1,6 @@
-import { canSpeak, isPublicToken } from "./rules.js?v=4.8.37";
-import { SKILL_CHANGED, readSkills, skillConnections, skillsStorageKey } from "./skills.js?v=4.8.37";
-import { decodeGameplay, electPlayer, encodeGameplay, GAMEPLAY, GAMEPLAY_MEMBER, MOTIF_LIBRARY_KEY, MOTIF_SOUND_PREFIX } from "./gameplay-format.js?v=4.8.37";
+import { canSpeak, isPublicToken } from "./rules.js?v=3.9.0";
+import { SKILL_CHANGED, readSkills, skillConnections, skillsStorageKey } from "./skills.js?v=3.9.0";
+import { decodeGameplay, electPlayer, encodeGameplay, GAMEPLAY, GAMEPLAY_MEMBER, MOTIF_LIBRARY_KEY, MOTIF_SOUND_PREFIX } from "./gameplay-format.js?v=3.9.0";
 
 const cache = new Map();
 const packageData = state => {
@@ -8,7 +8,7 @@ const packageData = state => {
   const key = state.data;
   if (!cache.has(key)) {
     if (cache.size >= 4) cache.delete(cache.keys().next().value);
-    const rules = Promise.all([decodeGameplay(key), import("./hosting-data.js?v=4.8.37")])
+    const rules = Promise.all([decodeGameplay(key), import("./hosting-data.js?v=3.9.0")])
       .then(([data, { validatedCombat }]) => ({ config: validatedCombat(data.combat), sounds: data.motifSounds ?? {} }));
     cache.set(key, rules.catch(() => undefined));
   }
@@ -73,7 +73,7 @@ export async function publishGameplay(obr, settings, { refreshOnly = false } = {
   let data;
   if (enabled) {
     const [{ catalogSnapshot }, { readHostedSounds }] = await Promise.all([
-      import("./assignment-backup.js?v=4.8.37"), import("./hosting-data.js?v=4.8.37"),
+      import("./assignment-backup.js?v=3.9.0"), import("./hosting-data.js?v=3.9.0"),
     ]);
     data = await encodeGameplay({ combat: catalogSnapshot(readSkills(obr, "gm")), motifSounds: readHostedSounds() });
   }

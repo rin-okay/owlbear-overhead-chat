@@ -1,9 +1,9 @@
-import { randomFace } from "./dice.js?v=4.8.37";
-import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.37";
-import { cleanHotbarPlacement } from "./hotbar.js?v=4.8.37";
-import { openHotbarOutline } from "./hotbar-outline.js?v=4.8.37";
-import { normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=4.8.37";
-import { duelName, diceDuelStep, newDiceDuel, DUEL, DUEL_COMMAND, DUEL_NETWORK, DUEL_PLACEMENT, DUEL_VIEW } from "./knucklebones.js?v=4.8.37";
+import { randomFace } from "./dice.js?v=3.9.0";
+import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=3.9.0";
+import { cleanHotbarPlacement } from "./hotbar.js?v=3.9.0";
+import { openHotbarOutline } from "./hotbar-outline.js?v=3.9.0";
+import { normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=3.9.0";
+import { duelName, diceDuelStep, newDiceDuel, DUEL, DUEL_COMMAND, DUEL_NETWORK, DUEL_PLACEMENT, DUEL_VIEW } from "./knucklebones.js?v=3.9.0";
 
 export function setupDiceDuel(obr, buildOutline) {
   const connection = obr.player.getConnectionId();
@@ -37,7 +37,7 @@ export function setupDiceDuel(obr, buildOutline) {
     };
     const previous = view;
     const id = crypto.randomUUID();
-    const url = new URL("./knucklebones.html?v=4.8.37", import.meta.url);
+    const url = new URL("./knucklebones.html?v=3.9.0", import.meta.url);
     url.searchParams.set("window", id);
     if (frame) url.searchParams.set("placement", JSON.stringify(frame));
     markHudInteraction(obr);
@@ -70,7 +70,7 @@ export function setupDiceDuel(obr, buildOutline) {
       let settings;
       try { settings = JSON.parse(readAppearanceStorage(obr)); } catch {}
       try {
-        const { simulateTray } = await import("./native-dice.js?v=4.8.37");
+        const { simulateTray } = await import("./native-dice.js?v=3.9.0");
         const { values, replay, duration } = await simulateTray([6]);
         Object.assign(action, { face: values[0], replay, duration });
       } catch (error) {

@@ -1,9 +1,9 @@
-import { sameData } from "./same-data.js?v=4.8.37";
-import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.8.37";
-import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.8.37";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.8.37";
-import { ABILITIES } from "./stats.js?v=4.8.37";
-import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.8.37";
+import { sameData } from "./same-data.js?v=3.9.0";
+import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=3.9.0";
+import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=3.9.0";
+import { canSpeak, isPublicToken } from "./rules.js?v=3.9.0";
+import { ABILITIES } from "./stats.js?v=3.9.0";
+import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=3.9.0";
 
 export const CONDITION_KEY = "chat.overhead.condition-definition.v1/";
 const SPELL_CONDITION = "chat.overhead.spell-condition.v1/";

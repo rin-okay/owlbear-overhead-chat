@@ -1,6 +1,6 @@
-import { CUSTOM_ID } from "./combat-catalog.js?v=4.8.37";
-import { readChronicleToken } from "./chronicle-source.js?v=4.8.37";
-import { tokenProfile } from "./token-profile.js?v=4.8.37";
+import { CUSTOM_ID } from "./combat-catalog.js?v=3.9.0";
+import { readChronicleToken } from "./chronicle-source.js?v=3.9.0";
+import { tokenProfile } from "./token-profile.js?v=3.9.0";
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const own = (object, id) => Object.hasOwn(object ?? {}, id);

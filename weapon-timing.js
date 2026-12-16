@@ -1,4 +1,4 @@
-import { MELEE_DURATION_MS } from "./skills.js?v=4.8.37";
+import { MELEE_DURATION_MS } from "./skills.js?v=3.9.0";
 
 export const DEFAULT_WEAPON_DELAY = 45;
 
