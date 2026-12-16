@@ -1,12 +1,12 @@
-import { ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.8.23";
-import { saveScenePlanner, scenePlannerData } from "./planner-storage.js?v=4.8.23";
-import { BATTLE, SETTINGS, PLANS, defaults, playerId, roster, ordered, include, start, step, setRoll, updateTimers } from "./encounter.js?v=4.8.23";
-import { isCharacter } from "./token-profile.js?v=4.8.23";
-import { CANCEL_ROLL_OFFER, ROLL_OFFER, sendConditionOffer } from "./roll-offers.js?v=4.8.23";
-import { activeConditions } from "./conditions.js?v=4.8.23";
-import { playCombatSounds } from "./motif-cues.js?v=4.8.23";
-import { health, setHealth } from "./combat-health.js?v=4.8.23";
-import { skillConnections } from "./skills.js?v=4.8.23";
+import { ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.8.24";
+import { saveScenePlanner, scenePlannerData } from "./planner-storage.js?v=4.8.24";
+import { BATTLE, SETTINGS, PLANS, defaults, playerId, roster, ordered, include, start, step, setRoll, updateTimers } from "./encounter.js?v=4.8.24";
+import { isCharacter } from "./token-profile.js?v=4.8.24";
+import { CANCEL_ROLL_OFFER, ROLL_OFFER, sendConditionOffer } from "./roll-offers.js?v=4.8.24";
+import { activeConditions } from "./conditions.js?v=4.8.24";
+import { playCombatSounds } from "./motif-cues.js?v=4.8.24";
+import { health, setHealth } from "./combat-health.js?v=4.8.24";
+import { skillConnections } from "./skills.js?v=4.8.24";
 
 let pending = Promise.resolve();
 export function changeEncounter(obr, data, current, receivedAt) {

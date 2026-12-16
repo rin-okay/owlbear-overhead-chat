@@ -1,8 +1,9 @@
 import OBR from "./obr.js";
-import { markHudInteraction } from "./chat-shortcut.js?v=4.8.23";
-import { decodeReplay } from "./dice-replay.js?v=4.8.23";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.23";
-import { diceDuelScores, DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.23";
+import { markHudInteraction } from "./chat-shortcut.js?v=4.8.24";
+import { d6Pips } from "./dice-faces.js?v=4.8.24";
+import { decodeReplay } from "./dice-replay.js?v=4.8.24";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.24";
+import { diceDuelScores, DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.24";
 
 const params = new URLSearchParams(location.search);
 const windowId = params.get("window");
@@ -18,7 +19,6 @@ const status = document.querySelector("#status");
 const accept = document.querySelector("#accept");
 const captureNotice = document.querySelector("#capture");
 const send = (command, data) => sendDiceDuelCommand(OBR, command, data, windowId);
-const pips = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
 let current, ownSide, busy, animating;
 let lastRoll;
 
@@ -29,7 +29,7 @@ function shapedDie({ face, colors }) {
   tile.style.setProperty("--die-edge", colors.border);
   tile.style.setProperty("--die-fill", colors.fill);
   tile.style.setProperty("--die-ink", colors.color);
-  for (const place of pips[face]) {
+  for (const place of d6Pips[face]) {
     const pip = document.createElement("i");
     pip.style.gridArea = (Math.floor(place / 3) + 1) + " / " + (place % 3 + 1);
     tile.append(pip);
@@ -152,9 +152,9 @@ async function showRoll(game, key) {
   render();
   const { border, fill, color } = game.die.colors;
   try {
-    const { animateTray } = await import("./dice-render.js?v=4.8.23");
+    const { animateTray } = await import("./dice-render.js?v=4.8.24");
     if (animating === key) await animateTray(canvas, [{ sides: 6, kept: true }], frames, game.duration,
-      { edge: border, fill, ink: color });
+      { edge: border, fill, ink: color }, { background: "#181321", pips: true });
   } catch (error) { console.warn("Overhead Chat dice duel animation unavailable", error); }
   finally {
     if (animating === key) {

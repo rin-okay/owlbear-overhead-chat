@@ -1,7 +1,7 @@
 import * as THREE from "./vendor/three/three.module.min.js";
 
-import { numberedFaces } from "./dice-faces.js?v=4.8.23";
-import { percentileLabel } from "./percentile.js?v=4.8.23";
+import { d6Pips, numberedFaces } from "./dice-faces.js?v=4.8.24";
+import { percentileLabel } from "./percentile.js?v=4.8.24";
 
 function trapezohedron() {
   // The 10-sided solid uses Dicesuki's d10 geometry contract.
@@ -76,7 +76,7 @@ const light = new THREE.Vector3(5, 10, 7).normalize();
 const DICE_SCALE = 1.5;
 const defaultColors = { edge: "#8b75b5", fill: "#fbf6ff", ink: "#241d31" };
 
-function numberedMesh(sides, percentile) {
+function numberedMesh(sides, percentile, pips) {
   const references = numberedFaces[sides].map(([value, x, y, z]) =>
     ({ value, normal: new THREE.Vector3(x, y, z).normalize() }));
   return meshFaces(sides).map((face) => {
@@ -90,7 +90,7 @@ function numberedMesh(sides, percentile) {
         }))
       : [{
           position: center,
-          up: points[0].clone().sub(center).normalize(),
+          up: (pips ? points[0].clone().lerp(points[1], 0.5) : points[0].clone()).sub(center).normalize(),
           value: nearestFace(references, normal).value,
           size: sides === 6 ? 0.61 : sides === 20 ? 0.45 : 0.53,
         }];
@@ -99,6 +99,7 @@ function numberedMesh(sides, percentile) {
       glyphs: glyphs.map(({ up, ...glyph }) => ({
         ...glyph, up, right: up.clone().cross(normal),
         label: percentile ? percentileLabel(glyph.value, percentile) : String(glyph.value),
+        pips: pips ? d6Pips[glyph.value] : undefined,
       })),
     };
   });
@@ -111,7 +112,7 @@ function path(ctx, points) {
   ctx.closePath();
 }
 
-function printNumeral(ctx, project, glyph, rotation, position, scale, ink) {
+function printFace(ctx, project, glyph, rotation, position, scale, ink) {
   const center = glyph.position.clone().multiplyScalar(scale).applyQuaternion(rotation).add(position);
   const right = glyph.right.clone().applyQuaternion(rotation).multiplyScalar(glyph.size * scale);
   const up = glyph.up.clone().applyQuaternion(rotation).multiplyScalar(glyph.size * scale);
@@ -120,22 +121,32 @@ function printNumeral(ctx, project, glyph, rotation, position, scale, ink) {
   const [ux, uy] = project(center.clone().add(up));
   ctx.save();
   ctx.transform(rx - x, ry - y, x - ux, y - uy, x, y);
-  ctx.font = "0.92px Helvetica, Arial, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
   ctx.fillStyle = ink;
-  ctx.fillText(glyph.label, 0, 0.035);
-  if (glyph.label === "6" || glyph.label === "9") ctx.fillRect(-0.19, 0.34, 0.38, 0.031);
+  if (glyph.pips) {
+    for (const pip of glyph.pips) {
+      const x = (pip % 3 - 1) * 0.48;
+      const y = (Math.floor(pip / 3) - 1) * 0.48;
+      ctx.beginPath();
+      ctx.arc(x, y, 0.13, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    ctx.font = "0.92px Helvetica, Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(glyph.label, 0, 0.035);
+    if (glyph.label === "6" || glyph.label === "9") ctx.fillRect(-0.19, 0.34, 0.38, 0.031);
+  }
   ctx.restore();
 }
 
-export function animateTray(canvas, dice, frames, duration, colors = defaultColors, { blank = false } = {}) {
+export function animateTray(canvas, dice, frames, duration, colors = defaultColors, { blank = false, background = "#211b24", pips = false } = {}) {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Dice canvas unavailable.");
   const models = new Map();
   for (const { sides, percentile } of dice) {
     const shape = percentile ?? sides;
-    if (!models.has(shape)) models.set(shape, blank ? meshFaces(sides) : numberedMesh(sides, percentile));
+    if (!models.has(shape)) models.set(shape, blank ? meshFaces(sides) : numberedMesh(sides, percentile, pips && sides === 6));
   }
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -167,7 +178,7 @@ export function animateTray(canvas, dice, frames, duration, colors = defaultColo
     const fraction = index % 1;
     const visible = [];
     const shadows = [];
-    ctx.fillStyle = "#211b24";
+    ctx.fillStyle = background;
     ctx.fillRect(0, 0, width, height);
 
     for (const [die, { sides, kept, percentile }] of dice.entries()) {
@@ -220,7 +231,7 @@ export function animateTray(canvas, dice, frames, duration, colors = defaultColo
       if (glyphs?.length) {
         ctx.save();
         ctx.clip();
-        for (const glyph of glyphs) printNumeral(ctx, project, glyph, rotation, position, scale, ink);
+        for (const glyph of glyphs) printFace(ctx, project, glyph, rotation, position, scale, ink);
         ctx.restore();
       }
     }
