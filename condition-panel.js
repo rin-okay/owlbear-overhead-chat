@@ -1,12 +1,12 @@
-import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=4.8.33";
-import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.8.33";
+import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=4.8.34";
+import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.8.34";
 import {
   ABILITY_CHECK_MODES, INCOMING_ATTACK_MODES, activeConditions, activateCondition, linkedSpellCondition, CONDITION_MARKERS, CONDITION_TEXT_MARKER, CONDITION_MODES, CONDITION_SCOPES,
   conditionCatalog, conditionGrants, conditionTiming, decrementCondition, formatConditionDice, grantCondition, mayControlConditions, removeActiveCondition,
   normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition,
-} from "./conditions.js?v=4.8.33";
-import { SKILLS, SPELLS } from "./skills.js?v=4.8.33";
-import { ABILITIES } from "./stats.js?v=4.8.33";
+} from "./conditions.js?v=4.8.34";
+import { SKILLS, SPELLS } from "./skills.js?v=4.8.34";
+import { ABILITIES } from "./stats.js?v=4.8.34";
 
 const capitalize = text => text[0].toUpperCase() + text.slice(1);
 const element = (tag, text) => {

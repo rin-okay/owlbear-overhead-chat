@@ -76,8 +76,15 @@ test("Wild 1s make a six-point star that joins the first remaining die’s multi
   ]) {
     assert.equal(diceDuelScores({ boards: [[slots]] })[0].total, score);
   }
-  const capture = diceDuelStep({ ...next, die: die(6) }, "b", { type: "place", revision: 1, lane: 0, slot: 2 });
-  assert.deepEqual(capture.boards[0][0], [null, null, null]);
+  const move = { type: "place", revision: 1, lane: 0, slot: 2 };
+  const protectedStar = diceDuelStep({ ...next, die: die(6) }, "b", move);
+  assert.deepEqual(protectedStar.boards[0][0], [star, null, null]);
+  assert.equal(protectedStar.lastCapture, undefined);
+
+  const mixedLane = [[star, die(6), die(6)], ...next.boards[0].slice(1)];
+  const capture = diceDuelStep({ ...next, die: die(6), boards: [mixedLane, next.boards[1]] }, "b", move);
+  assert.deepEqual(capture.boards[0][0], [star, null, null]);
+  assert.deepEqual(capture.lastCapture, { side: 1, face: 6, count: 2 });
 });
 
 test("filling one board freezes the result until both players vote for a rematch", () => {

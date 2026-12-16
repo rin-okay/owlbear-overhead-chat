@@ -1,8 +1,8 @@
-import { AVATAR } from "./rules.js?v=4.8.33";
-import { normalizeAppearance } from "./appearance.js?v=4.8.33";
+import { AVATAR } from "./rules.js?v=4.8.34";
+import { normalizeAppearance } from "./appearance.js?v=4.8.34";
 
 export const DUEL = "chat.overhead.knucklebones";
-export const DUEL_NETWORK = DUEL + "/match-v6";
+export const DUEL_NETWORK = DUEL + "/match-v7";
 export const DUEL_COMMAND = DUEL + "/command";
 export const DUEL_VIEW = DUEL + "/view";
 export const DUEL_PLACEMENT = {
@@ -95,14 +95,15 @@ export function diceDuelStep(game, actor, action) {
   const opponent = 1 - side;
   const face = game.die.face;
   const wild = face === 1 && game.boards[side][lane].every((die, index) => index === slot || die?.face === 1);
-  const captured = game.boards[opponent][lane].filter(die => die?.face === face).length;
+  const canCapture = die => die?.face === face && !die.star;
+  const captured = game.boards[opponent][lane].filter(canCapture).length;
   const placed = game.die;
   const boards = game.boards.map((board, player) => board.map((slots, column) => {
     if (column !== lane) return slots;
     if (player === side && wild) {
       return slots.map((_, index) => index === 0 ? { ...placed, face: 6, star: true } : null);
     }
-    const stack = slots.filter(die => die && (player === side || die.face !== face));
+    const stack = slots.filter(die => die && (player === side || !canCapture(die)));
     if (player === side) stack.push(placed);
     return Array.from({ length: SLOTS }, (_, index) => stack[index] ?? null);
   }));

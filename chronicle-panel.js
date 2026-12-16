@@ -1,15 +1,15 @@
-import { setupExportInput } from "./export-input.js?v=4.8.33";
-import { readForge, readForgeToken } from "./forge-import.js?v=4.8.33";
-import { readClash } from "./clash-import.js?v=4.8.33";
-import { setupFormulaEditor } from "./formula-editor.js?v=4.8.33";
-import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.8.33";
-import { setupEffectAdjustments } from "./condition-panel.js?v=4.8.33";
-import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.8.33";
-import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.8.33";
-import { genericActionId, genericFromChronicle, importedSaveAbility } from "./generic-actions.js?v=4.8.33";
-import { tokenProfile } from "./token-profile.js?v=4.8.33";
-import { isWeapon } from "./combat-catalog.js?v=4.8.33";
-import { ABILITIES, COMBAT_STATS, TOKEN_STATS } from "./stats.js?v=4.8.33";
+import { setupExportInput } from "./export-input.js?v=4.8.34";
+import { readForge, readForgeToken } from "./forge-import.js?v=4.8.34";
+import { readClash } from "./clash-import.js?v=4.8.34";
+import { setupFormulaEditor } from "./formula-editor.js?v=4.8.34";
+import { CONDITION_KEY, CONDITION_MARKERS, CONDITION_TEXT_MARKER, conditionCatalog } from "./conditions.js?v=4.8.34";
+import { setupEffectAdjustments } from "./condition-panel.js?v=4.8.34";
+import { suggestedEffectDraft } from "./chronicle-effects.js?v=4.8.34";
+import { applyChronicle, chronicleDamageForSpell, chronicleDefinitionId, planChronicleEffects, readChronicle, suggestChronicleMapping } from "./chronicle-import.js?v=4.8.34";
+import { genericActionId, genericFromChronicle, importedSaveAbility } from "./generic-actions.js?v=4.8.34";
+import { tokenProfile } from "./token-profile.js?v=4.8.34";
+import { isWeapon } from "./combat-catalog.js?v=4.8.34";
+import { ABILITIES, COMBAT_STATS, TOKEN_STATS } from "./stats.js?v=4.8.34";
 
 const byId = (id) => document.getElementById(id);
 function element(tag, text) {
