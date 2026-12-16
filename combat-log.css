@@ -52,6 +52,7 @@ body.combat-view, #combat-window { display: flex; flex-direction: column; height
 .combat-log-entry .combat-row-controls {
   display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-height: 24px;
 }
+.combat-log-entry .combat-escape-row { grid-template-columns: max-content minmax(0, 1fr); }
 .combat-log-entry .damage-target .combat-row-controls { display: block; }
 .save-menu {
   position: fixed; margin: 0; padding: 3px;
