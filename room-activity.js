@@ -1,4 +1,4 @@
-import { connectedHost, hostingRecord } from "./hosting-state.js?v=4.9.8";
+import { connectedHost, hostingRecord } from "./hosting-state.js?v=4.9.9";
 
 // Use room events for background scheduling. Operations that change room data
 // still read the current authority before writing.

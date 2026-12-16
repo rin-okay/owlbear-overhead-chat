@@ -1,8 +1,8 @@
-import { weaponDefinition } from "./melee-damage.js?v=4.9.8";
-import { skillAnimationSource } from "./skill-animation.js?v=4.9.8";
-import { availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, spellParameter } from "./skills.js?v=4.9.8";
-import { readTokenStats } from "./stats.js?v=4.9.8";
-import { tokenEquipment } from "./token-profile.js?v=4.9.8";
+import { weaponDefinition } from "./melee-damage.js?v=4.9.9";
+import { skillAnimationSource } from "./skill-animation.js?v=4.9.9";
+import { availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, spellParameter } from "./skills.js?v=4.9.9";
+import { readTokenStats } from "./stats.js?v=4.9.9";
+import { tokenEquipment } from "./token-profile.js?v=4.9.9";
 
 export function genericAnimationSources(config, token) {
   if (config.enabled === false) return [];

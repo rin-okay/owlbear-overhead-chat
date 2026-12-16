@@ -6,6 +6,15 @@ export const HIDE_MONSTER_ROLLS = "chat.overhead.hide-monster-rolls.v1";
 export const PLAYER_CHARACTER_MARKER = "chat.overhead.player-character.v1";
 export const GM_AVATAR = "chat.overhead.gm-avatar.v1";
 export const AVATAR = "chat.overhead.avatar.v1";
+export const avatarStorageKey = obr => JSON.stringify([AVATAR, obr.room?.id, obr.player.id]);
+
+export function readSavedAvatar(obr) {
+  try {
+    return globalThis.localStorage.getItem(avatarStorageKey(obr));
+  } catch {
+    return null;
+  }
+}
 export const ABOVE_FOG = "chat.overhead.above-fog.v1";
 export const HABBO_MODE = "chat.overhead.habbo-mode.v1";
 export const HABBO_SCALE = "chat.overhead.habbo-scale.v1";
