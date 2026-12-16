@@ -115,6 +115,31 @@ test("filling one board freezes the result until both players vote for a rematch
   assert.equal(diceDuelStep(left, "b", vote), undefined);
 });
 
+test("a capture on the final slot gives the opponent a reply before the game can end", () => {
+  const die = face => ({ face });
+  const game = {
+    ...newDiceDuel("game", ["a", "b"], ["A", "B"]), phase: "playing", die: die(2),
+    boards: [
+      [[die(3), die(4), null], [die(2), die(2), die(2)], [die(2), die(2), die(2)]],
+      [[die(2), die(5), null], [null, null, null], [null, null, null]],
+    ],
+  };
+  const reply = diceDuelStep(game, "a", { type: "place", revision: 0, lane: 0, slot: 2 });
+  assert.equal(reply.phase, "playing");
+  assert.equal(reply.winner, undefined);
+  assert.equal(reply.turn, 1);
+  assert.deepEqual(reply.boards[0][0], [die(3), die(4), die(2)]);
+  assert.deepEqual(reply.boards[1][0], [die(5), null, null]);
+
+  const move = { type: "place", revision: 1, lane: 0, slot: 1 };
+  const counter = diceDuelStep({ ...reply, die: die(4) }, "b", move);
+  assert.equal(counter.phase, "playing");
+  assert.deepEqual(counter.boards[0][0], [die(3), die(2), null]);
+  const noCapture = diceDuelStep({ ...reply, die: die(6) }, "b", move);
+  assert.equal(noCapture.phase, "finished");
+  assert.equal(noCapture.winner, 0);
+});
+
 function harness() {
   const all = [], network = [];
   function client(id, role) {

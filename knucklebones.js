@@ -1,8 +1,8 @@
-import { AVATAR } from "./rules.js?v=4.8.29";
-import { normalizeAppearance } from "./appearance.js?v=4.8.29";
+import { AVATAR } from "./rules.js?v=4.8.30";
+import { normalizeAppearance } from "./appearance.js?v=4.8.30";
 
 export const DUEL = "chat.overhead.knucklebones";
-export const DUEL_NETWORK = DUEL + "/match-v5";
+export const DUEL_NETWORK = DUEL + "/match-v6";
 export const DUEL_COMMAND = DUEL + "/command";
 export const DUEL_VIEW = DUEL + "/view";
 export const DUEL_PLACEMENT = {
@@ -109,7 +109,7 @@ export function diceDuelStep(game, actor, action) {
   const next = { ...game, revision, boards, lastStar: wild ? side : undefined,
     lastCapture: captured ? { side, face, count: captured } : undefined,
     die: undefined, replay: undefined, duration: undefined, turn: opponent };
-  if (boards[side].every(slots => slots.every(Boolean))) {
+  if (!captured && boards.some(board => board.every(slots => slots.every(Boolean)))) {
     const scores = diceDuelScores(next);
     next.phase = "finished";
     next.winner = scores[side].total === scores[opponent].total ? null
