@@ -33,7 +33,7 @@ button:enabled:hover, button:focus-visible { border-color: #c7b6f8; background: 
   width: 100%; height: auto; aspect-ratio: 1; min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center;
   border: 1px dashed #645775; background: #292136;
 }
-.slot:disabled { color: inherit; }
+.slot:disabled { color: inherit; pointer-events: none; }
 .slot.filled { border-style: solid; }
 .slot.matching-pair { outline: 1px solid #fff; }
 .lane.matching-trio { outline: 2px solid #f4ca73; outline-offset: 2px; border-radius: 5px; }

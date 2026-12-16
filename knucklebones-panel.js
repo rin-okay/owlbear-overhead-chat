@@ -1,9 +1,9 @@
 import OBR from "./obr.js";
-import { markHudInteraction } from "./chat-shortcut.js?v=4.8.32";
-import { d6Pips } from "./dice-faces.js?v=4.8.32";
-import { decodeReplay } from "./dice-replay.js?v=4.8.32";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.32";
-import { diceDuelLaneGroups, diceDuelScores, DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.32";
+import { hudMoveActive, markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.33";
+import { d6Pips } from "./dice-faces.js?v=4.8.33";
+import { decodeReplay } from "./dice-replay.js?v=4.8.33";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.33";
+import { diceDuelLaneGroups, diceDuelScores, DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.33";
 
 const params = new URLSearchParams(location.search);
 const windowId = params.get("window");
@@ -33,7 +33,17 @@ const rematch = document.querySelector("#rematch");
 const rematchNote = document.querySelector("#rematch-note");
 const send = (command, data) => sendDiceDuelCommand(OBR, command, data, windowId);
 let current, ownSide, busy, animating;
-let lastRoll;
+let lastRoll, moveFocusFrame;
+
+function resumeMovement() {
+  if (frame || moveFocusFrame !== undefined || !hudMoveActive(OBR)) return;
+  moveFocusFrame = requestAnimationFrame(() => {
+    moveFocusFrame = undefined;
+    if (rulesMenu.matches(":popover-open") || !hudMoveActive(OBR)) return;
+    markHudInteraction(OBR);
+    void restoreHudMoveFocus(OBR).catch(console.error);
+  });
+}
 
 function shapedDie({ face, colors, star }) {
   const tile = document.createElement("span");
@@ -92,6 +102,7 @@ function slot(side, lane, index, matchSize) {
       if (event.dataTransfer.getData("application/x-overhead-die") !== String(current.revision)) return;
       event.preventDefault();
       place();
+      resumeMovement();
     };
   }
   return button;
@@ -150,6 +161,7 @@ function render() {
         event.dataTransfer.setData("application/x-overhead-die", String(current.revision));
         event.dataTransfer.effectAllowed = "move";
       });
+      tile.addEventListener("dragend", resumeMovement);
       view.die.append(tile);
     }
   });
@@ -168,7 +180,10 @@ function render() {
     rematchNote.textContent = departed !== undefined ? names[departed] + " left the dice duel."
       : requested ? "Waiting for your opponent…" : current.rematch?.length ? "Your opponent wants a rematch." : "";
     status.textContent = "";
-    if (!results.open && !frame) results.showModal();
+    if (!results.open && !frame) {
+      results.showModal();
+      resumeMovement();
+    }
   } else if (phase === "closed") status.textContent = names[current.left] + " left the dice duel.";
   else if (!current.die || animating) status.textContent = `${names[turn]} is rolling…`;
   else status.textContent = (testing ? names[turn] + " rolled " : ownSide === turn ? "You rolled " : names[turn] + " rolled ") +
@@ -183,7 +198,7 @@ async function showRoll(game, key) {
   render();
   const { border, fill, color } = game.die.colors;
   try {
-    const { animateTray } = await import("./dice-render.js?v=4.8.32");
+    const { animateTray } = await import("./dice-render.js?v=4.8.33");
     if (animating === key) await animateTray(canvas, [{ sides: 6, kept: true }], frames, game.duration,
       { edge: border, fill, ink: color }, { background: "#181321", pips: true, zoom: 3 });
   } catch (error) { console.warn("Overhead Chat dice duel animation unavailable", error); }
@@ -199,6 +214,7 @@ OBR.onReady(() => {
   const own = OBR.player.getConnectionId();
   OBR.broadcast.onMessage(DUEL_VIEW, async ({ connectionId, data }) => {
     if (data?.window !== windowId || connectionId !== await own) return;
+    const opening = !current;
     current = data.game;
     ownSide = current.connections.indexOf(data.self);
     busy = false;
@@ -208,6 +224,7 @@ OBR.onReady(() => {
       lastRoll = key;
       void showRoll(current, key);
     } else render();
+    if (opening) resumeMovement();
   });
   setupHotbarPlacement(OBR, move, frame, {
     ...DUEL_PLACEMENT, moveLabel: "Move dice duel. Right-click for rules.",
@@ -223,6 +240,19 @@ OBR.onReady(() => {
     if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) openRules(event);
   });
   document.addEventListener("pointerdown", () => markHudInteraction(OBR), true);
+  for (const type of ["pointerup", "click"]) document.addEventListener(type, event => {
+    if (!event.target.closest("#move, #close, #exit, #rules-menu")) resumeMovement();
+  });
+  rulesMenu.addEventListener("toggle", event => {
+    if (event.newState === "closed") resumeMovement();
+  });
+  const focusHeartbeat = setInterval(() => {
+    if (hudMoveActive(OBR) && document.hasFocus() && (frame || rulesMenu.matches(":popover-open"))) markHudInteraction(OBR);
+  }, 500);
+  window.addEventListener("pagehide", () => {
+    clearInterval(focusHeartbeat);
+    if (moveFocusFrame !== undefined) cancelAnimationFrame(moveFocusFrame);
+  }, { once: true });
   const dismiss = () => void send("dismiss").catch(console.error);
   document.querySelector("#close").onclick = dismiss;
   document.querySelector("#exit").onclick = dismiss;

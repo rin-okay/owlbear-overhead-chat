@@ -1,6 +1,6 @@
-import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.32";
-import { ABILITIES, checkLabel, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.8.32";
-import { activeConditions } from "./conditions.js?v=4.8.32";
+import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.33";
+import { ABILITIES, checkLabel, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.8.33";
+import { activeConditions } from "./conditions.js?v=4.8.33";
 
 export const ROLL_OFFER = "chat.overhead.roll-offer.v1";
 export const CANCEL_ROLL_OFFER = ROLL_OFFER + "/cancel";

@@ -1,6 +1,6 @@
 import { buildPath, Command } from "./obr.js";
-import { fetchSpellTargets, genericTargetAt, genericTargets, nextTarget, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.8.32";
-import { areaSpell, spellAreaAt } from "./spell-area.js?v=4.8.32";
+import { fetchSpellTargets, genericTargetAt, genericTargets, nextTarget, reachableTargets, targetGeometry } from "./target-cycle.js?v=4.8.33";
+import { areaSpell, spellAreaAt } from "./spell-area.js?v=4.8.33";
 
 const report = (error) => console.warn("Overhead Chat target selection", error);
 const validPoint = (point) => Number.isFinite(point?.x) && Number.isFinite(point?.y);
