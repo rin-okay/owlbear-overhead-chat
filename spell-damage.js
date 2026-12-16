@@ -1,6 +1,6 @@
-import { DAMAGE_TYPES, rollAttackDamage } from "./combat-catalog.js?v=4.8.18";
-import { applyConditionDamage } from "./conditions.js?v=4.8.18";
-import { readTokenStats } from "./stats.js?v=4.8.18";
+import { DAMAGE_TYPES, rollAttackDamage } from "./combat-catalog.js?v=4.8.19";
+import { applyConditionDamage } from "./conditions.js?v=4.8.19";
+import { readTokenStats } from "./stats.js?v=4.8.19";
 
 export const MAGIC_MISSILE_INTERVAL = 200;
 export const MAGIC_MISSILE_MAX_LEVEL = 9;

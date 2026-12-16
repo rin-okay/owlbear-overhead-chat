@@ -1,11 +1,12 @@
-import { saveScenePlanner, scenePlannerData } from "./planner-storage.js?v=4.8.18";
-import { BATTLE, SETTINGS, PLANS, defaults, playerId, roster, ordered, include, start, step, setRoll, updateTimers } from "./encounter.js?v=4.8.18";
-import { isCharacter } from "./token-profile.js?v=4.8.18";
-import { CANCEL_ROLL_OFFER, ROLL_OFFER, sendConditionOffer } from "./roll-offers.js?v=4.8.18";
-import { activeConditions } from "./conditions.js?v=4.8.18";
-import { playCombatSounds } from "./motif-cues.js?v=4.8.18";
-import { health, setHealth } from "./combat-health.js?v=4.8.18";
-import { skillConnections } from "./skills.js?v=4.8.18";
+import { ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.8.19";
+import { saveScenePlanner, scenePlannerData } from "./planner-storage.js?v=4.8.19";
+import { BATTLE, SETTINGS, PLANS, defaults, playerId, roster, ordered, include, start, step, setRoll, updateTimers } from "./encounter.js?v=4.8.19";
+import { isCharacter } from "./token-profile.js?v=4.8.19";
+import { CANCEL_ROLL_OFFER, ROLL_OFFER, sendConditionOffer } from "./roll-offers.js?v=4.8.19";
+import { activeConditions } from "./conditions.js?v=4.8.19";
+import { playCombatSounds } from "./motif-cues.js?v=4.8.19";
+import { health, setHealth } from "./combat-health.js?v=4.8.19";
+import { skillConnections } from "./skills.js?v=4.8.19";
 
 let pending = Promise.resolve();
 export function changeEncounter(obr, data, current, receivedAt) {
@@ -100,7 +101,7 @@ async function execute(obr, data, current, receivedAt) {
   } else if (op === "turn") {
     const ending = state.turn;
     delta = step(state,items,value,settings);
-    if (value > 0) {
+    if (value > 0 && roomToggle(await obr.room?.getMetadata?.(), ROLL_DAMAGE_FROM_COMBAT_LOG)) {
       for (const [tokenId, timing] of [[ending, "end"], [state.turn, "start"]]) {
         const token = items.find(item => item.id === tokenId);
         if (!token) continue;

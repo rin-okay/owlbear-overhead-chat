@@ -192,7 +192,7 @@ test("targeted Magic Missile reaches distant single and split targets", async ()
   }
 });
 
-test("automatic Magic Missile rolls a concentration save for each dart", async () => {
+test("automatic Magic Missile displays damage without concentration saves", async () => {
   const share = await shareFixture();
   share.metadata[ROLL_DAMAGE_FROM_COMBAT_LOG] = false;
   share.metadata[REQUIRE_HIT_CONFIRM] = "automatic";
@@ -209,9 +209,8 @@ test("automatic Magic Missile rolls a concentration save for each dart", async (
     facing: 0, tokenId: "caster", executor: "b", gameplayRevision: revision,
   } });
   assert.equal(records[0].dartCount, 4);
-  const totals = records[0].concentrationSaves[caster.other.id];
-  assert.equal(totals.length, 4);
-  assert.ok(totals.every(total => Number.isInteger(total) && total >= 1 && total <= 20));
+  assert.equal(records[0].concentrationSaves, undefined);
+  assert.ok(records[0].damage.amount > 0);
 });
 
 test("Bite centers its effect one square ahead while checking melee hits from the caster", async () => {

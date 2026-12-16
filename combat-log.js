@@ -1,18 +1,18 @@
-import { readShieldArmorBonus } from "./shield.js?v=4.8.18";
-import { adjustmentFormula } from "./gm-combat-commands.js?v=4.8.18";
-import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.8.18";
-import { GENERIC_ID } from "./generic-actions.js?v=4.8.18";
-import { normalizeAppearance } from "./appearance.js?v=4.8.18";
-import { parseDice, scoreDice } from "./dice.js?v=4.8.18";
-import { CUSTOM_ID, DAMAGE_TYPES, damageComponents, damageFromDice, damageModifier, diceGroups, rollAttackDamage, validAppliedEffect } from "./combat-catalog.js?v=4.8.18";
-import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, formatConditionDice } from "./conditions.js?v=4.8.18";
-import { MAX_CAST_LEVEL, SKILLS, skillConnections } from "./skills.js?v=4.8.18";
-import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.8.18";
-import { HIDE_MONSTER_ROLLS, hitConfirmMode, isPublicToken } from "./rules.js?v=4.8.18";
-import { ABILITIES, armorClassTotal, readTokenStats } from "./stats.js?v=4.8.18";
-import { savingThrowNotation } from "./saving-throws.js?v=4.8.18";
+import { readShieldArmorBonus } from "./shield.js?v=4.8.19";
+import { adjustmentFormula } from "./gm-combat-commands.js?v=4.8.19";
+import { acceptGameplayCast, gameplayConnections, gameplayEnvelope } from "./gameplay.js?v=4.8.19";
+import { GENERIC_ID } from "./generic-actions.js?v=4.8.19";
+import { normalizeAppearance } from "./appearance.js?v=4.8.19";
+import { parseDice, scoreDice } from "./dice.js?v=4.8.19";
+import { CUSTOM_ID, DAMAGE_TYPES, damageComponents, damageFromDice, damageModifier, diceGroups, rollAttackDamage, validAppliedEffect } from "./combat-catalog.js?v=4.8.19";
+import { activeConditions, attackBlockingCondition, CONDITION_MODES, conditionAdjustment, d20Notation, effectiveConditions, formatConditionDice } from "./conditions.js?v=4.8.19";
+import { MAX_CAST_LEVEL, SKILLS, skillConnections } from "./skills.js?v=4.8.19";
+import { publicCombatRoll, publicDamage, validRollTotal } from "./monster-rolls.js?v=4.8.19";
+import { HIDE_MONSTER_ROLLS, hitConfirmMode, isPublicToken, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.8.19";
+import { ABILITIES, armorClassTotal, readTokenStats } from "./stats.js?v=4.8.19";
+import { savingThrowNotation } from "./saving-throws.js?v=4.8.19";
 
-import { setupRollInbox } from "./roll-inbox.js?v=4.8.18";
+import { setupRollInbox } from "./roll-inbox.js?v=4.8.19";
 
 export const COMBAT_POPOVER = "chat.overhead.combat-log.v1";
 const COMBAT_EVENT = "chat.overhead.combat-event.v1";
@@ -26,7 +26,7 @@ const combatId = (value) => typeof value === "string" && /^[0-9a-f-]{36}$/i.test
 const name = (value) => String(value || "unnamed token").slice(0, 80);
 
 export function combatHitEffectReady(entry, rollFromLog) {
-  return !entry.damage?.blocked && (!entry.appliedEffect?.logOnly || rollFromLog || entry.resolution === "automatic");
+  return !entry.resolution && !entry.damage?.blocked && (!entry.appliedEffect?.logOnly || rollFromLog);
 }
 
 export const needsHitConfirmation = entry => entry.hitConfirm === "always" || entry.hitConfirm === "automatic";
@@ -70,6 +70,16 @@ const multipleDarts = count => Number.isInteger(count) && count > 1 && count <= 
 export function concentrationSaveCount(hit) {
   if (hit?.concentration !== true) return 0;
   return multipleDarts(hit.concentrationCount) ? hit.concentrationCount : 1;
+}
+
+export function concentrationSaveDC(damage, count = 1, index) {
+  if (!Number.isSafeInteger(damage?.amount) || damage.amount <= 0 || damage.blocked) return;
+  if (count === 1) return Math.max(10, Math.floor(damage.amount / 2));
+  if (damage.amount < 22) return 10;
+  // A single die and equal flat modifier per dart can be read back from a combined roll.
+  const { dice, modifier } = damage;
+  if (Number.isInteger(index) && !damage.components && dice?.length === count && Number.isInteger(modifier) &&
+      modifier % count === 0) return Math.max(10, Math.floor((dice[index] + modifier / count) / 2));
 }
 
 function validConcentrationIndex(count, index) {
@@ -148,7 +158,7 @@ export async function openCombatLog(obr) {
   const [width, height] = await Promise.all([obr.viewport.getWidth(), obr.viewport.getHeight()]);
   await obr.popover.open({
     id: COMBAT_POPOVER,
-    url: new URL("./index.html?v=4.8.18&combat-log=1", import.meta.url).href,
+    url: new URL("./index.html?v=4.8.19&combat-log=1", import.meta.url).href,
     width: Math.max(1, Math.min(380, width - 24)), height: Math.max(1, Math.min(340, height - 64)),
     anchorReference: "POSITION",
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -293,7 +303,7 @@ export function validSavingThrowResult(expectedNotation, roll) {
 }
 
 export function attackCheck(hitBonus, token, mode = "normal", { target, withinFiveFeet, ability } = {}) {
-  const conditions = activeConditions(token);
+  const conditions = effectiveConditions(token);
   const modes = new Set(conditions.map(({ definition }) => definition.attack.mode));
   const sources = [];
   const effects = conditions.flatMap(({ definition: { name, attack } }) => {
@@ -311,7 +321,7 @@ export function attackCheck(hitBonus, token, mode = "normal", { target, withinFi
     }
   }
   let criticalOnHit = false;
-  for (const { definition } of activeConditions(target)) {
+  for (const { definition } of effectiveConditions(target)) {
     const { incomingAttack, criticalNear, name } = definition;
     const incoming = incomingAttack === "prone" && withinFiveFeet !== undefined
       ? withinFiveFeet ? "advantage" : "disadvantage" : incomingAttack;
@@ -378,24 +388,13 @@ export function armorOutcome(total, { armorClass }, bonus = 0) {
   return total <= effectiveAC - armorClass.dex ? "blocked" : "dodged";
 }
 
-function halfCombatDamage(damage) {
-  const components = damage.components?.map(halfCombatDamage);
-  return {
-    ...damage, halved: true,
-    amount: components ? components.reduce((sum, part) => sum + part.amount, 0) : Math.floor(damage.amount / 2),
-    ...(components ? { components } : {}),
-  };
-}
-
 export async function resolveAutomaticCombat(obr, {
-  caster, target, hitBonus, attackAbility, saveAbility, compareArmor, damageFormula, sharedDamage, shieldBonus, isAttack = true,
+  target, hitBonus, compareArmor, damageFormula, sharedDamage, shieldBonus,
 }, random = Math.random) {
   const roll = notation => ({ notation, ...scoreDice(parseDice(notation), sides => 1 + Math.floor(random() * sides)) });
   let attackRoll;
   if (Number.isSafeInteger(hitBonus) && Math.abs(hitBonus) <= 10000) {
-    const context = await attackTargetContext(obr, { hits: target ? [target] : [], attackAbility }, caster, target);
-    const { notation, effects, criticalOnHit } = attackCheck(hitBonus, caster, "normal", context);
-    attackRoll = { ...roll(notation), effects, criticalOnHit };
+    attackRoll = { ...roll(d20Notation(hitBonus, { mode: "normal", flat: 0, dice: [] })), effects: [] };
   }
   let defense = "hit";
   if (target && compareArmor && attackRoll) {
@@ -406,19 +405,15 @@ export async function resolveAutomaticCombat(obr, {
     defense = armorOutcome(attackRoll.total, stats, bonus);
   }
   if (defense !== "hit") return { attackRoll, defense };
-  const save = target && compareArmor && saveAbility ? roll(savingThrowNotation(target, saveAbility, "normal")).total : undefined;
-  const concentration = target && compareArmor && isAttack && activeConditions(target).some(({ id }) => id === "concentrating")
-    ? roll(savingThrowNotation(target, "con", "normal")).total : undefined;
-  const critical = compareArmor ? hasCriticalDamage(attackRoll) : isCriticalAttack(attackRoll);
+  const critical = isCriticalAttack(attackRoll);
   let damage = sharedDamage?.roll;
   if (!damage) {
     const formula = await damageFormula?.();
-    if (!formula) return { attackRoll, save, concentration, defense };
+    if (!formula) return { attackRoll, defense };
     damage = rollAttackDamage(critical ? damageFormulaForRoll({ damageFormula: formula, attackRoll }, "critical") : formula, random);
     if (sharedDamage) sharedDamage.roll = damage;
   }
-  if (save !== undefined && save >= readTokenStats(caster).details.spellDC) damage = halfCombatDamage(damage);
-  return { attackRoll, save, concentration, defense, damage: { ...damage, ...(critical ? { critical: true } : {}) } };
+  return { attackRoll, defense, damage: { ...damage, ...(critical ? { critical: true } : {}) } };
 }
 
 export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHiddenRoll = async () => {}) {
@@ -722,7 +717,7 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
     const targets = [...new Map(hits.map(token => [token.id, {
       id: token.id,
       name: name(token.name),
-      ...(!summary && damagingAttack && activeConditions(token).some(({ id }) => id === "concentrating") ? {
+      ...(!resolution && damagingAttack && activeConditions(token).some(({ id }) => id === "concentrating") ? {
         concentration: true, ...(multipleDarts(dartCount) ? { concentrationCount: dartCount } : {}),
       } : {}),
     }])).values()];
@@ -744,8 +739,9 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
           hits: group, ...(untargeted ? { untargeted: true } : {}), ...(gameplayRevision ? { gameplayRevision } : {}),
           ...(resolution ? { resolution } : {}),
           ...(!summary ? {
-            saveAbility: definition.saveAbility,
-            appliedEffect: validAppliedEffect(appliedEffect) && (!index || appliedEffect.target === "hit") ? appliedEffect : undefined,
+            saveAbility: !resolution ? definition.saveAbility : undefined,
+            saveDC: !resolution && definition.saveAbility ? readTokenStats(caster).details.spellDC : undefined,
+            appliedEffect: !resolution && validAppliedEffect(appliedEffect) && (!index || appliedEffect.target === "hit") ? appliedEffect : undefined,
             hitBonus, attackAbility, hiddenRoll,
             ...(hitConfirm !== "never" ? { hitConfirm } : {}),
             damage, damageFormula, attackRoll, saves, concentrationSaves, defense,
@@ -777,10 +773,15 @@ export function setupCombatLog(obr, waitForRollReveal = async () => {}, playHidd
     const [token] = await obr.scene.items.getItems([tokenId]);
     if (version !== sceneVersion || !current()) throw Error("The scene or active GM changed. Try again.");
     if (!isPublicToken(token)) throw Error("Choose a visible token in the current scene.");
+    const damage = rollAttackDamage(formula);
+    const concentration = !healing && damage.amount > 0 &&
+      roomToggle(await obr.room?.getMetadata?.(), ROLL_DAMAGE_FROM_COMBAT_LOG) &&
+      activeConditions(token).some(({ id }) => id === "concentrating");
+    if (version !== sceneVersion || !current()) throw Error("The scene or active GM changed. Try again.");
     const entry = {
       id: requestId, actor: "gm", casterId: tokenId, action: healing ? "Healing" : "Damage",
       adjustment: healing ? "healing" : "damage", adjustmentExpression: expression.trim(), saveAbility,
-      hits: [{ id: tokenId, name: name(token.name) }], damage: rollAttackDamage(formula),
+      hits: [{ id: tokenId, name: name(token.name), ...(concentration ? { concentration: true } : {}) }], damage,
     };
     await obr.broadcast.sendMessage(COMBAT_EVENT, entry, { destination: "REMOTE" });
     if (version === sceneVersion && current()) receive(entry);

@@ -1,9 +1,10 @@
+import { conditionCatalog, TOKEN_CONDITIONS } from "../conditions.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { assignBinding, resolveBindings, actionForEvent } from "../key-bindings.js";
 import { handleRoomKey } from "../keyboard-shortcuts.js";
 import { createRollQueue, savingThrowBubbleText } from "../roll-presentation.js";
-import { setupCombatLog, validSavingThrowResult } from "../combat-log.js";
+import { concentrationSaveDC, setupCombatLog, validSavingThrowResult } from "../combat-log.js";
 import { openSavingThrow, registerSavingThrowTool } from "../saving-throw-window.js";
 import { checkNotation, matchingRollChoices, rollChoices, savingThrowCharacter, savingThrowNotation } from "../saving-throws.js";
 
@@ -232,4 +233,16 @@ test("leaving the scene releases the sender’s wait for a tray that was closed"
   scene(false);
   assert.equal(await result, false);
   assert.equal(unsubscribed, true);
+});
+
+test("save overrides keep flat and dice bonuses, and concentration DC uses the damage event", () => {
+  const token = { metadata: { [TOKEN_CONDITIONS]: { active: ["restrained", "bless"].map(id => ({
+    id, instance: id, source: "caster", remaining: 1, definition: conditionCatalog()[id],
+  })) } } };
+  assert.equal(savingThrowNotation(token, "dex", "normal"), "2d20kl1+1d4+0");
+  assert.equal(savingThrowNotation(token, "dex", "advantage"), "2d20kh1+1d4+0");
+  assert.equal(concentrationSaveDC({ amount: 24 }), 12);
+  assert.equal(concentrationSaveDC({ amount: 21 }, 3, 0), 10);
+  assert.equal(concentrationSaveDC({ amount: 36, dice: [2, 10, 21], modifier: 3 }, 3, 2), 11);
+  assert.equal(concentrationSaveDC({ amount: 36 }, 3, 2), undefined);
 });

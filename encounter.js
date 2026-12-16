@@ -1,8 +1,8 @@
-import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.18";
-import { readTokenStats } from "./stats.js?v=4.8.18";
-import { tokenProfile, isCharacter } from "./token-profile.js?v=4.8.18";
-import { health } from "./combat-health.js?v=4.8.18";
-import { activeConditions, conditionTiming, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.18";
+import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.19";
+import { readTokenStats } from "./stats.js?v=4.8.19";
+import { tokenProfile, isCharacter } from "./token-profile.js?v=4.8.19";
+import { health } from "./combat-health.js?v=4.8.19";
+import { activeConditions, conditionTiming, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.19";
 
 export const BATTLE = "chat.overhead.encounter.v1";
 export const PLANS = BATTLE + "/plans";
@@ -170,7 +170,7 @@ export function updateTimers(token, delta, undo) {
   let active = activeConditions(token);
   for (const change of delta.filter(c => c.id === token.id)) {
     const effect = active.find(e => e.instance === change.instance);
-    if (undo && change.expired && !active.some(e => e.instance === change.instance || !change.remove && e.id === change.expired.id)) active.push(change.expired);
+    if (undo && change.expired && !active.some(e => e.instance === change.instance || change.expired.id === "concentrating" && e.id === "concentrating")) active.push(change.expired);
     else if (!undo && change.remove) active = active.filter(entry => entry.instance !== change.instance);
     else if (effect && effect.remaining === change.n - Number(undo)) {
       effect.remaining += undo ? 1 : -1;

@@ -1,18 +1,18 @@
-import { indexCombatScene } from "./combat-scene.js?v=4.8.18";
-import { SHIELD_AC_BONUS } from "./shield.js?v=4.8.18";
-import { adjustmentHeading } from "./gm-combat-commands.js?v=4.8.18";
-import { normalizeAppearance } from "./appearance.js?v=4.8.18";
-import { ABILITIES, armorClassText, armorClassTotal, readTokenStats } from "./stats.js?v=4.8.18";
-import { GENERIC_ID } from "./generic-actions.js?v=4.8.18";
-import { canSpeak, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.8.18";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.8.18";
+import { indexCombatScene } from "./combat-scene.js?v=4.8.19";
+import { SHIELD_AC_BONUS } from "./shield.js?v=4.8.19";
+import { adjustmentHeading } from "./gm-combat-commands.js?v=4.8.19";
+import { normalizeAppearance } from "./appearance.js?v=4.8.19";
+import { ABILITIES, armorClassText, armorClassTotal, readTokenStats } from "./stats.js?v=4.8.19";
+import { GENERIC_ID } from "./generic-actions.js?v=4.8.19";
+import { canSpeak, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.8.19";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.8.19";
 import OBR from "./obr.js";
-import { attackD20Face, attackMissedOnMap, attackOutcomeText, canRollCombatAttack, mayReadTargetAC, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, damageFormulaForRoll, damageNotation, formatCombatDamage, hasCriticalDamage, isCriticalAttack, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.8.18";
-import { appliedCombatDamage, applyCombatDamage, health, undoCombatDamage } from "./combat-health.js?v=4.8.18";
-import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition } from "./conditions.js?v=4.8.18";
-import { validAppliedEffect } from "./combat-catalog.js?v=4.8.18";
-import { rollDetailsButton } from "./roll-details.js?v=4.8.18";
-import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.8.18";
+import { attackD20Face, attackMissedOnMap, attackOutcomeText, canRollCombatAttack, mayReadTargetAC, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, concentrationSaveDC, damageFormulaForRoll, damageNotation, formatCombatDamage, hasCriticalDamage, isCriticalAttack, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.8.19";
+import { appliedCombatDamage, applyCombatDamage, health, undoCombatDamage } from "./combat-health.js?v=4.8.19";
+import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition } from "./conditions.js?v=4.8.19";
+import { validAppliedEffect } from "./combat-catalog.js?v=4.8.19";
+import { rollDetailsButton } from "./roll-details.js?v=4.8.19";
+import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.8.19";
 
 let focusRoot;
 let transcript;
@@ -302,11 +302,30 @@ function saveControl(entry, hit, concentration = false, concentrationIndex) {
     (concentrationIndex === undefined ? "" : " " + (concentrationIndex + 1));
   const saves = concentration ? entry.concentrationSaves : entry.saves;
   const initial = concentrationIndex === undefined ? saves?.[hit.id] : saves?.[hit.id]?.[concentrationIndex];
+  function resultLabel(total) {
+    let dc = entry.saveDC;
+    if (concentration) {
+      const count = concentrationSaveCount(hit);
+      let damage = entry.damage;
+      if (count === 1) {
+        const token = tokens.get(hit.id);
+        const byType = [...new Set(damage?.components?.map(part => part.type))].flatMap(type => {
+          const amount = appliedCombatDamage(token, entry.id, type);
+          return amount === undefined ? [] : [amount];
+        });
+        const applied = appliedCombatDamage(token, entry.id) ??
+          (byType.length ? byType.reduce((sum, amount) => sum + amount, 0) : undefined);
+        if (applied !== undefined) damage = { amount: applied };
+      }
+      dc = concentrationSaveDC(damage, count, concentrationIndex);
+    }
+    return label + ": " + total + (Number.isSafeInteger(dc) ? " vs DC " + dc : "");
+  }
   if (entry.resolution === "automatic") {
     const text = document.createElement("span");
     const update = (total) => {
       text.hidden = total === undefined;
-      text.textContent = total === undefined ? "" : label + ": " + total;
+      text.textContent = total === undefined ? "" : resultLabel(total);
     };
     if (concentration) text.title = hit.name + " must maintain concentration.";
     update(initial ?? undefined);
@@ -317,12 +336,13 @@ function saveControl(entry, hit, concentration = false, concentrationIndex) {
   button.type = "button";
   button.title = (concentration ? hit.name + " must maintain concentration. " : "") +
     "Click to roll. Right-click for advantage or disadvantage.";
-  let lastTotal = null;
+  let lastTotal;
   const update = (total) => {
-    if (lastTotal === total) return;
     lastTotal = total;
-    button.textContent = total === undefined ? label : label + ": " + total;
-    button.setAttribute("aria-label", button.textContent + " for " + hit.name);
+    const text = total === undefined ? label : resultLabel(total);
+    if (button.textContent === text) return;
+    button.textContent = text;
+    button.setAttribute("aria-label", text + " for " + hit.name);
   };
   update(initial ?? undefined);
 
@@ -339,7 +359,7 @@ function saveControl(entry, hit, concentration = false, concentrationIndex) {
     }
   }
   bindRollModes(button, roll);
-  return { button, update };
+  return { button, update, refresh: () => update(lastTotal) };
 }
 
 function effectControl(entry, target, { row, content }, keepRowVisible = false) {
@@ -423,8 +443,11 @@ function concentrationControl(hit) {
 function concentrationRows(entry, hit, count) {
   const remove = concentrationControl(hit);
   if (count === 1) {
-    const { button, update } = saveControl(entry, hit, true);
-    return { rows: [combatControlRow(hit.name, button, remove.button).row], update, updateRemove: remove.update };
+    const { button, update, refresh } = saveControl(entry, hit, true);
+    return { rows: [combatControlRow(hit.name, button, remove.button).row], update, updateRemove() {
+      remove.update();
+      refresh?.();
+    } };
   }
   const saves = Array.from({ length: count }, (_, index) => saveControl(entry, hit, true, index));
   const { row: rolls } = combatControlRow(hit.name, ...saves.map(({ button }) => button));

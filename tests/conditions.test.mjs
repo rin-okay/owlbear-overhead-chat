@@ -44,13 +44,14 @@ test("token owners can apply regular conditions and granted effects as one durat
   assert.deepEqual(active.map(conditionTiming), ["end", "end"]);
   assert.equal(active[1].definition.damage.flat, 5);
   assert.deepEqual(activeConditions(token), active);
-  await assert.rejects(applyManualConditions(obr, token.id, ["prone"], 99), /already active/);
+  const stacked = await applyManualConditions(obr, token.id, ["prone"], 99);
+  assert.equal(stacked.at(-1).remaining, 99);
   assert.equal(activeConditions(token)[0].remaining, 3);
   player("someone-else");
   await assert.rejects(removeActiveCondition(obr, token.id, active[0].instance), /token you own/);
   player();
-  assert.deepEqual(await removeActiveCondition(obr, token.id, active[0].instance), [active[1]]);
-  assert.deepEqual(activeConditions(token), [active[1]]);
+  assert.deepEqual(await removeActiveCondition(obr, token.id, active[0].instance), [active[1], stacked.at(-1)]);
+  assert.deepEqual(activeConditions(token), [active[1], stacked.at(-1)]);
 });
 
 test("Flanking can be applied by the token owner and grants attack advantage until it ends", async () => {
@@ -103,12 +104,15 @@ test("combat log effects apply and unapply only the instance owned by that entry
   assert.equal(activeConditions(token)[0].remaining, 10);
   await setCombatCondition(obr, { ...request, entryId: "different", apply: false });
   assert.equal(combatConditionActive(token, "entry", "bless"), true);
-  await assert.rejects(() => setCombatCondition(obr, { ...request, entryId: "different", apply: true }), /already active/);
+  await setCombatCondition(obr, { ...request, entryId: "different", apply: true });
+  assert.equal(activeConditions(token).length, 2);
+  assert.equal(conditionAdjustment(token, "save", "dex").dice[0].count, 1);
   player("guest");
   await assert.rejects(() => setCombatCondition(obr, { ...request, apply: false }), /only manage/);
   player();
   await setCombatCondition(obr, { ...request, apply: false });
-  assert.deepEqual(activeConditions(token), []);
+  assert.equal(combatConditionActive(token, "entry", "bless"), false);
+  assert.equal(combatConditionActive(token, "different", "bless"), true);
 });
 
 test("token owners activate grants and expire the effect at zero; other players cannot decrement", async () => {

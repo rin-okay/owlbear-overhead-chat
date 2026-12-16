@@ -158,7 +158,7 @@ test("the condition button is available before attack and damage rolls", () => {
   const entry = { appliedEffect: { id: "restrained", target: "hit", logOnly: true }, hitBonus: 5, damageFormula: {} };
   assert.equal(combatHitEffectReady(entry, false), false);
   assert.equal(combatHitEffectReady(entry, true), true);
-  assert.equal(combatHitEffectReady({ ...entry, resolution: "automatic" }, false), true);
+  assert.equal(combatHitEffectReady({ ...entry, resolution: "automatic" }, false), false);
   assert.equal(combatHitEffectReady({ ...entry, attackRoll: { total: 21 }, damagePending: true }, true), true);
   assert.equal(combatHitEffectReady({ ...entry, damage: { amount: 6 } }, true), true);
   assert.equal(combatHitEffectReady({ ...entry, damage: { blocked: true } }, true), false);

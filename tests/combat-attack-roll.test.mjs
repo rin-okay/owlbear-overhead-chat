@@ -76,42 +76,29 @@ test("silent attacks classify failed attack totals against armor and Dexterity",
   assert.equal(damageCalls, 0);
 });
 
-test("silent criticals double dice only, and targets save against the caster's Spell DC", async () => {
-  const target = { id: "target", metadata: { [TOKEN_STATS]: { saves: { dex: 2 }, details: { ac: 25, spellDC: 25 } } } };
-  const caster = { id: "caster", metadata: { [TOKEN_STATS]: { details: { spellDC: 14 } } } };
+test("silent combat keeps critical damage and ignores saves and conditions", async () => {
+  const target = { id: "target", metadata: {
+    [TOKEN_CONDITIONS]: { active: [{ ...disadvantage, id: "concentrating" }] },
+    [TOKEN_STATS]: { saves: { dex: 2 }, details: { ac: 25, spellDC: 25 } },
+  } };
+  const caster = { id: "caster", metadata: { [TOKEN_CONDITIONS]: { active: [disadvantage] } } };
   const damageFormula = () => ({ count: 1, sides: 6, modifier: 3, type: "fire" });
   const crit = await resolveAutomaticCombat({}, { caster, target, hitBonus: 0, damageFormula }, () => 0.99);
   assert.equal(crit.attackRoll.total, 20);
-  assert.equal(crit.defense, "hit");
+  assert.equal(crit.attackRoll.notation, "1d20+0");
   assert.equal(crit.damage.critical, true);
   assert.deepEqual(crit.damage.dice, [6, 6]);
   assert.equal(crit.damage.amount, 15);
 
-  const spell = { caster, target, saveAbility: "dex", damageFormula, compareArmor: true };
-  for (const [face, expected] of [[11, 9], [12, 4], [13, 4]]) {
-    const random = [(face - 0.5) / 20, 0.99];
-    const result = await resolveAutomaticCombat({}, spell, () => random.shift());
-    assert.equal(result.save, face + 2);
-    assert.equal(result.damage.amount, expected);
-    assert.equal(Boolean(result.damage.halved), face >= 12);
-  }
-  const summary = await resolveAutomaticCombat({}, { ...spell, compareArmor: false }, () => 0.99);
-  assert.equal(summary.save, undefined);
-  assert.equal(summary.damage.amount, 9);
-
-  const sharedDamage = {};
-  const draws = [0.99, 0.99, 0];
-  const shared = { ...spell, sharedDamage };
-  const saved = await resolveAutomaticCombat({}, shared, () => draws.shift());
-  const failed = await resolveAutomaticCombat({}, shared, () => draws.shift());
-  assert.equal(saved.damage.amount, 4);
-  assert.equal(failed.damage.amount, 9);
-  assert.deepEqual(saved.damage.dice, failed.damage.dice);
-  assert.equal(draws.length, 0);
+  const result = await resolveAutomaticCombat({}, { caster, target, saveAbility: "dex", damageFormula, compareArmor: true }, () => 0.99);
+  assert.equal(result.save, undefined);
+  assert.equal(result.concentration, undefined);
+  assert.equal(result.damage.amount, 9);
+  assert.equal(result.damage.halved, undefined);
 });
 
 test("attack roll modes override active advantage or disadvantage without removing other modifiers", () => {
-  const advantage = { ...disadvantage, instance: "a", definition: { ...disadvantage.definition,
+  const advantage = { ...disadvantage, id: "focused", instance: "a", definition: { ...disadvantage.definition,
     name: "Focused", kind: "buff", attack: { mode: "advantage" } } };
   const token = { metadata: { [TOKEN_CONDITIONS]: { active: [bless, disadvantage] } } };
   assert.equal(attackCheck(5, token).notation, "2d20kl1+1d4-1d6+3");
@@ -288,7 +275,7 @@ test("the host confirms hits, authorizes resets, and reports concentration saves
   const automaticResult = await resolveAutomaticCombat({}, {
     caster: attacker, target: defender, compareArmor: true,
   }, () => 0.5);
-  assert.equal(automaticResult.concentration, 14);
+  assert.equal(automaticResult.concentration, undefined);
   const tokens = new Map([attacker, defender].map(token => [token.id, token]));
   const obr = {
     room: { id: "room", getMetadata: async () => ({ [REQUIRE_HIT_CONFIRM]: mode, [HIDE_MONSTER_ROLLS]: hideArmor }),

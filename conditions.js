@@ -1,9 +1,9 @@
-import { sameData } from "./same-data.js?v=4.8.18";
-import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.8.18";
-import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.8.18";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.8.18";
-import { ABILITIES } from "./stats.js?v=4.8.18";
-import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.8.18";
+import { sameData } from "./same-data.js?v=4.8.19";
+import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.8.19";
+import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.8.19";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.8.19";
+import { ABILITIES } from "./stats.js?v=4.8.19";
+import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.8.19";
 
 export const CONDITION_KEY = "chat.overhead.condition-definition.v1/";
 const SPELL_CONDITION = "chat.overhead.spell-condition.v1/";
@@ -269,6 +269,14 @@ export function activeConditions(token) {
   });
 }
 
+export function effectiveConditions(token) {
+  return newestByCondition(activeConditions(token));
+}
+
+function newestByCondition(entries) {
+  return [...new Map(entries.map(entry => [entry.id, entry])).values()];
+}
+
 export function conditionTiming({ id, timing, definition }) {
   if (["manual", "start", "end", "source"].includes(timing)) return timing;
   if (id === "reckless") return "start";
@@ -372,13 +380,13 @@ export async function grantCondition(obr, tokenId, id, settings, current, import
 }
 
 function makeActive(entries, id, definition, source, visualAt, spell, duration) {
-  const active = entries.filter(entry => entry.id !== id);
+  const active = id === "concentrating" ? entries.filter(entry => entry.id !== id) : entries;
   if (active.length >= maxActive) throw Error("This token already has eight active effects.");
   const entry = { id, definition, source, remaining: duration ?? definition.duration, instance: crypto.randomUUID(), visualAt,
     ...(spell ? { spell } : {}), ...(duration === undefined ? {} : { timing: id === "reckless" ? "start" : "end" }) };
   const next = [...active, entry];
   const dice = value => value?.dice.reduce((sum, die) => sum + die.count, 0) ?? 0;
-  if (["attack", "damage", ...abilityKeys].some(field => next.reduce((sum, { definition: def }) =>
+  if (["attack", "damage", ...abilityKeys].some(field => newestByCondition(next).reduce((sum, { definition: def }) =>
     sum + (abilityKeys.includes(field) ? dice(def.saves.all) + dice(def.saves[field]) : dice(def[field])), 0) > maxBonusDice)) {
     throw Error("This effect would exceed 20 bonus dice on one roll.");
   }
@@ -392,8 +400,7 @@ async function changeGrantedCondition(obr, tokenId, id, current, toggle) {
     const grant = conditionGrants(token, catalog).find(entry => entry.id === id);
     if (!grant) throw Error("The GM hasn’t granted this effect.");
     const active = activeConditions(token);
-    const previous = toggle && active.find(entry => entry.id === id);
-    if (previous && (previous.source !== token.id || previous.spell)) throw Error("This effect was applied by a spell or another token.");
+    const previous = toggle && active.findLast(entry => entry.id === id && entry.source === token.id && !entry.spell);
     replaceState(token, { active: previous ? active.filter(entry => entry.instance !== previous.instance)
       : makeActive(active, id, grant.definition, token.id, 0) });
     outcome = { active: !previous, name: grant.definition.name };
@@ -421,7 +428,6 @@ export async function applyManualConditions(obr, tokenId, ids, duration, current
     for (const id of new Set(ids)) {
       const definition = choices.get(id);
       if (!definition) throw Error("This token does not have access to one of the selected conditions.");
-      if (active.some(entry => entry.id === id)) throw Error(definition.name + " is already active.");
       active = makeActive(active, id, definition, token.id, 0, undefined, duration);
     }
     replaceState(token, { active });
@@ -477,7 +483,7 @@ export async function setEntangleRestraint(obr, tokenId, casterId, castId, apply
     } else if (!active.some(entry => entry.instance === instance)) {
       if (active.length >= maxActive) throw Error("This token already has eight active effects.");
       active.push({ id: "restrained", definition: conditionCatalog().restrained, source: casterId, castId,
-        instance, remaining: 1, timing: "manual" });
+        instance, activationId: crypto.randomUUID(), remaining: 1, timing: "manual" });
       replaceState(token, { active });
     }
   });
@@ -521,7 +527,6 @@ export async function setCombatCondition(obr, { tokenId, casterId, entryId, id, 
     }
     if (!Object.hasOwn(catalog, id)) throw Error("This effect is unavailable.");
     if (combatConditionActive(token, entryId, id)) return;
-    if (active.some(entry => entry.id === id)) throw Error("This effect is already active on this token.");
     const next = makeActive(active, id, catalog[id], casterId, 0);
     const entry = next.at(-1);
     entry.activationId = entry.instance;
@@ -562,11 +567,11 @@ export async function clearSpellConditions(obr, targets, casterId, instances, cu
 }
 
 export function attackBlockingCondition(token) {
-  return activeConditions(token).find(({ definition }) => definition.preventsAttacks)?.definition.name;
+  return effectiveConditions(token).find(({ definition }) => definition.preventsAttacks)?.definition.name;
 }
 
 export function abilityCheckAdjustment(token, requiresSight = false) {
-  const modes = activeConditions(token).map(({ definition }) => definition.abilityCheck);
+  const modes = effectiveConditions(token).map(({ definition }) => definition.abilityCheck);
   const advantage = modes.includes("advantage");
   const disadvantage = modes.includes("disadvantage");
   return {
@@ -594,7 +599,7 @@ function matchesScope(scope, attack) {
 }
 
 export function conditionAdjustment(token, type, context, choice = "normal", excluded) {
-  const effects = activeConditions(token).flatMap(({ definition, instance }) => {
+  const effects = effectiveConditions(token).flatMap(({ definition, instance }) => {
     if (excluded?.has(instance)) return [];
     if (type === "save") return [definition.saves.all, definition.saves[context]].filter(Boolean);
     const effect = definition[type];
@@ -603,11 +608,11 @@ export function conditionAdjustment(token, type, context, choice = "normal", exc
   });
   const typed = type === "damage" ? effects.filter(effect => effect.type && (effect.flat || effect.dice.length)) : [];
   const base = typed.length ? effects.filter(effect => !effect.type) : effects;
-  const mode = new Set([choice, ...effects.map(effect => effect.mode)]);
+  const mode = new Set(effects.map(effect => effect.mode));
   const advantage = mode.has("advantage");
   const disadvantage = mode.has("disadvantage");
   return { flat: base.reduce((sum, effect) => sum + effect.flat, 0),
-    mode: advantage === disadvantage ? "normal" : advantage ? "advantage" : "disadvantage",
+    mode: choice !== "normal" ? choice : advantage === disadvantage ? "normal" : advantage ? "advantage" : "disadvantage",
     dice: combineDice(base.flatMap(effect => effect.dice)),
     ...(typed.length ? { typed } : {}),
     consumed: effects.filter(effect => effect.consume).map(effect => effect.instance) };

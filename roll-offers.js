@@ -1,6 +1,6 @@
-import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.18";
-import { ABILITIES, checkLabel, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.8.18";
-import { activeConditions } from "./conditions.js?v=4.8.18";
+import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.8.19";
+import { ABILITIES, checkLabel, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.8.19";
+import { activeConditions } from "./conditions.js?v=4.8.19";
 
 export const ROLL_OFFER = "chat.overhead.roll-offer.v1";
 export const CANCEL_ROLL_OFFER = ROLL_OFFER + "/cancel";
@@ -43,6 +43,10 @@ const rolls = new Map([
     ["save", "check"].map(kind => [alias + " " + kind, { kind, key }]))),
   ...Object.keys(SKILL_ABILITIES).flatMap(key => [key, key + " check"].map(alias => [alias, { kind: "check", key }])),
 ].sort(([a], [b]) => b.length - a.length));
+
+export function canRollOffer(offer) {
+  return Boolean(offer && !offer.closed && (!offer.status || offer.status === "rolled" && offer.effect));
+}
 
 export function isOfferTarget(token) {
   const marker = token?.metadata?.[PLAYER_CHARACTER_MARKER];

@@ -1,6 +1,6 @@
-import { AVATAR, PLAYER_CHARACTER_MARKER, ROLL_DAMAGE_FROM_COMBAT_LOG, canSpeak, roomToggle } from "./rules.js?v=4.8.18";
+import { AVATAR, PLAYER_CHARACTER_MARKER, ROLL_DAMAGE_FROM_COMBAT_LOG, canSpeak, roomToggle } from "./rules.js?v=4.8.19";
 
-import { isOfferTarget, offerLabel } from "./roll-offers.js?v=4.8.18";
+import { canRollOffer, isOfferTarget, offerLabel } from "./roll-offers.js?v=4.8.19";
 
 export const rollLabel = kind => ({attack:"hit", damage:"dmg", save:"save", concentration:"save", "offer-save":"save", "offer-check":"check"})[kind];
 
@@ -69,14 +69,18 @@ export function setupRollInbox(obr, combat) {
   if (!obr.scene.items) return { attach() {}, update() {}, updateOffers() {}, reset() {}, handle() {} };
   const inbox = createInbox();
   const claims = new Map();
+  const chatOffers = new Map();
   let entries=[], offers=[], tokens=new Map(), role, permissions, avatarId, rollFromLog=false, channel, signature;
   let itemRevision=0, roleRevision=0, permissionRevision=0, roomRevision=0;
   const id=obr.player.id;
   const eligible = tokenId => {
     const token=tokens.get(tokenId);
     if (!permissions || !canSpeak({id,role},token,permissions)) return false;
-    return token.createdUserId===id || tokenId===avatarId ||
-      (role==="GM" && token.metadata?.[PLAYER_CHARACTER_MARKER]?.kind==="npc");
+    if (role === "GM") {
+      const marker = token.metadata?.[PLAYER_CHARACTER_MARKER];
+      return tokenId === avatarId || !marker?.id || marker.kind === "npc";
+    }
+    return token.createdUserId === id || tokenId === avatarId;
   };
   const post = data => channel?.postMessage(data);
   function publish(force=false) {
@@ -85,7 +89,7 @@ export function setupRollInbox(obr, combat) {
       action:entry?.action,ability,concentrationIndex,
       ...(kind === "damage" && combat.hasCriticalDamage?.(entry.attackRoll) ? { critical: true } : {}),
     }));
-    const availableOffers = offers.filter(offer => inbox.candidate(offer.id) && !claims.has(offer.id)).map(offer => offer.id);
+    const availableOffers = [...chatOffers.keys()].filter(key => !claims.has(key));
     const next=JSON.stringify([items, availableOffers]);
     if (!force && next===signature) return;
     signature=next;
@@ -93,16 +97,20 @@ export function setupRollInbox(obr, combat) {
   }
   function sync(force=false) {
     const jobs = pendingRolls(entries, { ...combat, eligible, rollFromLog });
+    chatOffers.clear();
     for (const offer of offers) {
+      if (!canRollOffer(offer)) continue;
       const token = tokens.get(offer.tokenId);
-      if (offer.privateOffer ? role !== "GM" || !token
-        : offer.effect ? !token?.visible || (role === "GM" ? !eligible(offer.tokenId) && isOfferTarget(token) : !eligible(offer.tokenId))
-        : !eligible(offer.tokenId) || !isOfferTarget(tokens.get(offer.tokenId))) continue;
-      jobs.push({ key: offer.id, entry: { ...offer, action: offer.effect?.purpose === "entangle-escape" ? "Escape" : offerLabel(offer.kind, offer.key) },
-        tokenId: offer.tokenId, kind: "offer-" + offer.kind, ability: offer.key });
+      const allowed = offer.privateOffer ? role === "GM" && Boolean(token)
+        : canSpeak({ id, role }, token, permissions ?? []) && (offer.effect || isOfferTarget(token));
+      if (!allowed) continue;
+      const job = { key: offer.id, entry: { ...offer, action: offer.effect?.purpose === "entangle-escape" ? "Escape" : offerLabel(offer.kind, offer.key) },
+        tokenId: offer.tokenId, kind: "offer-" + offer.kind, ability: offer.key };
+      chatOffers.set(offer.id, job);
+      if (!offer.status && (offer.privateOffer || eligible(offer.tokenId))) jobs.push(job);
     }
     inbox.reconcile(jobs);
-    for (const [key, claim] of claims) if (!inbox.candidate(key)) {
+    for (const [key, claim] of claims) if (!inbox.candidate(key) && !chatOffers.has(key)) {
       clearTimeout(claim.timer);
       claims.delete(key);
     }
@@ -160,17 +168,19 @@ export function setupRollInbox(obr, combat) {
       entries = [];
       offers = [];
       inbox.clear();
+      chatOffers.clear();
       publish(true);
     },
     handle(data){
       if(data?.type==="roll-inbox-history")publish(true);
       if (data?.type === "roll-inbox-take" && typeof data.client === "string") {
         const fromChat = data.fromChat === true && typeof data.key === "string" && data.key.startsWith("offer:");
-        const job = !claims.has(data.key) && inbox.take(data.key, fromChat);
+        const job = !claims.has(data.key) && (fromChat ? chatOffers.get(data.key) : inbox.take(data.key));
         if (!job) {
           if (data.request) post({ type: "roll-inbox-skipped", client: data.client, request: data.request });
           return;
         }
+        if (fromChat) inbox.take(data.key, true);
         const mode = data.mode === "advantage" || data.mode === "disadvantage" ? data.mode : "normal";
         const claim = { id: crypto.randomUUID(), client: data.client, job };
         // A closed panel or an interrupted roll must not take the job out of the inbox forever.
@@ -186,12 +196,16 @@ export function setupRollInbox(obr, combat) {
         const claim = claims.get(data.key);
         const ownsClaim = claim && claim.id === data.claimId && claim.client === data.client;
         if (data.type === "roll-inbox-check") {
-          const current = inbox.candidate(data.key);
+          const current = chatOffers.get(data.key) ?? inbox.candidate(data.key);
           const valid = Boolean(ownsClaim && current &&
             (current.kind !== "damage" || current.entry.attackRollId === claim.job.entry.attackRollId));
           post({ type: "roll-inbox-checked", request: data.request, valid });
         } else if (ownsClaim && !data.completed) {
           release(data.key, claim);
+        } else if (ownsClaim && claim.job.entry.effect) {
+          clearTimeout(claim.timer);
+          claims.delete(data.key);
+          sync();
         }
       }
       if (data?.type === "roll-inbox-dismiss" && typeof data.key === "string" && inbox.take(data.key)) {

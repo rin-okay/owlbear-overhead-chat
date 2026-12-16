@@ -1,4 +1,4 @@
-import { isChatRoom } from "./rules.js?v=4.8.18";
+import { isChatRoom } from "./rules.js?v=4.8.19";
 
 const REQUEST = "chat.overhead.recovery-request.v1";
 const RESPONSE = "chat.overhead.recovery-response.v1";

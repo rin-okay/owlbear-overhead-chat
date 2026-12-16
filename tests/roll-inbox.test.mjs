@@ -162,3 +162,39 @@ test("offers queue only for eligible player characters and a dismissed tab can s
   inbox.updateOffers(offers.slice(1));
   assert.deepEqual(state().availableOffers, []);
 });
+
+test("the GM queues NPC rolls and can use player save buttons without showing the player queue", async context => {
+  const marked = { "chat.overhead.player-character.v1": { id: "registration" } };
+  const character = { type: "IMAGE", layer: "CHARACTER", visible: true, createdUserId: "someone" };
+  const pc = { ...character, id: "pc", metadata: marked };
+  const npc = { ...character, id: "npc", metadata: {} };
+  let changePlayer;
+  const messages = [];
+  const obr = {
+    player: { id: "gm", getRole: async () => "GM", getMetadata: async () => ({}), onChange: fn => { changePlayer = fn; } },
+    room: { getPermissions: async () => [] },
+    scene: { isReady: async () => true, items: { getItems: async () => [pc, npc] } },
+  };
+  const inbox = setupRollInbox(obr, { outcomesReady: combatOutcomesReady, canRollAttack: canRollCombatAttack,
+    concentrationCount: concentrationSaveCount });
+  context.after(() => inbox.reset());
+  inbox.attach({ postMessage: packet => messages.push(packet) });
+  await new Promise(setImmediate);
+  const state = () => messages.findLast(({ type }) => type === "roll-inbox-state");
+  const escape = { id: "offer:npc", kind: "check", key: "str", tokenId: npc.id, effect: { purpose: "entangle-escape" } };
+  const repeat = { id: "offer:pc", kind: "save", key: "dex", tokenId: pc.id, effect: { purpose: "repeat-save" } };
+  inbox.updateOffers([escape, repeat]);
+  inbox.update([{ id: "spell", casterId: "caster", saveAbility: "dex", hits: [{ id: npc.id }, { id: pc.id }] }]);
+  assert.deepEqual(state().items.map(({ tokenId }) => tokenId), ["npc", "npc"]);
+  assert.deepEqual(state().availableOffers, ["offer:npc", "offer:pc"]);
+  changePlayer({ role: "GM", metadata: { "chat.overhead.avatar.v1": { tokenId: pc.id } } });
+  assert.equal(state().items.filter(({ tokenId }) => tokenId === "pc").length, 2);
+
+  inbox.updateOffers([escape, { ...repeat, status: "rolled", total: 17 }]);
+  assert.ok(!state().items.some(({ key }) => key === repeat.id));
+  assert.ok(state().availableOffers.includes(repeat.id));
+  inbox.handle({ type: "roll-inbox-take", key: repeat.id, client: "chat", mode: "advantage", fromChat: true });
+  const claim = messages.findLast(packet => packet.type === "roll-inbox-start");
+  assert.equal(claim.job.entry.total, 17);
+  assert.equal(claim.mode, "advantage");
+});
