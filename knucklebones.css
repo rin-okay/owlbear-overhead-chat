@@ -31,6 +31,8 @@ button:enabled:hover, button:focus-visible { border-color: #c7b6f8; background: 
 }
 .slot:disabled { color: inherit; }
 .slot.filled { border-style: solid; }
+.slot.matching-pair { outline: 1px solid #fff; }
+.lane.matching-trio { outline: 2px solid #f4ca73; outline-offset: 2px; border-radius: 5px; }
 .slot.drop-target { border-color: #c7b6f8; background: #423353; }
 .die {
   width: min(34px, 90%); aspect-ratio: 1; background: var(--die-fill); border: 2px solid var(--die-edge);

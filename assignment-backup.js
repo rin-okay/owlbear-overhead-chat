@@ -1,17 +1,17 @@
-import { normalizeEquipment, normalizeQuickbar, normalizeTokenMovement, quickbarSlots, tokenEquipment, tokenMovement, tokenProfile, withTokenGrants } from "./token-profile.js?v=4.8.28";
-import { CUSTOM_ID, customSkill, defaultSpellFormulas, isWeapon, validAppliedEffect, validCombatFormulas } from "./combat-catalog.js?v=4.8.28";
+import { normalizeEquipment, normalizeQuickbar, normalizeTokenMovement, quickbarSlots, tokenEquipment, tokenMovement, tokenProfile, withTokenGrants } from "./token-profile.js?v=4.8.29";
+import { CUSTOM_ID, customSkill, defaultSpellFormulas, isWeapon, validAppliedEffect, validCombatFormulas } from "./combat-catalog.js?v=4.8.29";
 import {
   DEFAULT_WEAPON, FRIENDLY_FIRE_MODES, RANGED_WEAPONS, SKILLS, SPELLS, TEAMS, WEAPONS,
   availableCustomSkills, availableRangedWeapons, availableSpells, availableWeapons, canCloneSpell,
   friendlyFireMode, tokenTeams, validSpellParameter,
-} from "./skills.js?v=4.8.28";
-import { ABILITIES, COMBAT_STATS, TOKEN_STATS, abilityModifier, armorClassTotal, armorFields, validArmorClass, readTokenStats, validAbilityScore, validAbilitySaves, validSkillBonuses } from "./stats.js?v=4.8.28";
-import { weaponDefinition } from "./melee-damage.js?v=4.8.28";
-import { skillAnimationSource } from "./skill-animation.js?v=4.8.28";
-import { validWeaponDelay } from "./weapon-timing.js?v=4.8.28";
-import { normalizeCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.28";
-import { chronicleTokenTag } from "./chronicle-source.js?v=4.8.28";
-import { genericActions } from "./generic-actions.js?v=4.8.28";
+} from "./skills.js?v=4.8.29";
+import { ABILITIES, COMBAT_STATS, TOKEN_STATS, abilityModifier, armorClassTotal, armorFields, validArmorClass, readTokenStats, validAbilityScore, validAbilitySaves, validSkillBonuses } from "./stats.js?v=4.8.29";
+import { weaponDefinition } from "./melee-damage.js?v=4.8.29";
+import { skillAnimationSource } from "./skill-animation.js?v=4.8.29";
+import { validWeaponDelay } from "./weapon-timing.js?v=4.8.29";
+import { normalizeCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.29";
+import { chronicleTokenTag } from "./chronicle-source.js?v=4.8.29";
+import { genericActions } from "./generic-actions.js?v=4.8.29";
 
 const TOKEN_BACKUP = "overhead-chat-token";
 const record = (value) => value && typeof value === "object" && !Array.isArray(value);

@@ -1,5 +1,5 @@
-import { AVATAR } from "./rules.js?v=4.8.28";
-import { normalizeAppearance } from "./appearance.js?v=4.8.28";
+import { AVATAR } from "./rules.js?v=4.8.29";
+import { normalizeAppearance } from "./appearance.js?v=4.8.29";
 
 export const DUEL = "chat.overhead.knucklebones";
 export const DUEL_NETWORK = DUEL + "/match-v5";
@@ -41,27 +41,25 @@ export function newDiceDuel(id, connections, names) {
   };
 }
 
+export function diceDuelLaneGroups(slots) {
+  const first = slots.find(die => die && !die.star);
+  const groups = new Map();
+  slots.forEach((die, index) => {
+    if (!die) return;
+    const face = die.star && first ? first.face : die.face;
+    const group = groups.get(face) ?? [];
+    group.push(index);
+    groups.set(face, group);
+  });
+  return [...groups.values()];
+}
+
 export function diceDuelScores(game) {
   return game.boards.map(board => {
-    const lanes = board.map(slots => {
-      const counts = Array(7).fill(0);
-      let star = false;
-      let first;
-      for (const die of slots) {
-        if (!die) continue;
-        if (die.star) star = true;
-        else {
-          counts[die.face]++;
-          first ??= die;
-        }
-      }
-      let score = counts.reduce((sum, count, face) => sum + face * count * count, 0);
-      if (star && first) {
-        const count = counts[first.face];
-        score += (6 + first.face * count) * (count + 1) - first.face * count * count;
-      } else if (star) score += 6;
-      return score;
-    });
+    const lanes = board.map(slots => diceDuelLaneGroups(slots).reduce((score, group) => {
+      const sum = group.reduce((sum, index) => sum + slots[index].face, 0);
+      return score + sum * group.length;
+    }, 0));
     return { lanes, total: lanes.reduce((sum, score) => sum + score, 0) };
   });
 }

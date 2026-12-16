@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { DUEL_COMMAND, DUEL_NETWORK, DUEL_VIEW, diceDuelScores, diceDuelStep, duelOpponent, newDiceDuel } from "../knucklebones.js";
+import { DUEL_COMMAND, DUEL_NETWORK, DUEL_VIEW, diceDuelLaneGroups, diceDuelScores, diceDuelStep, duelOpponent, newDiceDuel } from "../knucklebones.js";
 import { setupDiceDuel } from "../knucklebones-window.js";
 import { decodeReplay } from "../dice-replay.js";
 import initWasm from "../vendor/dicesuki/dicesuki_wasm.js";
@@ -43,6 +43,8 @@ test("matching dice multiply by group, captures compact the lane and award no po
   const next = diceDuelStep(game, "a", { type: "place", revision: 0, lane: 0, slot: 1 });
   assert.deepEqual(next.boards[1][0], [die(5), null, null]);
   assert.deepEqual(next.boards[1][1], game.boards[1][1]);
+  assert.deepEqual(diceDuelLaneGroups(next.boards[0][0]), [[0, 2], [1]]);
+  assert.deepEqual(diceDuelLaneGroups(next.boards[0][1]), [[0, 1, 2]]);
   assert.deepEqual(next.lastCapture, { side: 0, face: 4, count: 2 });
   assert.deepEqual(diceDuelScores(next), [
     { lanes: [18, 27, 0], total: 45 },
@@ -64,6 +66,8 @@ test("Wild 1s make a six-point star that joins the first remaining die’s multi
   const next = diceDuelStep(game, "a", { type: "place", revision: 0, lane: 0, slot: 2 });
   const [star] = next.boards[0][0];
   assert.deepEqual(next.boards[0][0], [{ face: 6, star: true }, null, null]);
+  assert.deepEqual(diceDuelLaneGroups([star, die(5), die(6)]), [[0, 1], [2]]);
+  assert.deepEqual(diceDuelLaneGroups([star, die(5), die(5)]), [[0, 1, 2]]);
   assert.deepEqual(next.boards[1][0], [die(2), die(5), null]);
   assert.equal(next.lastStar, 0);
   for (const [slots, score] of [

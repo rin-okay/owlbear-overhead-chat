@@ -1,9 +1,9 @@
 import OBR from "./obr.js";
-import { markHudInteraction } from "./chat-shortcut.js?v=4.8.28";
-import { d6Pips } from "./dice-faces.js?v=4.8.28";
-import { decodeReplay } from "./dice-replay.js?v=4.8.28";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.28";
-import { diceDuelScores, DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.28";
+import { markHudInteraction } from "./chat-shortcut.js?v=4.8.29";
+import { d6Pips } from "./dice-faces.js?v=4.8.29";
+import { decodeReplay } from "./dice-replay.js?v=4.8.29";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.29";
+import { diceDuelLaneGroups, diceDuelScores, DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.29";
 
 const params = new URLSearchParams(location.search);
 const windowId = params.get("window");
@@ -67,15 +67,17 @@ function action(type, fields = {}) {
   });
 }
 
-function slot(side, lane, index) {
+function slot(side, lane, index, matchSize) {
   const placed = current.boards[side][lane][index];
   const button = document.createElement("button");
   button.className = placed ? "slot filled" : "slot";
+  if (matchSize === 2) button.classList.add("matching-pair");
   button.type = "button";
   button.disabled = Boolean(placed || !current.die || ownSide !== side || current.turn !== side ||
     current.phase !== "playing" || busy || animating || frame);
   button.setAttribute("aria-label", `${current.names[side]}, lane ${lane + 1}, slot ${index + 1}` +
-    (placed?.star ? ", Wild 1s star worth 6" : placed ? ", die " + placed.face : ""));
+    (placed?.star ? ", Wild 1s star worth 6" : placed ? ", die " + placed.face : "") +
+    (matchSize > 1 ? ", matching group of " + matchSize : ""));
   if (placed) button.append(shapedDie(placed));
   else if (!button.disabled) {
     const place = () => action("place", { lane, slot: index });
@@ -128,7 +130,12 @@ function render() {
     view.lanes.replaceChildren(...Array.from({ length: LANES }, (_, lane) => {
       const group = document.createElement("div");
       group.className = "lane";
-      group.append(...Array.from({ length: SLOTS }, (_, index) => slot(side, lane, side === ownSide ? index : SLOTS - 1 - index)));
+      const match = diceDuelLaneGroups(current.boards[side][lane]).find(indices => indices.length > 1) ?? [];
+      if (match.length === SLOTS) group.classList.add("matching-trio");
+      group.append(...Array.from({ length: SLOTS }, (_, row) => {
+        const index = side === ownSide ? row : SLOTS - 1 - row;
+        return slot(side, lane, index, match.includes(index) ? match.length : 0);
+      }));
       return group;
     }));
     view.field.hidden = phase === "closed";
@@ -176,7 +183,7 @@ async function showRoll(game, key) {
   render();
   const { border, fill, color } = game.die.colors;
   try {
-    const { animateTray } = await import("./dice-render.js?v=4.8.28");
+    const { animateTray } = await import("./dice-render.js?v=4.8.29");
     if (animating === key) await animateTray(canvas, [{ sides: 6, kept: true }], frames, game.duration,
       { edge: border, fill, ink: color }, { background: "#181321", pips: true });
   } catch (error) { console.warn("Overhead Chat dice duel animation unavailable", error); }
