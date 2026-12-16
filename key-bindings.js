@@ -1,8 +1,8 @@
-import { tokenProfile } from "./token-profile.js?v=3.9.0";
-import { GENERIC_ID, genericActions } from "./generic-actions.js?v=3.9.0";
-import { conditionCatalog } from "./conditions.js?v=3.9.0";
-import { CUSTOM_ID } from "./combat-catalog.js?v=3.9.0";
-import { DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, WEAPONS, aimsAtLocation, syncClientSkills } from "./skills.js?v=3.9.0";
+import { tokenProfile } from "./token-profile.js?v=4.9.0";
+import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.9.0";
+import { conditionCatalog } from "./conditions.js?v=4.9.0";
+import { CUSTOM_ID } from "./combat-catalog.js?v=4.9.0";
+import { DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, WEAPONS, aimsAtLocation, syncClientSkills } from "./skills.js?v=4.9.0";
 
 const SHIFT = 1;
 const CTRL = 2;
