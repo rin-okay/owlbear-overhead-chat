@@ -1,6 +1,6 @@
-import { activeConditions, clearEndedConcentration, removeActiveCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.8";
-import { health } from "./combat-health.js?v=4.8.8";
-import { skillConnections } from "./skills.js?v=4.8.8";
+import { activeConditions, clearEndedConcentration, removeActiveCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.9";
+import { health } from "./combat-health.js?v=4.8.9";
+import { skillConnections } from "./skills.js?v=4.8.9";
 
 const vineLoop = {
   // entangle.opaque.loop in the Embers effect catalog (JB2A, CC BY-NC-SA 4.0).
@@ -8,7 +8,7 @@ const vineLoop = {
   width: 500, height: 500, mime: "video/webm",
 };
 
-export function setupConcentration(obr, buildImage, buildShape) {
+export function setupConcentration(obr, buildImage, buildPath, command) {
   let epoch = 0, revision = 0, signature, work = Promise.resolve();
   const drawings = new Map();
 
@@ -41,9 +41,13 @@ export function setupConcentration(obr, buildImage, buildShape) {
       for (const [id, { effect }] of casters) {
         const zone = effect.zone;
         if (!zone || drawings.has(id) || ![zone.center?.x, zone.center?.y, zone.width].every(Number.isFinite) || zone.width <= 0) continue;
-        const ground = buildShape().shapeType("RECTANGLE").width(zone.width).height(zone.width)
-          .name("Entangle · Difficult terrain").position(zone.center).layer("DRAWING").disableHit(true).locked(true)
-          .fillColor("#57954a").fillOpacity(0.22).strokeColor("#72ab55").strokeWidth(2).build();
+        const { center, width } = zone;
+        const corner = { x: center.x - width / 2, y: center.y - width / 2 };
+        const ground = buildPath().commands([
+          [command.MOVE, 0, 0], [command.LINE, width, 0], [command.LINE, width, width],
+          [command.LINE, 0, width], [command.CLOSE],
+        ]).name("Entangle · Difficult terrain").position(corner).layer("DRAWING").disableHit(true).locked(true)
+          .fillColor("#57954a").fillOpacity(0.1).strokeColor("#72ab55").strokeOpacity(0.45).strokeWidth(2).build();
         const art = buildImage(vineLoop, { dpi: 500, offset: { x: 250, y: 250 } })
           .name("Entangle vines").position(zone.center).layer("DRAWING").disableHit(true).locked(true)
           .scale({ x: zone.width / zone.dpi, y: zone.width / zone.dpi }).build();

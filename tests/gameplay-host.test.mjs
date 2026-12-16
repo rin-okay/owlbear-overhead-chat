@@ -13,6 +13,7 @@ import { MOTIF_EFFECTS } from "../motif-cues.js";
 import { spellTemplate } from "../spell-template.js";
 import { spellAreaAt } from "../spell-area.js";
 import { ROLL_OFFER } from "../roll-offers.js";
+import { setupConcentration } from "../concentration.js";
 import { HOSTING } from "../hosting-state.js?v=3.5.0";
 import { EMBERS_EFFECTS, SKILL_REQUEST, SKILL_RESULT } from "../skills.js?v=3.6.28";
 
@@ -262,6 +263,24 @@ test("2014 Entangle offers saves to its caster and allies and stores a four-cell
   const offers = host.sends.filter(({ type }) => type === ROLL_OFFER).map(({ data }) =>
     [data.tokenId, data.kind, data.key, data.privateOffer]);
   assert.deepEqual(offers, [["caster", "save", "str", false], ["protected", "save", "str", false], ["hidden", "save", "str", true]]);
+
+  const preview = spellAreaAt({ source: host.token.position, dpi: 100, items: host.items },
+    { skill: "entangle" }, host.token.id, { x: 0, y: 0 });
+  const drawn = [];
+  host.obr.scene.local.addItems = async items => drawn.push(...items);
+  const builder = () => {
+    const item = {};
+    const chain = new Proxy({}, { get: (_, key) => key === "build" ? () => item
+      : value => { item[key] = value; return chain; } });
+    return chain;
+  };
+  setupConcentration(host.obr, builder, builder, { MOVE: 0, LINE: 1, CLOSE: 5 });
+  await new Promise(resolve => setImmediate(resolve));
+  const ground = drawn.find(item => item.name === "Entangle · Difficult terrain");
+  assert.deepEqual(ground.commands.slice(0, -1).map(([, x, y]) => ({
+    x: ground.position.x + x, y: ground.position.y + y,
+  })), preview.area);
+  assert.equal(ground.fillOpacity, 0.1);
 });
 
 test("a melee hit records damage and acknowledges the cast while its visuals are still pending", async context => {

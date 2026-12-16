@@ -1,4 +1,4 @@
-import { encodeReplay } from "./dice-replay.js?v=4.8.8";
+import { encodeReplay } from "./dice-replay.js?v=4.8.9";
 
 // Pinned Dicesuki build. See DICESUKI-LICENSE.md.
 import init, { WasmRoom } from "./vendor/dicesuki/dicesuki_wasm.js";
