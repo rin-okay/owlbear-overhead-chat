@@ -1,8 +1,8 @@
 import OBR from "./obr.js";
-import { markHudInteraction } from "./chat-shortcut.js?v=4.8.21";
-import { decodeReplay } from "./dice-replay.js?v=4.8.21";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.21";
-import { DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.21";
+import { markHudInteraction } from "./chat-shortcut.js?v=4.8.22";
+import { decodeReplay } from "./dice-replay.js?v=4.8.22";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.22";
+import { diceDuelScores, DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.22";
 
 const params = new URLSearchParams(location.search);
 const windowId = params.get("window");
@@ -16,6 +16,7 @@ const canvas = margin.querySelector("canvas");
 const die = document.querySelector("#die");
 const status = document.querySelector("#status");
 const accept = document.querySelector("#accept");
+const captureNotice = document.querySelector("#capture");
 const send = (command, data) => sendDiceDuelCommand(OBR, command, data, windowId);
 const pips = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
 let current, ownSide, busy, animating;
@@ -88,14 +89,25 @@ function render() {
     status.textContent = ownSide === 0 ? `Waiting for ${names[1]} to accept…` : `${names[0]} invited you to a dice duel.`;
     return;
   }
+  const scores = diceDuelScores(current);
   players.replaceChildren(...names.map((name, index) => {
+    const score = scores[index];
+    const display = document.createElement("div");
+    display.className = "player-score";
     const label = document.createElement("strong");
     label.className = "player-name";
     label.classList.toggle("active", phase === "playing" && turn === index);
     label.textContent = name;
     label.title = name;
-    return label;
+    const points = document.createElement("span");
+    points.textContent = score.total + " pts";
+    points.title = `Lanes: ${score.lanes.join(" + ")} · Capture bonus: ${score.captures}`;
+    display.append(label, points);
+    return display;
   }));
+  const capture = current.lastCapture;
+  captureNotice.hidden = !capture;
+  captureNotice.textContent = capture ? `${names[capture.side]} captured a ${capture.face} (+${capture.face} pts).` : "";
   lanes.replaceChildren(...Array.from({ length: LANES }, (_, lane) => {
     const row = document.createElement("div");
     row.className = "lane";
@@ -121,7 +133,9 @@ function render() {
     });
     die.append(tile);
   }
-  if (phase === "finished") status.textContent = "The boards are full.";
+  if (phase === "finished") status.textContent = current.winner === null
+    ? `Draw at ${scores[0].total} points.`
+    : `${names[current.winner]} wins ${scores[current.winner].total}–${scores[1 - current.winner].total}.`;
   else if (phase === "closed") status.textContent = names[current.left] + " left the dice duel.";
   else if (!current.die || animating) status.textContent = `${names[turn]} is rolling…`;
   else status.textContent = (testing ? names[turn] + " rolled " : ownSide === turn ? "You rolled " : names[turn] + " rolled ") +
@@ -136,7 +150,7 @@ async function showRoll(game, key) {
   render();
   const { border, fill, color } = game.die.colors;
   try {
-    const { animateTray } = await import("./dice-render.js?v=4.8.21");
+    const { animateTray } = await import("./dice-render.js?v=4.8.22");
     if (animating === key) await animateTray(canvas, [{ sides: 6, kept: true }], frames, game.duration,
       { edge: border, fill, ink: color });
   } catch (error) { console.warn("Overhead Chat dice duel animation unavailable", error); }

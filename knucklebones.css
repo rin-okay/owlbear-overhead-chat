@@ -18,7 +18,9 @@ button:enabled:hover, button:focus-visible { border-color: #f4d08b; background: 
 #players, .lane { display: grid; grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr); gap: 3px; align-items: center; }
 #players { margin-bottom: 5px; }
 .player-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.player-name:last-child { grid-column: 3; text-align: end; }
+.player-score { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.player-score span { color: #c2ae7b; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.player-score:last-child { grid-column: 3; justify-content: flex-end; }
 .player-name.active { color: #ffda91; }
 .lane { margin-top: 4px; }
 .lane-number { text-align: center; color: #c2ae7b; font-variant-numeric: tabular-nums; }
@@ -43,6 +45,7 @@ button:enabled:hover, button:focus-visible { border-color: #f4d08b; background: 
 #margin canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #die { z-index: 1; width: 38px; }
 #die .die { width: 100%; cursor: grab; }
+#capture { margin: 5px 0 0; color: #ffda91; }
 footer { display: flex; min-height: 32px; align-items: center; gap: 6px; margin-top: 4px; }
 footer p { margin: 0; flex: 1; overflow-wrap: anywhere; }
 body.placing-bar { cursor: grab; touch-action: none; user-select: none; }

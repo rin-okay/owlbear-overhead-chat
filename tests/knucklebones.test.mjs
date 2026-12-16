@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { DUEL_COMMAND, DUEL_NETWORK, DUEL_VIEW, diceDuelStep, duelOpponent, newDiceDuel } from "../knucklebones.js";
+import { DUEL_COMMAND, DUEL_NETWORK, DUEL_VIEW, diceDuelScores, diceDuelStep, duelOpponent, newDiceDuel } from "../knucklebones.js";
 import { setupDiceDuel } from "../knucklebones-window.js";
 import { decodeReplay } from "../dice-replay.js";
 import initWasm from "../vendor/dicesuki/dicesuki_wasm.js";
@@ -29,6 +29,48 @@ test("placement validates the turn and slot without touching the other board", (
   assert.equal(game.boards[0][0][1], null);
   assert.equal(next.turn, 1);
   assert.equal(next.die, undefined);
+});
+
+test("matching dice multiply by group and a placement captures only one die from its opposing lane", () => {
+  const die = face => ({ face });
+  const game = {
+    ...newDiceDuel("game", ["a", "b"], ["A", "B"]), phase: "playing", die: die(4),
+    boards: [
+      [[die(4), null, die(2)], [die(3), die(3), die(3)], [null, null, null]],
+      [[die(4), die(5), die(4)], [die(4), null, null], [null, null, null]],
+    ],
+  };
+  const next = diceDuelStep(game, "a", { type: "place", revision: 0, lane: 0, slot: 1 });
+  assert.deepEqual(next.boards[1][0], [null, die(5), die(4)]);
+  assert.deepEqual(next.boards[1][1], game.boards[1][1]);
+  assert.deepEqual(next.capturePoints, [4, 0]);
+  assert.deepEqual(next.lastCapture, { side: 0, face: 4 });
+  assert.deepEqual(diceDuelScores(next), [
+    { lanes: [18, 27, 0], captures: 4, total: 49 },
+    { lanes: [9, 4, 0], captures: 0, total: 13 },
+  ]);
+  assert.equal(game.boards[1][0].filter(Boolean).length, 3);
+  assert.equal(next.phase, "playing");
+});
+
+test("filling one board ends play and totals determine a winner or draw", () => {
+  const die = face => ({ face });
+  const game = {
+    ...newDiceDuel("game", ["a", "b"], ["A", "B"]), phase: "playing", die: die(1),
+    boards: [
+      [[die(1), die(1), null], [die(1), die(1), die(1)], [die(1), die(1), die(1)]],
+      [[die(6), die(6), die(6)], [null, null, null], [null, null, null]],
+    ],
+  };
+  const move = { type: "place", revision: 0, lane: 0, slot: 2 };
+  const next = diceDuelStep(game, "a", move);
+  assert.equal(next.phase, "finished");
+  assert.equal(next.winner, 1);
+  assert.equal(diceDuelStep(next, "b", { type: "roll", revision: 1, face: 6 }), undefined);
+  const draw = diceDuelStep({ ...game, boards: [game.boards[0],
+    [[null, null, null], [die(3), die(3), die(3)], [null, null, null]],
+  ] }, "a", move);
+  assert.equal(draw.winner, null);
 });
 
 function harness() {

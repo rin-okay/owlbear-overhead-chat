@@ -1,8 +1,8 @@
-import { AVATAR } from "./rules.js?v=4.8.21";
-import { normalizeAppearance } from "./appearance.js?v=4.8.21";
+import { AVATAR } from "./rules.js?v=4.8.22";
+import { normalizeAppearance } from "./appearance.js?v=4.8.22";
 
 export const DUEL = "chat.overhead.knucklebones";
-export const DUEL_NETWORK = DUEL + "/match";
+export const DUEL_NETWORK = DUEL + "/match-v2";
 export const DUEL_COMMAND = DUEL + "/command";
 export const DUEL_VIEW = DUEL + "/view";
 export const DUEL_PLACEMENT = {
@@ -35,9 +35,21 @@ export function duelOpponent(name, players, tokens, self) {
 
 export function newDiceDuel(id, connections, names) {
   return {
-    id, connections, names, phase: "invited", turn: 0, revision: 0,
+    id, connections, names, phase: "invited", turn: 0, revision: 0, capturePoints: [0, 0],
     boards: connections.map(() => Array.from({ length: LANES }, () => Array(SLOTS).fill(null))),
   };
+}
+
+export function diceDuelScores(game) {
+  return game.boards.map((board, side) => {
+    const lanes = board.map(slots => {
+      const counts = Array(7).fill(0);
+      for (const die of slots) if (die) counts[die.face]++;
+      return counts.reduce((score, count, face) => score + face * count * count, 0);
+    });
+    const captures = game.capturePoints[side];
+    return { lanes, captures, total: captures + lanes.reduce((sum, score) => sum + score, 0) };
+  });
 }
 
 export function diceDuelStep(game, actor, action) {
@@ -60,8 +72,27 @@ export function diceDuelStep(game, actor, action) {
   const { lane, slot } = action;
   if (action.type !== "place" || !game.die || !Number.isInteger(lane) || !Number.isInteger(slot) ||
       game.boards[side][lane]?.[slot] !== null) return;
-  const boards = game.boards.map((board, index) => index === side ? board.map((slots, index) =>
-    index === lane ? slots.map((die, index) => index === slot ? game.die : die) : slots) : board);
-  const finished = boards.every(board => board.every(slots => slots.every(Boolean)));
-  return { ...game, revision, boards, die: undefined, replay: undefined, duration: undefined, turn: 1 - side, phase: finished ? "finished" : "playing" };
+  const opponent = 1 - side;
+  const face = game.die.face;
+  const captureSlot = game.boards[opponent][lane].findIndex(die => die?.face === face);
+  const boards = game.boards.map((board, player) => board.map((slots, column) => {
+    if (column !== lane) return slots;
+    return slots.map((die, index) => {
+      if (player === side && index === slot) return game.die;
+      if (player === opponent && index === captureSlot) return null;
+      return die;
+    });
+  }));
+  const capturePoints = game.capturePoints.map((points, player) =>
+    points + (player === side && captureSlot >= 0 ? face : 0));
+  const lastCapture = captureSlot >= 0 ? { side, face } : undefined;
+  const next = { ...game, revision, boards, capturePoints, lastCapture,
+    die: undefined, replay: undefined, duration: undefined, turn: opponent };
+  if (boards[side].every(slots => slots.every(Boolean))) {
+    const scores = diceDuelScores(next);
+    next.phase = "finished";
+    next.winner = scores[side].total === scores[opponent].total ? null
+      : scores[side].total > scores[opponent].total ? side : opponent;
+  }
+  return next;
 }
