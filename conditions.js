@@ -1,9 +1,9 @@
-import { sameData } from "./same-data.js?v=4.9.4";
-import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.9.4";
-import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.9.4";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.9.4";
-import { ABILITIES } from "./stats.js?v=4.9.4";
-import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.9.4";
+import { sameData } from "./same-data.js?v=4.9.5";
+import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.9.5";
+import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.9.5";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.9.5";
+import { ABILITIES } from "./stats.js?v=4.9.5";
+import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.9.5";
 
 export const CONDITION_KEY = "chat.overhead.condition-definition.v1/";
 const SPELL_CONDITION = "chat.overhead.spell-condition.v1/";
@@ -119,6 +119,7 @@ export function normalizeCondition(value) {
       abilityCheck !== undefined && !ABILITY_CHECK_MODES.includes(abilityCheck)) throw Error("Choose a valid roll mode.");
   const chronicleToken = readChronicleToken(value.chronicleToken);
   return { name, kind: value.kind, duration: value.duration, marker: value.marker,
+    ...(value.availableToAll === true ? { availableToAll: true } : {}),
     ...(repeat ? { repeatSave: { ability: repeat.ability, timing: repeat.timing, dc: repeat.dc } } : {}),
     ...(chronicleToken ? { chronicleToken } : {}),
     ...(incomingAttack === undefined ? {} : { incomingAttack }),
@@ -183,6 +184,7 @@ export async function saveCondition(obr, id, value, { current = () => true, toke
   if (!textId.test(id) || (!Object.hasOwn(builtinConditions, id) && !id.startsWith("condition-"))) throw Error("Invalid effect ID.");
   const definition = normalizeCondition(value);
   if (token && Object.hasOwn(tokenProfile(token).conditionDefinitions ?? {}, id)) {
+    if (definition.availableToAll) throw Error("Use Create from to share a token-specific effect.");
     return updateTokenProfile(obr, token.id, { gm: true, current }, profile => ({
       ...profile, conditionDefinitions: { ...profile.conditionDefinitions, [id]: definition },
     }));
@@ -268,8 +270,9 @@ export function conditionGrants(token, catalog) {
 }
 
 export function manualConditionChoices(token, catalog) {
-  const available = new Map(regularConditions.filter(id => Object.hasOwn(catalog, id))
-    .map(id => [id, { id, definition: catalog[id] }]));
+  const available = new Map(Object.entries(catalog)
+    .filter(([id, definition]) => definition.availableToAll || regularConditions.includes(id))
+    .map(([id, definition]) => [id, { id, definition }]));
   for (const grant of conditionGrants(token, catalog)) available.set(grant.id, grant);
   return [...available.values()].sort((a, b) => a.definition.name.localeCompare(b.definition.name));
 }

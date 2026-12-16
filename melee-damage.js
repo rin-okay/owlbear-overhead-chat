@@ -1,5 +1,5 @@
-import { DAMAGE_TYPES, evaluateDamageRows, mergeDamage } from "./combat-catalog.js?v=4.9.4";
-import { RANGED_WEAPONS, WEAPONS } from "./skills.js?v=4.9.4";
+import { DAMAGE_TYPES, evaluateDamageRows, mergeDamage } from "./combat-catalog.js?v=4.9.5";
+import { RANGED_WEAPONS, WEAPONS } from "./skills.js?v=4.9.5";
 
 const bludgeoning = "bludgeoning";
 const piercing = "piercing";

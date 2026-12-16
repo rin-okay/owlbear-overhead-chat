@@ -56,6 +56,31 @@ test("token owners can apply regular conditions and granted effects as one durat
   assert.deepEqual(activeConditions(token), [active[1], stacked.at(-1)]);
 });
 
+test("effects enabled for all tokens can be applied without a grant by the owner", async () => {
+  const { obr, token, metadata, player } = fixture();
+  const id = "condition-exposed";
+  const definition = { name: "Exposed", kind: "debuff", duration: 0, marker: "", availableToAll: true };
+  const choices = () => manualConditionChoices(token, conditionCatalog(metadata));
+  await saveCondition(obr, id, definition);
+  assert.ok(choices().some(choice => choice.id === id));
+  assert.deepEqual(conditionGrants(token, conditionCatalog(metadata)), []);
+  player("someone-else");
+  await assert.rejects(applyManualConditions(obr, token.id, [id]), /token you own/);
+  player();
+  const [active] = await applyManualConditions(obr, token.id, [id]);
+  assert.equal(conditionTiming(active), "manual");
+  assert.deepEqual(conditionGrants(token, conditionCatalog(metadata)), []);
+
+  obr.player.getRole = async () => "GM";
+  await saveCondition(obr, id, { ...definition, availableToAll: false });
+  assert.ok(!choices().some(choice => choice.id === id));
+  assert.deepEqual(activeConditions(token), [active]);
+  player();
+  await assert.rejects(applyManualConditions(obr, token.id, [id]), /does not have access/);
+  await removeActiveCondition(obr, token.id, active.instance);
+  assert.deepEqual(activeConditions(token), []);
+});
+
 test("zero-duration custom buffs and debuffs survive turns until removed", async () => {
   const { obr, token, metadata, player } = fixture();
   const buff = "condition-steadfast";

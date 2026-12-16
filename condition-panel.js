@@ -1,13 +1,14 @@
-import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=4.9.4";
-import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.9.4";
+import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=4.9.5";
+import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.9.5";
 import {
   ABILITY_CHECK_MODES, INCOMING_ATTACK_MODES, activeConditions, activateCondition, linkedSpellCondition, CONDITION_MARKERS, CONDITION_TEXT_MARKER, CONDITION_MODES, CONDITION_SCOPES,
   changeConditionStacks, conditionCatalog, conditionGrants, conditionTiming, conditionUsesIncrement, decrementCondition,
   formatConditionDice, formatConditionModifier, grantCondition, MAX_CONDITION_STACKS, mayControlConditions, removeActiveCondition,
   normalizeCondition, parseConditionDice, parseConditionModifier, saveCondition, saveSpellCondition,
-} from "./conditions.js?v=4.9.4";
-import { SKILLS, SPELLS } from "./skills.js?v=4.9.4";
-import { ABILITIES } from "./stats.js?v=4.9.4";
+} from "./conditions.js?v=4.9.5";
+import { SKILLS, SPELLS } from "./skills.js?v=4.9.5";
+import { ABILITIES } from "./stats.js?v=4.9.5";
+import { tokenProfile } from "./token-profile.js?v=4.9.5";
 
 const capitalize = text => text[0].toUpperCase() + text.slice(1);
 const element = (tag, text) => {
@@ -324,6 +325,7 @@ export function setupGMConditionPanel(obr, { onCreate, current, report, findToke
   const adjustments = setupEffectAdjustments(editor);
   const editorFields = editor.querySelector(".effect-editor-fields");
   const fields = editor.elements;
+  const availableToAll = fields.namedItem("available-to-all");
   const marker = fields.namedItem("marker");
   const repeatTiming = fields.namedItem("repeat-timing");
   const repeatAbility = fields.namedItem("repeat-ability");
@@ -349,6 +351,10 @@ export function setupGMConditionPanel(obr, { onCreate, current, report, findToke
     fields.namedItem("name").value = title.slice(0, 60);
     fields.namedItem("kind").value = def?.kind ?? "buff";
     fields.namedItem("duration").value = def?.duration ?? 1;
+    const source = !copy && def?.chronicleToken && findToken(def.chronicleToken.id);
+    availableToAll.disabled = Boolean(source && Object.hasOwn(tokenProfile(source).conditionDefinitions ?? {}, id));
+    availableToAll.checked = !availableToAll.disabled && def?.availableToAll === true;
+    availableToAll.closest("label").title = availableToAll.disabled ? "Use Create from to share a token-specific effect." : "";
     marker.value = def?.marker === CONDITION_TEXT_MARKER ? "" : def?.marker ?? "";
     if (repeatTiming) {
       repeatTiming.value = def?.repeatSave?.timing ?? "";
@@ -402,7 +408,8 @@ export function setupGMConditionPanel(obr, { onCreate, current, report, findToke
       const read = field => fields.namedItem(field);
       const value = normalizeCondition({
         name: read("name").value, kind: read("kind").value, duration: read("duration").valueAsNumber,
-        marker: marker.value, chronicleToken: catalog[editing]?.chronicleToken, ...adjustments.read(),
+        marker: marker.value, availableToAll: availableToAll.checked,
+        chronicleToken: catalog[editing]?.chronicleToken, ...adjustments.read(),
         ...(repeatTiming?.value ? { repeatSave: { timing: repeatTiming.value, ability: repeatAbility.value, dc: repeatDC.valueAsNumber } } : {}),
       });
       const id = editing ?? "condition-" + crypto.randomUUID();
