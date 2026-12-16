@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dice duel</title>
-  <link rel="stylesheet" href="./knucklebones.css?v=4.8.26">
-  <script type="module" src="./knucklebones-panel.js?v=4.8.26"></script>
+  <link rel="stylesheet" href="./knucklebones.css?v=4.8.27">
+  <script type="module" src="./knucklebones-panel.js?v=4.8.27"></script>
 </head>
 <body>
   <main id="duel">
@@ -15,10 +15,8 @@
       <button id="close" type="button" aria-label="Close dice duel" title="Close dice duel">×</button>
     </header>
     <div id="rules-menu" popover role="dialog" aria-label="Dice duel rules">
-      <label><input id="wild-ones" type="checkbox"> Wild 1s</label>
-      <p>Three 1s in one lane clear the opposing lane.</p>
-      <label><input id="capture-bonus" type="checkbox"> Award bonus points for captures</label>
-      <p id="rules-help"></p>
+      <strong>Wild 1s</strong>
+      <p>Three 1s in a lane become a star worth 6. It joins the earliest remaining die’s group for the multiplier. An opposing 6 can capture it.</p>
     </div>
     <div id="table">
       <div id="boards" hidden>
@@ -46,5 +44,14 @@
       </footer>
     </div>
   </main>
+  <dialog id="results" aria-labelledby="result-title">
+    <h2 id="result-title"></h2>
+    <p id="result-score"></p>
+    <p id="rematch-note" role="status"></p>
+    <div>
+      <button id="rematch" type="button">Rematch</button>
+      <button id="exit" type="button">Exit</button>
+    </div>
+  </dialog>
 </body>
 </html>

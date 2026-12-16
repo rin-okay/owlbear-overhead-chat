@@ -58,7 +58,7 @@ test("Tab accepts and cycles the original prefix while normal typing can replace
     return handled;
   }
 
-  setupChatRollCompletion(input, preview);
+  setupChatRollCompletion(input, preview, undefined, undefined, undefined, () => ["Kim", "Kit", "Rin"]);
   on.focus();
   type("/r");
   assert.equal(preview.children[1].textContent, " 1d20");
@@ -74,6 +74,19 @@ test("Tab accepts and cycles the original prefix while normal typing can replace
   assert.equal(press("Tab", { shiftKey: true }), false);
   press("Escape");
   assert.equal(press("Tab"), false);
+  type("/dic");
+  assert.equal(preview.children[1].textContent, "eduel ");
+  assert.ok(press("Tab"));
+  assert.equal(input.value, "/diceduel ");
+  for (const name of ["Kim", "Kit", "Rin", "Kim"]) {
+    assert.ok(press("Tab"));
+    assert.equal(input.value, "/diceduel " + name);
+  }
+  type("/diceduel ki");
+  for (const name of ["Kim", "Kit", "Kim"]) {
+    assert.ok(press("Tab"));
+    assert.equal(input.value, "/diceduel " + name);
+  }
   type("/r animal h");
   assert.ok(press("Tab"));
   assert.equal(input.value, "/r animal handling");

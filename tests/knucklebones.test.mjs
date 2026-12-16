@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { DUEL_COMMAND, DUEL_NETWORK, DUEL_VIEW, diceDuelRules, diceDuelScores, diceDuelStep, duelOpponent, newDiceDuel } from "../knucklebones.js";
+import { DUEL_COMMAND, DUEL_NETWORK, DUEL_VIEW, diceDuelScores, diceDuelStep, duelOpponent, newDiceDuel } from "../knucklebones.js";
 import { setupDiceDuel } from "../knucklebones-window.js";
 import { decodeReplay } from "../dice-replay.js";
 import initWasm from "../vendor/dicesuki/dicesuki_wasm.js";
@@ -24,36 +24,35 @@ test("placement validates the turn and slot without touching the other board", (
   assert.equal(diceDuelStep(game, "a", { type: "place", revision: 2, lane: 3, slot: 1 }), undefined);
   assert.equal(diceDuelStep(game, "a", { type: "place", revision: 1, lane: 0, slot: 1 }), undefined);
   const next = diceDuelStep(game, "a", { type: "place", revision: 2, lane: 0, slot: 1 });
-  assert.equal(next.boards[0][0][1].face, 6);
+  assert.equal(next.boards[0][0][0].face, 6);
   assert.equal(next.boards[1][0][1], null);
   assert.equal(game.boards[0][0][1], null);
   assert.equal(next.turn, 1);
   assert.equal(next.die, undefined);
 });
 
-test("matching dice multiply by group and clearing the opposing lane awards the face value once", () => {
+test("matching dice multiply by group, captures compact the lane and award no points", () => {
   const die = face => ({ face });
   const game = {
-    ...newDiceDuel("game", ["a", "b"], ["A", "B"], { wildOnes: false, captureBonus: true }), phase: "playing", die: die(4),
+    ...newDiceDuel("game", ["a", "b"], ["A", "B"]), phase: "playing", die: die(4),
     boards: [
       [[die(4), null, die(2)], [die(3), die(3), die(3)], [null, null, null]],
       [[die(4), die(5), die(4)], [die(4), null, null], [null, null, null]],
     ],
   };
   const next = diceDuelStep(game, "a", { type: "place", revision: 0, lane: 0, slot: 1 });
-  assert.deepEqual(next.boards[1][0], [null, die(5), null]);
+  assert.deepEqual(next.boards[1][0], [die(5), null, null]);
   assert.deepEqual(next.boards[1][1], game.boards[1][1]);
-  assert.deepEqual(next.capturePoints, [4, 0]);
-  assert.deepEqual(next.lastCapture, { side: 0, face: 4, count: 2, points: 4, wild: false });
+  assert.deepEqual(next.lastCapture, { side: 0, face: 4, count: 2 });
   assert.deepEqual(diceDuelScores(next), [
-    { lanes: [18, 27, 0], captures: 4, total: 49 },
-    { lanes: [5, 4, 0], captures: 0, total: 9 },
+    { lanes: [18, 27, 0], total: 45 },
+    { lanes: [5, 4, 0], total: 9 },
   ]);
   assert.equal(game.boards[1][0].filter(Boolean).length, 3);
   assert.equal(next.phase, "playing");
 });
 
-test("Wild 1s clear exactly the opposing lane and bonuses are optional", () => {
+test("Wild 1s make a six-point star that joins the first remaining die’s multiplier group", () => {
   const die = face => ({ face });
   const game = {
     ...newDiceDuel("game", ["a", "b"], ["A", "B"]), phase: "playing", die: die(1),
@@ -62,27 +61,28 @@ test("Wild 1s clear exactly the opposing lane and bonuses are optional", () => {
       [[die(1), die(2), die(5)], [die(3), null, null], [null, null, null]],
     ],
   };
-  assert.deepEqual(game.rules, { wildOnes: true, captureBonus: false });
-  assert.equal(diceDuelRules({ wildOnes: false, captureBonus: false }), undefined);
-  const move = { type: "place", revision: 0, lane: 0, slot: 2 };
-  const next = diceDuelStep(game, "a", move);
-  assert.deepEqual(next.boards[1][0], [null, null, null]);
-  assert.deepEqual(next.boards[1][1], game.boards[1][1]);
-  assert.deepEqual(next.lastCapture, { side: 0, face: 1, count: 3, points: 0, wild: true });
-  const onePoint = diceDuelStep({ ...game, rules: { wildOnes: true, captureBonus: true } }, "a", move);
-  assert.deepEqual(onePoint.capturePoints, [1, 0]);
-  const matchOnly = diceDuelStep({ ...game, rules: { wildOnes: false, captureBonus: true } }, "a", move);
-  assert.deepEqual(matchOnly.boards[1][0], [null, die(2), die(5)]);
-  assert.deepEqual(matchOnly.capturePoints, [1, 0]);
+  const next = diceDuelStep(game, "a", { type: "place", revision: 0, lane: 0, slot: 2 });
+  const [star] = next.boards[0][0];
+  assert.deepEqual(next.boards[0][0], [{ face: 6, star: true }, null, null]);
+  assert.deepEqual(next.boards[1][0], [die(2), die(5), null]);
+  assert.equal(next.lastStar, 0);
+  for (const [slots, score] of [
+    [[star, null, null], 6], [[star, die(5), null], 22], [[star, die(5), die(3)], 25],
+    [[star, die(5), die(5)], 48], [[star, die(5), die(6)], 28],
+  ]) {
+    assert.equal(diceDuelScores({ boards: [[slots]] })[0].total, score);
+  }
+  const capture = diceDuelStep({ ...next, die: die(6) }, "b", { type: "place", revision: 1, lane: 0, slot: 2 });
+  assert.deepEqual(capture.boards[0][0], [null, null, null]);
 });
 
-test("filling one board ends play and totals determine a winner or draw", () => {
+test("filling one board freezes the result until both players vote for a rematch", () => {
   const die = face => ({ face });
   const game = {
-    ...newDiceDuel("game", ["a", "b"], ["A", "B"], { wildOnes: false, captureBonus: true }), phase: "playing", die: die(1),
+    ...newDiceDuel("game", ["a", "b"], ["A", "B"]), phase: "playing", die: die(2),
     boards: [
-      [[die(1), die(1), null], [die(1), die(1), die(1)], [die(1), die(1), die(1)]],
-      [[die(6), die(6), die(6)], [null, null, null], [null, null, null]],
+      [[die(2), die(2), null], [die(2), die(2), die(2)], [die(2), die(2), die(2)]],
+      [[die(6), die(6), die(6)], [die(3), null, null], [null, null, null]],
     ],
   };
   const move = { type: "place", revision: 0, lane: 0, slot: 2 };
@@ -91,9 +91,24 @@ test("filling one board ends play and totals determine a winner or draw", () => 
   assert.equal(next.winner, 1);
   assert.equal(diceDuelStep(next, "b", { type: "roll", revision: 1, face: 6 }), undefined);
   const draw = diceDuelStep({ ...game, boards: [game.boards[0],
-    [[null, null, null], [die(3), die(3), die(3)], [null, null, null]],
+    [[die(6), die(6), die(6)], [null, null, null], [null, null, null]],
   ] }, "a", move);
   assert.equal(draw.winner, null);
+
+  const vote = { type: "rematch", round: 1 };
+  const waiting = diceDuelStep(next, "b", vote);
+  assert.equal(waiting.boards, next.boards);
+  assert.equal(waiting.phase, "finished");
+  assert.equal(diceDuelStep(waiting, "b", vote), undefined);
+  const newMatch = diceDuelStep(waiting, "a", vote);
+  assert.equal(newMatch.phase, "playing");
+  assert.equal(newMatch.round, 2);
+  assert.deepEqual(newMatch.boards, newDiceDuel("game", ["a", "b"], ["A", "B"]).boards);
+
+  const left = diceDuelStep(next, "a", { type: "leave" });
+  assert.equal(left.winner, 1);
+  assert.equal(left.phase, "finished");
+  assert.equal(diceDuelStep(left, "b", vote), undefined);
 });
 
 function harness() {
@@ -145,11 +160,7 @@ test("two players automatically roll the same physics replay as turns change, an
   const a = client("a", "PLAYER"), b = client("b", "PLAYER"), gm = client("g", "GM");
   await a.command("invite", { opponent: "b" });
   await waitFor(() => b.state()?.phase === "invited");
-  await a.command("rules", { wildOnes: false, captureBonus: true });
-  await waitFor(() => b.state()?.rules.captureBonus);
   await b.command("action", { type: "accept", revision: 0 });
-  assert.equal(b.state().phase, "invited");
-  await b.command("action", { type: "accept", revision: b.state().revision });
   await waitFor(() => Boolean(b.state()?.die));
   const roll = a.state();
   assert.equal(roll.turn, 0);

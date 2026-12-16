@@ -1,9 +1,9 @@
 import OBR from "./obr.js";
-import { markHudInteraction } from "./chat-shortcut.js?v=4.8.26";
-import { d6Pips } from "./dice-faces.js?v=4.8.26";
-import { decodeReplay } from "./dice-replay.js?v=4.8.26";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.26";
-import { canEditDiceDuelRules, diceDuelRules, diceDuelScores, DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.26";
+import { markHudInteraction } from "./chat-shortcut.js?v=4.8.27";
+import { d6Pips } from "./dice-faces.js?v=4.8.27";
+import { decodeReplay } from "./dice-replay.js?v=4.8.27";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.27";
+import { diceDuelScores, DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.27";
 
 const params = new URLSearchParams(location.search);
 const windowId = params.get("window");
@@ -24,20 +24,26 @@ const accept = document.querySelector("#accept");
 const captureNotice = document.querySelector("#capture");
 const move = document.querySelector("#move");
 const rulesMenu = document.querySelector("#rules-menu");
-const wildOnes = document.querySelector("#wild-ones");
-const captureBonus = document.querySelector("#capture-bonus");
-const rulesHelp = document.querySelector("#rules-help");
+const results = document.querySelector("#results");
+const resultTitle = document.querySelector("#result-title");
+const resultScore = document.querySelector("#result-score");
+const rematch = document.querySelector("#rematch");
+const rematchNote = document.querySelector("#rematch-note");
 const send = (command, data) => sendDiceDuelCommand(OBR, command, data, windowId);
 let current, ownSide, busy, animating;
 let lastRoll;
 
-function shapedDie({ face, colors }) {
+function shapedDie({ face, colors, star }) {
   const tile = document.createElement("span");
-  tile.className = "die";
+  tile.className = star ? "die wild-star" : "die";
   tile.setAttribute("aria-hidden", "true");
   tile.style.setProperty("--die-edge", colors.border);
   tile.style.setProperty("--die-fill", colors.fill);
   tile.style.setProperty("--die-ink", colors.color);
+  if (star) {
+    tile.textContent = "★";
+    return tile;
+  }
   for (const place of d6Pips[face]) {
     const pip = document.createElement("i");
     pip.style.gridArea = (Math.floor(place / 3) + 1) + " / " + (place % 3 + 1);
@@ -65,7 +71,7 @@ function slot(side, lane, index) {
   button.disabled = Boolean(placed || !current.die || ownSide !== side || current.turn !== side ||
     current.phase !== "playing" || busy || animating || frame);
   button.setAttribute("aria-label", `${current.names[side]}, lane ${lane + 1}, slot ${index + 1}` +
-    (placed ? ", die " + placed.face : ""));
+    (placed?.star ? ", Wild 1s star worth 6" : placed ? ", die " + placed.face : ""));
   if (placed) button.append(shapedDie(placed));
   else if (!button.disabled) {
     const place = () => action("place", { lane, slot: index });
@@ -85,22 +91,11 @@ function slot(side, lane, index) {
   return button;
 }
 
-function renderRules() {
-  const { rules } = current;
-  const editable = !frame && canEditDiceDuelRules(current, ownSide);
-  wildOnes.checked = rules.wildOnes;
-  captureBonus.checked = rules.captureBonus;
-  wildOnes.disabled = !editable || !rules.captureBonus;
-  captureBonus.disabled = !editable || !rules.wildOnes;
-  rulesHelp.textContent = editable ? "Keep at least one rule enabled."
-    : current.phase === "invited" ? "The inviting player sets the rules before you accept." : "Rules are set for this match.";
-}
-
 function render() {
   if (!current) return;
   const { phase, names, turn, testing } = current;
-  renderRules();
   boards.hidden = phase === "invited";
+  if (phase !== "finished" && results.open) results.close();
   accept.hidden = phase !== "invited" || ownSide !== 1;
   accept.disabled = Boolean(busy || frame);
   header.textContent = frame ? "Drag the frame to move" : testing ? "Dice duel · GM test" : "Dice duel";
@@ -122,15 +117,15 @@ function render() {
     label.title = name;
     const points = document.createElement("span");
     points.textContent = score.total + " pts";
-    points.title = `Lanes: ${score.lanes.join(" + ")} · Capture bonus: ${score.captures}`;
+    points.title = `Lanes: ${score.lanes.join(" + ")}`;
     view.score.replaceChildren(label, points);
     view.lanes.replaceChildren(...Array.from({ length: LANES }, (_, lane) => {
       const group = document.createElement("div");
       group.className = "lane";
-      group.append(...Array.from({ length: SLOTS }, (_, index) => slot(side, lane, index)));
+      group.append(...Array.from({ length: SLOTS }, (_, index) => slot(side, lane, side === ownSide ? index : SLOTS - 1 - index)));
       return group;
     }));
-    view.field.hidden = phase !== "playing";
+    view.field.hidden = phase === "closed";
     view.field.classList.toggle("active", rolling);
     view.field.setAttribute("aria-label", name + "’s roll field");
     view.canvas.hidden = !rolling || !animating;
@@ -146,16 +141,23 @@ function render() {
     }
   });
   const capture = current.lastCapture;
-  captureNotice.hidden = !capture;
-  if (capture) {
-    const event = capture.wild ? "cleared the opposing lane with three 1s"
-      : "captured " + (capture.count === 1 ? "a " + capture.face : capture.count + " × " + capture.face);
-    captureNotice.textContent = `${names[capture.side]} ${event}${capture.points ? " (+" + capture.points + " pts)" : ""}.`;
-  } else captureNotice.textContent = "";
-  if (phase === "finished") status.textContent = current.winner === null
-    ? `Draw at ${scores[0].total} points.`
-    : `${names[current.winner]} wins ${scores[current.winner].total}–${scores[1 - current.winner].total}.`;
-  else if (phase === "closed") status.textContent = names[current.left] + " left the dice duel.";
+  const notices = [];
+  if (current.lastStar !== undefined) notices.push(`${names[current.lastStar]} turned three 1s into a star.`);
+  if (capture) notices.push(`${names[capture.side]} captured ${capture.count === 1 ? "a " + capture.face : capture.count + " × " + capture.face}.`);
+  captureNotice.hidden = !notices.length;
+  captureNotice.textContent = notices.join(" ");
+  if (phase === "finished") {
+    const { winner, departed } = current;
+    const order = winner === 1 ? [1, 0] : [0, 1];
+    resultTitle.textContent = winner === null ? "Draw" : names[winner] + " wins";
+    resultScore.textContent = order.map(side => scores[side].total).join("–");
+    const requested = current.rematch?.includes(ownSide);
+    rematch.disabled = Boolean(busy || requested || departed !== undefined);
+    rematchNote.textContent = departed !== undefined ? names[departed] + " left the dice duel."
+      : requested ? "Waiting for your opponent…" : current.rematch?.length ? "Your opponent wants a rematch." : "";
+    status.textContent = "";
+    if (!results.open && !frame) results.showModal();
+  } else if (phase === "closed") status.textContent = names[current.left] + " left the dice duel.";
   else if (!current.die || animating) status.textContent = `${names[turn]} is rolling…`;
   else status.textContent = (testing ? names[turn] + " rolled " : ownSide === turn ? "You rolled " : names[turn] + " rolled ") +
     current.die.face + (ownSide === turn ? ". Choose an empty slot." : ".");
@@ -169,7 +171,7 @@ async function showRoll(game, key) {
   render();
   const { border, fill, color } = game.die.colors;
   try {
-    const { animateTray } = await import("./dice-render.js?v=4.8.26");
+    const { animateTray } = await import("./dice-render.js?v=4.8.27");
     if (animating === key) await animateTray(canvas, [{ sides: 6, kept: true }], frames, game.duration,
       { edge: border, fill, ink: color }, { background: "#181321", pips: true });
   } catch (error) { console.warn("Overhead Chat dice duel animation unavailable", error); }
@@ -202,25 +204,19 @@ OBR.onReady(() => {
   const openRules = event => {
     if (!current || frame) return;
     event.preventDefault();
-    renderRules();
     if (!rulesMenu.matches(":popover-open")) rulesMenu.showPopover();
   };
   move.addEventListener("contextmenu", openRules);
   move.addEventListener("keydown", event => {
     if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) openRules(event);
   });
-  for (const input of [wildOnes, captureBonus]) input.onchange = () => {
-    const rules = diceDuelRules({ wildOnes: wildOnes.checked, captureBonus: captureBonus.checked });
-    if (!rules || !canEditDiceDuelRules(current, ownSide)) { renderRules(); return; }
-    void send("rules", rules).catch(error => {
-      renderRules();
-      status.textContent = error.message || "Couldn’t update the dice duel rules.";
-    });
-  };
   document.addEventListener("pointerdown", () => markHudInteraction(OBR), true);
   const dismiss = () => void send("dismiss").catch(console.error);
   document.querySelector("#close").onclick = dismiss;
-  document.addEventListener("keydown", event => { if (!frame && event.key === "Escape" && !rulesMenu.matches(":popover-open")) dismiss(); });
+  document.querySelector("#exit").onclick = dismiss;
+  rematch.onclick = () => action("rematch");
+  results.addEventListener("cancel", event => event.preventDefault());
+  document.addEventListener("keydown", event => { if (!frame && !results.open && event.key === "Escape" && !rulesMenu.matches(":popover-open")) dismiss(); });
   accept.onclick = () => action("accept");
   void send("ready").catch(console.error);
 });

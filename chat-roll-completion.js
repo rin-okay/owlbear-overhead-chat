@@ -1,6 +1,7 @@
-import { gmCombatCompletions, isGMCombatCommand } from "./gm-combat-commands.js?v=4.8.26";
-import { isRollOfferCommand, rollOfferCompletions, rollOfferRecipient } from "./roll-offers.js?v=4.8.26";
-import { ABILITIES, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.8.26";
+import { DICE_DUEL_COMMAND } from "./knucklebones.js?v=4.8.27";
+import { gmCombatCompletions, isGMCombatCommand } from "./gm-combat-commands.js?v=4.8.27";
+import { isRollOfferCommand, rollOfferCompletions, rollOfferRecipient } from "./roll-offers.js?v=4.8.27";
+import { ABILITIES, isCheck, SKILL_ABILITIES } from "./stats.js?v=4.8.27";
 
 const abilitiesByName = new Map(Object.entries(ABILITIES).map(([key, name]) => [name, key]));
 const abilityRollNames = name => [name + " save", name + " check"];
@@ -43,7 +44,7 @@ export function chatRollCompletions(text) {
     .map(name => text + name.slice(query.length));
 }
 
-export function setupChatRollCompletion(input, preview, offerNames = () => undefined, combatNames = () => undefined, profiles = () => []) {
+export function setupChatRollCompletion(input, preview, offerNames = () => undefined, combatNames = () => undefined, profiles = () => [], duelNames = () => []) {
   const [prefix, suffix] = preview.children;
   let focused = false;
   let dismissed = false;
@@ -51,7 +52,18 @@ export function setupChatRollCompletion(input, preview, offerNames = () => undef
   const available = () => focused && !input.disabled && !input.readOnly &&
     input.selectionStart === input.value.length && input.selectionEnd === input.value.length;
 
+  const duelRecipient = value => {
+    const match = /^(\/diceduel[ \t]+)([^\r\n]*)$/i.exec(value);
+    return match && { start: match[1], recipient: match[2] };
+  };
+
   function completions(value) {
+    if (/^\/d/i.test(value) && DICE_DUEL_COMMAND.startsWith(value.toLowerCase())) return [DICE_DUEL_COMMAND + " "];
+    const duel = duelRecipient(value);
+    if (duel) {
+      const query = duel.recipient.toLowerCase();
+      return duelNames().filter(name => name.toLowerCase().startsWith(query)).map(name => duel.start + name);
+    }
     if (/^\/(?:s|n|p|re|t)/i.test(value) && combatNames()) {
       return ["/start combat", "/stop combat", "/next", "/prev", "/reset combat", "/reset initiative", "/talklist", ...profiles().map(name => "/start combat " + name)]
         .filter(name => name.length > value.length && name.toLowerCase().startsWith(value.toLowerCase()));
@@ -91,9 +103,10 @@ export function setupChatRollCompletion(input, preview, offerNames = () => undef
     }
     if (event.key !== "Tab" || dismissed) return;
     if (cycle?.value !== input.value) cycle = undefined;
-    const recipient = rollOfferRecipient(input.value);
+    const duel = duelRecipient(input.value);
+    const recipient = duel || rollOfferRecipient(input.value);
     if (recipient) {
-      const names = offerNames();
+      const names = duel ? duelNames() : offerNames();
       if (!names?.length) return;
       const value = input.value;
       const name = recipient.recipient.toLowerCase();

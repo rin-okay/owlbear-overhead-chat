@@ -1,14 +1,14 @@
 {
   "name": "Overhead Chat",
-  "version": "4.8.26",
+  "version": "4.8.27",
   "manifest_version": 1,
   "description": "Speak through a character token with temporary speech bubbles.",
   "icon": "/owlbear-overhead-chat/toolbar-chat.svg",
-  "background_url": "/owlbear-overhead-chat/background.html?v=4.8.26",
+  "background_url": "/owlbear-overhead-chat/background.html?v=4.8.27",
   "action": {
     "title": "Overhead Chat",
     "icon": "/owlbear-overhead-chat/toolbar-chat.svg",
-    "popover": "/owlbear-overhead-chat/index.html?v=4.8.26",
+    "popover": "/owlbear-overhead-chat/index.html?v=4.8.27",
     "width": 400,
     "height": 500
   }
