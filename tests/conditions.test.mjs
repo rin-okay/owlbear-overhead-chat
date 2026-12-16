@@ -178,10 +178,15 @@ test("Entangle restraint, Escape, and Bless are tied to their own concentration 
   await startConcentration(obr, token.id, "entangle", "first", current, { dc: 13, zone: { targets: [ally.id] } });
   await setEntangleRestraint(obr, ally.id, token.id, "first", true, current);
   const escape = { purpose: "entangle-escape", castId: "first" };
+  const save = { purpose: "entangle-save", castId: "first" };
   assert.equal(conditionOfferDetails(escape, ally, token, "check", "str").dc, 13);
+  assert.equal(conditionOfferDetails(save, ally, token, "save", "str").applied, true);
   assert.equal(conditionAdjustment(ally, "save", "dex").mode, "disadvantage");
   await setEntangleRestraint(obr, ally.id, token.id, "first", false, current);
   assert.equal(conditionOfferDetails(escape, ally, token, "check", "str"), undefined);
+  assert.equal(conditionOfferDetails(save, ally, token, "save", "str").applied, false);
+  await setEntangleRestraint(obr, ally.id, token.id, "first", true, current);
+  await setEntangleRestraint(obr, ally.id, token.id, "first", false, current, { escaped: true });
   await assert.rejects(setEntangleRestraint(obr, ally.id, token.id, "first", true, current), /no longer affects/);
   await startConcentration(obr, token.id, "bless", "second", current);
   await applySpellCondition(obr, "bless", token.id, [ally.id], 0, current, undefined, undefined, undefined, undefined, "second");
