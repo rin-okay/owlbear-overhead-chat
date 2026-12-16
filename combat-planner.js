@@ -1,7 +1,7 @@
-import { BATTLE, SETTINGS, PLANS, defaults, playerId, roster } from "./encounter.js?v=4.8.34";
-import { button, el, field, modes, positions, request, report } from "./battle-ui.js?v=4.8.34";
-import { motifSoundEffects } from "./motif-cues.js?v=4.8.34";
-import { isCharacter } from "./token-profile.js?v=4.8.34";
+import { BATTLE, SETTINGS, PLANS, defaults, playerId, roster } from "./encounter.js?v=4.8.35";
+import { button, el, field, modes, positions, request, report } from "./battle-ui.js?v=4.8.35";
+import { motifSoundEffects } from "./motif-cues.js?v=4.8.35";
+import { isCharacter } from "./token-profile.js?v=4.8.35";
 
 export function setupPlanner(obr,initial) {
   const root = document.getElementById("planner");
@@ -109,8 +109,8 @@ export function setupPlanner(obr,initial) {
     const add = ids => {for(const id of ids) draft.members[id] ??= {}; render();};
     root.append(search,button("Add selected ("+(selectedIds?.length??0)+")",()=>add(items.filter(t=>selectedIds?.includes(t.id)).map(t=>t.id))),
       button("Add PCs",()=>add(roster(items,{}).map(t=>t.id))),button("Pre-roll NPCs",run(async()=>{
-        const {checkNotation}=await import("./saving-throws.js?v=4.8.34");
-        const {scoreDice,parseDice}=await import("./dice.js?v=4.8.34");
+        const {checkNotation}=await import("./saving-throws.js?v=4.8.35");
+        const {scoreDice,parseDice}=await import("./dice.js?v=4.8.35");
         const groups=new Map();
         for(const t of items) {
           const m=draft.members[t.id];

@@ -1,8 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { appliedCombatDamage, applyCombatDamage, undoCombatDamage } from "../combat-health.js";
+import { appliedCombatDamage, applyCombatDamage, health, undoCombatDamage } from "../combat-health.js";
 
 const current = () => true;
+
+test("health keeps zero HP and treats missing or invalid current HP as full health", () => {
+  const { token } = fixture();
+  const details = token.metadata["chat.overhead.token-stats.v1"].details;
+  assert.deepEqual(health(token), { hp: 30, max: 30, temp: 0 });
+  details.currentHP = 0;
+  details.tempHP = 4;
+  assert.deepEqual(health(token), { hp: 0, max: 30, temp: 4 });
+  delete details.currentHP;
+  assert.deepEqual(health(token), { hp: 30, max: 30, temp: 4 });
+  details.currentHP = "18";
+  assert.deepEqual(health(token), { hp: 30, max: 30, temp: 4 });
+  delete details.maxHP;
+  assert.deepEqual(health(token), { hp: undefined, max: undefined, temp: 4 });
+});
 
 function fixture() {
   const hpKey = "chat.overhead.token-stats.v1";

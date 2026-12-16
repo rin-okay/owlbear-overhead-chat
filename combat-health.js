@@ -1,14 +1,11 @@
-import { isPublicToken } from "./rules.js?v=4.8.34";
+import { isPublicToken } from "./rules.js?v=4.8.35";
 
-import { TOKEN_STATS } from "./stats.js?v=4.8.34";
+import { readTokenHealth, TOKEN_STATS } from "./stats.js?v=4.8.35";
 export const LAST_HIT = "chat.overhead.last-hit";
 export const COMBAT_APPLICATIONS = "chat.overhead.hp-receipts.v2";
 const changesByToken = new WeakMap();
 
-export function health(token) {
-  const { currentHP, maxHP, tempHP } = token?.metadata?.[TOKEN_STATS]?.details ?? {};
-  return { hp: currentHP ?? maxHP, max: maxHP, temp: tempHP ?? 0 };
-}
+export { readTokenHealth as health };
 
 export function setHealth(token, hp, temp, max, previous) {
   const data = token.metadata[TOKEN_STATS] ?? {};
@@ -75,7 +72,7 @@ async function changeDamage(obr, tokenId, entryId, current, amount, type) {
       applied = receipt.amount;
       return;
     }
-    const { hp, temp, max } = health(token);
+    const { hp, temp, max } = readTokenHealth(token);
     if (!Number.isSafeInteger(hp)) throw Error("Set HP in token stats first.");
     const absorbed = undo ? -receipt.absorbed : Math.min(Math.max(amount, 0), temp);
     const next = undo ? hp + receipt.loss : hp - amount + absorbed;

@@ -1,22 +1,22 @@
-import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.34";
+import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.35";
 import OBR from "./obr.js";
-import { normalizeAppearance } from "./appearance.js?v=4.8.34";
-import { executeChatRoll } from "./chat-roll.js?v=4.8.34";
-import { savedAppearance } from "./session.js?v=4.8.34";
-import { checkNotation } from "./saving-throws.js?v=4.8.34";
-import { createRollQueue } from "./roll-presentation.js?v=4.8.34";
-import { parseSpeech, GENERAL_CHAT_ROOM } from "./rules.js?v=4.8.34";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.34";
-import { INITIATIVE_PLACEMENT, sendInitiativeCommand, talkSpeakerKey } from "./initiative-window.js?v=4.8.34";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.8.34";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.8.34";
-import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.8.34";
-import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.8.34";
-import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.8.34";
-import { activeConditions, conditionTiming, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.34";
-import { openConditions } from "./token-menu.js?v=4.8.34";
-import { centerCombatant } from "./avatar-viewport.js?v=4.8.34";
-import { isCharacter } from "./token-profile.js?v=4.8.34";
+import { normalizeAppearance } from "./appearance.js?v=4.8.35";
+import { executeChatRoll } from "./chat-roll.js?v=4.8.35";
+import { savedAppearance } from "./session.js?v=4.8.35";
+import { checkNotation } from "./saving-throws.js?v=4.8.35";
+import { createRollQueue } from "./roll-presentation.js?v=4.8.35";
+import { parseSpeech, GENERAL_CHAT_ROOM } from "./rules.js?v=4.8.35";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.35";
+import { INITIATIVE_PLACEMENT, sendInitiativeCommand, talkSpeakerKey } from "./initiative-window.js?v=4.8.35";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.8.35";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.8.35";
+import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.8.35";
+import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.8.35";
+import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.8.35";
+import { activeConditions, conditionTiming, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.8.35";
+import { openConditions } from "./token-menu.js?v=4.8.35";
+import { centerCombatant } from "./avatar-viewport.js?v=4.8.35";
+import { isCharacter } from "./token-profile.js?v=4.8.35";
 
 function setupInitiative() {
   const params = new URL(location.href).searchParams;
@@ -300,9 +300,10 @@ function setupInitiative() {
     render();
     if (state.active || talkList && gm) fit();
   };
-  let revision = 0;
+  let revision = 0, itemRevision = 0;
   async function load(ready) {
     const current = ++revision;
+    const currentItems = itemRevision;
     if (!ready) {
       items = [];
       update({});
@@ -312,7 +313,7 @@ function setupInitiative() {
       OBR.scene.items.getItems(isCharacter), OBR.scene.getMetadata(), OBR.player.getRole(), OBR.room.getPermissions(),
     ]);
     if (current !== revision) return;
-    items = tokens;
+    if (currentItems === itemRevision) items = tokens;
     permissions = roomPermissions;
     setGM(role);
     update(meta);
@@ -320,7 +321,7 @@ function setupInitiative() {
   OBR.scene.onReadyChange(ready => void load(ready).catch(console.warn));
   OBR.player.onChange(player => setGM(player.role));
   OBR.room.onPermissionsChange(value => { permissions = value; render(); });
-  OBR.scene.items.onChange(all => { items = all.filter(isCharacter); render(); });
+  OBR.scene.items.onChange(all => { itemRevision++; items = all.filter(isCharacter); render(); });
   OBR.scene.onMetadataChange(update);
   void OBR.scene.isReady().then(load).catch(console.warn);
 }

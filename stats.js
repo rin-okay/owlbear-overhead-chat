@@ -1,4 +1,4 @@
-import { canSpeak, isPublicToken } from "./rules.js?v=4.8.34";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.8.35";
 
 export const TOKEN_STATS = "chat.overhead.token-stats.v1";
 export const ABILITIES = {
@@ -62,6 +62,13 @@ const validDetail = (key, value) => {
   const { minimum, maximum = Number.MAX_SAFE_INTEGER } = COMBAT_STATS[key];
   return Number.isSafeInteger(value) && value >= minimum && value <= maximum;
 };
+export function readTokenHealth(token) {
+  const details = token?.metadata?.[TOKEN_STATS]?.details;
+  const read = key => validDetail(key, details?.[key]) ? details[key] : undefined;
+  const max = read("maxHP");
+  return { hp: read("currentHP") ?? max, max, temp: read("tempHP") ?? 0 };
+}
+
 export const validAbilityScore = (score) => Number.isInteger(score) && score >= 1 && score <= 30;
 export const validAbilitySave = (value) => Number.isInteger(value) && Math.abs(value) <= 99;
 export const validAbilitySaves = (saves) => saves !== null && typeof saves === "object" && !Array.isArray(saves) &&

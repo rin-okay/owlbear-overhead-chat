@@ -1,6 +1,6 @@
-import { readShieldArmorBonus, shieldArmorBonus } from "./shield.js?v=4.8.34";
-import { TOKEN_STATS, ABILITIES, ARMOR_COMPONENTS, COMBAT_STATS, SKILL_ABILITIES, abilityModifier, armorClassText, armorClassTotal, readTokenStats, signedBonus, validAbilityScore, writeTokenStats } from "./stats.js?v=4.8.34";
-import { TOKEN_CONDITIONS, conditionAdjustment, formatConditionDice } from "./conditions.js?v=4.8.34";
+import { readShieldArmorBonus, shieldArmorBonus } from "./shield.js?v=4.8.35";
+import { TOKEN_STATS, ABILITIES, ARMOR_COMPONENTS, COMBAT_STATS, SKILL_ABILITIES, abilityModifier, armorClassText, armorClassTotal, readTokenHealth, readTokenStats, signedBonus, validAbilityScore, writeTokenStats } from "./stats.js?v=4.8.35";
+import { TOKEN_CONDITIONS, conditionAdjustment, formatConditionDice } from "./conditions.js?v=4.8.35";
 
 function statCard(heading, fields) {
   const card = document.createElement("section");
@@ -292,6 +292,11 @@ export function setupStatsEditor(obr, form, { gm = false, save = (id, scores, op
         showModifier(input, modifier);
       }
       for (const [key, input] of Object.entries(combatControls)) input.value = id ? stats.details[key] ?? "" : "";
+      const { hp, temp } = readTokenHealth(token);
+      combatControls.currentHP.placeholder = id && hp !== undefined ? String(hp) : "";
+      combatControls.currentHP.title = stats.details.currentHP === undefined && hp !== undefined
+        ? "Current HP defaults to max HP when left blank." : "";
+      combatControls.tempHP.placeholder = id ? String(temp) : "";
       for (const [key, input] of Object.entries(armorControls)) {
         const value = stats.armorClass[key];
         input.value = id ? (key === "base" || !value ? String(value) : signedBonus(value)) : "";
