@@ -1,6 +1,6 @@
-import { activeConditions, clearEndedConcentration, removeActiveCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.9.3";
-import { health } from "./combat-health.js?v=4.9.3";
-import { skillConnections } from "./skills.js?v=4.9.3";
+import { activeConditions, clearEndedConcentration, removeActiveCondition, TOKEN_CONDITIONS } from "./conditions.js?v=4.9.4";
+import { health } from "./combat-health.js?v=4.9.4";
+import { skillConnections } from "./skills.js?v=4.9.4";
 
 const vineLoop = {
   // entangle.opaque.loop in the Embers effect catalog (JB2A, CC BY-NC-SA 4.0).

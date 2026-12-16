@@ -245,6 +245,10 @@ nav { flex-wrap: wrap; }
 .condition-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr)); gap: 16px; }
 #condition-results, .active-effects ul { list-style: none; padding: 0; }
 #condition-results li, .active-effects li { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+.active-effects li { flex-wrap: wrap; }
+.condition-stack-controls { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.condition-stack-controls button { padding-inline: 6px; }
+.condition-stack-controls > span { min-width: 2ch; text-align: center; }
 #condition-options form, .condition-adjustments { display: grid; gap: .6rem; }
 .condition-adjustment { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: .5rem; }
 .condition-adjustment legend { font-weight: 650; margin-block: .6rem .3rem; }

@@ -7,6 +7,7 @@ import {
   conditionGrants, d20Notation, decrementCondition, grantCondition, linkedSpellCondition, resolveHitDamageConditions,
   manualConditionChoices, normalizeCondition, parseConditionDice, removeActiveCondition, saveCondition, saveSpellCondition, toggleGrantedCondition, TOKEN_CONDITIONS,
   combatConditionActive, conditionTiming, clearEndedConcentration, endConcentration, setCombatCondition, setEntangleRestraint, startConcentration,
+  changeConditionStacks, formatConditionModifier, parseConditionModifier,
 } from "../conditions.js";
 import { rollAttackDamage } from "../combat-catalog.js";
 import { parseDice, scoreDice } from "../dice.js";
@@ -81,6 +82,42 @@ test("zero-duration custom buffs and debuffs survive turns until removed", async
   await removeActiveCondition(obr, token.id, activeBuff.instance);
   assert.equal(conditionAdjustment(token, "attack").flat, -1);
   await removeActiveCondition(obr, token.id, activeDebuff.instance);
+  assert.deepEqual(activeConditions(token), []);
+});
+
+test("INC scales only the marked modifier across independently timed stacks", async () => {
+  const { obr, token, player } = fixture();
+  const id = "condition-rusted-weapon";
+  const damage = { ...parseConditionModifier("−INC"), scope: "weapon" };
+  const attack = { ...parseConditionModifier("2 + INC"), dice: parseConditionDice("1d4") };
+  const dex = parseConditionModifier("-INC");
+  assert.equal(formatConditionModifier(damage), "-INC");
+  assert.equal(formatConditionModifier(attack), "2+INC");
+  assert.throws(() => parseConditionModifier("2 INC"), /whole modifier/);
+  await saveCondition(obr, id, { name: "Rusted Weapon", kind: "debuff", duration: 3, marker: "", damage, attack, saves: { dex } });
+  await grantCondition(obr, token.id, id);
+  player();
+  const weapon = { weapon: "weapon" };
+  const penalty = () => conditionAdjustment(token, "damage", weapon).flat;
+  await activateCondition(obr, token.id, id);
+  const [first] = activeConditions(token);
+  assert.equal(penalty(), -1);
+  await changeConditionStacks(obr, token.id, first.instance, 1);
+  assert.equal(penalty(), -2);
+  await applyManualConditions(obr, token.id, [id], 1);
+  const second = activeConditions(token).at(-1);
+  assert.equal(penalty(), -3);
+  assert.equal(conditionAdjustment(token, "damage").flat, 0);
+  assert.equal(conditionAdjustment(token, "attack").flat, 5);
+  assert.equal(conditionAdjustment(token, "attack").dice[0].count, 1);
+  assert.equal(conditionAdjustment(token, "save", "dex").flat, -3);
+  await decrementCondition(obr, token.id, second.instance);
+  assert.equal(penalty(), -2);
+  assert.equal(activeConditions(token)[0].remaining, 3);
+  await changeConditionStacks(obr, token.id, first.instance, -1);
+  assert.equal(penalty(), -1);
+  await changeConditionStacks(obr, token.id, first.instance, -1);
+  assert.equal(penalty(), 0);
   assert.deepEqual(activeConditions(token), []);
 });
 

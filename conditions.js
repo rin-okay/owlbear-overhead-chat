@@ -1,9 +1,9 @@
-import { sameData } from "./same-data.js?v=4.9.3";
-import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.9.3";
-import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.9.3";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.9.3";
-import { ABILITIES } from "./stats.js?v=4.9.3";
-import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.9.3";
+import { sameData } from "./same-data.js?v=4.9.4";
+import { chronicleTokenTag, readChronicleToken } from "./chronicle-source.js?v=4.9.4";
+import { DAMAGE_TYPES, mergeDamage } from "./combat-catalog.js?v=4.9.4";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.9.4";
+import { ABILITIES } from "./stats.js?v=4.9.4";
+import { fillQuickbar, TOKEN_PROFILE, tokenProfile, updateTokenProfile } from "./token-profile.js?v=4.9.4";
 
 export const CONDITION_KEY = "chat.overhead.condition-definition.v1/";
 const SPELL_CONDITION = "chat.overhead.spell-condition.v1/";
@@ -14,6 +14,7 @@ export const CONDITION_MODES = ["normal", "advantage", "disadvantage"];
 export const INCOMING_ATTACK_MODES = [...CONDITION_MODES, "prone"];
 export const ABILITY_CHECK_MODES = [...CONDITION_MODES, "fail-sight"];
 export const CONDITION_SCOPES = { any: "Any damage", weapon: "Weapon attacks", "strength-melee": "Strength melee attacks", "finesse-ranged": "Finesse or ranged weapon attacks" };
+export const MAX_CONDITION_STACKS = 99;
 export const CONDITION_MARKERS = Object.fromEntries(["blue", "green", "purple", "red", "yellow"].map(color =>
   ["generic.marker.simple." + color + ".loop", color]));
 const abilityKeys = Object.keys(ABILITIES);
@@ -65,6 +66,23 @@ export function parseConditionDice(text) {
   }));
 }
 
+export function parseConditionModifier(text) {
+  const source = text.replace(/\s/g, "").replaceAll("−", "-").toUpperCase();
+  const match = /^(?:([+-]?\d+)([+-]INC)?|([+-]?INC))$/.exec(source || "0");
+  const flat = Number(match?.[1] ?? 0);
+  if (!match || !bounded(flat, -99, 99)) throw Error("Use a whole modifier from −99 to 99, optionally with +INC or -INC.");
+  const increment = match[2] ?? match[3];
+  return { flat, inc: increment ? increment.startsWith("-") ? -1 : 1 : 0 };
+}
+
+export function formatConditionModifier({ flat = 0, inc = 0 } = {}) {
+  return inc ? (flat ? String(flat) : "") + (inc < 0 ? "-INC" : "+INC") : String(flat);
+}
+
+export function conditionUsesIncrement(definition) {
+  return Boolean(definition.attack.inc || definition.damage.inc || Object.values(definition.saves).some(save => save.inc));
+}
+
 function normalizeDice(dice = []) {
   if (!Array.isArray(dice) || dice.some(die => !bounded(die?.count, 1, maxBonusDice) ||
       !dieSizes.includes(die.sides) || ![-1, 1].includes(die.factor)) ||
@@ -75,11 +93,11 @@ function normalizeDice(dice = []) {
 }
 
 function adjustment(value = {}) {
-  const { mode = "normal", flat = 0, dice } = value ?? {};
-  if (!CONDITION_MODES.includes(mode) || !bounded(flat, -99, 99)) {
-    throw Error("Choose a roll mode and a whole modifier from −99 to 99.");
+  const { mode = "normal", flat = 0, dice, inc = 0 } = value ?? {};
+  if (!CONDITION_MODES.includes(mode) || !bounded(flat, -99, 99) || !bounded(inc, -1, 1)) {
+    throw Error("Choose a roll mode and a whole modifier from −99 to 99, optionally with +INC or -INC.");
   }
-  return { mode, flat, dice: normalizeDice(dice) };
+  return { mode, flat, dice: normalizeDice(dice), ...(inc ? { inc } : {}) };
 }
 
 export function normalizeCondition(value) {
@@ -264,7 +282,8 @@ export function activeConditions(token) {
         !bounded(entry.remaining, 1, 999)) return [];
     try {
       const definition = normalizeCondition(entry.definition);
-      return [{ ...entry, definition }];
+      const { stacks, ...stored } = entry;
+      return [{ ...stored, definition, ...(bounded(stacks, 2, MAX_CONDITION_STACKS) ? { stacks } : {}) }];
     } catch { return []; }
   });
 }
@@ -448,6 +467,21 @@ export async function removeActiveCondition(obr, tokenId, instance, current) {
   return remaining;
 }
 
+export async function changeConditionStacks(obr, tokenId, instance, delta, current) {
+  if (delta !== 1 && delta !== -1) throw Error("Change stacks one at a time.");
+  let active;
+  await editToken(obr, tokenId, token => {
+    const existing = activeConditions(token);
+    const entry = existing.find(effect => effect.instance === instance);
+    if (!entry || !conditionUsesIncrement(entry.definition)) throw Error("This effect no longer has an INC modifier.");
+    const stacks = (entry.stacks ?? 1) + delta;
+    if (stacks > MAX_CONDITION_STACKS) throw Error("This application already has 99 stacks.");
+    active = existing.flatMap(effect => effect !== entry ? [effect] : stacks ? [{ ...entry, stacks }] : []);
+    replaceState(token, { active });
+  }, current);
+  return active;
+}
+
 export function endConcentration(obr, tokenId, current) {
   return editToken(obr, tokenId, token => {
     replaceState(token, { active: activeConditions(token).filter(entry => entry.id !== "concentrating") });
@@ -602,12 +636,19 @@ function matchesScope(scope, attack) {
 }
 
 export function conditionAdjustment(token, type, context, choice = "normal", excluded) {
-  const effects = effectiveConditions(token).flatMap(({ definition, instance }) => {
+  const active = activeConditions(token);
+  const stackCounts = new Map();
+  for (const entry of active) {
+    if (!excluded?.has(entry.instance)) stackCounts.set(entry.id, (stackCounts.get(entry.id) ?? 0) + (entry.stacks ?? 1));
+  }
+  const effects = newestByCondition(active).flatMap(({ id, definition, instance }) => {
     if (excluded?.has(instance)) return [];
-    if (type === "save") return [definition.saves.all, definition.saves[context]].filter(Boolean);
+    const stacks = stackCounts.get(id);
+    const scaled = effect => ({ ...effect, flat: effect.flat + (effect.inc ?? 0) * stacks });
+    if (type === "save") return [definition.saves.all, definition.saves[context]].filter(Boolean).map(scaled);
     const effect = definition[type];
     if (type === "damage" && !matchesScope(effect.scope, context)) return [];
-    return [{ ...effect, instance }];
+    return [{ ...scaled(effect), instance }];
   });
   const typed = type === "damage" ? effects.filter(effect => effect.type && (effect.flat || effect.dice.length)) : [];
   const base = typed.length ? effects.filter(effect => !effect.type) : effects;

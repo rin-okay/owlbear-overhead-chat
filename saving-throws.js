@@ -1,6 +1,6 @@
-import { AVATAR, canSpeak } from "./rules.js?v=4.9.3";
-import { abilityCheckAdjustment, conditionAdjustment, d20Notation, CONDITION_MODES, formatConditionDice } from "./conditions.js?v=4.9.3";
-import { ABILITIES, SKILL_ABILITIES, abilitySaveModifier, checkLabel, checkModifier, isCheck, readTokenStats, signedBonus } from "./stats.js?v=4.9.3";
+import { AVATAR, canSpeak } from "./rules.js?v=4.9.4";
+import { abilityCheckAdjustment, conditionAdjustment, d20Notation, CONDITION_MODES, formatConditionDice } from "./conditions.js?v=4.9.4";
+import { ABILITIES, SKILL_ABILITIES, abilitySaveModifier, checkLabel, checkModifier, isCheck, readTokenStats, signedBonus } from "./stats.js?v=4.9.4";
 
 export function savingThrowNotation(token, ability, mode) {
   if (!Object.hasOwn(ABILITIES, ability) || !CONDITION_MODES.includes(mode)) throw Error("Choose a valid saving throw.");

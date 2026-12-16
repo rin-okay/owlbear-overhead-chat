@@ -13,5 +13,7 @@ header h1 { margin-bottom: 0; }
 .apply-footer button { padding-inline: 7px; }
 .active-condition { width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; text-align: left; }
 .active-condition small { color: var(--muted); white-space: nowrap; }
+.stacked-condition { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.stacked-condition > .active-condition { flex: 1 1 145px; min-width: 0; }
 #active-menu { position: fixed; inset: auto; margin: 0; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 7px; }
 @media (max-width: 480px) { .condition-columns { grid-template-columns: 1fr; } }

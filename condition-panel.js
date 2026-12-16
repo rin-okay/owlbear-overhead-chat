@@ -1,12 +1,13 @@
-import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=4.9.3";
-import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.9.3";
+import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=4.9.4";
+import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.9.4";
 import {
   ABILITY_CHECK_MODES, INCOMING_ATTACK_MODES, activeConditions, activateCondition, linkedSpellCondition, CONDITION_MARKERS, CONDITION_TEXT_MARKER, CONDITION_MODES, CONDITION_SCOPES,
-  conditionCatalog, conditionGrants, conditionTiming, decrementCondition, formatConditionDice, grantCondition, mayControlConditions, removeActiveCondition,
-  normalizeCondition, parseConditionDice, saveCondition, saveSpellCondition,
-} from "./conditions.js?v=4.9.3";
-import { SKILLS, SPELLS } from "./skills.js?v=4.9.3";
-import { ABILITIES } from "./stats.js?v=4.9.3";
+  changeConditionStacks, conditionCatalog, conditionGrants, conditionTiming, conditionUsesIncrement, decrementCondition,
+  formatConditionDice, formatConditionModifier, grantCondition, MAX_CONDITION_STACKS, mayControlConditions, removeActiveCondition,
+  normalizeCondition, parseConditionDice, parseConditionModifier, saveCondition, saveSpellCondition,
+} from "./conditions.js?v=4.9.4";
+import { SKILLS, SPELLS } from "./skills.js?v=4.9.4";
+import { ABILITIES } from "./stats.js?v=4.9.4";
 
 const capitalize = text => text[0].toUpperCase() + text.slice(1);
 const element = (tag, text) => {
@@ -41,6 +42,23 @@ function commitButton(text) {
   const input = element("button", text);
   input.type = "submit";
   return input;
+}
+
+export function conditionStackControls(entry, disabled, change) {
+  if (!conditionUsesIncrement(entry.definition)) return;
+  const group = element("span");
+  group.className = "condition-stack-controls";
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", entry.definition.name + " stacks");
+  const count = entry.stacks ?? 1;
+  const minus = button("−", () => change(-1));
+  const plus = button("+", () => change(1));
+  minus.setAttribute("aria-label", "Remove one stack of " + entry.definition.name);
+  plus.setAttribute("aria-label", "Add one stack of " + entry.definition.name);
+  minus.disabled = disabled;
+  plus.disabled = disabled || count >= MAX_CONDITION_STACKS;
+  group.append(minus, element("span", String(count)), plus);
+  return group;
 }
 
 export function setupConditionControls(obr, container) {
@@ -82,6 +100,9 @@ export function setupConditionControls(obr, container) {
       row.append(element("span", entry.definition.name + " · " + entry.definition.kind + " · " +
         (manual ? "Until removed" : entry.remaining + " remaining")));
       if (permitted) {
+        const stacks = conditionStackControls(entry, busy,
+          delta => run((id, current) => changeConditionStacks(obr, id, entry.instance, delta, current)));
+        if (stacks) row.append(stacks);
         const change = manual ? removeActiveCondition : decrementCondition;
         const down = button(manual ? "Remove" : "−1", () => run((id, current) => change(obr, id, entry.instance, current)));
         down.disabled = busy;
@@ -131,7 +152,9 @@ function adjustmentFields(parent, title, hasMode = true) {
   row.className = "condition-adjustment";
   row.append(element("legend", title));
   const mode = hasMode ? labeled(row, "Roll mode", select(CONDITION_MODES.map(key => [key, capitalize(key)]))) : undefined;
-  const flat = labeled(row, "Flat modifier", number(-99, 99));
+  const flat = labeled(row, "Modifier (±INC per stack)", element("input"));
+  flat.maxLength = 16;
+  flat.placeholder = "−INC or 2 + INC";
   const dice = labeled(row, "Dice", element("input"));
   dice.maxLength = 55;
   dice.placeholder = "+1d4 or -1d4";
@@ -141,7 +164,7 @@ function adjustmentFields(parent, title, hasMode = true) {
     show(visible) { row.hidden = row.disabled = !visible; },
     fill(value) {
       if (mode) mode.value = value?.mode ?? "normal";
-      flat.value = value?.flat ?? 0;
+      flat.value = formatConditionModifier(value);
       dice.value = diceValue(value?.dice ?? []);
     },
     draft() { return { mode: mode?.value, flat: flat.value, dice: dice.value }; },
@@ -150,11 +173,15 @@ function adjustmentFields(parent, title, hasMode = true) {
       flat.value = draft.flat;
       dice.value = draft.dice;
     },
-    read() { return { ...(mode ? { mode: mode.value } : {}), flat: flat.valueAsNumber, dice: parseConditionDice(dice.value) }; },
+    read() {
+      const modifier = parseConditionModifier(flat.value);
+      return { ...(mode ? { mode: mode.value } : {}), flat: modifier.flat,
+        ...(modifier.inc ? { inc: modifier.inc } : {}), dice: parseConditionDice(dice.value) };
+    },
   };
 }
 
-const hasAdjustment = value => Boolean(value && (value.flat || value.dice.length || value.mode !== "normal"));
+const hasAdjustment = value => Boolean(value && (value.flat || value.inc || value.dice.length || value.mode !== "normal"));
 
 function damageType(parent) {
   return labeled(parent, "Damage type", select([["", "Match attack"], ...DAMAGE_TYPES.map(type => [type, capitalize(type)])]));
@@ -352,7 +379,7 @@ export function setupGMConditionPanel(obr, { onCreate, current, report, findToke
       event.preventDefault();
       void change(async () => {
         const idAtStart = token.id;
-        await grantCondition(obr, idAtStart, id, { duration: duration.valueAsNumber, damage: { ...dose.read(), type: type.value } },
+        await grantCondition(obr, idAtStart, id, { duration: duration.valueAsNumber, damage: { inc: 0, ...dose.read(), type: type.value } },
           () => enabled && token?.id === idAtStart);
         face(undefined);
       });

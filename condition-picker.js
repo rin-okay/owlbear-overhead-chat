@@ -1,11 +1,12 @@
-import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.9.3";
+import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.9.4";
 import OBR from "./obr.js";
 import {
-  activeConditions, applyManualConditions, conditionCatalog, conditionTiming, manualConditionChoices, mayControlConditions,
+  activeConditions, applyManualConditions, changeConditionStacks, conditionCatalog, conditionTiming, conditionUsesIncrement, manualConditionChoices, mayControlConditions,
   removeActiveCondition, TOKEN_CONDITIONS,
-} from "./conditions.js?v=4.9.3";
-import { CONDITION_PICKER } from "./token-menu.js?v=4.9.3";
-import { TOKEN_PROFILE } from "./token-profile.js?v=4.9.3";
+} from "./conditions.js?v=4.9.4";
+import { conditionStackControls } from "./condition-panel.js?v=4.9.4";
+import { CONDITION_PICKER } from "./token-menu.js?v=4.9.4";
+import { TOKEN_PROFILE } from "./token-profile.js?v=4.9.4";
 
 OBR.onReady(() => {
   resumeMoveWhenClosed(OBR);
@@ -59,7 +60,9 @@ OBR.onReady(() => {
       }));
       choiceSignature = nextChoices;
     }
-    const nextActive = JSON.stringify([busy, active.map(entry => [entry.instance, entry.remaining, entry.definition.name, conditionTiming(entry)])]);
+    const nextActive = JSON.stringify([busy, active.map(entry => [
+      entry.instance, entry.remaining, entry.definition.name, conditionTiming(entry), entry.stacks, conditionUsesIncrement(entry.definition),
+    ])]);
     if (nextActive !== activeSignature) {
       activeSignature = nextActive;
       menu.hidePopover();
@@ -92,6 +95,12 @@ OBR.onReady(() => {
           if (event.key === "ContextMenu" || event.shiftKey && event.key === "F10") openMenu(event);
         };
         item.append(button);
+        const stacks = conditionStackControls(entry, busy, delta => void run(
+          current => changeConditionStacks(OBR, tokenId, entry.instance, delta, current)));
+        if (stacks) {
+          item.classList.add("stacked-condition");
+          item.append(stacks);
+        }
         return item;
       }));
       if (!active.length) {
@@ -118,7 +127,7 @@ OBR.onReady(() => {
         const metadata = { ...token.metadata, [TOKEN_CONDITIONS]: { ...token.metadata[TOKEN_CONDITIONS], active } };
         updateToken({ ...token, metadata });
       }
-      await after();
+      await after?.();
     } catch (error) { if (current()) feedback.textContent = error.message; }
     finally { busy = false; if (!closed) render(); }
   }
