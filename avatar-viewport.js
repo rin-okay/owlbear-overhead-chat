@@ -1,5 +1,5 @@
-import { AVATAR, isPublicToken } from "./rules.js?v=4.8.36";
-import { savedAvatar } from "./session.js?v=4.8.36";
+import { AVATAR, isPublicToken } from "./rules.js?v=4.8.37";
+import { savedAvatar } from "./session.js?v=4.8.37";
 
 function avatarId(metadata) {
   return metadata[AVATAR]?.tokenId ?? savedAvatar();
@@ -71,59 +71,6 @@ function cameraFollowEnabled(obr) {
   }
 }
 
-function keyboardPanKey(obr) {
-  return JSON.stringify(["chat.overhead.keyboard-pan.v1", obr.room.id, obr.player.id]);
-}
-
-function keyboardPanPending(obr, tokenId) {
-  try {
-    const pan = JSON.parse(sessionStorage.getItem(keyboardPanKey(obr)));
-    return pan?.tokenId === tokenId && pan.until > Date.now();
-  } catch {
-    return false;
-  }
-}
-
-export async function prepareKeyboardPan(obr, tokenId) {
-  if (!cameraFollowEnabled(obr)) return;
-  const [{ center }, view] = await Promise.all([
-    obr.scene.items.getItemBounds([tokenId]), readViewport(obr.viewport),
-  ]);
-  if (![center?.x, center?.y, view.scale].every(Number.isFinite) || view.scale <= 0) return;
-
-  return async (moveToken) => {
-    if (!cameraFollowEnabled(obr)) return moveToken();
-    const key = keyboardPanKey(obr);
-    const lease = JSON.stringify({ tokenId, until: Date.now() + 350 });
-    try {
-      sessionStorage.setItem(key, lease);
-    } catch {
-      return moveToken();
-    }
-    function release() {
-      if (sessionStorage.getItem(key) === lease) sessionStorage.removeItem(key);
-    }
-    let delta;
-    try {
-      delta = await moveToken();
-    } catch (error) {
-      release();
-      throw error;
-    }
-    if (!delta || !cameraFollowEnabled(obr)) {
-      release();
-      return;
-    }
-    resumeCameraFollow(obr);
-    try {
-      await centerViewport(obr.viewport, { x: center.x + delta.x, y: center.y + delta.y }, view);
-    } catch (error) {
-      release();
-      console.error("Overhead Chat keyboard camera pan", error);
-    }
-  };
-}
-
 export function cameraFollowPreference(obr, onChange) {
   const key = cameraFollowKey(obr);
   const get = () => cameraFollowEnabled(obr);
@@ -163,6 +110,7 @@ export function setupCameraFollow(obr) {
   let view;
   let viewReadAt = 0;
   let revision = 0;
+  let poseRevision = 0;
   let timer;
   let running = false;
 
@@ -182,21 +130,22 @@ export function setupCameraFollow(obr) {
   async function update() {
     running = true;
     const started = revision;
+    const startedPose = poseRevision;
     const active = () => enabled && ready && started === revision;
     try {
       if (!center) {
         if (token === undefined) {
           const [next] = await obr.scene.items.getItems([id]);
-          if (!active()) return;
+          if (!active() || startedPose !== poseRevision) return;
           token = next ?? null;
           pose = tokenPose(token);
         }
         const bounds = pose ? await obr.scene.items.getItemBounds([id]) : null;
-        if (!active()) return;
+        if (!active() || startedPose !== poseRevision) return;
         center = bounds?.center ?? null;
       }
       if (!center) return;
-      if (manualCameraPan(obr, id) || keyboardPanPending(obr, id)) {
+      if (manualCameraPan(obr, id)) {
         view = undefined;
         return;
       }
@@ -206,16 +155,17 @@ export function setupCameraFollow(obr) {
         view = nextView;
         viewReadAt = Date.now();
       }
-      await centerViewport(obr.viewport, center, view, () => active() && !manualCameraPan(obr, id) && !keyboardPanPending(obr, id));
+      // Movement can change the center during the viewport read. Use the latest center.
+      await centerViewport(obr.viewport, center, view, () => active() && !manualCameraPan(obr, id));
     } catch (error) {
-      if (active()) {
+      if (active() && startedPose === poseRevision) {
         center = null;
         console.error("Overhead Chat camera follow", error);
       }
     } finally {
       running = false;
       // Keep pan and zoom in sync between token moves.
-      schedule(started === revision ? 200 : 0);
+      schedule(started === revision && startedPose === poseRevision ? 200 : 0);
     }
   }
 
@@ -243,7 +193,7 @@ export function setupCameraFollow(obr) {
     }
     token = next;
     pose = nextPose;
-    revision++;
+    poseRevision++;
     schedule();
   });
   obr.scene.onReadyChange((value) => {

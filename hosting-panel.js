@@ -1,8 +1,8 @@
-import { callHost } from "./hosting-rpc.js?v=4.8.36";
-import { hostData, hostingRecovery, hostStorageUsage, savedCombatOffer, savedCombatSync, savedHostSync, summarizeHostData } from "./hosting-data.js?v=4.8.36";
-import { claimAvailable, HOSTING } from "./hosting-state.js?v=4.8.36";
-import { claimHosting, reclaimHosting, restoreHandoffCopy, syncHostingData } from "./hosting.js?v=4.8.36";
-import { skillConnections } from "./skills.js?v=4.8.36";
+import { callHost } from "./hosting-rpc.js?v=4.8.37";
+import { hostData, hostingRecovery, hostStorageUsage, savedCombatOffer, savedCombatSync, savedHostSync, summarizeHostData } from "./hosting-data.js?v=4.8.37";
+import { claimAvailable, HOSTING } from "./hosting-state.js?v=4.8.37";
+import { claimHosting, reclaimHosting, restoreHandoffCopy, syncHostingData } from "./hosting.js?v=4.8.37";
+import { skillConnections } from "./skills.js?v=4.8.37";
 
 const fields = { catalog: "definitions", spellSounds: "spell sounds", profiles: "profiles", characters: "characters",
   sounds: "custom sounds", skills: "skill hotkeys", friendlyFire: "friendly fire" };

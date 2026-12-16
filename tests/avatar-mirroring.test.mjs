@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import test from "node:test";
 import { applyAvatarStep, movementFacing } from "../avatar-mirroring.js";
 import { artworkFacingAngle, turnToHeading } from "../skills.js";
 import { effectiveTokenMovement, TOKEN_PROFILE } from "../token-profile.js";
 import { avatarMovementAction, turnAvatar, turnGridHeading } from "../movement.js";
+import { AVATAR } from "../rules.js";
 
 const hook = registerHooks({
   resolve(specifier, context, next) {
@@ -14,7 +16,7 @@ const hook = registerHooks({
     return next(specifier, context);
   },
 });
-const { prepareKeyboardPan } = await import("../avatar-viewport.js");
+const { setupCameraFollow } = await import("../avatar-viewport.js");
 hook.deregister();
 
 test("X mirrors left and right with its existing first-press turn behavior", () => {
@@ -134,9 +136,10 @@ test("shifted turns use 45 degrees in directional mode and 90 degrees in forward
   }
 });
 
-test("camera follow pans only when the token actually steps", async context => {
+test("camera follow coalesces rapid steps while a viewport write is pending", async context => {
   const data = new Map();
   for (const [key, value] of Object.entries({
+    window: new EventTarget(),
     localStorage: { getItem: () => "true" },
     sessionStorage: { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value), removeItem: key => data.delete(key) },
   })) {
@@ -144,20 +147,42 @@ test("camera follow pans only when the token actually steps", async context => {
     Object.defineProperty(globalThis, key, { value, configurable: true });
     context.after(() => previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]);
   }
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const avatar = { id: "token", type: "IMAGE", layer: "CHARACTER", visible: true,
+    rotation: 0, scale: { x: 1, y: 1 }, position: { x: 0, y: 0 } };
   const positions = [];
+  let sceneChanged, moveCamera, boundsReads = 0, viewportReads = 0;
+  const firstWrite = new Promise(resolve => { moveCamera = resolve; });
   const obr = {
-    player: { id: "player" }, room: { id: "room" },
-    scene: { items: { getItemBounds: async () => ({ center: { x: 0, y: 0 } }) } },
+    player: { id: "player", onChange() {}, getMetadata: async () => ({ [AVATAR]: { tokenId: "token" } }) },
+    room: { id: "room" },
+    scene: {
+      isReady: async () => true,
+      onReadyChange() {},
+      items: {
+        getItems: async () => [avatar],
+        getItemBounds: async () => { boundsReads++; return { center: avatar.position }; },
+        onChange(listener) { sceneChanged = listener; },
+      },
+    },
     viewport: {
-      getWidth: async () => 800, getHeight: async () => 600, getScale: async () => 1,
-      getPosition: async () => ({ x: 400, y: 300 }), setPosition: async position => positions.push(position),
+      getWidth: async () => { viewportReads++; return 800; },
+      getHeight: async () => 600, getScale: async () => 1,
+      getPosition: async () => ({ x: 400, y: 300 }),
+      async setPosition(position) {
+        positions.push(position);
+        if (positions.length === 1) await firstWrite;
+      },
     },
   };
-  const pan = await prepareKeyboardPan(obr, "token");
-  const token = { rotation: 180, scale: { x: 1, y: 1 }, position: { x: 0, y: 0 } };
-  const up = async () => applyAvatarStep(token, { offset: [0, -1] }, grid, 0, both);
-  await pan(up);
+  setupCameraFollow(obr);
+  await nextTurn();
   assert.deepEqual(positions, []);
-  await pan(up);
-  assert.deepEqual(positions, [{ x: 400, y: 400 }]);
+  for (const x of [100, 200, 300]) sceneChanged([{ ...avatar, position: { x, y: 0 } }]);
+  assert.deepEqual(positions, [{ x: 300, y: 300 }]);
+  moveCamera();
+  await nextTurn();
+  assert.deepEqual(positions, [{ x: 300, y: 300 }, { x: 100, y: 300 }]);
+  assert.equal(boundsReads, 1);
+  assert.equal(viewportReads, 1);
 });
