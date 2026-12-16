@@ -1,4 +1,4 @@
-import { rollWithNativeDice } from "./native-dice.js?v=4.8.13";
+import { rollWithNativeDice } from "./native-dice.js?v=4.8.14";
 
 export async function resolveRoll(message, spans) {
   try {

@@ -1,27 +1,27 @@
-import { markHudInteraction, requestChatShortcut, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.13";
-import { toggleGenericActionPanel } from "./generic-window.js?v=4.8.13";
-import { cameraFollowPreference } from "./avatar-viewport.js?v=4.8.13";
-import { activeHotbarEffects } from "./hotbar-effects.js?v=4.8.13";
-import { barAlternateCasts, requestBarAction } from "./bar-actions.js?v=4.8.13";
-import { conditionCatalog, mayControlConditions } from "./conditions.js?v=4.8.13";
-import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js?v=4.8.13";
-import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.8.13";
-import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=4.8.13";
-import { openSavingThrow } from "./saving-throw-window.js?v=4.8.13";
-import { avatarChanges } from "./scene-state.js?v=4.8.13";
+import { markHudInteraction, requestChatShortcut, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.8.14";
+import { toggleGenericActionPanel } from "./generic-window.js?v=4.8.14";
+import { cameraFollowPreference } from "./avatar-viewport.js?v=4.8.14";
+import { activeHotbarEffects, hotbarConcentration } from "./hotbar-effects.js?v=4.8.14";
+import { barAlternateCasts, requestBarAction } from "./bar-actions.js?v=4.8.14";
+import { conditionCatalog, mayControlConditions, removeActiveCondition } from "./conditions.js?v=4.8.14";
+import { quickbarActionKey, quickbarActionName, quickbarActions } from "./quickbar-actions.js?v=4.8.14";
+import { gameplayConnections, skillExecutor } from "./gameplay.js?v=4.8.14";
+import { GAMEPLAY, GAMEPLAY_MEMBER } from "./gameplay-format.js?v=4.8.14";
+import { openSavingThrow } from "./saving-throw-window.js?v=4.8.14";
+import { avatarChanges } from "./scene-state.js?v=4.8.14";
 import OBR from "./obr.js";
-import { AVATAR, canSpeak, isPublicToken } from "./rules.js?v=4.8.13";
-import { avatarKey, savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=4.8.13";
-import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, skillCacheKey, rememberCustomSkills } from "./skills.js?v=4.8.13";
-import { hotbarStorageKey, hotbarMode, sendHotbarCommand } from "./hotbar.js?v=4.8.13";
-import { hotbarSlotKeysStorageKey, DEFAULT_BAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.8.13";
-import { hudHotbarSlots, ICONS, SHORT_NAMES } from "./hud-hotbar-slots.js?v=4.8.13";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.13";
-import { BUILTIN_EMOTES } from "./emotes.js?v=4.8.13";
+import { AVATAR, canSpeak, isPublicToken } from "./rules.js?v=4.8.14";
+import { avatarKey, savedAvatar, savedAvatarMode, savedAvatarSlots, savedQuickbarSlots } from "./session.js?v=4.8.14";
+import { SKILLS, SKILL_CHANGED, SKILL_REQUEST, SKILL_RESULT, skillCacheKey, rememberCustomSkills } from "./skills.js?v=4.8.14";
+import { hotbarStorageKey, hotbarMode, sendHotbarCommand } from "./hotbar.js?v=4.8.14";
+import { hotbarSlotKeysStorageKey, DEFAULT_BAR_SLOTS, savedHotbarSize } from "./hotbar-slot-layout.js?v=4.8.14";
+import { hudHotbarSlots, ICONS, SHORT_NAMES } from "./hud-hotbar-slots.js?v=4.8.14";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.14";
+import { BUILTIN_EMOTES } from "./emotes.js?v=4.8.14";
 
-import { bindingStorageKey, weaponLabelStorageKey, bindingLabel, keyboardProfile, KEY_ACTIONS, syncConditionActions } from "./key-bindings.js?v=4.8.13";
-import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.8.13";
-import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.8.13";
+import { bindingStorageKey, weaponLabelStorageKey, bindingLabel, keyboardProfile, KEY_ACTIONS, syncConditionActions } from "./key-bindings.js?v=4.8.14";
+import { handleAssignmentShortcut, openSelectedAssignment } from "./assignment-window.js?v=4.8.14";
+import { handleRoomKey, openKeyboard } from "./keyboard-shortcuts.js?v=4.8.14";
 
 const list = document.querySelector("#hotbar");
 const switchBar = document.querySelector("#switch-bar");
@@ -35,6 +35,7 @@ document.documentElement.classList.toggle("left", left);
 document.documentElement.classList.toggle("compact", compact);
 
 function quickbarSlots(actions, talkIds, lookup, label, activeAvatar, active) {
+  const concentration = hotbarConcentration(activeAvatar);
   return savedQuickbarSlots(activeAvatar).map((slot, index) => {
     const actionId = "slot-" + (index + 1) % 10;
     const key = label(actionId);
@@ -49,7 +50,8 @@ function quickbarSlots(actions, talkIds, lookup, label, activeAvatar, active) {
       const icon = slot.kind === "effect" ? "✧" : slot.kind === "weapon" ? ICONS.spear
         : slot.kind === "ranged-weapon" ? ICONS.ranged : ICONS[slot.skill] ?? "✦";
       const name = SHORT_NAMES[slot.skill] ?? quickbarActionName(slot, actions);
-      return { key, actionId, name, icon, unavailable, activeEffect: slot.kind === "effect" ? active.get(slot.effect) : undefined };
+      return { key, actionId, name, icon, unavailable, activeEffect: slot.kind === "effect" ? active.get(slot.effect) : undefined,
+        concentration: slot.kind === "spell" && concentration?.spell === slot.skill ? concentration.instance : undefined };
     }
     if (slot?.kind === "emote") {
       return { key, actionId, name: slot.name || slot.emote.id || "emote", icon: BUILTIN_EMOTES[slot.emote.id] || "☺",
@@ -82,14 +84,16 @@ function dispatchBarAction(tokenId, actionId, variant) {
   });
 }
 
-function connectSlotAction(button, action, token, talkIds) {
+function connectSlotAction(button, action, token, talkIds, canCast, concentration) {
   const index = action.digit === "0" ? 9 : Number(action.digit) - 1;
   const quickbarSpell = action.digit && (!talkIds || index === 9) ? savedQuickbarSlots(token)[index] : undefined;
-  const alternates = barAlternateCasts(action.skill ?? (quickbarSpell?.kind === "spell" ? quickbarSpell.skill : undefined));
+  const alternates = canCast ? barAlternateCasts(action.skill ?? (quickbarSpell?.kind === "spell" ? quickbarSpell.skill : undefined)) : [];
+  if (concentration) alternates.push({ id: "cancel-concentration", label: "Cancel concentration" });
   button.addEventListener("pointerdown", event => event.preventDefault());
-  button.addEventListener("click", () => dispatchBarAction(token.id, action.id));
+  if (canCast) button.addEventListener("click", () => dispatchBarAction(token.id, action.id));
   if (!alternates.length) return;
-  if (alternateMenu && alternates.length > 1) {
+  const opensMenu = concentration || alternates.length > 1;
+  if (alternateMenu && opensMenu) {
     button.setAttribute("aria-controls", alternateMenu.id);
     button.setAttribute("aria-expanded", "false");
   }
@@ -97,7 +101,7 @@ function connectSlotAction(button, action, token, talkIds) {
     if (document.body.classList.contains("placing-bar")) return;
     event.preventDefault();
     markHudInteraction(OBR);
-    if (alternates.length === 1) return dispatchBarAction(token.id, action.id, alternates[0].id);
+    if (!opensMenu) return dispatchBarAction(token.id, action.id, alternates[0].id);
     if (!alternateMenu) return;
     const toggle = button.getAttribute("aria-expanded") !== "true";
     dismissAlternates(!toggle);
@@ -106,13 +110,19 @@ function connectSlotAction(button, action, token, talkIds) {
       const choice = document.createElement("button");
       choice.type = "button";
       choice.textContent = label;
-      choice.addEventListener("click", () => dispatchBarAction(token.id, action.id, id));
+      choice.addEventListener("click", () => {
+        if (id !== "cancel-concentration") return dispatchBarAction(token.id, action.id, id);
+        dismissAlternates();
+        void removeActiveCondition(OBR, token.id, concentration, () => button.isConnected)
+          .catch(error => OBR.notification.show(error.message || "Couldn’t cancel concentration."))
+          .finally(() => restoreHudMoveFocus(OBR)).catch(console.error);
+      });
       return choice;
     });
     const cancel = document.createElement("button");
     cancel.type = "button";
     cancel.textContent = "×";
-    cancel.setAttribute("aria-label", "Cancel alternate cast");
+    cancel.setAttribute("aria-label", "Close spell options");
     cancel.addEventListener("click", () => dismissAlternates(true));
     alternateMenu.replaceChildren(...choices, cancel);
     alternateMenu.hidden = false;
@@ -135,11 +145,12 @@ function render(loadout, role, lookup, activeAvatar, effects, permissions) {
   const { bindings, layout } = keyboard;
   const label = (id) => bindings[id] ? bindingLabel(bindings[id], layout) : "";
   const actions = quickbarActions(loadout, activeAvatar, effects);
-  const hotbarActions = mayControlConditions({ id: OBR.player.id, role }, activeAvatar, permissions)
+  const canManageEffects = mayControlConditions({ id: OBR.player.id, role }, activeAvatar, permissions);
+  const hotbarActions = canManageEffects
     ? actions : actions.filter(({ slot }) => slot.kind !== "effect");
   const slots = quickbar ? quickbarSlots(actions, talkIds, lookup, label, activeAvatar, activeHotbarEffects(activeAvatar))
     : hudHotbarSlots(OBR, activeAvatar, hotbarActions, keyboard);
-  const signature = JSON.stringify([quickbar, activeAvatar?.id, slots]);
+  const signature = JSON.stringify([quickbar, activeAvatar?.id, canManageEffects, slots]);
   if (signature === lastRender) return slots.length;
   lastRender = signature;
   try {
@@ -151,11 +162,12 @@ function render(loadout, role, lookup, activeAvatar, effects, permissions) {
   dismissAlternates();
   list.style.setProperty("--slot-count", slots.length);
   list.setAttribute("aria-label", quickbar ? "Quickbar slots" : "Skill hotbar");
-  list.replaceChildren(...slots.map(({ key, actionId, name, icon, image, unavailable, activeEffect }) => {
+  list.replaceChildren(...slots.map(({ key, actionId, name, icon, image, unavailable, activeEffect, concentration }) => {
     const slot = document.createElement("li");
     slot.className = "slot" + (!name ? " empty" : unavailable ? " unavailable" : "");
-    if (activeEffect) slot.dataset.activeEffect = activeEffect;
-    slot.setAttribute("aria-label", name ? (key ? key + " " : "") + name + (activeEffect ? ", active " + activeEffect : "") +
+    if (activeEffect || concentration) slot.dataset.activeEffect = concentration ? "concentration" : activeEffect;
+    const effectLabel = concentration ? ", concentrating" : activeEffect ? ", active " + activeEffect : "";
+    slot.setAttribute("aria-label", name ? (key ? key + " " : "") + name + effectLabel +
       (unavailable ? ", unavailable" : "")
       : key ? key + " empty" : "empty");
     if (key) {
@@ -178,15 +190,16 @@ function render(loadout, role, lookup, activeAvatar, effects, permissions) {
     title.textContent = name || "";
     slot.append(graphic, title);
     const action = KEY_ACTIONS[actionId];
-    if (activeAvatar && name && !unavailable && action &&
+    const cancelConcentration = canManageEffects ? concentration : undefined;
+    if (activeAvatar && name && (!unavailable || cancelConcentration) && action &&
         (action.skill || action.condition || action.generic || action.digit || action.offset || action.cameraOffset || action.rotation ||
          action.mirror || ["target", "interact", "look-mode", "confirm", "cancel", "send"].includes(action.id))) {
       const button = document.createElement("button");
       button.className = "slot-action";
       button.type = "button";
-      button.setAttribute("aria-label", name);
+      button.setAttribute("aria-label", name + effectLabel);
       slot.append(button);
-      connectSlotAction(button, action, activeAvatar, talkIds);
+      connectSlotAction(button, action, activeAvatar, talkIds, !unavailable, cancelConcentration);
     }
     return slot;
   }));

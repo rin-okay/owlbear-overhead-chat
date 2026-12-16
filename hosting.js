@@ -1,10 +1,10 @@
-import { catalogSnapshot } from "./assignment-backup.js?v=4.8.13";
-import { claimAvailable, connectedHost, HOSTING, LEASE_MS, readHosting } from "./hosting-state.js?v=4.8.13";
+import { catalogSnapshot } from "./assignment-backup.js?v=4.8.14";
+import { claimAvailable, connectedHost, HOSTING, LEASE_MS, readHosting } from "./hosting-state.js?v=4.8.14";
 import { hostData, hostingRecovery, installHostData, mergeMissingCombat, packHostCopy, prepareHostData, savedCombatOffer, savedCombatSync,
-  savedHostSync, saveCombatOffer, saveCombatSync, saveHostingRecovery, saveHostSync, validatedCombat } from "./hosting-data.js?v=4.8.13";
-import { callHost, receiveHostRequests } from "./hosting-rpc.js?v=4.8.13";
-import { observeRoomActivity } from "./room-activity.js?v=4.8.13";
-import { readSkills, skillConnections, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.8.13";
+  savedHostSync, saveCombatOffer, saveCombatSync, saveHostingRecovery, saveHostSync, validatedCombat } from "./hosting-data.js?v=4.8.14";
+import { callHost, receiveHostRequests } from "./hosting-rpc.js?v=4.8.14";
+import { observeRoomActivity } from "./room-activity.js?v=4.8.14";
+import { readSkills, skillConnections, SKILL_CHANGED, writeSkills } from "./skills.js?v=4.8.14";
 
 const pause = () => new Promise(resolve => setTimeout(resolve, 650));
 const timestamp = (self, primary, ready) => ({ primary, host: self.id, connection: self.connectionId,

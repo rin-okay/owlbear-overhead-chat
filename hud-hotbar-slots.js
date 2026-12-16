@@ -1,7 +1,7 @@
-import { actionForChord, bindingLabel, keyboardProfile } from "./key-bindings.js?v=4.8.13";
-import { hotbarSlotLayout } from "./hotbar-slot-layout.js?v=4.8.13";
-import { activeHotbarEffects } from "./hotbar-effects.js?v=4.8.13";
-import { SKILLS } from "./skills.js?v=4.8.13";
+import { actionForChord, bindingLabel, keyboardProfile } from "./key-bindings.js?v=4.8.14";
+import { hotbarSlotLayout } from "./hotbar-slot-layout.js?v=4.8.14";
+import { activeHotbarEffects, hotbarConcentration } from "./hotbar-effects.js?v=4.8.14";
+import { SKILLS } from "./skills.js?v=4.8.14";
 
 const PRIORITY = "fghjklxcvbnmtyuiop";
 export const ICONS = {
@@ -14,6 +14,7 @@ export const SHORT_NAMES = { spear: "melee attack", ranged: "ranged attack" };
 export function hudHotbarSlots(obr, token, actions, keyboard = keyboardProfile(obr, token)) {
   const { bindings, layout } = keyboard;
   const active = activeHotbarEffects(token);
+  const concentration = hotbarConcentration(token);
   const grantedSkills = new Set(actions.flatMap(({ slot }) => slot.kind === "spell" ? [slot.skill] : []));
   const grantedEffects = new Set(actions.flatMap(({ slot }) => slot.kind === "effect" ? [slot.effect] : []));
   const grantedGeneric = new Set(actions.flatMap(({ slot }) => slot.kind === "generic" ? [slot.action] : []));
@@ -30,6 +31,7 @@ export function hudHotbarSlots(obr, token, actions, keyboard = keyboardProfile(o
       icon: id === "target" ? "⊕" : id === "interact" ? "🚪" : condition ? "✧" : ICONS[skill] ?? "✦",
       unavailable,
       activeEffect: condition && !unavailable ? active.get(condition) : undefined,
+      concentration: skill && concentration?.spell === skill ? concentration.instance : undefined,
     };
   };
   const slotFor = (chord) => chord ? namedSlot(actionForChord(bindings, chord), bindingLabel(chord, layout)) : {};

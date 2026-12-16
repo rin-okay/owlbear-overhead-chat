@@ -12,6 +12,7 @@ import {
 import { handleRoomKey, KEYBOARD_MODAL, registerKeyboardTool } from "../keyboard-shortcuts.js";
 import { registerRoomTools } from "../room-tools.js";
 import { hudHotbarSlots } from "../hud-hotbar-slots.js";
+import { conditionCatalog, TOKEN_CONDITIONS } from "../conditions.js";
 import { resizeHotbarSlotLayout, setHotbarSlotKey } from "../hotbar-slot-layout.js";
 
 import { hotbarMode, hotbarOrientation, setHotbarOrientation, setupHotbar } from "../hotbar.js";
@@ -599,6 +600,20 @@ test("new spell grants take their free stock hotkey and keep explicit rebindings
   assert.equal(actionForEvent(settings.bindings, event("KeyX", "X", { shiftKey: true })).upcast, true);
   writeKeyboard(obr, { overrides: assignBinding(settings.overrides, "skill-missile", null, settings.unassignedSpells) });
   assert.equal(keyboardProfile(obr, token).bindings["skill-missile"], null);
+});
+
+test("the hotbar highlights the caster's tracked spell and clears it when concentration ends", t => {
+  const { obr } = client(t, "concentration-player");
+  const token = { id: "avatar", metadata: {
+    [TOKEN_PROFILE]: { grants: { spells: ["bless", "fire-bolt"] } },
+    [TOKEN_CONDITIONS]: { active: [{ id: "concentrating", spell: "bless", castId: "cast", instance: "instance",
+      source: "avatar", remaining: 5, definition: conditionCatalog().concentrating }] },
+  } };
+  const highlighted = () => hudHotbarSlots(obr, token, ["bless", "fire-bolt"].map(skill => ({ slot: { kind: "spell", skill } })))
+    .filter(slot => slot.concentration).map(slot => [slot.actionId, slot.concentration]);
+  assert.deepEqual(highlighted(), [["skill-bless", "instance"]]);
+  token.metadata[TOKEN_CONDITIONS].active = [];
+  assert.deepEqual(highlighted(), []);
 });
 
 test("automatic shortcuts use spare keys and skip old grants and individual weapons", t => {

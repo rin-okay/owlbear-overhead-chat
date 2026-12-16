@@ -134,6 +134,10 @@ body {
   --effect-border: #ffce81;
   --effect-glow: #e9983e;
 }
+.slot[data-active-effect="concentration"] {
+  --effect-border: #ffe28a;
+  --effect-glow: #f7c65c;
+}
 @media (prefers-reduced-motion: no-preference) {
   .slot[data-active-effect] { animation: active-effect-glow 1.6s ease-in-out infinite alternate; }
 }
