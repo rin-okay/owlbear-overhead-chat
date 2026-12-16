@@ -1,20 +1,24 @@
 import OBR from "./obr.js";
-import { markHudInteraction } from "./chat-shortcut.js?v=4.8.24";
-import { d6Pips } from "./dice-faces.js?v=4.8.24";
-import { decodeReplay } from "./dice-replay.js?v=4.8.24";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.24";
-import { diceDuelScores, DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.24";
+import { markHudInteraction } from "./chat-shortcut.js?v=4.8.25";
+import { d6Pips } from "./dice-faces.js?v=4.8.25";
+import { decodeReplay } from "./dice-replay.js?v=4.8.25";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.25";
+import { diceDuelScores, DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.25";
 
 const params = new URLSearchParams(location.search);
 const windowId = params.get("window");
 let frame;
 try { frame = JSON.parse(params.get("placement")); } catch {}
 const header = document.querySelector("h1");
-const players = document.querySelector("#players");
-const lanes = document.querySelector("#lanes");
-const margin = document.querySelector("#margin");
-const canvas = margin.querySelector("canvas");
-const die = document.querySelector("#die");
+const boards = document.querySelector("#boards");
+const views = [...boards.querySelectorAll(".board")].map(board => ({
+  board,
+  score: board.querySelector(".player-score"),
+  lanes: board.querySelector(".lanes"),
+  field: board.querySelector(".roll-field"),
+  canvas: board.querySelector("canvas"),
+  die: board.querySelector(".rolled-die"),
+}));
 const status = document.querySelector("#status");
 const accept = document.querySelector("#accept");
 const captureNotice = document.querySelector("#capture");
@@ -79,9 +83,7 @@ function slot(side, lane, index) {
 function render() {
   if (!current) return;
   const { phase, names, turn, testing } = current;
-  const showBoard = phase !== "invited";
-  players.hidden = lanes.hidden = !showBoard;
-  margin.hidden = phase !== "playing";
+  boards.hidden = phase === "invited";
   accept.hidden = phase !== "invited" || ownSide !== 1;
   accept.disabled = Boolean(busy || frame);
   header.textContent = frame ? "Drag the frame to move" : testing ? "Dice duel · GM test" : "Dice duel";
@@ -90,51 +92,47 @@ function render() {
     return;
   }
   const scores = diceDuelScores(current);
-  players.replaceChildren(...names.map((name, index) => {
-    const score = scores[index];
-    const display = document.createElement("div");
-    display.className = "player-score";
+  views.forEach((view, index) => {
+    const side = index === 0 ? 1 - ownSide : ownSide;
+    const name = names[side];
+    const score = scores[side];
+    const rolling = phase === "playing" && turn === side;
+    view.board.setAttribute("aria-label", name + "’s board");
     const label = document.createElement("strong");
     label.className = "player-name";
-    label.classList.toggle("active", phase === "playing" && turn === index);
+    label.classList.toggle("active", rolling);
     label.textContent = name;
     label.title = name;
     const points = document.createElement("span");
     points.textContent = score.total + " pts";
     points.title = `Lanes: ${score.lanes.join(" + ")} · Capture bonus: ${score.captures}`;
-    display.append(label, points);
-    return display;
-  }));
+    view.score.replaceChildren(label, points);
+    view.lanes.replaceChildren(...Array.from({ length: LANES }, (_, lane) => {
+      const group = document.createElement("div");
+      group.className = "lane";
+      group.append(...Array.from({ length: SLOTS }, (_, index) => slot(side, lane, index)));
+      return group;
+    }));
+    view.field.hidden = phase !== "playing";
+    view.field.classList.toggle("active", rolling);
+    view.field.setAttribute("aria-label", name + "’s roll field");
+    view.canvas.hidden = !rolling || !animating;
+    view.die.replaceChildren();
+    if (rolling && current.die && !animating) {
+      const tile = shapedDie(current.die);
+      tile.draggable = ownSide === side && !frame;
+      tile.addEventListener("dragstart", event => {
+        event.dataTransfer.setData("application/x-overhead-die", String(current.revision));
+        event.dataTransfer.effectAllowed = "move";
+      });
+      view.die.append(tile);
+    }
+  });
   const capture = current.lastCapture;
   captureNotice.hidden = !capture;
   captureNotice.textContent = capture
     ? `${names[capture.side]} captured ${capture.count === 1 ? "a " + capture.face : capture.count + " × " + capture.face} (+${capture.face} pts).`
     : "";
-  lanes.replaceChildren(...Array.from({ length: LANES }, (_, lane) => {
-    const row = document.createElement("div");
-    row.className = "lane";
-    const number = document.createElement("span");
-    number.className = "lane-number";
-    number.textContent = lane + 1;
-    for (let side = 0; side < 2; side++) {
-      const group = document.createElement("div");
-      group.className = "slots";
-      group.append(...Array.from({ length: SLOTS }, (_, index) => slot(side, lane, index)));
-      if (side === 1) row.append(number);
-      row.append(group);
-    }
-    return row;
-  }));
-  die.replaceChildren();
-  if (phase === "playing" && current.die && !animating) {
-    const tile = shapedDie(current.die);
-    tile.draggable = ownSide === turn && !frame;
-    tile.addEventListener("dragstart", event => {
-      event.dataTransfer.setData("application/x-overhead-die", String(current.revision));
-      event.dataTransfer.effectAllowed = "move";
-    });
-    die.append(tile);
-  }
   if (phase === "finished") status.textContent = current.winner === null
     ? `Draw at ${scores[0].total} points.`
     : `${names[current.winner]} wins ${scores[current.winner].total}–${scores[1 - current.winner].total}.`;
@@ -146,20 +144,19 @@ function render() {
 
 async function showRoll(game, key) {
   const frames = decodeReplay(game.replay, 1);
-  if (!frames.length || frame) { canvas.hidden = true; render(); return; }
+  if (!frames.length || frame) { render(); return; }
+  const { canvas } = views[game.turn === ownSide ? 1 : 0];
   animating = key;
-  canvas.hidden = false;
   render();
   const { border, fill, color } = game.die.colors;
   try {
-    const { animateTray } = await import("./dice-render.js?v=4.8.24");
+    const { animateTray } = await import("./dice-render.js?v=4.8.25");
     if (animating === key) await animateTray(canvas, [{ sides: 6, kept: true }], frames, game.duration,
       { edge: border, fill, ink: color }, { background: "#181321", pips: true });
   } catch (error) { console.warn("Overhead Chat dice duel animation unavailable", error); }
   finally {
     if (animating === key) {
       animating = undefined;
-      canvas.hidden = true;
       render();
     }
   }
@@ -172,10 +169,7 @@ OBR.onReady(() => {
     current = data.game;
     ownSide = current.connections.indexOf(data.self);
     busy = false;
-    if (!current.die) {
-      animating = undefined;
-      canvas.hidden = true;
-    }
+    if (!current.die) animating = undefined;
     const key = current.id + "/" + current.revision;
     if (current.die && lastRoll !== key) {
       lastRoll = key;

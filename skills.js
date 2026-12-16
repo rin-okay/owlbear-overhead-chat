@@ -1,5 +1,5 @@
-import { connectedHost, hostingRecord } from "./hosting-state.js?v=4.8.24";
-import { CUSTOM_ID, DAMAGE_TYPES, customSkill, validCombatFormulas, validDice } from "./combat-catalog.js?v=4.8.24";
+import { connectedHost, hostingRecord } from "./hosting-state.js?v=4.8.25";
+import { CUSTOM_ID, DAMAGE_TYPES, customSkill, validCombatFormulas, validDice } from "./combat-catalog.js?v=4.8.25";
 
 export const SKILL_REQUEST = "chat.overhead.skills/request.v1";
 export const SKILL_RESULT = "chat.overhead.skills/result.v1";

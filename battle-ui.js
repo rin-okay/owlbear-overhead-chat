@@ -1,4 +1,4 @@
-import { callHost } from "./hosting-rpc.js?v=4.8.24";
+import { callHost } from "./hosting-rpc.js?v=4.8.25";
 export function el(tag,text,props={}) {
   const node = document.createElement(tag);
   if (text != null) node.textContent = text;

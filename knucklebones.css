@@ -16,18 +16,17 @@ button:enabled { cursor: pointer; }
 button:enabled:hover, button:focus-visible { border-color: #c7b6f8; background: #423353; }
 :focus-visible { outline: 2px solid #e6daff; outline-offset: 2px; }
 #table { flex: 1; min-height: 0; overflow: auto; padding: 8px; }
-#players, .lane { display: grid; grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr); gap: 3px; align-items: center; }
-#players { margin-bottom: 5px; }
+#boards { display: grid; gap: 9px; }
+.board { display: flex; flex-direction: column; gap: 4px; }
+.board:first-child .roll-field { order: -1; }
 .player-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.player-score { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.player-score { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; min-width: 0; }
 .player-score span { color: #c8bbd5; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.player-score:last-child { grid-column: 3; justify-content: flex-end; }
 .player-name.active { color: #dfc0ff; }
-.lane { margin-top: 4px; }
-.lane-number { text-align: center; color: #c8bbd5; font-variant-numeric: tabular-nums; }
-.slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+.lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.lane { display: grid; gap: 3px; }
 .slot {
-  aspect-ratio: 1.18; min-width: 0; padding: 0; display: grid; place-items: center;
+  height: 27px; min-width: 0; padding: 0; display: grid; place-items: center;
   border: 1px dashed #645775; background: #292136;
 }
 .slot:disabled { color: inherit; }
@@ -39,13 +38,16 @@ button:enabled:hover, button:focus-visible { border-color: #c7b6f8; background: 
   grid-template-rows: repeat(3, 1fr); padding: 3px; align-items: center; justify-items: center;
 }
 .die i { width: 67%; aspect-ratio: 1; background: currentColor; border-radius: 50%; }
-#margin {
-  position: relative; margin-top: 7px; min-height: 142px; display: grid; place-items: center; overflow: hidden;
+.roll-field {
+  position: relative; min-height: 117px; display: grid; place-items: center; overflow: hidden;
   border: 1px solid #544762; border-radius: 5px; background: #181321;
 }
-#margin canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-#die { z-index: 1; width: 38px; }
-#die .die { width: 100%; cursor: grab; }
+.roll-field.active { border-color: #8b75b5; }
+.roll-field canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rolled-die { z-index: 1; width: 38px; }
+.rolled-die .die { width: 100%; }
+.rolled-die .die[draggable="true"] { cursor: grab; }
+.slot .die { width: 23px; padding: 2px; border-width: 1px; }
 #capture { margin: 5px 0 0; color: #dfc0ff; }
 footer { display: flex; min-height: 32px; align-items: center; gap: 6px; margin-top: 4px; }
 footer p { margin: 0; flex: 1; overflow-wrap: anywhere; }
