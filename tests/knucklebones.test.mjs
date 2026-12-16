@@ -31,7 +31,7 @@ test("placement validates the turn and slot without touching the other board", (
   assert.equal(next.die, undefined);
 });
 
-test("matching dice multiply by group and a placement captures only one die from its opposing lane", () => {
+test("matching dice multiply by group and clearing the opposing lane awards the face value once", () => {
   const die = face => ({ face });
   const game = {
     ...newDiceDuel("game", ["a", "b"], ["A", "B"]), phase: "playing", die: die(4),
@@ -41,13 +41,13 @@ test("matching dice multiply by group and a placement captures only one die from
     ],
   };
   const next = diceDuelStep(game, "a", { type: "place", revision: 0, lane: 0, slot: 1 });
-  assert.deepEqual(next.boards[1][0], [null, die(5), die(4)]);
+  assert.deepEqual(next.boards[1][0], [null, die(5), null]);
   assert.deepEqual(next.boards[1][1], game.boards[1][1]);
   assert.deepEqual(next.capturePoints, [4, 0]);
-  assert.deepEqual(next.lastCapture, { side: 0, face: 4 });
+  assert.deepEqual(next.lastCapture, { side: 0, face: 4, count: 2 });
   assert.deepEqual(diceDuelScores(next), [
     { lanes: [18, 27, 0], captures: 4, total: 49 },
-    { lanes: [9, 4, 0], captures: 0, total: 13 },
+    { lanes: [5, 4, 0], captures: 0, total: 9 },
   ]);
   assert.equal(game.boards[1][0].filter(Boolean).length, 3);
   assert.equal(next.phase, "playing");

@@ -1,8 +1,8 @@
 import OBR from "./obr.js";
-import { markHudInteraction } from "./chat-shortcut.js?v=4.8.22";
-import { decodeReplay } from "./dice-replay.js?v=4.8.22";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.22";
-import { diceDuelScores, DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.22";
+import { markHudInteraction } from "./chat-shortcut.js?v=4.8.23";
+import { decodeReplay } from "./dice-replay.js?v=4.8.23";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.23";
+import { diceDuelScores, DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.23";
 
 const params = new URLSearchParams(location.search);
 const windowId = params.get("window");
@@ -107,7 +107,9 @@ function render() {
   }));
   const capture = current.lastCapture;
   captureNotice.hidden = !capture;
-  captureNotice.textContent = capture ? `${names[capture.side]} captured a ${capture.face} (+${capture.face} pts).` : "";
+  captureNotice.textContent = capture
+    ? `${names[capture.side]} captured ${capture.count === 1 ? "a " + capture.face : capture.count + " × " + capture.face} (+${capture.face} pts).`
+    : "";
   lanes.replaceChildren(...Array.from({ length: LANES }, (_, lane) => {
     const row = document.createElement("div");
     row.className = "lane";
@@ -150,7 +152,7 @@ async function showRoll(game, key) {
   render();
   const { border, fill, color } = game.die.colors;
   try {
-    const { animateTray } = await import("./dice-render.js?v=4.8.22");
+    const { animateTray } = await import("./dice-render.js?v=4.8.23");
     if (animating === key) await animateTray(canvas, [{ sides: 6, kept: true }], frames, game.duration,
       { edge: border, fill, ink: color });
   } catch (error) { console.warn("Overhead Chat dice duel animation unavailable", error); }
