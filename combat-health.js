@@ -1,8 +1,8 @@
-import { isPublicToken } from "./rules.js?v=4.8.10";
+import { isPublicToken } from "./rules.js?v=4.8.11";
 
-import { TOKEN_STATS } from "./stats.js?v=4.8.10";
-import { activeConditions } from "./conditions.js?v=4.8.10";
-import { sendConditionOffer } from "./roll-offers.js?v=4.8.10";
+import { TOKEN_STATS } from "./stats.js?v=4.8.11";
+import { activeConditions } from "./conditions.js?v=4.8.11";
+import { sendConditionOffer } from "./roll-offers.js?v=4.8.11";
 export const LAST_HIT = "chat.overhead.last-hit";
 export const COMBAT_APPLICATIONS = "chat.overhead.hp-receipts.v2";
 const changesByToken = new WeakMap();
