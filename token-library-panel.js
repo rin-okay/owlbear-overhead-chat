@@ -1,11 +1,11 @@
-import { setupPlanner } from "./combat-planner.js?v=4.8.31";
+import { setupPlanner } from "./combat-planner.js?v=4.8.32";
 import OBR, { buildImage } from "./obr.js";
-import { characterLibraryKey, playerCharacterForTemplate, readCharacterLibrary } from "./player-characters.js?v=4.8.31";
-import { ABILITIES, SKILL_ABILITIES, abilitySaveModifier, checkModifier, readTokenStats, signedBonus, TOKEN_STATS } from "./stats.js?v=4.8.31";
+import { characterLibraryKey, playerCharacterForTemplate, readCharacterLibrary } from "./player-characters.js?v=4.8.32";
+import { ABILITIES, SKILL_ABILITIES, abilitySaveModifier, checkModifier, readTokenStats, signedBonus, TOKEN_STATS } from "./stats.js?v=4.8.32";
 import {
   TOKEN_LIBRARY, addLibraryFolder, deleteLibraryFolder, importSavedLibraryCharacters, libraryFolders, libraryView,
   moveLibraryEntry, placeLibraryToken, removeLibraryEntry, saveLibrarySelection, watchTokenLibrary,
-} from "./token-library.js?v=4.8.31";
+} from "./token-library.js?v=4.8.32";
 
 const params = new URL(location.href).searchParams;
 const anchor = { x: Number(params.get("left")), y: Number(params.get("top")) };

@@ -1,7 +1,7 @@
-import { BATTLE, SETTINGS, defaults, roster, allegiance, appearance, fraction } from "./encounter.js?v=4.8.31";
-import { health, LAST_HIT } from "./combat-health.js?v=4.8.31";
-import { callHost } from "./hosting-rpc.js?v=4.8.31";
-import { isCharacter } from "./token-profile.js?v=4.8.31";
+import { BATTLE, SETTINGS, defaults, roster, allegiance, appearance, fraction } from "./encounter.js?v=4.8.32";
+import { health, LAST_HIT } from "./combat-health.js?v=4.8.32";
+import { callHost } from "./hosting-rpc.js?v=4.8.32";
+import { isCharacter } from "./token-profile.js?v=4.8.32";
 
 export function setupBattleMap(obr, shape, buildPath, command, announce) {
   let tokens = [], state = {}, settings = defaults, gm = false, dpi = 150, epoch = 0;

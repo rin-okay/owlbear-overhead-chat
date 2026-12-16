@@ -1,9 +1,9 @@
 import OBR from "./obr.js";
-import { markHudInteraction } from "./chat-shortcut.js?v=4.8.31";
-import { d6Pips } from "./dice-faces.js?v=4.8.31";
-import { decodeReplay } from "./dice-replay.js?v=4.8.31";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.31";
-import { diceDuelLaneGroups, diceDuelScores, DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.31";
+import { markHudInteraction } from "./chat-shortcut.js?v=4.8.32";
+import { d6Pips } from "./dice-faces.js?v=4.8.32";
+import { decodeReplay } from "./dice-replay.js?v=4.8.32";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.8.32";
+import { diceDuelLaneGroups, diceDuelScores, DUEL_VIEW, DUEL_PLACEMENT, LANES, SLOTS, sendDiceDuelCommand } from "./knucklebones.js?v=4.8.32";
 
 const params = new URLSearchParams(location.search);
 const windowId = params.get("window");
@@ -183,9 +183,9 @@ async function showRoll(game, key) {
   render();
   const { border, fill, color } = game.die.colors;
   try {
-    const { animateTray } = await import("./dice-render.js?v=4.8.31");
+    const { animateTray } = await import("./dice-render.js?v=4.8.32");
     if (animating === key) await animateTray(canvas, [{ sides: 6, kept: true }], frames, game.duration,
-      { edge: border, fill, ink: color }, { background: "#181321", pips: true });
+      { edge: border, fill, ink: color }, { background: "#181321", pips: true, zoom: 3 });
   } catch (error) { console.warn("Overhead Chat dice duel animation unavailable", error); }
   finally {
     if (animating === key) {

@@ -1,7 +1,7 @@
 import * as THREE from "./vendor/three/three.module.min.js";
 
-import { d6Pips, numberedFaces } from "./dice-faces.js?v=4.8.31";
-import { percentileLabel } from "./percentile.js?v=4.8.31";
+import { d6Pips, numberedFaces } from "./dice-faces.js?v=4.8.32";
+import { percentileLabel } from "./percentile.js?v=4.8.32";
 
 function trapezohedron() {
   // The 10-sided solid uses Dicesuki's d10 geometry contract.
@@ -140,7 +140,24 @@ function printFace(ctx, project, glyph, rotation, position, scale, ink) {
   ctx.restore();
 }
 
-export function animateTray(canvas, dice, frames, duration, colors = defaultColors, { blank = false, background = "#211b24", pips = false } = {}) {
+function zoomProjection(project, position, faces, zoom, width, height) {
+  const padding = Math.min(3, width / 4, height / 4);
+  const points = faces.flatMap(face => face.map(project));
+  const xs = points.map(point => point[0]);
+  const ys = points.map(point => point[1]);
+  const left = Math.min(...xs), top = Math.min(...ys);
+  const spanX = Math.max(...xs) - left, spanY = Math.max(...ys) - top;
+  const factor = Math.min(zoom, (width - 2 * padding) / spanX, (height - 2 * padding) / spanY);
+  const [centerX, centerY] = project(position);
+  const x = Math.max(padding, Math.min(width - padding - spanX * factor, centerX + (left - centerX) * factor));
+  const y = Math.max(padding, Math.min(height - padding - spanY * factor, centerY + (top - centerY) * factor));
+  return point => {
+    const [px, py] = project(point);
+    return [x + (px - left) * factor, y + (py - top) * factor];
+  };
+}
+
+export function animateTray(canvas, dice, frames, duration, colors = defaultColors, { blank = false, background = "#211b24", pips = false, zoom = 1 } = {}) {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Dice canvas unavailable.");
   const models = new Map();
@@ -187,9 +204,13 @@ export function animateTray(canvas, dice, frames, duration, colors = defaultColo
       const rotation = new THREE.Quaternion().fromArray(first[die], 3).normalize()
         .slerp(other.fromArray(second[die], 3).normalize(), fraction);
 
-      for (const face of models.get(percentile ?? sides)) {
-        const world = face.points.map((point) => point.clone().multiplyScalar(scale).applyQuaternion(rotation).add(position));
-        shadows.push(world.map(({ x, y, z }) => project({
+      const faces = models.get(percentile ?? sides);
+      const worldFaces = faces.map(face => face.points.map(point =>
+        point.clone().multiplyScalar(scale).applyQuaternion(rotation).add(position)));
+      const projection = zoom > 1 ? zoomProjection(project, position, worldFaces, zoom, width, height) : project;
+      for (const [index, face] of faces.entries()) {
+        const world = worldFaces[index];
+        shadows.push(world.map(({ x, y, z }) => projection({
           x: x - (y + 0.5) * light.x / light.y,
           y: -0.5,
           z: z - (y + 0.5) * light.z / light.y,
@@ -199,7 +220,7 @@ export function animateTray(canvas, dice, frames, duration, colors = defaultColo
         const normal = face.normal.clone().applyQuaternion(rotation);
         if (normal.dot(new THREE.Vector3(0, cameraHeight, 0).sub(center)) <= 0) continue;
         const brightness = Math.round((kept ? 181 : 113) + Math.max(0, normal.dot(light)) * (kept ? 67 : 65));
-        visible.push({ points: world.map(project), depth: center.y, brightness, glyphs: face.glyphs, rotation, position });
+        visible.push({ points: world.map(projection), depth: center.y, brightness, glyphs: face.glyphs, rotation, position, projection });
       }
     }
 
@@ -219,7 +240,7 @@ export function animateTray(canvas, dice, frames, duration, colors = defaultColo
     ctx.fill();
 
     visible.sort((a, b) => a.depth - b.depth);
-    for (const { points, brightness, glyphs, rotation, position } of visible) {
+    for (const { points, brightness, glyphs, rotation, position, projection } of visible) {
       path(ctx, points);
       const shaded = base.map((channel) => Math.max(0, channel - (248 - brightness)));
       ctx.fillStyle = `rgb(${shaded.join(",")})`;
@@ -231,7 +252,7 @@ export function animateTray(canvas, dice, frames, duration, colors = defaultColo
       if (glyphs?.length) {
         ctx.save();
         ctx.clip();
-        for (const glyph of glyphs) printFace(ctx, project, glyph, rotation, position, scale, ink);
+        for (const glyph of glyphs) printFace(ctx, projection, glyph, rotation, position, scale, ink);
         ctx.restore();
       }
     }

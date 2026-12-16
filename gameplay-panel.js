@@ -1,7 +1,7 @@
-import { discordSettings } from "./discord.js?v=4.8.31";
-import { GAMEPLAY } from "./gameplay-format.js?v=4.8.31";
-import { gameplayConnections, publishGameplay } from "./gameplay.js?v=4.8.31";
-import { configureGameplayRelay } from "./gameplay-relay.js?v=4.8.31";
+import { discordSettings } from "./discord.js?v=4.8.32";
+import { GAMEPLAY } from "./gameplay-format.js?v=4.8.32";
+import { gameplayConnections, publishGameplay } from "./gameplay.js?v=4.8.32";
+import { configureGameplayRelay } from "./gameplay-relay.js?v=4.8.32";
 
 export function setupGameplayPanel(obr, byId) {
   const form = byId("player-hosting-form");

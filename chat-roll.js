@@ -1,7 +1,7 @@
-import { SPEECH, canSpeak } from "./rules.js?v=4.8.31";
-import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.8.31";
-import { resolveRoll } from "./roll-resolution.js?v=4.8.31";
-import { openSessionChannel } from "./session.js?v=4.8.31";
+import { SPEECH, canSpeak } from "./rules.js?v=4.8.32";
+import { beginRoll, publishRollResult } from "./roll-presentation.js?v=4.8.32";
+import { resolveRoll } from "./roll-resolution.js?v=4.8.32";
+import { openSessionChannel } from "./session.js?v=4.8.32";
 
 export async function executeChatRoll(OBR, tokenId, prepare, current, { forceHidden, beforeRoll, initiative } = {}) {
   if (!current() || !await OBR.scene.isReady()) {
