@@ -1,38 +1,38 @@
-import { genericAnimationSources } from "./generic-animation.js?v=4.9.10";
-import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.9.10";
-import { activeConditions, attackBlockingCondition, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions, startConcentration } from "./conditions.js?v=4.9.10";
-import { squareSpellArea } from "./spell-area.js?v=4.9.10";
-import { sendConditionOffer } from "./roll-offers.js?v=4.9.10";
-import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.9.10";
-import { tokenProfile, withTokenGrants } from "./token-profile.js?v=4.9.10";
-import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.9.10";
-import { reachableTargets, resolveGenericDestination, targetGeometry } from "./target-cycle.js?v=4.9.10";
-import { addHeartEffects } from "./heart-spells.js?v=4.9.10";
-import { setupBless } from "./bless.js?v=4.9.10";
-import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.9.10";
-import { isShieldGraphic, readShieldGraphics, setupShield, shieldArmorBonus } from "./shield.js?v=4.9.10";
-import { setupSleep } from "./sleep.js?v=4.9.10";
-import { canSpeak, hitConfirmMode, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.9.10";
+import { genericAnimationSources } from "./generic-animation.js?v=4.9.11";
+import { gameplayConnections, gameplayEnvelope, skillExecutor } from "./gameplay.js?v=4.9.11";
+import { activeConditions, attackBlockingCondition, applyConditionDamage, applySpellCondition, clearSpellConditions, conditionAdjustment, conditionCatalog, resolveHitDamageConditions, startConcentration } from "./conditions.js?v=4.9.11";
+import { squareSpellArea } from "./spell-area.js?v=4.9.11";
+import { sendConditionOffer } from "./roll-offers.js?v=4.9.11";
+import { PROJECTILE_PLAYBACK, projectileFlight } from "./projectile-playback.js?v=4.9.11";
+import { tokenProfile, withTokenGrants } from "./token-profile.js?v=4.9.11";
+import { GENERIC_ID, genericActions } from "./generic-actions.js?v=4.9.11";
+import { reachableTargets, resolveGenericDestination, targetGeometry } from "./target-cycle.js?v=4.9.11";
+import { addHeartEffects } from "./heart-spells.js?v=4.9.11";
+import { setupBless } from "./bless.js?v=4.9.11";
+import { combatDamage, damageNotation, resolveAutomaticCombat } from "./combat-log.js?v=4.9.11";
+import { isShieldGraphic, readShieldGraphics, setupShield, shieldArmorBonus } from "./shield.js?v=4.9.11";
+import { setupSleep } from "./sleep.js?v=4.9.11";
+import { canSpeak, hitConfirmMode, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.9.11";
 import {
   areaHits, clearSpellPath, coneHits, isProjectileToken, isProjectileWall, openMeleeDoor, projectileImpact, projectileTokenContainsPoint, teleportLandingClear,
   toggleNearbySmokeDoor,
-} from "./projectile-collision.js?v=4.9.10";
-import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.9.10";
-import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.9.10";
-import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage, validCombatFormulas } from "./combat-catalog.js?v=4.9.10";
-import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=4.9.10";
-import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=4.9.10";
-import { cloneSkillAnimation } from "./skill-animation.js?v=4.9.10";
-import { BLANK_ROLL_DURATION, hideMonsterRoll, publicDamage } from "./monster-rolls.js?v=4.9.10";
-import { readTokenStats } from "./stats.js?v=4.9.10";
+} from "./projectile-collision.js?v=4.9.11";
+import { HIT_MARKERS, MELEE_HIT_CUE } from "./hit-markers.js?v=4.9.11";
+import { attackDamageFormula, definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.9.11";
+import { CUSTOM_ID, diceGroups, evaluateDamageRows, evaluateToHit, formulaAbility, rollAttackDamage, scaleDamage, validCombatFormulas } from "./combat-catalog.js?v=4.9.11";
+import { areaSound, hitSoundCues, playCombatSounds, soundDelayMs, updateSpellLoop } from "./motif-cues.js?v=4.9.11";
+import { weaponAnimationDuration, weaponDelay } from "./weapon-timing.js?v=4.9.11";
+import { cloneSkillAnimation } from "./skill-animation.js?v=4.9.11";
+import { BLANK_ROLL_DURATION, hideMonsterRoll, publicDamage } from "./monster-rolls.js?v=4.9.11";
+import { readTokenStats } from "./stats.js?v=4.9.11";
 import {
   BLOCKED_MAGIC_MISSILE, eldritchBeamCount, MAGIC_MISSILE_INTERVAL, rollAdjustedMagicMissile, rollMagicMissileDart, spellDamageFormula,
-} from "./spell-damage.js?v=4.9.10";
+} from "./spell-damage.js?v=4.9.11";
 import {
   DEFAULT_WEAPON, EMBERS_EFFECTS, MAX_CAST_LEVEL, SKILLS, SKILL_REQUEST, SKILL_RESULT,
   artworkFacingAngle, availableRangedWeapons, availableSkills, availableWeapons, configuredSkill, friendlyFireMode,
   readSkills, skillEffect, spellParameter, tokenTeams, turnToHeading,
-} from "./skills.js?v=4.9.10";
+} from "./skills.js?v=4.9.11";
 
 function aimAtTarget(source, target, maxRange = Infinity) {
   if (![target?.center?.x, target?.center?.y].every(Number.isFinite)) return;

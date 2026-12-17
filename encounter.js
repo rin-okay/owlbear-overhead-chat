@@ -1,8 +1,8 @@
-import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.9.10";
-import { readTokenStats } from "./stats.js?v=4.9.10";
-import { tokenProfile, isCharacter } from "./token-profile.js?v=4.9.10";
-import { health } from "./combat-health.js?v=4.9.10";
-import { activeConditions, conditionTiming, TOKEN_CONDITIONS } from "./conditions.js?v=4.9.10";
+import { isPublicToken, PLAYER_CHARACTER_MARKER } from "./rules.js?v=4.9.11";
+import { readTokenStats } from "./stats.js?v=4.9.11";
+import { tokenProfile, isCharacter } from "./token-profile.js?v=4.9.11";
+import { health } from "./combat-health.js?v=4.9.11";
+import { activeConditions, conditionTiming, TOKEN_CONDITIONS } from "./conditions.js?v=4.9.11";
 
 export const BATTLE = "chat.overhead.encounter.v1";
 export const PLANS = BATTLE + "/plans";
@@ -46,6 +46,16 @@ export function nextCombatSpeaker(speakers, currentId, direction) {
   const index = speakers.findIndex(token => token.id === currentId);
   if (index === -1) return direction < 0 ? speakers.at(-1) : speakers[0];
   return speakers[(index + direction + speakers.length) % speakers.length];
+}
+
+export function nextTalkAvatar(speakers, currentId, direction) {
+  return nextCombatSpeaker(speakers.filter(token => !token.locked), currentId, direction);
+}
+
+export function talkListTabDirection(event) {
+  if (event.defaultPrevented || event.key !== "Tab" || event.isComposing || event.keyCode === 229 ||
+      event.ctrlKey || event.altKey || event.metaKey) return 0;
+  return event.shiftKey ? -1 : 1;
 }
 export function setRoll(state, id, value) {
   if (!Number.isSafeInteger(value)) throw Error("Enter a whole initiative value.");

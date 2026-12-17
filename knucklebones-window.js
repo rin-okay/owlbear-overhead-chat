@@ -1,9 +1,9 @@
-import { randomFace } from "./dice.js?v=4.9.10";
-import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.9.10";
-import { cleanHotbarPlacement } from "./hotbar.js?v=4.9.10";
-import { openHotbarOutline } from "./hotbar-outline.js?v=4.9.10";
-import { normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=4.9.10";
-import { duelName, diceDuelStep, newDiceDuel, DUEL, DUEL_COMMAND, DUEL_NETWORK, DUEL_PLACEMENT, DUEL_VIEW } from "./knucklebones.js?v=4.9.10";
+import { randomFace } from "./dice.js?v=4.9.11";
+import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.9.11";
+import { cleanHotbarPlacement } from "./hotbar.js?v=4.9.11";
+import { openHotbarOutline } from "./hotbar-outline.js?v=4.9.11";
+import { normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=4.9.11";
+import { duelName, diceDuelStep, newDiceDuel, DUEL, DUEL_COMMAND, DUEL_NETWORK, DUEL_PLACEMENT, DUEL_VIEW } from "./knucklebones.js?v=4.9.11";
 
 export function setupDiceDuel(obr, buildOutline) {
   const connection = obr.player.getConnectionId();
@@ -37,7 +37,7 @@ export function setupDiceDuel(obr, buildOutline) {
     };
     const previous = view;
     const id = crypto.randomUUID();
-    const url = new URL("./knucklebones.html?v=4.9.10", import.meta.url);
+    const url = new URL("./knucklebones.html?v=4.9.11", import.meta.url);
     url.searchParams.set("window", id);
     if (frame) url.searchParams.set("placement", JSON.stringify(frame));
     markHudInteraction(obr);
@@ -70,7 +70,7 @@ export function setupDiceDuel(obr, buildOutline) {
       let settings;
       try { settings = JSON.parse(readAppearanceStorage(obr)); } catch {}
       try {
-        const { simulateTray } = await import("./native-dice.js?v=4.9.10");
+        const { simulateTray } = await import("./native-dice.js?v=4.9.11");
         const { values, replay, duration } = await simulateTray([6]);
         Object.assign(action, { face: values[0], replay, duration });
       } catch (error) {

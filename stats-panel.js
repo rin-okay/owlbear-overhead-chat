@@ -1,6 +1,6 @@
-import { readShieldArmorBonus, shieldArmorBonus } from "./shield.js?v=4.9.10";
-import { TOKEN_STATS, ABILITIES, ARMOR_COMPONENTS, COMBAT_STATS, SKILL_ABILITIES, abilityModifier, armorClassText, armorClassTotal, readTokenHealth, readTokenStats, signedBonus, validAbilityScore, writeTokenStats } from "./stats.js?v=4.9.10";
-import { TOKEN_CONDITIONS, conditionAdjustment, formatConditionDice } from "./conditions.js?v=4.9.10";
+import { readShieldArmorBonus, shieldArmorBonus } from "./shield.js?v=4.9.11";
+import { TOKEN_STATS, ABILITIES, ARMOR_COMPONENTS, COMBAT_STATS, SKILL_ABILITIES, abilityModifier, armorClassText, armorClassTotal, readTokenHealth, readTokenStats, signedBonus, validAbilityScore, writeTokenStats } from "./stats.js?v=4.9.11";
+import { TOKEN_CONDITIONS, conditionAdjustment, formatConditionDice } from "./conditions.js?v=4.9.11";
 
 function statCard(heading, fields) {
   const card = document.createElement("section");

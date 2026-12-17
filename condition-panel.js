@@ -1,14 +1,14 @@
-import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=4.9.10";
-import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.9.10";
+import { chronicleTokenLabel, matchesGrantFilters } from "./chronicle-source.js?v=4.9.11";
+import { DAMAGE_TYPES } from "./combat-catalog.js?v=4.9.11";
 import {
   ABILITY_CHECK_MODES, INCOMING_ATTACK_MODES, activeConditions, activateCondition, linkedSpellCondition, CONDITION_MARKERS, CONDITION_TEXT_MARKER, CONDITION_MODES, CONDITION_SCOPES,
   changeConditionStacks, conditionCatalog, conditionGrants, conditionTiming, conditionUsesIncrement, decrementCondition,
   formatConditionDice, formatConditionModifier, grantCondition, MAX_CONDITION_STACKS, mayControlConditions, removeActiveCondition,
   normalizeCondition, parseConditionDice, parseConditionModifier, saveCondition, saveSpellCondition,
-} from "./conditions.js?v=4.9.10";
-import { SKILLS, SPELLS } from "./skills.js?v=4.9.10";
-import { ABILITIES } from "./stats.js?v=4.9.10";
-import { tokenProfile } from "./token-profile.js?v=4.9.10";
+} from "./conditions.js?v=4.9.11";
+import { SKILLS, SPELLS } from "./skills.js?v=4.9.11";
+import { ABILITIES } from "./stats.js?v=4.9.11";
+import { tokenProfile } from "./token-profile.js?v=4.9.11";
 
 const capitalize = text => text[0].toUpperCase() + text.slice(1);
 const element = (tag, text) => {

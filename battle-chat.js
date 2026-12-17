@@ -1,13 +1,13 @@
-import { sendInitiativeCommand } from "./initiative-window.js?v=4.9.10";
-import { BATTLE, PLANS, SETTINGS, combatSpeakers, defaults, initiativeTurnPreview, playerId, roster } from "./encounter.js?v=4.9.10";
-import { centerCombatant } from "./avatar-viewport.js?v=4.9.10";
-import { sendHotbarCommand } from "./hotbar.js?v=4.9.10";
-import { AVATAR, isPublicToken } from "./rules.js?v=4.9.10";
-import { saveAvatar, saveAvatarMode } from "./session.js?v=4.9.10";
-import { request, report } from "./battle-ui.js?v=4.9.10";
-import { playCombatSounds } from "./motif-cues.js?v=4.9.10";
-import { toggleTokenLibrary } from "./token-library.js?v=4.9.10";
-import { isCharacter } from "./token-profile.js?v=4.9.10";
+import { sendInitiativeCommand, talkListOpen } from "./initiative-window.js?v=4.9.11";
+import { BATTLE, PLANS, SETTINGS, combatSpeakers, defaults, initiativeTurnPreview, nextTalkAvatar, playerId, roster, talkListTabDirection } from "./encounter.js?v=4.9.11";
+import { centerCombatant } from "./avatar-viewport.js?v=4.9.11";
+import { sendHotbarCommand } from "./hotbar.js?v=4.9.11";
+import { AVATAR, isPublicToken } from "./rules.js?v=4.9.11";
+import { savedAvatar, saveAvatar, saveAvatarMode } from "./session.js?v=4.9.11";
+import { request, report } from "./battle-ui.js?v=4.9.11";
+import { playCombatSounds } from "./motif-cues.js?v=4.9.11";
+import { toggleTokenLibrary } from "./token-library.js?v=4.9.11";
+import { isCharacter } from "./token-profile.js?v=4.9.11";
 
 const command=/^\/(start\s+combat|stop\s+combat|next|prev|o\s+initiative)(?:\s+(.+))?$/i;
 const resetCommand = /^\/reset(?:\s|$)/i;
@@ -29,7 +29,7 @@ export async function runBattleCommand(obr,text) {
   if(op==="next" || op==="prev") return request(obr,"turn",{value:op==="next"?1:-1});
   return request(obr,op==="o"?"offer":op,{value:argument??""});
 }
-export function setupBattleChat(obr,{action,blocked,activate,onSpeakersChanged}) {
+export function setupBattleChat(obr,{action,blocked,activate,talkListMode,onSpeakersChanged}) {
   const toggle=document.querySelector("#initiative-open");
   const roundBadge = toggle.querySelector(".initiative-round-badge");
   const currentLabel = toggle.querySelector(".initiative-current");
@@ -41,6 +41,22 @@ export function setupBattleChat(obr,{action,blocked,activate,onSpeakersChanged})
   let settings = defaults, items = [], gm = false, sceneRevision = 0, roleUpdated = false;
   const speakers = () => combatSpeakers(items, state);
   const panel = command => void sendInitiativeCommand(obr, command).catch(catchError);
+  async function assignAvatar(token, options) {
+    await obr.player.setMetadata({ [AVATAR]: { tokenId: token.id } });
+    saveAvatar(token.id);
+    await activate(token, options);
+  }
+  function cycleTalkList(direction, mode) {
+    transition = transition.then(async () => {
+      if (!talkListOpen(obr) || (await obr.player.getRole()) !== "GM" || !await obr.scene.isReady()) return;
+      const metadata = await obr.player.getMetadata();
+      const currentId = metadata[AVATAR]?.tokenId ?? savedAvatar();
+      const token = nextTalkAvatar(speakers(), currentId, direction);
+      if (!token || !talkListOpen(obr)) return;
+      await assignAvatar(token, { talkList: true, move: mode === "move" });
+    }).catch(catchError);
+    return transition;
+  }
   toggle.onclick = () => panel("toggle");
   function openOptions(event) {
     if (!gm || !state.active) return;
@@ -71,9 +87,7 @@ export function setupBattleChat(obr,{action,blocked,activate,onSpeakersChanged})
     if(npc && t.visible && !t.locked) {
       controlled=true;
       saveAvatarMode("change");
-      saveAvatar(t.id);
-      await obr.player.setMetadata({[AVATAR]:{tokenId:t.id}});
-      await activate(t);
+      await assignAvatar(t);
       await sendHotbarCommand(obr,"open-quickbar");
     } else if(controlled) {
       controlled=false;
@@ -155,6 +169,16 @@ export function setupBattleChat(obr,{action,blocked,activate,onSpeakersChanged})
   obr.scene.onReadyChange(open=>void ready(open).catch(catchError));
   void obr.scene.isReady().then(ready).catch(catchError);
   document.addEventListener("keydown",event=>{
+    if (gm && talkListOpen(obr)) {
+      const direction = talkListTabDirection(event);
+      const mode = direction && talkListMode(event);
+      if (mode) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (!event.repeat) cycleTalkList(direction, mode);
+      }
+      return;
+    }
     if(!state.active || event.defaultPrevented || event.isComposing || blocked(event))return;
     const key=action(event)?.id;
     if(!key?.startsWith("turn-"))return;
@@ -164,6 +188,6 @@ export function setupBattleChat(obr,{action,blocked,activate,onSpeakersChanged})
     else if(key==="turn-center") {if(state.turn)void centerCombatant(obr,state.turn).catch(catchError);}
     else void request(obr,"turn",{value:key==="turn-next"?1:-1}).catch(catchError);
   },true);
-  return { setItems, speakers, active: () => state.active === true, profiles: () => plans.map(plan => plan.name),
+  return { setItems, speakers, cycleTalkList, active: () => state.active === true, profiles: () => plans.map(plan => plan.name),
     speaker: id => roster(items, state).find(token => token.id === id && isPublicToken(token)) };
 }
