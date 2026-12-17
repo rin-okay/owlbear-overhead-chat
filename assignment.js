@@ -1,40 +1,40 @@
-import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.9.9";
-import { genericAnimationSources } from "./generic-animation.js?v=4.9.9";
-import { writeGenericActions } from "./generic-action-profile.js?v=4.9.9";
-import { setupFormulaEditor } from "./formula-editor.js?v=4.9.9";
-import { chronicleTokenLabel, chronicleTokenTag, matchesGrantFilters } from "./chronicle-source.js?v=4.9.9";
-import { splitTokenCombat } from "./token-imports.js?v=4.9.9";
-import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=4.9.9";
-import { setupGameplayPanel } from "./gameplay-panel.js?v=4.9.9";
-import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.9.9";
-import { setupChronicleImport } from "./chronicle-panel.js?v=4.9.9";
-import { gmScene } from "./gm-actions.js?v=4.9.9";
-import { setupHostingPanel } from "./hosting-panel.js?v=4.9.9";
-import { setupDiscordPanel } from "./discord-panel.js?v=4.9.9";
-import { callHost } from "./hosting-rpc.js?v=4.9.9";
-import { hostingRecord } from "./hosting-state.js?v=4.9.9";
-import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.9.9";
-import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=4.9.9";
-import { setupCharacterAssignment } from "./character-assignment.js?v=4.9.9";
-import { CHARACTER_ID, characterLibraryKey } from "./player-characters.js?v=4.9.9";
-import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.9.9";
-import { setupPlayerRoster } from "./profile-roster.js?v=4.9.9";
+import { resumeMoveWhenClosed } from "./chat-shortcut.js?v=4.9.10";
+import { genericAnimationSources } from "./generic-animation.js?v=4.9.10";
+import { writeGenericActions } from "./generic-action-profile.js?v=4.9.10";
+import { setupFormulaEditor } from "./formula-editor.js?v=4.9.10";
+import { chronicleTokenLabel, chronicleTokenTag, matchesGrantFilters } from "./chronicle-source.js?v=4.9.10";
+import { splitTokenCombat } from "./token-imports.js?v=4.9.10";
+import { applyConditionImport, conditionCatalog, TOKEN_CONDITIONS, writeConditionImport } from "./conditions.js?v=4.9.10";
+import { setupGameplayPanel } from "./gameplay-panel.js?v=4.9.10";
+import { setupConditionControls, setupGMConditionPanel } from "./condition-panel.js?v=4.9.10";
+import { setupChronicleImport } from "./chronicle-panel.js?v=4.9.10";
+import { gmScene } from "./gm-actions.js?v=4.9.10";
+import { setupHostingPanel } from "./hosting-panel.js?v=4.9.10";
+import { setupDiscordPanel } from "./discord-panel.js?v=4.9.10";
+import { callHost } from "./hosting-rpc.js?v=4.9.10";
+import { hostingRecord } from "./hosting-state.js?v=4.9.10";
+import { setupTokenLoadout } from "./gm-token-loadout.js?v=4.9.10";
+import { catalogEntries, deleteCustomDefinition, grantedIds, updateGrant } from "./gm-combat.js?v=4.9.10";
+import { setupCharacterAssignment } from "./character-assignment.js?v=4.9.10";
+import { CHARACTER_ID, characterLibraryKey } from "./player-characters.js?v=4.9.10";
+import { setupCampaignBackup } from "./campaign-backup-panel.js?v=4.9.10";
+import { setupPlayerRoster } from "./profile-roster.js?v=4.9.10";
 import OBR from "./obr.js";
-import { importToken, readTokenBackup, restoredConditions, saveTokenBackup, tokenSnapshot } from "./assignment-backup.js?v=4.9.9";
-import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.9.9";
-import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.9.9";
-import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.9.9";
-import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.9.9";
-import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.9.9";
-import { spellTemplate } from "./spell-template.js?v=4.9.9";
-import { areaSound, motifSoundEffects } from "./motif-cues.js?v=4.9.9";
+import { importToken, readTokenBackup, restoredConditions, saveTokenBackup, tokenSnapshot } from "./assignment-backup.js?v=4.9.10";
+import { DEFAULT_WEAPON_DELAY, validWeaponDelay } from "./weapon-timing.js?v=4.9.10";
+import { ASSIGNMENT_MODAL } from "./assignment-window.js?v=4.9.10";
+import { CUSTOM_ID, customSkill, defaultSpellFormulas, isAbility, isWeapon } from "./combat-catalog.js?v=4.9.10";
+import { definitionFormulas, weaponDefinition } from "./melee-damage.js?v=4.9.10";
+import { skillAnimationOptions, skillAnimationSource } from "./skill-animation.js?v=4.9.10";
+import { spellTemplate } from "./spell-template.js?v=4.9.10";
+import { areaSound, motifSoundEffects } from "./motif-cues.js?v=4.9.10";
 import {
   DEFAULT_WEAPON, RANGED_WEAPONS, SKILLS, SKILL_CHANGED, SPELLS, TEAMS, WEAPONS, canCloneSpell,
   readSkills, skillConnections, skillsStorageKey, spellParameter, tokenTeams, validSpellParameter, writeSkills,
-} from "./skills.js?v=4.9.9";
-import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=4.9.9";
-import { addedQuickbarGrants, fillQuickbar, isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenEquipment, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.9.9";
-import { setupStatsEditor } from "./stats-panel.js?v=4.9.9";
+} from "./skills.js?v=4.9.10";
+import { ABILITIES, TOKEN_STATS, readTokenStats, writeTokenStats } from "./stats.js?v=4.9.10";
+import { addedQuickbarGrants, fillQuickbar, isCharacter, roomCombatSettings, TOKEN_PROFILE, tokenEquipment, tokenGrants, tokenProfile, updateTokenProfile, withTokenGrants } from "./token-profile.js?v=4.9.10";
+import { setupStatsEditor } from "./stats-panel.js?v=4.9.10";
 
 const labels = { spell: "Spell", weapon: "Weapon", "ranged-weapon": "Ranged weapon", skill: "Skill", ability: "Special ability" };
 const byId = (id) => document.getElementById(id);
@@ -224,8 +224,8 @@ function initialize(obr) {
     const pane = byId("token-generic-actions");
     pane.textContent = "Loading Generic Actions…";
     loadingGenericEditor = Promise.all([
-      import("./generic-actions-panel.js?v=4.9.9"),
-      fetch(new URL("./generic-actions.html?v=4.9.9", import.meta.url), { signal: AbortSignal.timeout(10_000) }).then(response => {
+      import("./generic-actions-panel.js?v=4.9.10"),
+      fetch(new URL("./generic-actions.html?v=4.9.10", import.meta.url), { signal: AbortSignal.timeout(10_000) }).then(response => {
         if (!response.ok) throw Error("Couldn’t load the Generic Actions editor.");
         return response.text();
       }),

@@ -1,22 +1,22 @@
-import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.9.9";
+import { markHudInteraction, restoreHudMoveFocus } from "./chat-shortcut.js?v=4.9.10";
 import OBR from "./obr.js";
-import { normalizeAppearance } from "./appearance.js?v=4.9.9";
-import { executeChatRoll } from "./chat-roll.js?v=4.9.9";
-import { savedAppearance } from "./session.js?v=4.9.9";
-import { checkNotation } from "./saving-throws.js?v=4.9.9";
-import { createRollQueue } from "./roll-presentation.js?v=4.9.9";
-import { parseSpeech, GENERAL_CHAT_ROOM } from "./rules.js?v=4.9.9";
-import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.9.9";
-import { INITIATIVE_PLACEMENT, sendInitiativeCommand, talkSpeakerKey } from "./initiative-window.js?v=4.9.9";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.9.9";
-import { canSpeak, isPublicToken } from "./rules.js?v=4.9.9";
-import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.9.9";
-import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.9.9";
-import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.9.9";
-import { activeConditions, conditionTiming, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.9.9";
-import { openConditions } from "./token-menu.js?v=4.9.9";
-import { centerCombatant } from "./avatar-viewport.js?v=4.9.9";
-import { isCharacter } from "./token-profile.js?v=4.9.9";
+import { normalizeAppearance } from "./appearance.js?v=4.9.10";
+import { executeChatRoll } from "./chat-roll.js?v=4.9.10";
+import { savedAppearance } from "./session.js?v=4.9.10";
+import { checkNotation } from "./saving-throws.js?v=4.9.10";
+import { createRollQueue } from "./roll-presentation.js?v=4.9.10";
+import { parseSpeech, GENERAL_CHAT_ROOM } from "./rules.js?v=4.9.10";
+import { setupHotbarPlacement } from "./hotbar-placement.js?v=4.9.10";
+import { INITIATIVE_PLACEMENT, sendInitiativeCommand, talkSpeakerKey } from "./initiative-window.js?v=4.9.10";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.9.10";
+import { canSpeak, isPublicToken } from "./rules.js?v=4.9.10";
+import { BATTLE, SETTINGS, STYLE, defaults, ordered, allegiance, appearance, fraction } from "./encounter.js?v=4.9.10";
+import { el, button, field, positions, modes, request, report } from "./battle-ui.js?v=4.9.10";
+import { health, setHealth, LAST_HIT } from "./combat-health.js?v=4.9.10";
+import { activeConditions, conditionTiming, mayControlConditions, TOKEN_CONDITIONS } from "./conditions.js?v=4.9.10";
+import { openConditions } from "./token-menu.js?v=4.9.10";
+import { centerCombatant } from "./avatar-viewport.js?v=4.9.10";
+import { isCharacter } from "./token-profile.js?v=4.9.10";
 
 function setupInitiative() {
   const params = new URL(location.href).searchParams;
@@ -259,6 +259,13 @@ function setupInitiative() {
   header.append(dismiss);
   document.addEventListener("keydown", event => {
     if (event.defaultPrevented || dialog.open) return;
+    if (talkList && gm && event.key === "F2" && !event.ctrlKey && !event.altKey &&
+        !event.metaKey && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) run(() => send("move-token"))();
+      return;
+    }
     const action = actionForEvent(keyboardProfile(OBR, null).bindings, event)?.id;
     if (!talkList && gm && ["turn-prev", "turn-next"].includes(action)) {
       event.preventDefault();

@@ -1,18 +1,18 @@
-import { indexCombatScene } from "./combat-scene.js?v=4.9.9";
-import { SHIELD_AC_BONUS } from "./shield.js?v=4.9.9";
-import { adjustmentHeading } from "./gm-combat-commands.js?v=4.9.9";
-import { normalizeAppearance } from "./appearance.js?v=4.9.9";
-import { ABILITIES, armorClassText, armorClassTotal, readTokenStats } from "./stats.js?v=4.9.9";
-import { GENERIC_ID } from "./generic-actions.js?v=4.9.9";
-import { canSpeak, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.9.9";
-import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.9.9";
+import { indexCombatScene } from "./combat-scene.js?v=4.9.10";
+import { SHIELD_AC_BONUS } from "./shield.js?v=4.9.10";
+import { adjustmentHeading } from "./gm-combat-commands.js?v=4.9.10";
+import { normalizeAppearance } from "./appearance.js?v=4.9.10";
+import { ABILITIES, armorClassText, armorClassTotal, readTokenStats } from "./stats.js?v=4.9.10";
+import { GENERIC_ID } from "./generic-actions.js?v=4.9.10";
+import { canSpeak, HIDE_MONSTER_ROLLS, ROLL_DAMAGE_FROM_COMBAT_LOG, roomToggle } from "./rules.js?v=4.9.10";
+import { actionForEvent, keyboardProfile } from "./key-bindings.js?v=4.9.10";
 import OBR from "./obr.js";
-import { attackD20Face, attackMissedOnMap, attackOutcomeText, canRollCombatAttack, mayReadTargetAC, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, concentrationSaveDC, damageRollPreview, formatCombatDamage, hasCriticalDamage, isCriticalAttack, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.9.9";
-import { appliedCombatDamage, applyCombatDamage, health, undoCombatDamage } from "./combat-health.js?v=4.9.9";
-import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition } from "./conditions.js?v=4.9.9";
-import { validAppliedEffect } from "./combat-catalog.js?v=4.9.9";
-import { rollDetailsButton } from "./roll-details.js?v=4.9.9";
-import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.9.9";
+import { attackD20Face, attackMissedOnMap, attackOutcomeText, canRollCombatAttack, mayReadTargetAC, attackPreviewText, prepareCombatAttack, closeCombatLog, collapsedCombatIds, combatDamageParts, combatHitEffectReady, combatOutcomesReady, concentrationSaveCount, concentrationSaveDC, damageChoiceForSave, damageRollPreview, formatCombatDamage, hasCriticalDamage, isCriticalAttack, openCombatChannel, requestAttackControl } from "./combat-log.js?v=4.9.10";
+import { appliedCombatDamage, applyCombatDamage, health, undoCombatDamage } from "./combat-health.js?v=4.9.10";
+import { activeConditions, combatConditionActive, endConcentration, mayControlConditions, setCombatCondition } from "./conditions.js?v=4.9.10";
+import { validAppliedEffect } from "./combat-catalog.js?v=4.9.10";
+import { rollDetailsButton } from "./roll-details.js?v=4.9.10";
+import { appendDieFace, dieFaceClass } from "./roll-display.js?v=4.9.10";
 
 let focusRoot;
 let transcript;
@@ -99,7 +99,7 @@ function applyControls(entry, target, parent, { damage = entry.damage, type, vis
     form.append(label);
     return input;
   });
-  const [full, , custom] = choices;
+  const [full, half, custom] = choices;
   (damage || pending ? full : custom).checked = true;
   const button = document.createElement("button");
   button.className = "compact-button apply-button";
@@ -109,6 +109,15 @@ function applyControls(entry, target, parent, { damage = entry.damage, type, vis
   let hasReceipt = false;
   let busy = false;
   let error = "";
+  let lastSave;
+
+  function suggest(total) {
+    if (lastSave === total) return;
+    lastSave = total;
+    if (hasReceipt || combined || (!damage && !pending)) return;
+    const choice = damageChoiceForSave(entry, total);
+    if (choice) (choice === "half" ? half : full).checked = true;
+  }
 
   function update() {
     const token = tokens.get(target.id);
@@ -174,7 +183,8 @@ function applyControls(entry, target, parent, { damage = entry.damage, type, vis
   form.append(button);
   parent.append(form, feedback);
   update();
-  return update;
+  suggest(entry.saves?.[target.id]);
+  return { update, suggest };
 }
 
 function damageApplicationControls(entry, target, parent) {
@@ -734,16 +744,20 @@ function createEntry(entry, inline) {
   }
 
   const saves = new Map();
+  const damageSelections = new Map();
   const concentrationSaves = new Map();
   if (attackMissedOnMap(entry)) details.append(paragraph("it misses!", "outcome"));
   if (combatOutcomesReady(entry)) {
     const hasDamageLine = entry.damage || entry.damageFormula;
-    const canApplyDamage = (adjustment || entry.attack || (generic || multiple) && hasDamageLine) && !entry.damage?.blocked;
+    const canApplyDamage = (adjustment || entry.attack || (generic || multiple || entry.saveAbility) && hasDamageLine) &&
+      !entry.damage?.blocked;
     const damageRow = hasDamageLine && (entry.hits.length || entry.untargeted) ? damageLine(entry) : undefined;
     function applicationRow(hit) {
       const { row, content } = combatControlRow("gm");
       row.classList.add("damage-target");
-      controls.push(...damageApplicationControls(entry, hit, content));
+      const rows = damageApplicationControls(entry, hit, content);
+      controls.push(...rows.map(({ update }) => update));
+      if (entry.saveAbility) damageSelections.set(hit.id, total => rows.forEach(({ suggest }) => suggest(total)));
       return row;
     }
     if (multiple && damageRow) details.append(damageRow);
@@ -755,7 +769,10 @@ function createEntry(entry, inline) {
         const line = combatControlRow(hit.name);
         if (entry.saveAbility) {
           const { button, update } = saveControl(entry, hit);
-          saves.set(hit.id, update);
+          saves.set(hit.id, total => {
+            update(total);
+            damageSelections.get(hit.id)?.(total);
+          });
           line.content.append(button);
         }
         if (hitEffect) controls.push(effectControl(entry, hit, line, Boolean(entry.saveAbility || multiple)));

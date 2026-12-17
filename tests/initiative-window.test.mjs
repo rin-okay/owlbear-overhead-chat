@@ -98,6 +98,13 @@ test("the GM can open a private talk list outside combat and it closes on loss o
   assert.equal(new URL(opened[0].url).searchParams.get("talklist"), "1");
   assert.equal(chatOpened, 1);
   assert.equal(talkListOpen(obr), true);
+  const instance = new URL(opened[0].url).searchParams.get("window");
+  await sendInitiativeCommand(obr, "move-token", "stale-window");
+  assert.equal(chatOpened, 1);
+  await sendInitiativeCommand(obr, "move-token", instance);
+  assert.equal(chatOpened, 2);
+  assert.equal(JSON.parse(storage.get(JSON.stringify(["chat.overhead.open-shortcut.v1", "room", "user"]))).mode, "move");
+  assert.equal(talkListOpen(obr), true);
   sceneChanged({ [BATTLE]: { active: false } });
   await sendInitiativeCommand(obr, "talklist");
   assert.equal(opened.length, 1);

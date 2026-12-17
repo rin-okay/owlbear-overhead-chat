@@ -1,5 +1,5 @@
-import { isPublicToken } from "./rules.js?v=4.9.9";
-import { isOfferTarget } from "./roll-offers.js?v=4.9.9";
+import { isPublicToken } from "./rules.js?v=4.9.10";
+import { isOfferTarget } from "./roll-offers.js?v=4.9.10";
 
 // The SDK can send fresh objects for the entire scene after a single move.
 // Compare the fields that actually drive the two name lists and avatar picker.

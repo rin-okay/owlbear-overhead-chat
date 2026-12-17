@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
-import { armorOutcome, attackOutcomeText, mayReadTargetAC, attackCheck, attackD20Face, attackPreviewText, prepareCombatAttack, attackTargetContext, combatOutcomesReady, damageFormulaForRoll, damageNotation, damageRollPreview, hasCriticalDamage, isCriticalAttack, requestAttackControl, resolveAutomaticCombat, setupCombatLog } from "../combat-log.js";
+import { armorOutcome, attackOutcomeText, mayReadTargetAC, attackCheck, attackD20Face, attackPreviewText, prepareCombatAttack, attackTargetContext, combatOutcomesReady, damageChoiceForSave, damageFormulaForRoll, damageNotation, damageRollPreview, hasCriticalDamage, isCriticalAttack, requestAttackControl, resolveAutomaticCombat, setupCombatLog } from "../combat-log.js";
 import { combatRollAction, rollBubbleText, rollNotationLabel } from "../roll-presentation.js";
 import { chatParts, concentrationBatchSize, parseDice, rollSpans, scoreDice } from "../dice.js";
 import { activeConditions, applyConditionDamage, conditionCatalog, endConcentration, resolveHitDamageConditions, TOKEN_CONDITIONS } from "../conditions.js";
@@ -15,6 +15,17 @@ const disadvantage = {
     attack: { mode: "disadvantage", flat: -2, dice: [{ sides: 6, count: 1, factor: -1 }] } },
 };
 const bless = { id: "bless", instance: "b", source: "cleric", remaining: 2, definition: conditionCatalog().bless };
+
+test("a save suggests half damage on success and full damage on failure only when it has a DC", () => {
+  const entry = { saveAbility: "dex", saveDC: 14 };
+  assert.equal(damageChoiceForSave(entry, 13), "full");
+  assert.equal(damageChoiceForSave(entry, 14), "half");
+  assert.equal(damageChoiceForSave(entry, 20), "half");
+  assert.equal(damageChoiceForSave(entry, undefined), undefined);
+  assert.equal(damageChoiceForSave({ ...entry, saveDC: undefined }, 20), undefined);
+  assert.equal(damageChoiceForSave({ ...entry, adjustment: "healing" }, 20), undefined);
+  assert.equal(damageChoiceForSave({ ...entry, resolution: "automatic" }, 20), undefined);
+});
 
 const shieldGraphic = (targetId, spell = "shield", phase = "Loop") => ({
   id: "shield-" + spell,

@@ -1,10 +1,10 @@
-import { DEFAULT_TOKEN_STYLE, TOKEN_STYLES, previousTokenStyle, tokenStyleFromMirrors, tokenStyleKey } from "./token-style.js?v=4.9.9";
-import { cleanHotbarPlacement, HOTBAR_PLACEMENT_FIELDS, sendHotbarCommand } from "./hotbar.js?v=4.9.9";
-import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=4.9.9";
-import { skillConnections } from "./skills.js?v=4.9.9";
-import { KEYBOARD_LAYOUTS } from "./key-bindings.js?v=4.9.9";
-import { cleanHotbarSlotKeys, hotbarSlotKeysStorageKey } from "./hotbar-slot-layout.js?v=4.9.9";
-import { normalizeChatWindowSize } from "./chat-window-size.js?v=4.9.9";
+import { DEFAULT_TOKEN_STYLE, TOKEN_STYLES, previousTokenStyle, tokenStyleFromMirrors, tokenStyleKey } from "./token-style.js?v=4.9.10";
+import { cleanHotbarPlacement, HOTBAR_PLACEMENT_FIELDS, sendHotbarCommand } from "./hotbar.js?v=4.9.10";
+import { appearanceStorageKey, normalizeAppearance, readAppearanceStorage } from "./appearance.js?v=4.9.10";
+import { skillConnections } from "./skills.js?v=4.9.10";
+import { KEYBOARD_LAYOUTS } from "./key-bindings.js?v=4.9.10";
+import { cleanHotbarSlotKeys, hotbarSlotKeysStorageKey } from "./hotbar-slot-layout.js?v=4.9.10";
+import { normalizeChatWindowSize } from "./chat-window-size.js?v=4.9.10";
 
 export const PROFILE_CHANNEL = "chat.overhead.player-profile.v1";
 export const PROFILE_MODAL = PROFILE_CHANNEL + "/restore";
@@ -407,7 +407,7 @@ export function setupPlayerProfiles(obr, activity) {
     } else if (data.kind === "offer" && cleanName(data.name) && (data.automatic !== true || !Object.keys(readPlayerPreferences(obr)).length)) {
       if (activeOffer?.id === data.id) return;
       activeOffer = { id: data.id, host: connectionId };
-      const url = new URL("./profile-restore.html?v=4.9.9", import.meta.url);
+      const url = new URL("./profile-restore.html?v=4.9.10", import.meta.url);
       url.searchParams.set("id", data.id);
       url.searchParams.set("name", cleanName(data.name));
       if (data.automatic === true) url.searchParams.set("missing", "1");
